@@ -1,0 +1,220 @@
+// Helpers shared by the save tests.
+#pragma once
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "engine/save.hpp"
+
+#ifndef SAVE_TEST_TMP
+#error "SAVE_TEST_TMP must name the build-tree folder for this test's temporary directories"
+#endif
+
+namespace save_test {
+
+namespace fs = std::filesystem;
+
+// A fresh directory under the build tree for one test, removed when the test ends.
+// Declare it before any SaveWriter, so the writer closes its log before the directory goes.
+class TempDir {
+public:
+    explicit TempDir(const std::string& name) : path_(fs::path(u8"" SAVE_TEST_TMP) / name) {
+        std::error_code ignored;
+        fs::remove_all(path_, ignored);
+        fs::create_directories(path_);
+    }
+    ~TempDir() {
+        std::error_code ignored;
+        fs::remove_all(path_, ignored);
+    }
+    TempDir(const TempDir&) = delete;
+    TempDir& operator=(const TempDir&) = delete;
+
+    const fs::path& path() const { return path_; }
+    fs::path operator/(const std::string& name) const { return path_ / name; }
+
+private:
+    fs::path path_;
+};
+
+inline std::string read_bytes(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+inline void write_bytes(const fs::path& p, std::string_view bytes) {
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+inline void append_bytes(const fs::path& p, std::string_view bytes) {
+    std::ofstream out(p, std::ios::binary | std::ios::app);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+// Runs one test, counting an exception that escapes it as a failure.
+inline void run(const char* name, void (*test)()) {
+    try {
+        test();
+    } catch (const std::exception& e) {
+        std::cerr << name << ": unexpected exception: " << e.what() << '\n';
+        ++engine_test::failures();
+    }
+}
+
+// Runs `f`, which must throw SaveError, and returns the message ("" if it did not throw).
+template <typename F>
+std::string save_error(F&& f, const char* expr, const char* file, int line) {
+    try {
+        f();
+    } catch (const engine::SaveError& e) {
+        return e.what();
+    } catch (const std::exception& e) {
+        engine_test::fail(expr, file, line);
+        std::cerr << "    threw something other than SaveError: " << e.what() << '\n';
+        return "";
+    }
+    engine_test::fail(expr, file, line);
+    std::cerr << "    did not throw SaveError\n";
+    return "";
+}
+
+inline void check_contains(const std::string& text, std::string_view part, const char* expr,
+                           const char* file, int line) {
+    if (text.find(part) != std::string::npos) return;
+    engine_test::fail(expr, file, line);
+    std::cerr << "    text: " << text << "\n    lacks: " << part << '\n';
+}
+
+inline void check_starts(const std::string& text, std::string_view prefix, const char* expr,
+                         const char* file, int line) {
+    if (text.compare(0, prefix.size(), prefix) == 0) return;
+    engine_test::fail(expr, file, line);
+    std::cerr << "    text: " << text << "\n    does not start with: " << prefix << '\n';
+}
+
+inline void check_ends(const std::string& text, std::string_view suffix, const char* expr,
+                       const char* file, int line) {
+    if (text.size() >= suffix.size() &&
+        text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0) {
+        return;
+    }
+    engine_test::fail(expr, file, line);
+    std::cerr << "    text: " << text << "\n    does not end with: " << suffix << '\n';
+}
+
+// ---- Values ----
+
+inline engine::Value integer(std::int64_t n) {
+    engine::Value v;
+    v.data.emplace<std::int64_t>(n);
+    return v;
+}
+
+inline engine::Value boolean(bool b) {
+    engine::Value v;
+    v.data.emplace<bool>(b);
+    return v;
+}
+
+inline engine::Value text(std::string s) {
+    engine::Value v;
+    v.data.emplace<std::string>(std::move(s));
+    return v;
+}
+
+inline engine::Value ref(std::string id) {
+    engine::Value v;
+    v.data.emplace<engine::Ref>(engine::Ref{std::move(id)});
+    return v;
+}
+
+inline engine::Value list(engine::List items) {
+    engine::Value v;
+    v.data.emplace<engine::List>(std::move(items));
+    return v;
+}
+
+// ---- Records ----
+
+inline engine::LogRecord op(engine::OpType type, std::string entity, std::string value,
+                            engine::Value arg) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Op;
+    r.op.type = type;
+    r.op.entity = std::move(entity);
+    r.op.value = std::move(value);
+    r.op.arg = std::move(arg);
+    return r;
+}
+
+inline engine::LogRecord roll(int count, int sides, std::string tag, std::vector<int> dice) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Roll;
+    r.count = count;
+    r.sides = sides;
+    r.tag = std::move(tag);
+    r.dice = std::move(dice);
+    return r;
+}
+
+inline engine::LogRecord player(std::string said) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Player;
+    r.text = std::move(said);
+    return r;
+}
+
+inline engine::LogRecord narration(std::string said) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Narration;
+    r.text = std::move(said);
+    return r;
+}
+
+// ---- Saves ----
+
+inline engine::SaveHeader sample_header() {
+    engine::SaveHeader h;
+    h.experience = "V5 Sample";
+    h.content_hash = "0123456789abcdef";
+    h.start_scene = "scene.elysium_gate";
+    return h;
+}
+
+inline engine::Entity entity(std::string id, std::string kind,
+                             std::map<std::string, engine::Value> values) {
+    return engine::Entity{std::move(id), std::move(kind), std::move(values)};
+}
+
+inline engine::Snapshot snapshot_of(std::size_t log_position, engine::Pcg32::State rng,
+                                    std::vector<engine::Entity> entities) {
+    engine::Snapshot s;
+    s.log_position = log_position;
+    s.rng = rng;
+    for (auto& e : entities) {
+        std::string id = e.id;
+        s.entities.emplace(std::move(id), std::move(e));
+    }
+    return s;
+}
+
+}  // namespace save_test
+
+#define SAVE_ERROR(expr) ::save_test::save_error([&] { expr; }, "SaveError from " #expr, __FILE__, __LINE__)
+#define CHECK_CONTAINS(text, part) \
+    ::save_test::check_contains((text), (part), #text " contains " #part, __FILE__, __LINE__)
+#define CHECK_STARTS(text, prefix) \
+    ::save_test::check_starts((text), (prefix), #text " starts with " #prefix, __FILE__, __LINE__)
+#define CHECK_ENDS(text, suffix) \
+    ::save_test::check_ends((text), (suffix), #text " ends with " #suffix, __FILE__, __LINE__)

@@ -1,0 +1,28 @@
+// Private to engine_save: the text of header.json, snapshot.json and each line of log.jsonl.
+#pragma once
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+#include "engine/save.hpp"
+
+namespace engine::save_detail {
+
+// What is wrong with a piece of save text, without the file name; the caller adds it.
+struct FormatError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+// Each returns the whole text, ending in '\n'. Throws FormatError for what cannot be written:
+// a header format other than 1, text that is not UTF-8, a list inside a list, or a snapshot
+// entity whose ID is not its key.
+std::string encode_header(const SaveHeader& h);
+std::string encode_snapshot(const Snapshot& s);
+std::string encode_record(const LogRecord& r);  // one line
+
+// Each throws FormatError. `line` is one log line without its '\n' (and without a '\r' before it).
+SaveHeader decode_header(std::string_view text);
+Snapshot decode_snapshot(std::string_view text);
+LogRecord decode_record(std::string_view line);
+
+}  // namespace engine::save_detail

@@ -1,0 +1,425 @@
+#include "format.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
+#include <utility>
+
+#include <json.hpp>
+
+#include "engine/hash.hpp"
+
+namespace engine::save_detail {
+
+namespace {
+
+using json = nlohmann::json;           // reading: lookups by key
+using ojson = nlohmann::ordered_json;  // writing: keys in the order they are set
+
+struct OpName {
+    OpType type;
+    const char* name;
+};
+
+constexpr OpName kOpNames[] = {
+    {OpType::Set, "set"},
+    {OpType::Adjust, "adjust"},
+    {OpType::Add, "add"},
+    {OpType::Remove, "remove"},
+};
+
+const char* op_name(OpType type) {
+    for (const auto& n : kOpNames) {
+        if (n.type == type) return n.name;
+    }
+    throw FormatError("unknown operation type " + std::to_string(static_cast<int>(type)));
+}
+
+bool parse_op_name(std::string_view name, OpType& out) {
+    for (const auto& n : kOpNames) {
+        if (name == n.name) {
+            out = n.type;
+            return true;
+        }
+    }
+    return false;
+}
+
+// nlohmann's messages start with "[json.exception.<kind>.<id>] "; the rest is kept.
+std::string json_message(const nlohmann::json::exception& e) {
+    std::string m = e.what();
+    if (!m.empty() && m.front() == '[') {
+        const std::size_t end = m.find("] ");
+        if (end != std::string::npos) m.erase(0, end + 2);
+    }
+    return m;
+}
+
+// Runs an encoder, turning nlohmann's errors (text that is not UTF-8) into FormatError.
+template <typename F>
+std::string guarded(F&& encode) {
+    try {
+        return encode();
+    } catch (const nlohmann::json::exception& e) {
+        throw FormatError(json_message(e));
+    }
+}
+
+// ---- Writing ----
+
+ojson encode_value(const Value& v, bool element) {
+    if (const auto* i = std::get_if<std::int64_t>(&v.data)) return ojson(*i);
+    if (const auto* b = std::get_if<bool>(&v.data)) return ojson(*b);
+    if (const auto* s = std::get_if<std::string>(&v.data)) return ojson(*s);
+    if (const auto* r = std::get_if<Ref>(&v.data)) {
+        ojson j = ojson::object();
+        j["ref"] = r->id;
+        return j;
+    }
+    if (const auto* list = std::get_if<List>(&v.data)) {
+        if (element) throw FormatError("a list cannot contain a list");
+        ojson j = ojson::array();
+        for (const Value& e : *list) j.push_back(encode_value(e, true));
+        return j;
+    }
+    throw FormatError("a value holds nothing");
+}
+
+std::string quote(const std::string& s) {
+    return ojson(s).dump();
+}
+
+// ---- Reading ----
+
+json parse_object(std::string_view text) {
+    json j;
+    try {
+        j = json::parse(text.begin(), text.end());
+    } catch (const json::exception& e) {  // parse_error, or out_of_range for a number like 1e400
+        throw FormatError("malformed JSON: " + json_message(e));
+    }
+    if (!j.is_object()) throw FormatError("expected a JSON object");
+    return j;
+}
+
+std::string field_name(std::string_view name) {
+    return "field '" + std::string(name) + "'";
+}
+
+const json& field(const json& obj, const char* name) {
+    const auto it = obj.find(name);
+    if (it == obj.end()) throw FormatError(field_name(name) + " is missing");
+    return *it;
+}
+
+// Every key of `obj` must be one of `names`.
+void only_fields(const json& obj, std::initializer_list<std::string_view> names) {
+    for (auto it = obj.begin(); it != obj.end(); ++it) {
+        bool known = false;
+        for (std::string_view n : names) known = known || it.key() == n;
+        if (!known) throw FormatError("unknown " + field_name(it.key()));
+    }
+}
+
+std::string string_field(const json& obj, const char* name) {
+    const json& f = field(obj, name);
+    if (!f.is_string()) throw FormatError(field_name(name) + " must be a string");
+    return f.get<std::string>();
+}
+
+bool as_int(const json& j, int& out) {
+    if (j.is_number_unsigned()) {
+        const auto u = j.get<std::uint64_t>();
+        if (u > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) return false;
+        out = static_cast<int>(u);
+        return true;
+    }
+    if (j.is_number_integer()) {
+        const auto i = j.get<std::int64_t>();
+        if (i < std::numeric_limits<int>::min() || i > std::numeric_limits<int>::max()) return false;
+        out = static_cast<int>(i);
+        return true;
+    }
+    return false;
+}
+
+int int_field(const json& obj, const char* name) {
+    int out = 0;
+    if (!as_int(field(obj, name), out)) throw FormatError(field_name(name) + " must be an integer");
+    return out;
+}
+
+std::uint64_t hex_word(const json& obj, const char* name) {
+    const std::string s = string_field(obj, name);
+    const std::string bad = field_name(name) + " must be 16 lower-case hexadecimal digits";
+    if (s.size() != 16) throw FormatError(bad);
+    std::uint64_t v = 0;
+    for (char c : s) {
+        std::uint64_t d = 0;
+        if (c >= '0' && c <= '9') {
+            d = static_cast<std::uint64_t>(c - '0');
+        } else if (c >= 'a' && c <= 'f') {
+            d = static_cast<std::uint64_t>(c - 'a' + 10);
+        } else {
+            throw FormatError(bad);
+        }
+        v = (v << 4) | d;
+    }
+    return v;
+}
+
+Value decode_value(const json& j, bool element) {
+    Value v;
+    switch (j.type()) {
+    case json::value_t::number_unsigned: {
+        const auto u = j.get<std::uint64_t>();
+        if (u > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+            throw FormatError("the integer " + j.dump() + " does not fit in 64 bits");
+        }
+        v.data.emplace<std::int64_t>(static_cast<std::int64_t>(u));
+        return v;
+    }
+    case json::value_t::number_integer:
+        v.data.emplace<std::int64_t>(j.get<std::int64_t>());
+        return v;
+    case json::value_t::boolean:
+        v.data.emplace<bool>(j.get<bool>());
+        return v;
+    case json::value_t::string:
+        v.data.emplace<std::string>(j.get<std::string>());
+        return v;
+    case json::value_t::object: {
+        const auto it = j.find("ref");
+        if (j.size() != 1 || it == j.end() || !it->is_string()) {
+            throw FormatError("an object value must be {\"ref\": \"<entity ID>\"}");
+        }
+        v.data.emplace<Ref>(Ref{it->get<std::string>()});
+        return v;
+    }
+    case json::value_t::array: {
+        if (element) throw FormatError("a list cannot contain a list");
+        List list;
+        for (const json& e : j) list.push_back(decode_value(e, true));
+        v.data.emplace<List>(std::move(list));
+        return v;
+    }
+    default:
+        throw FormatError(j.dump() + " is not a value (an integer, a boolean, a string, " +
+                          "{\"ref\": \"<entity ID>\"} or a list)");
+    }
+}
+
+}  // namespace
+
+std::string encode_header(const SaveHeader& h) {
+    if (h.format != 1) throw FormatError("unsupported save format " + std::to_string(h.format));
+    return guarded([&] {
+        ojson j = ojson::object();
+        j["format"] = 1;
+        j["experience"] = h.experience;
+        j["content_hash"] = h.content_hash;
+        j["start_scene"] = h.start_scene;
+        return j.dump() + "\n";
+    });
+}
+
+// One value per line, each written compactly, so a snapshot reads and diffs well:
+//   {
+//     "log_position": 12,
+//     "rng": {"state":"0123456789abcdef","inc":"00000000000000ff"},
+//     "entities": {
+//       "character.marcus": {
+//         "kind": "character",
+//         "values": {
+//           "attitude": 1,
+//           "name": "Marcus"
+//         }
+//       }
+//     }
+//   }
+std::string encode_snapshot(const Snapshot& s) {
+    return guarded([&] {
+        ojson rng = ojson::object();
+        rng["state"] = to_hex16(s.rng.state);
+        rng["inc"] = to_hex16(s.rng.inc);
+
+        std::string out = "{\n";
+        out += "  \"log_position\": " + std::to_string(s.log_position) + ",\n";
+        out += "  \"rng\": " + rng.dump() + ",\n";
+        out += "  \"entities\": {";
+        bool first_entity = true;
+        for (const auto& [id, e] : s.entities) {
+            if (e.id != id) {
+                throw FormatError("the entity stored under '" + id + "' has the ID '" + e.id + "'");
+            }
+            out += first_entity ? "\n" : ",\n";
+            first_entity = false;
+            out += "    " + quote(id) + ": {\n";
+            out += "      \"kind\": " + quote(e.kind) + ",\n";
+            out += "      \"values\": {";
+            bool first_value = true;
+            for (const auto& [name, v] : e.values) {
+                out += first_value ? "\n" : ",\n";
+                first_value = false;
+                ojson value;
+                try {
+                    value = encode_value(v, false);
+                } catch (const FormatError& x) {
+                    throw FormatError("entity '" + id + "': value '" + name + "': " + x.what());
+                }
+                out += "        " + quote(name) + ": " + value.dump();
+            }
+            out += first_value ? "}\n" : "\n      }\n";
+            out += "    }";
+        }
+        out += first_entity ? "}\n" : "\n  }\n";
+        out += "}\n";
+        return out;
+    });
+}
+
+std::string encode_record(const LogRecord& r) {
+    return guarded([&] {
+        ojson j = ojson::object();
+        switch (r.type) {
+        case RecordType::Op:
+            j["t"] = "op";
+            j["op"] = op_name(r.op.type);
+            j["entity"] = r.op.entity;
+            j["value"] = r.op.value;
+            j["arg"] = encode_value(r.op.arg, false);
+            break;
+        case RecordType::Roll:
+            j["t"] = "roll";
+            j["count"] = r.count;
+            j["sides"] = r.sides;
+            j["tag"] = r.tag;
+            j["dice"] = r.dice;
+            break;
+        case RecordType::Player:
+            j["t"] = "player";
+            j["text"] = r.text;
+            break;
+        case RecordType::Narration:
+            j["t"] = "narration";
+            j["text"] = r.text;
+            break;
+        default:
+            throw FormatError("unknown record type " + std::to_string(static_cast<int>(r.type)));
+        }
+        return j.dump() + "\n";
+    });
+}
+
+SaveHeader decode_header(std::string_view text) {
+    const json j = parse_object(text);
+    // The format comes first: a later format may lay out the other fields differently.
+    const json& format = field(j, "format");
+    if (!format.is_number_integer()) throw FormatError(field_name("format") + " must be an integer");
+    const bool one = format.is_number_unsigned() ? format.get<std::uint64_t>() == 1
+                                                 : format.get<std::int64_t>() == 1;
+    if (!one) throw FormatError("unsupported save format " + format.dump());
+
+    SaveHeader h;
+    h.format = 1;
+    h.experience = string_field(j, "experience");
+    h.content_hash = string_field(j, "content_hash");
+    h.start_scene = string_field(j, "start_scene");
+    only_fields(j, {"format", "experience", "content_hash", "start_scene"});
+    return h;
+}
+
+Snapshot decode_snapshot(std::string_view text) {
+    const json j = parse_object(text);
+    Snapshot s;
+
+    const json& position = field(j, "log_position");
+    if (!position.is_number_unsigned() ||
+        position.get<std::uint64_t>() > std::numeric_limits<std::size_t>::max()) {
+        throw FormatError(field_name("log_position") + " must be a non-negative integer");
+    }
+    s.log_position = static_cast<std::size_t>(position.get<std::uint64_t>());
+
+    const json& rng = field(j, "rng");
+    if (!rng.is_object()) throw FormatError(field_name("rng") + " must be an object");
+    try {
+        s.rng.state = hex_word(rng, "state");
+        s.rng.inc = hex_word(rng, "inc");
+        only_fields(rng, {"state", "inc"});
+    } catch (const FormatError& e) {
+        throw FormatError(field_name("rng") + ": " + e.what());
+    }
+
+    const json& entities = field(j, "entities");
+    if (!entities.is_object()) throw FormatError(field_name("entities") + " must be an object");
+    for (auto it = entities.begin(); it != entities.end(); ++it) {
+        const std::string& id = it.key();
+        try {
+            const json& ej = it.value();
+            if (!ej.is_object()) throw FormatError("must be an object");
+            Entity e;
+            e.id = id;
+            e.kind = string_field(ej, "kind");
+            const json& values = field(ej, "values");
+            if (!values.is_object()) throw FormatError(field_name("values") + " must be an object");
+            for (auto v = values.begin(); v != values.end(); ++v) {
+                try {
+                    e.values.emplace(v.key(), decode_value(v.value(), false));
+                } catch (const FormatError& x) {
+                    throw FormatError("value '" + v.key() + "': " + x.what());
+                }
+            }
+            only_fields(ej, {"kind", "values"});
+            s.entities.emplace(id, std::move(e));
+        } catch (const FormatError& x) {
+            throw FormatError("entity '" + id + "': " + x.what());
+        }
+    }
+
+    only_fields(j, {"log_position", "rng", "entities"});
+    return s;
+}
+
+LogRecord decode_record(std::string_view line) {
+    const json j = parse_object(line);
+    const std::string t = string_field(j, "t");
+    LogRecord r;
+    if (t == "op") {
+        r.type = RecordType::Op;
+        const std::string op = string_field(j, "op");
+        if (!parse_op_name(op, r.op.type)) throw FormatError("unknown operation '" + op + "'");
+        r.op.entity = string_field(j, "entity");
+        r.op.value = string_field(j, "value");
+        const json& arg = field(j, "arg");
+        try {
+            r.op.arg = decode_value(arg, false);
+        } catch (const FormatError& e) {
+            throw FormatError(field_name("arg") + ": " + e.what());
+        }
+        only_fields(j, {"t", "op", "entity", "value", "arg"});
+    } else if (t == "roll") {
+        r.type = RecordType::Roll;
+        r.count = int_field(j, "count");
+        r.sides = int_field(j, "sides");
+        r.tag = string_field(j, "tag");
+        const json& dice = field(j, "dice");
+        const std::string bad = field_name("dice") + " must be an array of integers";
+        if (!dice.is_array()) throw FormatError(bad);
+        for (const json& d : dice) {
+            int die = 0;
+            if (!as_int(d, die)) throw FormatError(bad);
+            r.dice.push_back(die);
+        }
+        only_fields(j, {"t", "count", "sides", "tag", "dice"});
+    } else if (t == "player" || t == "narration") {
+        r.type = t == "player" ? RecordType::Player : RecordType::Narration;
+        r.text = string_field(j, "text");
+        only_fields(j, {"t", "text"});
+    } else {
+        throw FormatError("unknown record type '" + t + "'");
+    }
+    return r;
+}
+
+}  // namespace engine::save_detail
