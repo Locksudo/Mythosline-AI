@@ -1,6 +1,6 @@
-Revision: 9
+Revision: 15
 
-Status: Approved (D-023)
+Status: Approved (D-039)
 
 # Architecture: a lightweight C++ engine for AI-run tabletop RPGs
 
@@ -26,7 +26,7 @@ Terms used throughout:
 
 ## 2. Staged build plan
 
-Rests on: D-001, and for stage one D-003 to D-011, D-016 to D-018, D-020 and D-022.
+Rests on: D-001, for stage one D-003 to D-011, D-016 to D-018, D-020 and D-022, and for stage two D-012, D-031, D-032 and D-034 to D-036.
 
 The engine is built in five stages. Each ends in something that runs and can be tested. Stage one is the smallest slice that works end to end. Later stages are planned in detail only when the stage before is done; each begins by settling the decisions deferred to it.
 
@@ -59,7 +59,19 @@ The engine is built in five stages. Each ends in something that runs and can be 
 
 ### Stage 2: the hard V5 cases, and cost
 
-Hunger dice in full, trackers with two kinds of damage, resources that rise and fall, and social conflict, all in the sample ruleset and not in the engine. Assembly of context for the model within a cost limit. Settle first: D-012. Done when the V5 test cases for each hard case pass, and a long session stays within a stated token budget.
+Rests on: D-012, D-031, D-032, D-034, D-035, D-036.
+
+**What is built**
+
+- The hard V5 cases in the sample ruleset, not in the engine: Hunger dice in full, trackers that take two kinds of damage, resources that rise and fall during play, and social conflict.
+- Context and cost (section 14): the fixed layout of the context, the window of recent turns and the running summary kept in the save, size measured from the tokens the provider reports, the two budget numbers in `experience.toml`, and caching inside the Anthropic backend.
+
+**Done when**
+
+- the sample experience has a test case for each hard V5 case, and each passes with fixed dice and the scripted backend, on both target platforms;
+- a scripted long session, with fixed dice and scripted replies (summary calls included) that report token counts, runs with no network, folds old turns into the summary, and keeps the engine's estimate of each turn's context, after folding, within its stated budget, with no margin (D-036);
+- the same scripted session, given a ceiling on tokens per session, stops calling the model at the ceiling, tells the player, and can be resumed from its save with the summary intact;
+- a session played against the Anthropic backend shows cached tokens in its reported usage from the second call onwards.
 
 ### Stage 3: a front-end API
 
@@ -71,7 +83,7 @@ Two to eight players in one session, with turn order and information only one pl
 
 ### Stage 5: authoring at scale, and packaging
 
-Checks that an agent changed only the files it owns, style linting, and packaging of the engine for others to install. Settle first: D-019. Done when several agents build one experience in parallel and the tooling catches a planted ownership breach.
+Checks that an agent changed only the files it owns, style linting, and packaging of the engine for others to install. Settle first: D-019, then D-026 (`validate --only` checking one agent's scripts while another agent's directory is broken), D-027 (Windows command-line arguments outside the ANSI code page) and D-028 (full isolation of each script run). Done when several agents build one experience in parallel and the tooling catches a planted ownership breach.
 
 ## 3. Toolchain, platforms and hardware budget
 
@@ -127,7 +139,7 @@ max = 5
 
 ## 6. Scripting
 
-Rests on: R-4, R-5, D-020.
+Rests on: R-4, R-5, D-020, D-025.
 
 Logic that data cannot express is written in Lua 5.5, a small scripting language designed to be embedded in C and C++ programs. The engine runs scripts in a sandbox: a restricted environment in which a script can do only what the engine allows. Scripts have no access to files, the network, the clock or random numbers. Every die is rolled by the engine and handed to the script, which is what allows a session to be replayed exactly.
 
@@ -219,13 +231,14 @@ min = 0
 
 ## 9. Saving and loading
 
-Rests on: R-1, D-006, D-007.
+Rests on: R-1, D-006, D-007, D-012.
 
 A save is a directory of plain text files:
 
 - a **snapshot**: the whole entity store at one moment, as JSON;
 - the **operation log**: one line of JSON per operation, appended as each happens;
-- a header recording the experience's name and a **content hash** (a short fingerprint computed from the experience's files).
+- a header recording the experience's name and a **content hash** (a short fingerprint computed from the experience's files);
+- from stage two, the running **summary** of turns no longer sent to the model in full, and the session's total of tokens used (section 14, D-012, D-031). A resumed session reads the summary back instead of asking the model again.
 
 The snapshot is refreshed from time to time by writing a new file and renaming it over the old one, so a crash mid-write never leaves a half-written snapshot. The rename must replace an existing file on both target platforms, which behaves differently on Windows and is tested there. Loading reads the snapshot and replays the log lines written after it. If the experience's files have changed since the save was made, the hash will not match and the engine says so instead of guessing.
 
@@ -271,7 +284,7 @@ min = 1
 
 ## 11. The model interface
 
-Rests on: R-2, D-008, D-009, D-017, D-018.
+Rests on: R-2, D-008, D-009, D-017, D-018, D-029, D-032.
 
 The engine talks to a model through one small interface:
 
@@ -282,14 +295,14 @@ struct ModelBackend {
 };
 ```
 
-A `Request` holds the system text (standing instructions to the model), the conversation so far (text, tool calls and tool results), the definitions of the available tools, and a limit on the length of the reply. A `Response` holds the model's text and tool calls, the reason it stopped, and the number of **tokens** used (tokens are the units of text a model provider counts and charges by). The call blocks until the whole reply has arrived; there is no streaming of partial text until stage 3. The reason for stopping is one of: finished, wants tool calls answered, hit the length limit, paused, or refused. The engine treats a pause by calling again, and a refusal by telling the player the Storyteller could not continue and leaving state unchanged.
+A `Request` holds the system text (standing instructions to the model and, from stage two, the rest of the unchanging material, section 14), the conversation so far (text, tool calls and tool results), the definitions of the available tools, and a limit on the length of the reply. A `Response` holds the model's text and tool calls, the reason it stopped, and the number of **tokens** used (tokens are the units of text a model provider counts and charges by). The call blocks until the whole reply has arrived; there is no streaming of partial text until stage 3. The reason for stopping is one of: finished, wants tool calls answered, hit the length limit, paused, or refused. The engine treats a pause by calling again, and a refusal by telling the player the Storyteller could not continue and dropping the refused reply, which changes nothing. Calls applied earlier in the same turn stay applied and logged (D-029), so a turn is not all or nothing, and a front-end must not assume it is.
 
 Stage one has two backends:
 
 - the **Anthropic backend**, which turns a `Request` into a call to Anthropic's Messages API over HTTPS and turns the reply back into a `Response`. JSON handling and libcurl are confined to it;
 - the **scripted backend**, which returns canned replies read from a file, in order. It needs no network and costs nothing, and it is what tests use.
 
-Nothing specific to one provider, such as prompt caching, appears in the interface. Such features are considered with context and cost (D-012) at stage 2.
+Nothing specific to one provider, such as prompt caching, appears in the interface. Caching is handled inside the Anthropic backend (D-032, section 14): it marks the system text and tool definitions as cacheable on its own, and adds the cached tokens into the tokens used that it reports.
 
 **V5 check and opposite check.** The interface carries text and tool calls and knows nothing of any rules system.
 
@@ -362,6 +375,43 @@ Two things are deferred to stage 5 (D-019): checking that an agent changed only 
 
 **V5 check and opposite check.** The validator checks files against whatever schema and actions the ruleset declares; it has no knowledge of any rules system.
 
+## 14. Context and cost
+
+Rests on: R-2, R-7, D-012, D-031, D-032, D-034, D-035.
+
+The **context** is everything the engine sends the model in one call: standing instructions, the actions the model may call, and the story so far. A model accepts only so much context per call, and every token in it is paid for on every call, so a long session cannot simply send everything. This section describes how the engine keeps the context within a **budget** (a limit, counted in tokens) without letting anything exact slip.
+
+**The layout.** The engine assembles the context in a fixed order, from the material that never changes to the material that changes every turn:
+
+1. **Unchanging material:** the standing instructions to the Storyteller, the definitions of the actions it may call, and the **starting state**: every entity as it stood when the session began, the setting's facts among them (D-034). These do not change during a session.
+2. **The scene and the summary:** the current scene, and a running **summary**: a short account, in the model's own words, of the story from turns that are no longer sent in full.
+3. **The state snapshot:** every value that now differs from the starting state, written out by the engine afresh at the start of every turn from the entity store (section 8); each replaces the starting value it names (D-034). It is not written by the model.
+4. **The recent turns:** the last few turns, word for word (the player's text and the narration), then the player's new input.
+
+The context is assembled once at the start of a turn and stays the same for every call within that turn; outcomes during the turn reach the model through tool results, as in stage one (section 10). The system text carries only the unchanging material, and everything from the scene onwards comes after it.
+
+**The window and the summary.** The recent turns form a **window**: a run of turns kept word for word. When adding the next turn would take the context past its budget, the engine makes one extra model call that folds the oldest turns in the window into the summary, then drops them from the window. The summary is kept in the save (section 9), so a resumed session reads it back rather than asking the model again, and replay stays exact. The engine cannot check the summary's wording, so it is never a source of exact facts: anything a ruleset needs to be exact is a value in the store and reaches the model through the starting state or, once it has changed, through the state snapshot. The standing instructions tell the Storyteller that a value in the state snapshot replaces the starting value it names, and that the starting state and the snapshot win wherever the summary disagrees with them (D-034).
+
+**Measuring size.** The engine does not count tokens itself. Each `Response` already reports the tokens the call used (section 11). The engine takes the last reported figure and adds a cautious estimate for the text added since, such as the new player input. When that passes the budget, it folds old turns into the summary before sending. A call can therefore overshoot the budget by a small margin; there is no hard guarantee. This needs no tokeniser (the provider's own rule for splitting text into tokens) and no second call to the provider. The scripted backend reports token counts too, so a test of the budget is repeatable with no network.
+
+**The two budget numbers.** An experience sets two numbers in `experience.toml`. The engine has defaults for both, 60,000 tokens per call (D-035) and no ceiling per session, and either can be overridden when the program is started:
+
+- a **context budget per call**: when the context would pass it, old turns are folded into the summary;
+- an optional **ceiling on tokens per session**: when the session's total reaches it, the engine stops calling the model, tells the player that the session's model budget is spent, and leaves the save intact so the session can be continued later with a higher ceiling. The total counts every call, summary calls included, and is kept in the save so that the ceiling still holds after a resume.
+
+```toml
+# experience.toml (illustrative only; the key names are settled in the stage-two brief)
+[budget]
+context_tokens = 60000      # per call: past this, the oldest turns are folded into the summary
+session_tokens = 2000000    # optional: past this, the engine stops calling the model
+```
+
+**Caching.** **Prompt caching** is a provider feature: when the start of a request (its **prefix**) is identical to an earlier request's, the provider can reuse its work on that part and charge less for it. Because the layout puts the unchanging material first, the start of every request in a session is the same. The Anthropic backend marks the system text and the tool definitions as cacheable on its own; the model interface does not change, and the scripted backend does nothing (D-032). The scene, the summary and the state snapshot are not cached. Cached tokens are reported separately by the provider, so the Anthropic backend adds them into the tokens used that it reports, and the measurement above stays the size of the whole context.
+
+**V5 check.** In a long V5 session, a character's Hunger, the superficial and aggravated damage on their Health and Willpower trackers, and resources that rise and fall during play are values in the store, so they reach the model exactly every turn, however many turns ago they last changed: in the starting state, and in the state snapshot once they differ from it. The summary carries what the store does not: that a social conflict with the gatekeeper ended with him humiliated and likely to bear a grudge, or the circumstances in which the player learned a secret about the Prince. Whether the player knows the secret is itself a value (the character's list of known facts, section 7), so it stays exact; only the story around it lives in the summary. A V5 ruleset that wants the grudge to be exact declares it as a value, such as an attitude the Storyteller may set, and it then moves from the summary into the snapshot.
+
+**Opposite check.** A d20 game uses the same mechanism through data alone: hit points, spell slots and conditions are values in the store and reach the model through the starting state and the snapshot; the summary carries the quest-giver's promise or the bargain struck with a rival. The layout, the window, the summary and the two budget numbers know nothing of any rules system, and the budget is set in `experience.toml` like any other experience data.
+
 ## Parts written at later stages
 
-These rest on deferred decisions and are written when their stage is reached: context and cost (D-012, stage 2; stage one applies only a fixed token limit to each model call); front-end API and streaming (D-013, stage 3); visibility and secrets (D-014, stage 4); turn-taking in group play (D-015, stage 4); ownership checking and linting (D-019, stage 5).
+These rest on deferred decisions and are written when their stage is reached: front-end API and streaming (D-013, stage 3); visibility and secrets (D-014, stage 4); turn-taking in group play (D-015, stage 4); ownership checking and linting (D-019, stage 5).
