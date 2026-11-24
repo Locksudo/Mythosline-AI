@@ -1,0 +1,31 @@
+# A tool call with bad arguments is rejected and state is unchanged (stage one's acceptance). The
+# model calls action.check three times with arguments that do not fit its parameters: a difficulty
+# of 0, a misspelt trait, and no character. The session refuses each before the script runs, and
+# tells the model why; then the model narrates. The dice list is empty, so a single die drawn
+# would fail the test.
+#
+# [expect] checks the values play is meant to change: the attitude the Storyteller may set, and
+# each character's Hunger, which V5's rules raise and lower. The PASS line's state digest covers
+# every other value: it is the same as for rules/tests/check_rolls.toml, whose checks change
+# nothing.
+dice = []
+
+[[turn]]
+player = "I tell the gatekeeper the Prince is expecting me."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 0 } },
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasionn"], difficulty = 2 } },
+  { call = "action.check", args = { pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { text = "Marcus waits, unmoved, for you to say something worth hearing." },
+]
+results = [
+  { ok = false, error = "parameter 'difficulty': 0 is below the minimum 1" },
+  { ok = false, error = "parameter 'pool': element 2: unknown reference 'skill.persuasionn'" },
+  { ok = false, error = "missing parameter 'character'" },
+]
+
+[expect]
+"character.player.hunger" = 2
+"character.player.attitude" = 0
+"character.marcus.hunger" = 1
+"character.marcus.attitude" = 0

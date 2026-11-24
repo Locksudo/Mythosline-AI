@@ -1,0 +1,74 @@
+# The check script on its own, one check per turn, with the dice given in order. The normal dice
+# are rolled first, then the Hunger dice. The player's character has Hunger 2, Marcus Hunger 1.
+dice = [
+  6, 10, 2, 7, 5,   # turn 1: three normal dice, then two Hunger dice
+  5, 6, 3,          # turn 2: one normal die, then two Hunger dice
+  9, 1, 4, 6, 8, 1, # turn 3: five normal dice, then one Hunger die
+  8,                # turn 4: one Hunger die and no normal dice
+]                   # turn 5 draws none
+
+# A pass that only just reaches the difficulty. Charisma 3 + Persuasion 2 is five dice; 6, 10 and
+# the Hunger die's 7 are three successes, against 3.
+[[turn]]
+player = "I try to charm my way past the gate."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { text = "Marcus almost smiles." },
+]
+results = [
+  { ok = true, result = { successes = 3, difficulty = 3, passed = true, normal = [6, 10, 2], hunger = [7, 5] }, rolls = [ { sides = 10, tag = "normal", dice = [6, 10, 2] }, { sides = 10, tag = "hunger", dice = [7, 5] } ] },
+]
+
+# A failure. Resolve 2 + Awareness 1 is three dice, two of them Hunger dice; only the Hunger
+# die's 6 is a success, against 2. A Hunger die's success counts like any other.
+[[turn]]
+player = "I watch the alley for anyone following me."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.resolve", "skill.awareness"], difficulty = 2 } },
+  { text = "The rain hides everything." },
+]
+results = [
+  { ok = true, result = { successes = 1, difficulty = 2, passed = false, normal = [5], hunger = [6, 3] } },
+]
+
+# A failure in which the Hunger die shows 1. Marcus's Wits 3 + Awareness 3 is six dice, one of
+# them a Hunger die. Stage one only reports the 1 in `hunger`; what it means is stage two.
+[[turn]]
+player = "I slip a forged invitation into the stack Marcus is checking."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.wits", "skill.awareness"], difficulty = 4 } },
+  { text = "Marcus does not notice the forgery." },
+]
+results = [
+  { ok = true, result = { successes = 3, difficulty = 4, passed = false, normal = [9, 1, 4, 6, 8], hunger = [1] } },
+]
+
+# A pool smaller than the Hunger: Intimidation 1 alone is one die, so it is the only Hunger die
+# and there is no normal die, and no roll of none in the log.
+[[turn]]
+player = "I lean in and tell him what the Prince will do to him if my letter is late."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["skill.intimidation"], difficulty = 1 } },
+  { text = "Marcus's jaw tightens." },
+]
+results = [
+  { ok = true, result = { successes = 1, difficulty = 1, passed = true, normal = [], hunger = [8] }, rolls = [ { sides = 10, tag = "hunger", dice = [8] } ] },
+]
+
+# A trait the character has no rating for. fact.prince exists, so the session passes it on, but
+# the character has no value named by it: the script stops with the store's message before it
+# draws a die, and the state is unchanged. The message names the line of check.lua that stopped,
+# so moving that line means updating the message here.
+[[turn]]
+player = "I recite what I know of the Prince's history."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "fact.prince"], difficulty = 2 } },
+  { text = "Marcus has heard it all before." },
+]
+results = [
+  { ok = false, error = "rules/actions/check.lua:35: character.player.fact.prince: 'fact.prince' is not a value of 'character.player'", rolls = [] },
+]
+
+[expect]
+"character.player.hunger" = 2
+"character.marcus.hunger" = 1

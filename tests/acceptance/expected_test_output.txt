@@ -1,0 +1,4 @@
+PASS rules/tests/check_rolls.toml (state 9d3feb48b708c91e)
+PASS scenes/tests/bad_arguments.toml (state 9d3feb48b708c91e)
+PASS scenes/tests/gate_guard.toml (state 8f7c650e16d146bd)
+3 tests: 3 passed, 0 failed

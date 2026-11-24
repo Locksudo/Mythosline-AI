@@ -1,0 +1,14 @@
+# The player's character: a young vampire sent to Elysium with a message, and already a little
+# hungry: with Hunger 2, up to two of the dice in any check she makes are Hunger dice. She knows
+# who rules the city (fact.prince), since her letter is for him; Marcus knows it too, so the fact
+# is shared, not a secret.
+name = "Wren Castell"
+concept = "A neonate courier carrying a sealed letter that must reach the Prince tonight"
+hunger = 2
+"attribute.charisma" = 3
+"attribute.wits" = 2
+"attribute.resolve" = 2
+"skill.persuasion" = 2
+"skill.intimidation" = 1
+"skill.awareness" = 1
+knows = ["fact.prince"]

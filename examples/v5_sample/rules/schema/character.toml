@@ -1,0 +1,61 @@
+# A V5 character, the player's or another. Every character rates every trait: a value named by the
+# trait's ID, from 1 to 5 for an attribute and from 0 (untrained) to 5 for a skill. Adding a trait
+# to rules/ means adding its rating here and to every character file.
+[values.name]
+kind = "text"
+
+[values.concept]
+kind = "text"
+
+# Hunger rises and falls in play (stage two); action.check rolls this many of its dice as Hunger
+# dice.
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+
+[values."attribute.charisma"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.wits"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.resolve"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."skill.persuasion"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.intimidation"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.awareness"]
+kind = "integer"
+min = 0
+max = 5
+
+# How the character feels about the player's character, from hostile (-3) to friendly (3). No rule
+# decides it, so the Storyteller sets it with engine.set_value.
+[values.attitude]
+kind = "integer"
+min = -3
+max = 3
+default = 0
+storyteller = true
+
+# The facts in setting/facts/ the character knows. A fact cited by one character only is that
+# character's secret.
+[values.knows]
+kind = "list"
+items = "reference"
+default = []

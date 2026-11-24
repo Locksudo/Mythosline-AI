@@ -1,0 +1,12 @@
+# Marcus keeps the gate of Elysium. He knows who rules the city (fact.prince) and admits no one
+# without good reason. His attitude to the player's character starts at the default, 0.
+name = "Marcus"
+concept = "An old, patient vampire who keeps Elysium's gate for the Prince"
+hunger = 1
+"attribute.charisma" = 2
+"attribute.wits" = 3
+"attribute.resolve" = 3
+"skill.persuasion" = 1
+"skill.intimidation" = 3
+"skill.awareness" = 3
+knows = ["fact.prince"]
