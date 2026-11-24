@@ -1,0 +1,10 @@
+# Every role and every path rule that loads cleanly.
+name = "Elysium Gate"
+start = "scene.elysium_gate"
+storyteller = """
+You are the Storyteller.
+"""
+
+[owners]
+rules = "rules-agent"
+scenes = "scenes-agent"

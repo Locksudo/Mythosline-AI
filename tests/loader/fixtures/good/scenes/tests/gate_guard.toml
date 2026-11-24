@@ -1,0 +1,4 @@
+scene = "scene.elysium_gate"
+
+[[turn]]
+player = "I ask the guard to let me in."

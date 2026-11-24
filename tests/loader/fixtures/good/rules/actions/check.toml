@@ -1,0 +1,6 @@
+description = "Roll a pool against a difficulty."
+script = "check.lua"
+
+[params.pool]
+kind = "integer"
+min = 1

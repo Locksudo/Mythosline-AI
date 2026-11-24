@@ -1,0 +1,11 @@
+name = "Marcus"
+attribute.charisma = 3
+tags = [["a"], ["b"]]
+gear = { knife = 1 }
+knows = ["fact.prince", "fact.sheriff"]
+
+[stats]
+hunger = 2
+
+[[items]]
+label = "knife"

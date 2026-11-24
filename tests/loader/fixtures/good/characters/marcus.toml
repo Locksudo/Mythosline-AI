@@ -1,0 +1,4 @@
+name = "Marcus"
+"attribute.charisma" = 3
+  hunger = 2
+knows = ["fact.prince"]
