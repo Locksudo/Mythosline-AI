@@ -1,4 +1,4 @@
-Revision: 10
+Revision: 11
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -192,7 +192,7 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Options rejected:** none
 - **Depends on:** D-001, D-022, D-003, D-016, D-020, D-005, D-006, D-007, D-008, D-009, D-017, D-018, D-010, D-011
 - **To verify:** none
-- **Notes:** If any entry this approval depends on is superseded, the design returns to Draft and this entry is marked superseded.
+- **Notes:** If any entry this approval depends on is superseded, the design returns to Draft and this entry is marked superseded. `DESIGN.md` revision 9 adds section 6's rules for script authors, the limits its sandbox enforces and its known gaps, approved by the user on 2026-11-23 and 2026-11-24 at the sign-off of BRIEF-S1-06; no earlier decision changed.
 
 ## D-024: Are the stage-one briefs approved?
 
