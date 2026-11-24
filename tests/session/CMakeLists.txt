@@ -1,1 +1,13 @@
-# Filled in by BRIEF-S1-08.
+# Session tests (BRIEF-S1-08). Each runs from this directory, so fixtures are at fixtures/<name>.
+engine_add_test(session_turns session turn_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_saves session save_tests.cpp LIBS engine_session engine_loader)
+
+# Reaches the private helpers in src/session/session_detail.hpp.
+engine_add_test(session_utf8 session utf8_tests.cpp LIBS engine_session)
+target_include_directories(session_utf8 PRIVATE ${PROJECT_SOURCE_DIR}/src/session)
+
+# Each test executable makes its temporary directories under its own folder of the build tree.
+foreach(test session_turns session_saves)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

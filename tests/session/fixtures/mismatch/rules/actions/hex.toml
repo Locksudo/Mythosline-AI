@@ -1,0 +1,5 @@
+description = "Hex someone."
+script = "broken.lua"
+
+[params]
+target = { kind = "reference" }

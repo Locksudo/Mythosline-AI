@@ -1,0 +1,5 @@
+description = "Curse someone."
+script = "broken.lua"
+
+[params]
+target = { kind = "reference" }

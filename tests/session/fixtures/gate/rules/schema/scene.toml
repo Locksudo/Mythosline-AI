@@ -1,0 +1,24 @@
+# A scene: who is in it, and three things the Storyteller may judge: whether the lamps are lit,
+# the mood, and who has the spotlight.
+[values.title]
+kind = "text"
+
+[values.cast]
+kind = "list"
+items = "reference"
+default = []
+
+[values.lit]
+kind = "boolean"
+default = true
+storyteller = true
+
+[values.mood]
+kind = "text"
+default = "calm"
+storyteller = true
+
+[values.spotlight]
+kind = "reference"
+default = "character.marcus"
+storyteller = true

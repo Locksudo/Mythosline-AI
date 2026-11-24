@@ -1,0 +1,6 @@
+description = "Roll against a difficulty."
+script = "check.lua"
+
+[params]
+target = { kind = "reference" }
+difficulty = { kind = "integer", min = 1 }

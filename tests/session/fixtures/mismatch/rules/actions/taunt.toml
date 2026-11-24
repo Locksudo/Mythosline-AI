@@ -1,0 +1,5 @@
+description = "Taunt someone."
+script = "social.lua"
+
+[params]
+target = { kind = "reference" }

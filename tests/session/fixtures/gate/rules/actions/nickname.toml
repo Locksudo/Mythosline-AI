@@ -1,0 +1,8 @@
+description = "Give a character a nickname: the initial of a name, and a full stop."
+script = "nickname.lua"
+
+[params.character]
+kind = "reference"
+
+[params.name]
+kind = "text"

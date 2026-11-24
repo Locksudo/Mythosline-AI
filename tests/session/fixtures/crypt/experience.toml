@@ -1,0 +1,5 @@
+# A d20 dungeon for the session tests: the session runs its attack the same way as a V5 check.
+# No value is marked for the Storyteller, so engine.set_value is not offered.
+name = "The Sunken Crypt"
+start = "scene.crypt"
+storyteller = "You are the game master of a d20 dungeon crawl."

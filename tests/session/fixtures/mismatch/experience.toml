@@ -1,0 +1,6 @@
+# Builds with no problems, but its scripts do not all load: check.lua's parameters differ from the
+# action's, and broken.lua, shared by two actions, has a syntax error. social.lua is shared too,
+# and is fine.
+name = "Mismatch"
+start = "scene.hall"
+storyteller = "You are the Storyteller."

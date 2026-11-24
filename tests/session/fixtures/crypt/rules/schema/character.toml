@@ -1,0 +1,4 @@
+[values]
+name = { kind = "text" }
+hit_points = { kind = "integer", min = 0 }
+armour = { kind = "integer", min = 1, max = 30, default = 10 }

@@ -1,0 +1,5 @@
+# A small V5-flavoured experience for the session tests: one scene, two characters, two traits
+# rated on the characters, and actions that roll, change Hunger, fail, or write bad text.
+name = "Elysium Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."

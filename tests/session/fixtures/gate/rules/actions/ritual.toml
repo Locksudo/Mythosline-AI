@@ -1,0 +1,5 @@
+description = "Begin a blood ritual."
+script = "ritual.lua"
+
+[params.character]
+kind = "reference"
