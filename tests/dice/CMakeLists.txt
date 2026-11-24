@@ -1,1 +1,1 @@
-# Filled in by BRIEF-S1-03.
+engine_add_test(dice_tests dice dice_tests.cpp LIBS engine_dice)
