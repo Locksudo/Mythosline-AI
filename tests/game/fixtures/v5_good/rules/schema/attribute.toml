@@ -1,0 +1,6 @@
+# A trait is an entity with its label and description; a character holds its rating.
+[values.label]
+kind = "text"
+
+[values.description]
+kind = "text"

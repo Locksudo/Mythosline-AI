@@ -1,0 +1,2 @@
+description = "Roll a pool against a difficulty."
+script = "check.lua"

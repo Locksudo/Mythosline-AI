@@ -1,0 +1,3 @@
+# Its schema does not parse, so nothing here can be checked, and nothing is reported.
+label = "Knife"
+weight = 2

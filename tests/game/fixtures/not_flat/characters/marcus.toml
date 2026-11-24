@@ -1,0 +1,7 @@
+name = "Marcus"
+attribute.charisma = 3
+tags = [["a"], ["b"]]
+born = 1891-04-02
+
+[stats]
+hunger = 2

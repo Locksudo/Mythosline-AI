@@ -1,0 +1,15 @@
+[values.name]
+kind = "text"
+
+[values."attribute.charisma"]
+kind = "integer"
+
+[values.tags]
+kind = "list"
+items = "text"
+
+[values.born]
+kind = "text"
+
+[values.hunger]
+kind = "integer"

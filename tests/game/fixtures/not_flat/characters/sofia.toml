@@ -1,0 +1,4 @@
+# The loader reports nothing here, so what is missing is reported.
+name = "Sofia"
+tags = ["new"]
+born = "1990"

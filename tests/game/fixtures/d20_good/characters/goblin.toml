@@ -1,0 +1,5 @@
+name = "Goblin"
+hit_points = 7
+max_hit_points = 7
+dexterity = 14
+hostile = true

@@ -1,0 +1,6 @@
+# Two directories give kind 'character' and two give kind 'schema', so character.marcus and
+# schema.character each come from two files. The loader reports both; the first file in path order
+# is the entity and the later one is not read.
+name = "Duplicates"
+start = "scene.gate"
+storyteller = "You are the Storyteller."

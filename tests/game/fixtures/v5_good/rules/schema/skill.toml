@@ -1,0 +1,5 @@
+[values.label]
+kind = "text"
+
+[values.description]
+kind = "text"

@@ -1,0 +1,6 @@
+name = "Aria"
+hit_points = 12
+max_hit_points = 12
+strength = 16
+dexterity = 14
+conditions = ["inspired"]

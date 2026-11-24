@@ -1,0 +1,10 @@
+description = "Roll a dice pool formed from the named traits against a difficulty."
+script = "check.lua"
+
+[params.pool]
+kind = "list"        # IDs of the traits whose ratings form the dice pool
+items = "reference"
+
+[params.difficulty]
+kind = "integer"
+min = 1

@@ -1,0 +1,6 @@
+[values.label]
+kind = "text"
+
+# The loader leaves the date out, so 'since' has no kind; that is not reported again.
+[values.since]
+kind = 1999-01-01

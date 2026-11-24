@@ -1,0 +1,54 @@
+# A V5 character: Hunger from 0 to 5, a rating per trait named by the trait's ID, and Health as a
+# tracker with two kinds of damage, which is three integers.
+[values.name]
+kind = "text"
+
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+default = 1
+
+[values.health_size]
+kind = "integer"
+min = 1
+
+[values.health_superficial]
+kind = "integer"
+min = 0
+default = 0
+
+[values.health_aggravated]
+kind = "integer"
+min = 0
+default = 0
+
+[values."attribute.charisma"]
+kind = "integer"
+min = 1
+max = 5
+default = 1
+
+[values."attribute.strength"]
+kind = "integer"
+min = 1
+max = 5
+default = 1
+
+[values."skill.persuasion"]
+kind = "integer"
+min = 0
+max = 5
+default = 0
+
+[values.attitude]
+kind = "integer"
+min = -3
+max = 3
+default = 0
+storyteller = true
+
+[values.knows]
+kind = "list"
+items = "reference"
+default = []

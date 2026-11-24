@@ -1,0 +1,4 @@
+[values]
+title = { kind = "text" }
+present = { kind = "list", items = "reference" }
+lit = { kind = "boolean", default = true, storyteller = true }

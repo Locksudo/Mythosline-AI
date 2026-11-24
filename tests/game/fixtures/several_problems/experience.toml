@@ -1,0 +1,6 @@
+# Problems in several files, reported together and sorted. No storyteller.
+name = "Elysium Gate"
+start = "scene.elysium_gate"
+
+[owners]
+lore = "lore-agent"

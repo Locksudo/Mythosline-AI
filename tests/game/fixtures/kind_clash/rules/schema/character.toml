@@ -1,0 +1,7 @@
+[values.name]
+kind = "text"
+
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5

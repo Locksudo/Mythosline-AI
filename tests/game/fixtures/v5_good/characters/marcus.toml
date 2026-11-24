@@ -1,0 +1,7 @@
+name = "Marcus"
+hunger = 2
+health_size = 7
+health_superficial = 1
+"attribute.charisma" = 3
+"skill.persuasion" = 2
+knows = ["fact.prince"]

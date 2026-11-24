@@ -1,0 +1,5 @@
+[values.name]
+kind = "text"
+
+[values.hunger]
+kind = "integer"

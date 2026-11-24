@@ -1,0 +1,8 @@
+# A test case. build_game does not read test cases, so these keys, which no schema declares, are
+# not problems here.
+start = "scene.elysium_gate"
+seed = 7
+
+[[turn]]
+player = "I ask the guard to let me in."
+model = [{ text = "The guard steps aside." }]

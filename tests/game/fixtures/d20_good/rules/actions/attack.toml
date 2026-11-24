@@ -1,0 +1,6 @@
+description = "Attack a creature: roll a d20, add the bonus, and compare it with the target's armour."
+script = "../scripts/attack.lua"
+
+[params]
+target = { kind = "reference" }
+bonus = { kind = "integer", min = -5, max = 20 }

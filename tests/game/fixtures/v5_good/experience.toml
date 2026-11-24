@@ -1,0 +1,13 @@
+# A small V5-flavoured experience that builds with no problems.
+name = "Elysium Gate"
+start = "scene.elysium_gate"
+storyteller = """
+You are the Storyteller of a Vampire: The Masquerade chronicle.
+"""
+
+[owners]
+characters = "characters-agent"
+docs = "docs-agent"
+rules = "rules-agent"
+scenes = "scenes-agent"
+setting = "setting-agent"

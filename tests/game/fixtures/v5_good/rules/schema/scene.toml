@@ -1,0 +1,12 @@
+[values.title]
+kind = "text"
+
+[values.cast]
+kind = "list"
+items = "reference"
+default = []
+
+[values.mood]
+kind = "text"
+default = "calm"
+storyteller = true

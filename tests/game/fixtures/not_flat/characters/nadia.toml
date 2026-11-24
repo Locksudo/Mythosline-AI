@@ -1,0 +1,8 @@
+# Not flat and nothing left out: 'attribute.charisma' and 'hunger' may be in the tables, so they
+# are not reported missing, but 'name' cannot be, so it is.
+attribute.charisma = 2
+tags = ["x"]
+born = "1990"
+
+[stats]
+hunger = 2

@@ -1,0 +1,2 @@
+# character.marcus does not parse, but it exists, so this reference is not reported.
+cast = ["character.marcus"]

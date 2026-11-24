@@ -1,0 +1,16 @@
+[values.name]
+kind = "text"
+
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+
+[values."attribute.wits"]
+kind = "integer"
+default = 1
+
+[values.knows]
+kind = "list"
+items = "reference"
+default = []

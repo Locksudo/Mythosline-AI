@@ -1,0 +1,6 @@
+[values.title]
+kind = "text"
+
+[values.cast]
+kind = "list"
+items = "reference"

@@ -1,0 +1,6 @@
+# Kinds 'character', 'action' and 'schema' each come from two directories. The loader reports the
+# first file of each later directory, but it read those files in full, so what is missing from them
+# is still reported, as it is from the other files of their directories.
+name = "Kind clash"
+start = "scene.gate"
+storyteller = "You are the Storyteller."

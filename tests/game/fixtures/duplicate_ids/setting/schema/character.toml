@@ -1,0 +1,3 @@
+# A second schema.character: not read, so 'clan' is not declared and 'name' is still required.
+[values.clan]
+kind = "text"

@@ -1,0 +1,4 @@
+# A second character.marcus: not read, so neither 'clan' nor the Hunger of 9 is reported.
+name = "Old Marcus"
+clan = "Ventrue"
+hunger = 9
