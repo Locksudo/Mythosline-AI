@@ -1,1 +1,12 @@
-# Filled in by BRIEF-S1-04.
+engine_add_test(model_scripted_backend model scripted_backend_test.cpp LIBS engine_model)
+
+engine_add_test(model_anthropic_json model anthropic_json_test.cpp LIBS engine_model nlohmann_json)
+
+# Reaches the private helpers in src/model/anthropic_detail.hpp, and knows which backend was built.
+engine_add_test(model_anthropic_backend model anthropic_backend_test.cpp LIBS engine_model)
+target_include_directories(model_anthropic_backend PRIVATE ${PROJECT_SOURCE_DIR}/src/model)
+if(ENGINE_ANTHROPIC)
+    target_compile_definitions(model_anthropic_backend PRIVATE ENGINE_TEST_ANTHROPIC=1)
+else()
+    target_compile_definitions(model_anthropic_backend PRIVATE ENGINE_TEST_ANTHROPIC=0)
+endif()

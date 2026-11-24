@@ -1,0 +1,18 @@
+// Built instead of anthropic_backend.cpp when ENGINE_ANTHROPIC is OFF: no libcurl, no HTTP call.
+#include <utility>
+
+#include "engine/anthropic_backend.hpp"
+
+namespace engine {
+
+AnthropicBackend::AnthropicBackend(AnthropicConfig cfg) : cfg_(std::move(cfg)) {}
+
+Response AnthropicBackend::complete(const Request&) {
+    throw ModelError("this build has no Anthropic backend (ENGINE_ANTHROPIC=OFF)");
+}
+
+bool AnthropicBackend::available() {
+    return false;
+}
+
+}  // namespace engine
