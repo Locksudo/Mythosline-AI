@@ -1,0 +1,53 @@
+FAIL characters/tests/bad_expect.toml
+characters/tests/bad_expect.toml:3:9: unknown reference 'scene.nowhere'
+characters/tests/bad_expect.toml:11:29: character.marcus.hunger: 7 is above the maximum 5
+characters/tests/bad_expect.toml:12:1: 'hunger_level' is not a value of kind 'character'
+characters/tests/bad_expect.toml:13:1: unknown entity 'character.nobody'
+characters/tests/bad_expect.toml:14:1: 'character.marcus' does not name a value; write "<entity ID>.<value name>"
+characters/tests/bad_expect.toml:15:1: 'hunger' does not name a value; write "<entity ID>.<value name>"
+characters/tests/bad_expect.toml:16:1: 'character' is a table; to name a value with a dot, quote the key, as in "character.player.hunger" = 2
+characters/tests/bad_expect.toml:17:27: expected text, got integer
+characters/tests/bad_expect.toml:18:31: expected a whole number
+characters/tests/bad_expect.toml:19:42: expected reference, got integer
+characters/tests/bad_expect.toml:19:45: unknown reference 'character.ghost'
+FAIL characters/tests/structure.toml
+characters/tests/structure.toml:2:9: 'character.marcus' is not a scene
+characters/tests/structure.toml:3:8: seed: -1 is below the minimum 0
+characters/tests/structure.toml:4:1: 'seed' and 'dice' cannot both be given
+characters/tests/structure.toml:4:12: dice: 3000000000 is above the maximum 2147483647
+characters/tests/structure.toml:5:1: unknown key 'speed'
+characters/tests/structure.toml:7:1: missing key 'player'
+characters/tests/structure.toml:9:22: unknown key 'mood'
+characters/tests/structure.toml:10:5: 'args' needs 'call'
+characters/tests/structure.toml:11:35: unknown stop reason 'finished'; expected 'refused', 'paused' or 'max_tokens'
+characters/tests/structure.toml:12:77: expected a finite number
+characters/tests/structure.toml:13:3: 'model' must be an array of tables
+characters/tests/structure.toml:15:28: 'results' must be an array of tables
+characters/tests/structure.toml:16:1: unknown key 'notes'
+characters/tests/structure.toml:19:10: expected text, got integer
+characters/tests/structure.toml:20:1: 'model' must hold at least one reply
+characters/tests/structure.toml:24:1: 'model' must be an array of tables
+characters/tests/structure.toml:25:1: 'results' must be an array of tables
+FAIL rules/tests/f_dice_run_out.toml
+rules/tests/f_dice_run_out.toml:12:1: turn 2: the dice list ran out: 1 dice wanted, 0 left
+PASS scenes/tests/a_passes.toml (state a8e1d16a163c89be)
+FAIL scenes/tests/b_wrong_state.toml
+scenes/tests/b_wrong_state.toml:13:1: expected character.marcus.hunger = 3, got 2
+scenes/tests/b_wrong_state.toml:15:1: expected scene.gate.cast = [character.guard], got [character.marcus, character.guard]
+scenes/tests/b_wrong_state.toml:16:1: expected character.guard.name = "The \"Gate\" Guard", got "Gate Guard"
+FAIL scenes/tests/c_wrong_results.toml
+scenes/tests/c_wrong_results.toml:14:27: turn 1: result 1: expected result.successes = 1, got 0
+scenes/tests/c_wrong_results.toml:14:42: turn 1: result 1: expected result.passed = true, got false
+scenes/tests/c_wrong_results.toml:14:57: turn 1: result 1: expected result.margin = 0, got nothing
+scenes/tests/c_wrong_results.toml:14:71: turn 1: result 1: expected rolls = [{"tag":"hunger"}], got [{"sides":10,"tag":"normal","dice":[2,3,4]},{"sides":10,"tag":"hunger","dice":[1,5]}]
+scenes/tests/c_wrong_results.toml:15:5: turn 1: result 2: expected ok = true, got nothing
+scenes/tests/c_wrong_results.toml:16:3: turn 1: result 3: expected {}, got nothing
+FAIL scenes/tests/d_unused_replies.toml
+scenes/tests/d_unused_replies.toml:7:1: turn 1: 2 canned replies were not used
+FAIL scenes/tests/e_too_few_replies.toml
+scenes/tests/e_too_few_replies.toml:7:1: turn 1: the engine asked the model for more replies than the test gives
+FAIL scenes/tests/g_one_reply_unused.toml
+scenes/tests/g_one_reply_unused.toml:7:1: turn 1: 1 canned replies were not used
+FAIL scenes/tests/h_die_out_of_range.toml
+scenes/tests/h_die_out_of_range.toml:6:1: turn 1: listed die 0 is outside 1..10
+10 tests: 1 passed, 9 failed

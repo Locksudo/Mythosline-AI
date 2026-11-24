@@ -1,0 +1,5 @@
+# A syntax error, which the loader reports: no test runs.
+seed = 1
+
+[[turn]
+player = "Hello."

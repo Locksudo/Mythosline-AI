@@ -1,0 +1,17 @@
+# Fails on the second turn: the first check takes the five listed dice, and the list has none for
+# the second.
+dice = [8, 3, 6, 1, 10]
+
+[[turn]]
+player = "I try to talk my way past the guard."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { text = "The guard hesitates, then steps aside." },
+]
+
+[[turn]]
+player = "I try again, for luck."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma"], difficulty = 1 } },
+  { text = "Never reached." },
+]

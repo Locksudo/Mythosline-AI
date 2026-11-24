@@ -1,0 +1,6 @@
+# A date, which the loader reports: no test runs.
+seed = 1979-05-27
+
+[[turn]]
+player = "Hello."
+model = [ { text = "Good evening." } ]

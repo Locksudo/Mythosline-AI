@@ -1,0 +1,6 @@
+# Would pass, but is never run: the experience has problems.
+seed = 1
+
+[[turn]]
+player = "I arrive in the hall."
+model = [ { text = "The hall is empty." } ]

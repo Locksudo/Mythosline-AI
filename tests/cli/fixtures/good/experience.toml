@@ -1,0 +1,10 @@
+# The command-line tests' good experience: a V5-flavoured gate with two scenes, a player character
+# and a guard, two traits rated on the characters, and three actions. Every test case in it passes.
+name = "Elysium Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."
+
+[owners]
+rules = "rules-agent"
+scenes = "scenes-agent"
+characters = "characters-agent"

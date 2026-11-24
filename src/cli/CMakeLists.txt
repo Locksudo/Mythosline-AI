@@ -1,1 +1,24 @@
-# Filled in by BRIEF-S1-09.
+# The command-line program (BRIEF-S1-09). Everything but main() is the static library engine_cli,
+# so the tests can run the console with the scripted backend. nlohmann/json is private: only .cpp
+# files include it. Only stats.cpp includes <windows.h>, so psapi is linked on Windows.
+add_library(engine_cli STATIC
+    console.cpp
+    stats.cpp
+    test_case.cpp
+    test_runner.cpp
+    validate.cpp
+)
+target_link_libraries(engine_cli
+    PUBLIC engine_session engine_loader engine_game engine_script engine_save engine_model
+           engine_store engine_dice engine_common
+    PRIVATE engine_warnings nlohmann_json
+)
+if(WIN32)
+    target_link_libraries(engine_cli PRIVATE psapi)
+endif()
+
+# build/engine (engine.exe on Windows), at the top of the build tree. The generator expression
+# stops a multi-configuration generator from adding a per-configuration directory.
+add_executable(engine main.cpp)
+target_link_libraries(engine PRIVATE engine_cli engine_warnings)
+set_target_properties(engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}$<0:>")

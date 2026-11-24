@@ -1,0 +1,6 @@
+# Problems only in test-case files: a date and a syntax error, which the loader reports. So
+# validate prints them, and test and play stop on them as on any other problem. The scripts do not
+# fit their actions (as in fixtures/mismatch), but are not loaded: the game did not build cleanly.
+name = "Broken Test"
+start = "scene.hall"
+storyteller = "You are the Storyteller."

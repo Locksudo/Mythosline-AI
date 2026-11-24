@@ -1,0 +1,2 @@
+description = "Taunt someone."
+script = "taunt.lua"

@@ -1,0 +1,5 @@
+# Scripts that do not fit their actions: check.lua's `run` takes (pool, target) where the action
+# declares (difficulty, pool), and taunt.lua defines no `run` at all.
+name = "Mismatch"
+start = "scene.hall"
+storyteller = "You are the Storyteller."

@@ -1,0 +1,10 @@
+# Fails: after the tool call the engine asks the model to narrate the outcome, and the test gives
+# no reply for that. The call itself ran, so its result is as expected.
+dice = [8, 3, 6, 1, 10]
+
+[[turn]]
+player = "I try to talk my way past the guard."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+]
+results = [ { ok = true } ]

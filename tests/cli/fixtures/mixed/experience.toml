@@ -1,0 +1,7 @@
+# The good experience's data with test cases that fail in every way `engine test` reports: wrong
+# state, wrong results, replies left over or missing, dice that run out or do not fit (scenes/ and
+# rules/), and test cases whose own format has problems (characters/). One test passes. The loader
+# finds no problem in any file, so validate prints none: a test case's format is checked by test.
+name = "Elysium Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."

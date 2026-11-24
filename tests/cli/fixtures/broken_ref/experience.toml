@@ -1,0 +1,4 @@
+# One broken reference, the design's example (section 13): the gate's cast names 'character.marcuss'.
+name = "Elysium Gate"
+start = "scene.elysium_gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."

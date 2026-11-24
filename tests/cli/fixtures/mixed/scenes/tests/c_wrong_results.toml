@@ -1,0 +1,17 @@
+# Fails its `results`: the normal dice 2, 3, 4 and the Hunger dice 1, 5 give no success, so the
+# check does not pass; the result has no `margin`; there are two rolls, not one; and the turn has
+# one tool result, not three. A missing result is reported at each key it expects, or as a whole
+# when it expects none.
+dice = [2, 3, 4, 1, 5]
+
+[[turn]]
+player = "I try to talk my way past the guard."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { text = "The guard shakes his head." },
+]
+results = [
+  { ok = true, result = { successes = 1, passed = true, margin = 0 }, rolls = [ { tag = "hunger" } ] },
+  { ok = true },
+  {},
+]

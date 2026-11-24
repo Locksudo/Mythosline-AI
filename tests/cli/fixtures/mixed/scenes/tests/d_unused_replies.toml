@@ -1,0 +1,18 @@
+# Fails: the first reply finishes the turn, so the other two are never asked for. The second turn
+# is not played, and [expect] is not checked, though it would fail.
+seed = 1
+
+[[turn]]
+player = "Good evening."
+model = [
+  { text = "The guard nods." },
+  { text = "Never sent." },
+  { text = "Nor this." },
+]
+
+[[turn]]
+player = "May I pass?"
+model = [ { text = "No." } ]
+
+[expect]
+"character.marcus.hunger" = 5

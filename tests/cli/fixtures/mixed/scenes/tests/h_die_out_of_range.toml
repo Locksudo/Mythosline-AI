@@ -1,0 +1,11 @@
+# Fails on its first turn: the check's Hunger dice take the listed 1 and 0, and 0 is not a face of
+# a ten-sided die. A listed value is checked by the roll that uses it, so the 2000 that no roll
+# reaches is no problem.
+dice = [8, 3, 6, 1, 0, 2000]
+
+[[turn]]
+player = "I try to talk my way past the guard."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { text = "Never reached." },
+]

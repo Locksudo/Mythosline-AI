@@ -1,0 +1,3 @@
+rules/actions/check.toml:2:1: script parameters (pool, target) do not match the action's parameters (difficulty, pool)
+rules/actions/taunt.lua:1:1: script defines no function 'run'
+2 problems

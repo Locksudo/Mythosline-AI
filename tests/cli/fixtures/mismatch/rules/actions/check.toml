@@ -1,0 +1,11 @@
+description = "Roll a pool of ten-sided dice against a difficulty."
+script = "check.lua"
+
+[params.pool]
+kind = "integer"
+min = 0
+max = 20
+
+[params.difficulty]
+kind = "integer"
+min = 1

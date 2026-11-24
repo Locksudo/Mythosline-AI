@@ -1,0 +1,5 @@
+PASS rules/tests/bad_arguments.toml (state a8e1d16a163c89be)
+PASS rules/tests/rouse_seeded.toml (state a8e1d16a163c89be)
+PASS scenes/tests/gate_guard.toml (state a8e1d16a163c89be)
+PASS scenes/tests/haven_mood.toml (state 4d7dcf4af8fe8730)
+4 tests: 4 passed, 0 failed

@@ -1,0 +1,25 @@
+# Problems in the shape of a test case, each at its key or value. The test is not run.
+start = "character.marcus"
+seed = -1
+dice = [1, 3000000000]
+speed = 3
+
+[[turn]]
+model = [
+  { text = "Hello.", mood = "warm" },
+  { args = { amount = 1 } },
+  { call = "action.check", stop = "finished" },
+  { call = "action.feed", args = { character = "character.marcus", amount = nan } },
+  "just text",
+]
+results = [ { ok = true }, 3 ]
+notes = "not a key of a turn"
+
+[[turn]]
+player = 7
+model = []
+
+[[turn]]
+player = "Third."
+model = { text = "not an array" }
+results = { ok = true }

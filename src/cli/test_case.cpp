@@ -1,0 +1,586 @@
+// Reading a test case from the loader's Node tree (BRIEF-S1-09), and checking a tool result
+// against what it expects.
+//
+// Values in [expect] are converted by their declarations as the game builder converts an entity's
+// values, with its messages: that code is private to src/game, so it is repeated here against the
+// public headers (Node, ValueDecl, check_value). Keep the two alike.
+#include "test_case.hpp"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include <json.hpp>
+
+#include "engine/schema.hpp"
+#include "engine/store.hpp"
+
+namespace engine::cli {
+
+namespace {
+
+using ojson = nlohmann::ordered_json;  // keys in the order they are written
+using IdSet = std::set<std::string, std::less<>>;
+
+const char* const kSceneKind = "scene";
+
+void add(std::vector<Problem>& problems, const SourcePos& pos, std::string message) {
+    problems.push_back(Problem{pos, std::move(message)});
+}
+
+std::string in_quotes(std::string_view text) {
+    return "'" + std::string(text) + "'";
+}
+
+bool before(const SourcePos& a, const SourcePos& b) {
+    return a.line < b.line || (a.line == b.line && a.column < b.column);
+}
+
+// ---- Values, as the game builder reads them (BRIEF-S1-07, checks 4 to 6) ----
+
+// The TOML type of a node as problems name it.
+const char* toml_type_name(const Node& node) {
+    if (std::holds_alternative<std::int64_t>(node.data)) return "integer";
+    if (std::holds_alternative<double>(node.data)) return "float";
+    if (std::holds_alternative<bool>(node.data)) return "boolean";
+    if (std::holds_alternative<std::string>(node.data)) return "string";
+    if (std::holds_alternative<NodeArray>(node.data)) return "array";
+    return "table";
+}
+
+// "expected <what>, got <TOML type of node>"
+std::string expected(std::string_view what, const Node& node) {
+    return "expected " + std::string(what) + ", got " + toml_type_name(node);
+}
+
+// One node that is not a list, as a value of `kind` (never List).
+std::optional<Value> read_scalar(const Node& node, ValueKind kind, std::vector<Problem>& problems) {
+    Value out;
+    switch (kind) {
+        case ValueKind::Integer:
+            if (const auto* i = std::get_if<std::int64_t>(&node.data)) {
+                out.data.emplace<std::int64_t>(*i);
+                return out;
+            }
+            if (std::holds_alternative<double>(node.data)) {
+                add(problems, node.pos, "expected a whole number");
+                return std::nullopt;
+            }
+            break;
+        case ValueKind::Boolean:
+            if (const auto* b = std::get_if<bool>(&node.data)) {
+                out.data.emplace<bool>(*b);
+                return out;
+            }
+            break;
+        case ValueKind::Text:
+            if (const auto* s = std::get_if<std::string>(&node.data)) {
+                out.data.emplace<std::string>(*s);
+                return out;
+            }
+            break;
+        case ValueKind::Reference:
+            if (const auto* s = std::get_if<std::string>(&node.data)) {
+                out.data.emplace<Ref>(Ref{*s});
+                return out;
+            }
+            break;
+        case ValueKind::List:
+            break;
+    }
+    add(problems, node.pos, expected(kind_name(kind), node));
+    return std::nullopt;
+}
+
+// A reference names an existing entity.
+bool reference_exists(const Node& node, const Value& v, const IdSet& ids, std::vector<Problem>& problems) {
+    const auto* ref = std::get_if<Ref>(&v.data);
+    if (ref == nullptr || ids.find(ref->id) != ids.end()) return true;
+    add(problems, node.pos, "unknown reference " + in_quotes(ref->id));
+    return false;
+}
+
+// `node` as a value of `decl`: converted by the declared kind, every reference resolved against
+// `ids`, then check_value for the range, whose reason is prefixed with `prefix`. A problem for
+// each failure, at the node or at the list element; nullopt if there was any.
+std::optional<Value> read_value(const Node& node, const ValueDecl& decl, const IdSet& ids, std::string_view prefix,
+                                std::vector<Problem>& problems) {
+    Value v;
+    bool ok = true;
+    if (decl.kind != ValueKind::List) {
+        std::optional<Value> scalar = read_scalar(node, decl.kind, problems);
+        if (!scalar) return std::nullopt;
+        ok = reference_exists(node, *scalar, ids, problems);
+        v = std::move(*scalar);
+    } else {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(problems, node.pos, expected(kind_name(ValueKind::List), node));
+            return std::nullopt;
+        }
+        if (!decl.items || *decl.items == ValueKind::List) return std::nullopt;  // the builder has reported it
+        bool converted = true;
+        List items;
+        for (const Node& element : array->items) {
+            std::optional<Value> e = read_scalar(element, *decl.items, problems);
+            if (!e) {
+                converted = false;
+                continue;
+            }
+            if (!reference_exists(element, *e, ids, problems)) ok = false;
+            items.push_back(std::move(*e));
+        }
+        if (!converted) return std::nullopt;
+        v.data.emplace<List>(std::move(items));
+    }
+    const std::function<bool(std::string_view)> any = [](std::string_view) { return true; };
+    const std::string reason = check_value(decl, v, any);
+    if (!reason.empty()) {
+        add(problems, node.pos, std::string(prefix) + reason);
+        ok = false;
+    }
+    if (!ok) return std::nullopt;
+    return v;
+}
+
+// ---- JSON ----
+
+std::string dump(const ojson& j) {
+    return j.dump(-1, ' ', false, ojson::error_handler_t::replace);
+}
+
+// The JSON form of a node: TOML tables become objects (keys in file order), arrays become arrays.
+// JSON has no nan or inf, so a float that is not finite is a problem.
+bool to_json(const Node& node, ojson& out, std::vector<Problem>& problems) {
+    if (const auto* i = std::get_if<std::int64_t>(&node.data)) {
+        out = *i;
+        return true;
+    }
+    if (const auto* d = std::get_if<double>(&node.data)) {
+        if (!std::isfinite(*d)) {
+            add(problems, node.pos, "expected a finite number");
+            return false;
+        }
+        out = *d;
+        return true;
+    }
+    if (const auto* b = std::get_if<bool>(&node.data)) {
+        out = *b;
+        return true;
+    }
+    if (const auto* s = std::get_if<std::string>(&node.data)) {
+        out = *s;
+        return true;
+    }
+    bool ok = true;
+    if (const auto* array = std::get_if<NodeArray>(&node.data)) {
+        out = ojson::array();
+        for (const Node& item : array->items) {
+            ojson j;
+            if (!to_json(item, j, problems)) ok = false;
+            out.push_back(std::move(j));
+        }
+        return ok;
+    }
+    const auto& table = std::get<NodeTable>(node.data);
+    out = ojson::object();
+    for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+        ojson j;
+        if (!to_json(table.values[i], j, problems)) ok = false;
+        out[table.keys[i]] = std::move(j);
+    }
+    return ok;
+}
+
+// The JSON form of a node the reader has already converted once, so it has no problem left.
+ojson json_of(const Node& node) {
+    ojson j;
+    std::vector<Problem> ignored;
+    to_json(node, j, ignored);
+    return j;
+}
+
+// ---- The test case ----
+
+class Reader {
+public:
+    Reader(const Document& doc, const CheckedExperience& checked, std::vector<Problem>& problems)
+        : doc_(doc), checked_(checked), problems_(problems) {
+        for (const Document& d : checked.exp.documents) {
+            if (d.role == FileRole::Entity) ids_.insert(d.id);
+        }
+        for (const Entity& e : checked.game.entities) entities_.emplace(e.id, &e);
+    }
+
+    TestCase read() {
+        const NodeTable& root = doc_.root;
+        const Node* seed = nullptr;
+        const Node* dice = nullptr;
+        bool turns = false;
+        for (std::size_t i = 0; i < root.keys.size() && i < root.values.size(); ++i) {
+            const std::string& key = root.keys[i];
+            const Node& node = root.values[i];
+            if (key == "start") {
+                read_start(node);
+            } else if (key == "seed") {
+                seed = &node;
+                read_seed(node);
+            } else if (key == "dice") {
+                dice = &node;
+                read_dice(node);
+            } else if (key == "turn") {
+                turns = true;
+                read_turns(node);
+            } else if (key == "expect") {
+                read_expect(node);
+            } else {
+                add(problems_, node.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+        if (seed != nullptr && dice != nullptr) {
+            const Node& later = before(seed->key_pos, dice->key_pos) ? *dice : *seed;
+            add(problems_, later.key_pos, "'seed' and 'dice' cannot both be given");
+        } else if (seed == nullptr && dice == nullptr) {
+            add(problems_, at_file(), "missing key 'seed' or 'dice'");
+        }
+        if (!turns) add(problems_, at_file(), "missing key 'turn'");
+        return std::move(case_);
+    }
+
+private:
+    SourcePos at_file() const {
+        return SourcePos{doc_.path, 1, 1};
+    }
+
+    bool read_text(const Node& node, std::string& out) {
+        if (const auto* s = std::get_if<std::string>(&node.data)) {
+            out = *s;
+            return true;
+        }
+        add(problems_, node.pos, expected(kind_name(ValueKind::Text), node));
+        return false;
+    }
+
+    // As the game builder reads experience.toml's `start`.
+    void read_start(const Node& node) {
+        const auto* id = std::get_if<std::string>(&node.data);
+        if (id == nullptr) {
+            add(problems_, node.pos, expected(kind_name(ValueKind::Reference), node));
+            return;
+        }
+        const Document* found = checked_.exp.find(*id);
+        if (found == nullptr) {
+            add(problems_, node.pos, "unknown reference " + in_quotes(*id));
+        } else if (found->kind != kSceneKind) {
+            add(problems_, node.pos, in_quotes(*id) + " is not a scene");
+        } else {
+            case_.start = *id;
+        }
+    }
+
+    void read_seed(const Node& node) {
+        ValueDecl decl;
+        decl.name = "seed";
+        decl.kind = ValueKind::Integer;
+        decl.min = 0;
+        if (std::optional<Value> v = read_value(node, decl, ids_, "seed: ", problems_)) {
+            case_.seed = static_cast<std::uint64_t>(std::get<std::int64_t>(v->data));
+        }
+    }
+
+    void read_dice(const Node& node) {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(problems_, node.pos, expected(kind_name(ValueKind::List), node));
+            return;
+        }
+        // Any value an int holds: one outside 1..sides is the DiceError of the roll that uses it.
+        ValueDecl face;
+        face.name = "dice";
+        face.kind = ValueKind::Integer;
+        face.min = std::numeric_limits<int>::min();
+        face.max = std::numeric_limits<int>::max();
+        for (const Node& item : array->items) {
+            if (std::optional<Value> v = read_value(item, face, ids_, "dice: ", problems_)) {
+                case_.dice.push_back(static_cast<int>(std::get<std::int64_t>(v->data)));
+            }
+        }
+    }
+
+    void read_turns(const Node& node) {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(problems_, node.key_pos, "'turn' must be an array of tables");
+            return;
+        }
+        if (array->items.empty()) {
+            add(problems_, node.key_pos, "'turn' must hold at least one turn");
+            return;
+        }
+        int k = 0;
+        for (const Node& item : array->items) {
+            ++k;
+            if (!std::holds_alternative<NodeTable>(item.data)) {
+                add(problems_, item.pos, "'turn' must be an array of tables");
+                continue;
+            }
+            read_turn(item, k);
+        }
+    }
+
+    void read_turn(const Node& node, int k) {
+        const NodeTable& table = std::get<NodeTable>(node.data);
+        TestTurn turn;
+        turn.pos = node.pos;
+        turn.model_pos = node.pos;
+        bool player = false;
+        bool model = false;
+        for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+            const std::string& key = table.keys[i];
+            const Node& value = table.values[i];
+            if (key == "player") {
+                player = true;
+                read_text(value, turn.player);
+            } else if (key == "model") {
+                model = true;
+                turn.model_pos = value.key_pos;
+                read_model(value, k, turn);
+            } else if (key == "results") {
+                read_results(value, turn);
+            } else {
+                add(problems_, value.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+        if (!player) add(problems_, node.pos, "missing key 'player'");
+        if (!model) add(problems_, node.pos, "missing key 'model'");
+        case_.turns.push_back(std::move(turn));
+    }
+
+    void read_model(const Node& node, int k, TestTurn& turn) {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(problems_, node.key_pos, "'model' must be an array of tables");
+            return;
+        }
+        if (array->items.empty()) {
+            add(problems_, node.key_pos, "'model' must hold at least one reply");
+            return;
+        }
+        int n = 0;
+        for (const Node& item : array->items) {
+            ++n;
+            if (!std::holds_alternative<NodeTable>(item.data)) {
+                add(problems_, item.pos, "'model' must be an array of tables");
+                continue;
+            }
+            turn.replies.push_back(read_reply(item, k, n));
+        }
+    }
+
+    // One canned reply: a TextBlock if `text` is given, then a ToolCall `call_<k>_<n>` if `call` is.
+    Response read_reply(const Node& node, int k, int n) {
+        const NodeTable& table = std::get<NodeTable>(node.data);
+        std::optional<std::string> text;
+        std::optional<std::string> call;
+        const Node* args = nullptr;
+        std::optional<StopReason> stop;
+        for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+            const std::string& key = table.keys[i];
+            const Node& value = table.values[i];
+            std::string s;
+            if (key == "text") {
+                if (read_text(value, s)) text = std::move(s);
+            } else if (key == "call") {
+                if (read_text(value, s)) call = std::move(s);
+            } else if (key == "args") {
+                if (std::holds_alternative<NodeTable>(value.data)) {
+                    args = &value;
+                } else {
+                    add(problems_, value.key_pos, "'args' must be a table");
+                }
+            } else if (key == "stop") {
+                read_stop(value, stop);
+            } else {
+                add(problems_, value.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+        if (args != nullptr && table.find("call") == nullptr) add(problems_, args->key_pos, "'args' needs 'call'");
+
+        Response reply;
+        if (text) reply.content.emplace_back(TextBlock{*text});
+        if (call) {
+            ojson j = ojson::object();
+            if (args != nullptr) to_json(*args, j, problems_);
+            ToolCall tool;
+            tool.id = "call_" + std::to_string(k) + "_" + std::to_string(n);
+            tool.name = *call;
+            tool.args_json = dump(j);
+            reply.content.emplace_back(std::move(tool));
+        }
+        reply.stop = stop ? *stop : (call ? StopReason::ToolUse : StopReason::Finished);
+        return reply;
+    }
+
+    void read_stop(const Node& node, std::optional<StopReason>& stop) {
+        std::string s;
+        if (!read_text(node, s)) return;
+        if (s == "refused") {
+            stop = StopReason::Refused;
+        } else if (s == "paused") {
+            stop = StopReason::Paused;
+        } else if (s == "max_tokens") {
+            stop = StopReason::MaxTokens;
+        } else {
+            add(problems_, node.pos, "unknown stop reason " + in_quotes(s) + "; expected 'refused', 'paused' or 'max_tokens'");
+        }
+    }
+
+    void read_results(const Node& node, TestTurn& turn) {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(problems_, node.key_pos, "'results' must be an array of tables");
+            return;
+        }
+        for (const Node& item : array->items) {
+            if (!std::holds_alternative<NodeTable>(item.data)) {
+                add(problems_, item.pos, "'results' must be an array of tables");
+                continue;
+            }
+            ojson ignored;
+            to_json(item, ignored, problems_);  // a value with no JSON form is a problem now, not a failure later
+            turn.results.push_back(&item);
+        }
+    }
+
+    // "<entity ID>.<value name>" = <value>: the entity ID is the first two dot-separated parts.
+    void read_expect(const Node& node) {
+        const auto* table = std::get_if<NodeTable>(&node.data);
+        if (table == nullptr) {
+            add(problems_, node.key_pos, "'expect' must be a table");
+            return;
+        }
+        for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
+            const std::string& key = table->keys[i];
+            const Node& value = table->values[i];
+            const std::size_t first = key.find('.');
+            const std::size_t second = first == std::string::npos ? std::string::npos : key.find('.', first + 1);
+            if (second == std::string::npos) {
+                if (std::holds_alternative<NodeTable>(value.data)) {
+                    add(problems_, value.key_pos,
+                        in_quotes(key) + " is a table; to name a value with a dot, quote the key, as in "
+                                         "\"character.player.hunger\" = 2");
+                } else {
+                    add(problems_, value.key_pos,
+                        in_quotes(key) + " does not name a value; write \"<entity ID>.<value name>\"");
+                }
+                continue;
+            }
+            ExpectedValue e;
+            e.key = key;
+            e.entity = key.substr(0, second);
+            e.value = key.substr(second + 1);
+            e.pos = value.key_pos;
+            const auto entity = entities_.find(e.entity);
+            if (entity == entities_.end()) {
+                add(problems_, value.key_pos, "unknown entity " + in_quotes(e.entity));
+                continue;
+            }
+            const std::string& kind = entity->second->kind;
+            const ValueDecl* decl = checked_.game.schema.find(kind, e.value);
+            if (decl == nullptr) {
+                add(problems_, value.key_pos, in_quotes(e.value) + " is not a value of kind " + in_quotes(kind));
+                continue;
+            }
+            if (std::optional<Value> v = read_value(value, *decl, ids_, key + ": ", problems_)) {
+                e.expected = std::move(*v);
+                case_.expect.push_back(std::move(e));
+            }
+        }
+    }
+
+    const Document& doc_;
+    const CheckedExperience& checked_;
+    std::vector<Problem>& problems_;
+    IdSet ids_;                                      // every entity ID: what a reference may name
+    std::map<std::string, const Entity*> entities_;  // the game's entities, by ID
+    TestCase case_;
+};
+
+// ---- Results ----
+
+void mismatch(const Node& want, const std::string& path, const std::string& got, const std::string& prefix,
+              std::vector<Problem>& failures) {
+    const std::string what = path.empty() ? std::string() : path + " = ";
+    add(failures, want.key_pos, prefix + "expected " + what + dump(json_of(want)) + ", got " + got);
+}
+
+// Every key of an expected table must be present with an equal value, recursively; other keys are
+// ignored. Arrays must have the same length, element by element under the same rule. Numbers are
+// compared by value, so 2 and 2.0 are equal.
+void compare(const Node& want, const ojson& got, const std::string& path, const std::string& prefix,
+             std::vector<Problem>& failures) {
+    if (const auto* table = std::get_if<NodeTable>(&want.data)) {
+        if (!got.is_object()) {
+            mismatch(want, path, dump(got), prefix, failures);
+            return;
+        }
+        for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
+            const std::string& key = table->keys[i];
+            const Node& child = table->values[i];
+            const std::string child_path = path.empty() ? key : path + "." + key;
+            const auto it = got.find(key);
+            if (it == got.end()) {
+                mismatch(child, child_path, "nothing", prefix, failures);
+            } else {
+                compare(child, *it, child_path, prefix, failures);
+            }
+        }
+        return;
+    }
+    if (const auto* array = std::get_if<NodeArray>(&want.data)) {
+        if (!got.is_array() || got.size() != array->items.size()) {
+            mismatch(want, path, dump(got), prefix, failures);
+            return;
+        }
+        for (std::size_t n = 0; n < array->items.size(); ++n) {
+            compare(array->items[n], got[n], path + "[" + std::to_string(n + 1) + "]", prefix, failures);
+        }
+        return;
+    }
+    if (json_of(want) != got) mismatch(want, path, dump(got), prefix, failures);
+}
+
+}  // namespace
+
+TestCase read_test_case(const Document& doc, const CheckedExperience& checked, std::vector<Problem>& problems) {
+    return Reader(doc, checked, problems).read();
+}
+
+void check_result(const Node& expected, const std::string* actual, const std::string& prefix,
+                  std::vector<Problem>& failures) {
+    if (actual == nullptr) {
+        // Each expected key is missing, at its own position; an empty table has none to name.
+        const auto* table = std::get_if<NodeTable>(&expected.data);
+        if (table != nullptr && !table->keys.empty()) {
+            compare(expected, ojson::object(), "", prefix, failures);
+        } else {
+            mismatch(expected, "", "nothing", prefix, failures);
+        }
+        return;
+    }
+    ojson got = ojson::parse(*actual, nullptr, false);
+    if (got.is_discarded()) got = *actual;  // the session always writes JSON; compared as text if not
+    compare(expected, got, "", prefix, failures);
+}
+
+}  // namespace engine::cli
