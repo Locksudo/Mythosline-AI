@@ -16,9 +16,10 @@ set_target_properties(lua PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTE
 target_include_directories(lua SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/lua/src)
 target_compile_options(lua PRIVATE -w)
 
-# Fixed string-hash seed of 0, so table iteration order is the same on every run.
-# lua.h includes LUA_USER_H when it is defined; lua_config/lua_user.h defines luai_makeseed().
-# See VERSIONS.md for what this reaches.
+# Fixed string-hash seed of 0, so table iteration order is the same on every run, no
+# addresses in printed text, and hexadecimal numerals read with strtod on every platform.
+# lua.h includes LUA_USER_H when it is defined; lua_config/lua_user.h defines
+# luai_makeseed(), lua_pointer2str and lua_strx2number. See VERSIONS.md for what this reaches.
 target_include_directories(lua PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lua_config)
 target_compile_definitions(lua PRIVATE LUA_USER_H="lua_user.h")
 

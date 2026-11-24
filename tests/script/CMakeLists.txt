@@ -1,1 +1,2 @@
-# Filled in by BRIEF-S1-06.
+engine_add_test(script_host script script_host_tests.cpp LIBS engine_script)
+engine_add_test(script_sandbox script script_sandbox_tests.cpp LIBS engine_script)

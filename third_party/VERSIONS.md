@@ -59,5 +59,63 @@ arrays (`ltablib.c`), which would otherwise change the order of equal elements b
 
 For BRIEF-S1-06: a state made with `luaL_newstate()` already has seed 0. A state made with
 `lua_newstate` directly must pass 0 as its third argument. This covers hashing only; the clock
-(`os.time`, `os.clock`), `math.random`, and addresses in `tostring` of tables and functions are
-left for the sandbox to withhold.
+(`os.time`, `os.clock`) and `math.random` are left for the sandbox to withhold, and addresses
+are covered below.
+
+### No addresses in printed text
+
+Replays must be exact, and an address changes from run to run. Lua prints a table, function,
+userdata or thread that has no `__tostring` as its type and its address (`tostring`, and
+`string.format`'s `%s`): `luaL_tolstring` (`lauxlib.c`) uses `lua_pushfstring`'s `%p`, which
+`lobject.c` writes with the macro `lua_pointer2str`. `luaconf.h` defines that macro
+unconditionally, and that is its only use; nothing in Lua relies on the text being distinct for
+distinct objects.
+
+What the build does: `lua_config/lua_user.h` `#undef`s `lua_pointer2str` and redefines it to
+write `(address withheld)` in place of the address, so `tostring({})` is
+`table: (address withheld)` on every run and platform.
+
+`string.format`'s own `%p` (`lstrlib.c`) calls `l_sprintf` directly and is not reached by the
+macro; the script host (BRIEF-S1-06) refuses it instead.
+
+Not fixed by the build: once a table holds a key that is a table, function or userdata (such as
+`engine`), the place of every key in it, strings and integers included, can depend on that key's
+address, even after the key is removed and the table resized. So `pairs` and `next` can visit
+all the keys of such a table in an order that changes from run to run. Lua also names a function
+in some error messages by walking the library tables with `next`, so where a function has two
+names, a table, function or userdata key stored in a shared library table can change which name
+the message gives. Not depending on that order is a rule for script authors, not something the
+build fixes.
+
+### No hexadecimal floats in printed text
+
+`string.format`'s `%a` and `%A` write a float in hexadecimal. On Windows `luaconf.h` turns on
+`LUA_USE_C89`, so `lstrlib.c` writes them with Lua's own `lua_number2strx`; on Linux `luaconf.h`
+defines `lua_number2strx` as `l_sprintf`, which is the C library's `snprintf`. The two are
+different code, so the script host (BRIEF-S1-06) refuses both conversions, as it refuses `%p`.
+
+### Hexadecimal numerals and `math.log` the same on both platforms
+
+`LUA_USE_C89` also leaves `lua_strx2number` undefined, so on Windows `lobject.c` reads a
+hexadecimal float numeral, one with a `.` or a `p` (in source, in `tonumber`, in string
+arithmetic, and wherever a library function or `engine.roll` takes a string for a number), with
+its own code, which rounds at every digit, while on Linux `luaconf.h` defines it as
+`lua_str2number`, the C library's `strtod`, which rounds once; `lua_config/lua_user.h` `#undef`s
+`lua_strx2number` and defines it as `lua_str2number(s,p)`, so both platforms read hexadecimal
+float numerals with `strtod`. Hexadecimal integers such as `0xFF` are read by `l_str2int` on both
+platforms and were never affected.
+
+On Windows that `strtod` is mingw-w64's own (`__mingw_strtod`), not UCRT's, as Lua's `sprintf`
+is `__mingw_sprintf`: `lprefix.h` defines `_XOPEN_SOURCE` in every Lua source before `luaconf.h`
+turns on `LUA_USE_C89`, and mingw-w64's `_mingw.h` then turns on `__USE_MINGW_ANSI_STDIO`. This
+matters: UCRT's `strtod` misreads some hexadecimal numerals (`0x1.fffffffffffff8p-1023` as
+1.7800590868057611e-307, where it is 2^-1022), so the script tests check that numeral, and a
+build that fell back to UCRT's `strtod` would fail them. `__mingw_sprintf` differs from glibc in
+one case a script can reach: with the `#` flag and an empty or zero precision (`%#.0o`), it
+prints 0 in octal as nothing, where glibc prints `0` as C99 says, so the script host refuses an
+`o` conversion written that way.
+
+`LUA_USE_C89` also switches off the base-2 branch of `math.log` (`lmathlib.c`), so on Windows
+`math.log(x, 2)` is `log(x)/log(2)`; the script host (BRIEF-S1-06) replaces `math.log` with its
+own function, which does what `lmathlib.c` does without `LUA_USE_C89`, so both platforms use
+`log2`.
