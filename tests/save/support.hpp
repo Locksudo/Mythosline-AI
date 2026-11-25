@@ -182,6 +182,23 @@ inline engine::LogRecord narration(std::string said) {
     return r;
 }
 
+inline engine::LogRecord summary(int folded, std::string story) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Summary;
+    r.folded = folded;
+    r.text = std::move(story);
+    return r;
+}
+
+inline engine::LogRecord usage(bool summary_call, std::int64_t input, std::int64_t output) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Usage;
+    r.summary_call = summary_call;
+    r.input_tokens = input;
+    r.output_tokens = output;
+    return r;
+}
+
 // ---- Saves ----
 
 inline engine::SaveHeader sample_header() {

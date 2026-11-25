@@ -273,6 +273,75 @@ void test_refused_writes_change_nothing() {
     CHECK(!fs::exists(t / "other"));
 }
 
+// Summary and usage records are appended among the others and read back in order, also after the
+// save is opened again to go on, as a resumed session does.
+void test_summary_and_usage_in_order() {
+    TempDir t("summary_usage_order");
+    const fs::path dir = t / "save";
+    std::vector<LogRecord> records = {
+        player("I show Marcus the seal."),
+        roll(3, 10, "hunger", {8, 3, 1}),
+        op(OpType::Adjust, "character.marcus", "attitude", integer(1)),
+        narration("Marcus bows and opens the gate."),
+        usage(false, 5120, 312),
+        usage(true, 4800, 140),
+        summary(1, "Wren reached the gate and showed Marcus the Prince's seal."),
+    };
+    {
+        SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+        for (const auto& r : records) w.append(r);
+        CHECK_EQ(w.log_lines(), records.size());
+    }
+    CHECK(load_save(dir).records == records);
+
+    const std::vector<LogRecord> later = {
+        player("I walk on."),
+        narration("The hall is quiet."),
+        usage(false, 5400, 96),
+        usage(true, 5000, 150),
+        summary(2, "Wren passed the gate into the quiet hall."),
+    };
+    {
+        SaveWriter w = SaveWriter::open(dir);
+        CHECK_EQ(w.log_lines(), records.size());
+        for (const auto& r : later) w.append(r);
+        records.insert(records.end(), later.begin(), later.end());
+        CHECK_EQ(w.log_lines(), records.size());
+    }
+    const LoadedSave loaded = load_save(dir);
+    CHECK_EQ(loaded.records.size(), records.size());
+    CHECK(loaded.records == records);
+}
+
+// A summary that covers no turn, a negative token count and summary text that is not UTF-8 are
+// refused before anything reaches the log.
+void test_refused_summary_and_usage() {
+    TempDir t("refused_summary_usage");
+    const fs::path dir = t / "save";
+    SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+    w.append(summary(1, "Wren reached the gate."));
+    const std::string log = read_bytes(dir / kLogFile);
+
+    CHECK_EQ(SAVE_ERROR(w.append(summary(0, "Nothing yet."))),
+             std::string("log.jsonl: cannot write: 'folded' must be at least 1"));
+    CHECK_EQ(SAVE_ERROR(w.append(summary(-1, "Nothing yet."))),
+             std::string("log.jsonl: cannot write: 'folded' must be at least 1"));
+    CHECK_EQ(SAVE_ERROR(w.append(usage(false, -1, 312))),
+             std::string("log.jsonl: cannot write: 'input' must not be negative"));
+    CHECK_EQ(SAVE_ERROR(w.append(usage(true, 4800, -140))),
+             std::string("log.jsonl: cannot write: 'output' must not be negative"));
+    const std::string bad_text = SAVE_ERROR(w.append(summary(2, "Wren met the caf\xE9 owner.")));
+    CHECK_STARTS(bad_text, "log.jsonl: cannot write: ");
+    CHECK_CONTAINS(bad_text, "UTF-8");
+    CHECK_EQ(w.log_lines(), std::size_t{1});
+    CHECK_EQ(read_bytes(dir / kLogFile), log);
+
+    // The writer is still usable.
+    w.append(usage(true, 4800, 140));
+    CHECK(load_save(dir).records ==
+          (std::vector<LogRecord>{summary(1, "Wren reached the gate."), usage(true, 4800, 140)}));
+}
+
 }  // namespace
 
 int main() {
@@ -287,5 +356,7 @@ int main() {
     run("open_missing", test_open_missing);
     run("moved_writer", test_moved_writer);
     run("refused_writes_change_nothing", test_refused_writes_change_nothing);
+    run("summary_and_usage_in_order", test_summary_and_usage_in_order);
+    run("refused_summary_and_usage", test_refused_summary_and_usage);
     return test_result();
 }

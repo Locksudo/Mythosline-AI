@@ -46,6 +46,19 @@ bool parse_op_name(std::string_view name, OpType& out) {
     return false;
 }
 
+// The words a usage record's "call" holds.
+constexpr const char* kSummaryCall = "summary";
+constexpr const char* kTurnCall = "turn";
+
+// What a summary or usage record may not hold, refused alike when it is written and when it is read.
+FormatError folded_below_one() {
+    return FormatError("'folded' must be at least 1");
+}
+
+FormatError negative_tokens(const char* name) {
+    return FormatError("'" + std::string(name) + "' must not be negative");
+}
+
 // nlohmann's messages start with "[json.exception.<kind>.<id>] "; the rest is kept.
 std::string json_message(const nlohmann::json::exception& e) {
     std::string m = e.what();
@@ -147,6 +160,37 @@ bool as_int(const json& j, int& out) {
 int int_field(const json& obj, const char* name) {
     int out = 0;
     if (!as_int(field(obj, name), out)) throw FormatError(field_name(name) + " must be an integer");
+    return out;
+}
+
+// A token count: a whole number from 0 to 2^63 - 1. A number past that is refused as int_field
+// refuses one past an int.
+std::int64_t token_field(const json& obj, const char* name) {
+    const json& f = field(obj, name);
+    if (f.is_number_unsigned()) {
+        const auto u = f.get<std::uint64_t>();
+        if (u <= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+            return static_cast<std::int64_t>(u);
+        }
+    } else if (f.is_number_integer()) {
+        const auto i = f.get<std::int64_t>();
+        if (i < 0) throw negative_tokens(name);
+        return i;
+    }
+    throw FormatError(field_name(name) + " must be an integer");
+}
+
+// A summary's turn count: a whole number from 1 to the largest int. Any integer below 1 is refused
+// as below 1, however far below, as token_field refuses any negative count; one past an int is
+// refused as int_field refuses it.
+int folded_field(const json& obj) {
+    const json& f = field(obj, "folded");
+    if (f.is_number_integer() && !f.is_number_unsigned() && f.get<std::int64_t>() < 1) {
+        throw folded_below_one();
+    }
+    int out = 0;
+    if (!as_int(f, out)) throw FormatError(field_name("folded") + " must be an integer");
+    if (out < 1) throw folded_below_one();
     return out;
 }
 
@@ -305,6 +349,20 @@ std::string encode_record(const LogRecord& r) {
             j["t"] = "narration";
             j["text"] = r.text;
             break;
+        case RecordType::Summary:
+            if (r.folded < 1) throw folded_below_one();
+            j["t"] = "summary";
+            j["folded"] = r.folded;
+            j["text"] = r.text;
+            break;
+        case RecordType::Usage:
+            if (r.input_tokens < 0) throw negative_tokens("input");
+            if (r.output_tokens < 0) throw negative_tokens("output");
+            j["t"] = "usage";
+            j["call"] = r.summary_call ? kSummaryCall : kTurnCall;
+            j["input"] = r.input_tokens;
+            j["output"] = r.output_tokens;
+            break;
         default:
             throw FormatError("unknown record type " + std::to_string(static_cast<int>(r.type)));
         }
@@ -416,6 +474,22 @@ LogRecord decode_record(std::string_view line) {
         r.type = t == "player" ? RecordType::Player : RecordType::Narration;
         r.text = string_field(j, "text");
         only_fields(j, {"t", "text"});
+    } else if (t == "summary") {
+        r.type = RecordType::Summary;
+        r.folded = folded_field(j);
+        r.text = string_field(j, "text");
+        only_fields(j, {"t", "folded", "text"});
+    } else if (t == "usage") {
+        r.type = RecordType::Usage;
+        const std::string call = string_field(j, "call");
+        if (call == kSummaryCall) {
+            r.summary_call = true;
+        } else if (call != kTurnCall) {
+            throw FormatError("unknown call '" + call + "'");
+        }
+        r.input_tokens = token_field(j, "input");
+        r.output_tokens = token_field(j, "output");
+        only_fields(j, {"t", "call", "input", "output"});
     } else {
         throw FormatError("unknown record type '" + t + "'");
     }

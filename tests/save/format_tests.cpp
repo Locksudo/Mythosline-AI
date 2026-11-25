@@ -199,6 +199,7 @@ void test_text_round_trip() {
         op(OpType::Set, "character.marcus", tricky, text(tricky)),
         roll(1, 10, tricky, {7}),
         player(""),
+        summary(4, tricky),
     };
     {
         SaveWriter w = SaveWriter::create(dir, sample_header(), s);
@@ -423,6 +424,159 @@ void test_log_position_past_end() {
                          "complete lines"));
 }
 
+// The summary of the story so far, and the tokens of one call, byte for byte.
+void test_summary_usage_bytes() {
+    TempDir t("summary_usage_bytes");
+    const fs::path dir = t / "save";
+    const std::vector<LogRecord> records = {
+        summary(3, "Wren reached the gate and showed Marcus the Prince's seal."),
+        usage(false, 5120, 312),
+        usage(true, 4800, 140),
+        summary(1, ""),
+    };
+    {
+        SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+        for (const auto& r : records) w.append(r);
+    }
+    const std::string expected =
+        R"({"t":"summary","folded":3,"text":"Wren reached the gate and showed Marcus the Prince's seal."})" "\n"
+        R"({"t":"usage","call":"turn","input":5120,"output":312})" "\n"
+        R"({"t":"usage","call":"summary","input":4800,"output":140})" "\n"
+        R"({"t":"summary","folded":1,"text":""})" "\n";
+    CHECK_EQ(read_bytes(dir / kLogFile), expected);
+    CHECK(load_save(dir).records == records);
+}
+
+void test_large_token_counts() {
+    TempDir t("large_tokens");
+    const fs::path dir = t / "save";
+    const std::int64_t past_int = std::int64_t{1} << 31;
+    const std::int64_t most = std::numeric_limits<std::int64_t>::max();
+    const std::vector<LogRecord> records = {
+        usage(false, past_int, past_int + 1),
+        usage(true, most, 0),
+        usage(false, 0, most),
+    };
+    {
+        SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+        for (const auto& r : records) w.append(r);
+    }
+    const std::string expected =
+        R"({"t":"usage","call":"turn","input":2147483648,"output":2147483649})" "\n"
+        R"({"t":"usage","call":"summary","input":9223372036854775807,"output":0})" "\n"
+        R"({"t":"usage","call":"turn","input":0,"output":9223372036854775807})" "\n";
+    CHECK_EQ(read_bytes(dir / kLogFile), expected);
+    const LoadedSave loaded = load_save(dir);
+    CHECK(loaded.records == records);
+    CHECK_EQ(loaded.records.at(0).input_tokens, past_int);
+    CHECK_EQ(loaded.records.at(2).output_tokens, most);
+}
+
+// A field that belongs to another record type is not written, and reads back as zero or empty.
+void test_other_types_fields_not_written() {
+    TempDir t("other_fields");
+    const fs::path dir = t / "save";
+    LogRecord s = summary(2, "Wren waits.");
+    s.op = Op{OpType::Adjust, "character.marcus", "attitude", integer(1)};
+    s.count = 3;
+    s.sides = 10;
+    s.tag = "hunger";
+    s.dice = {8, 3, 1};
+    s.summary_call = true;
+    s.input_tokens = 5120;
+    s.output_tokens = 312;
+    LogRecord u = usage(true, 4800, 140);
+    u.text = "The summary.";
+    u.folded = 3;
+    u.count = 1;
+    LogRecord p = player("I wait.");
+    p.folded = 4;
+    p.summary_call = true;
+    p.input_tokens = 100;
+    p.output_tokens = 200;
+    LogRecord o = op(OpType::Set, "character.marcus", "attitude", integer(1));
+    o.text = "not written";
+    o.folded = 1;
+    o.input_tokens = 7;
+    {
+        SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+        w.append(s);
+        w.append(u);
+        w.append(p);
+        w.append(o);
+    }
+    const std::string expected =
+        R"({"t":"summary","folded":2,"text":"Wren waits."})" "\n"
+        R"({"t":"usage","call":"summary","input":4800,"output":140})" "\n"
+        R"({"t":"player","text":"I wait."})" "\n"
+        R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})" "\n";
+    CHECK_EQ(read_bytes(dir / kLogFile), expected);
+    CHECK(load_save(dir).records ==
+          (std::vector<LogRecord>{summary(2, "Wren waits."), usage(true, 4800, 140), player("I wait."),
+                                  op(OpType::Set, "character.marcus", "attitude", integer(1))}));
+}
+
+// Reading a summary or usage line is as strict as reading any other record.
+void test_summary_usage_refusals() {
+    TempDir t("summary_usage_refusals");
+    const fs::path dir = t / "save";
+    make_empty_save(dir);
+    // A good line comes first, so each message names line 2.
+    const std::string good = R"({"t":"usage","call":"summary","input":4800,"output":140})" "\n";
+
+    struct Case {
+        const char* line;
+        const char* message;
+    };
+    const Case cases[] = {
+        // The refusals particular to these records.
+        {R"({"t":"summary","folded":0,"text":"Wren waits."})", "'folded' must be at least 1"},
+        {R"({"t":"summary","folded":-2,"text":"Wren waits."})", "'folded' must be at least 1"},
+        {R"({"t":"summary","folded":-10000000000,"text":"Wren waits."})", "'folded' must be at least 1"},
+        {R"({"t":"summary","folded":-9223372036854775808,"text":"Wren waits."})",
+         "'folded' must be at least 1"},
+        {R"({"t":"usage","call":"turn","input":-1,"output":312})", "'input' must not be negative"},
+        {R"({"t":"usage","call":"turn","input":5120,"output":-312})", "'output' must not be negative"},
+        {R"({"t":"usage","call":"turn","input":-9223372036854775808,"output":0})",
+         "'input' must not be negative"},
+        {R"({"t":"usage","call":"reply","input":5120,"output":312})", "unknown call 'reply'"},
+        {R"({"t":"usage","call":"Turn","input":5120,"output":312})", "unknown call 'Turn'"},
+        {R"({"t":"usage","call":"","input":5120,"output":312})", "unknown call ''"},
+        // An unknown field in each, including one that belongs to another record type.
+        {R"({"t":"summary","folded":3,"text":"Wren waits.","turns":4})", "unknown field 'turns'"},
+        {R"({"t":"summary","folded":3,"text":"Wren waits.","call":"summary"})", "unknown field 'call'"},
+        {R"({"t":"usage","call":"turn","input":5120,"output":312,"cached":4096})", "unknown field 'cached'"},
+        {R"({"t":"usage","call":"turn","input":5120,"output":312,"text":""})", "unknown field 'text'"},
+        // Every field is required.
+        {R"({"t":"summary","text":"Wren waits."})", "field 'folded' is missing"},
+        {R"({"t":"summary","folded":3})", "field 'text' is missing"},
+        {R"({"t":"usage","input":5120,"output":312})", "field 'call' is missing"},
+        {R"({"t":"usage","call":"turn","output":312})", "field 'input' is missing"},
+        {R"({"t":"usage","call":"turn","input":5120})", "field 'output' is missing"},
+        // And has the right type.
+        {R"({"t":"summary","folded":"3","text":"Wren waits."})", "field 'folded' must be an integer"},
+        {R"({"t":"summary","folded":1.5,"text":"Wren waits."})", "field 'folded' must be an integer"},
+        {R"({"t":"summary","folded":10000000000,"text":"Wren waits."})", "field 'folded' must be an integer"},
+        {R"({"t":"summary","folded":3,"text":null})", "field 'text' must be a string"},
+        {R"({"t":"usage","call":true,"input":5120,"output":312})", "field 'call' must be a string"},
+        {R"({"t":"usage","call":"turn","input":"5120","output":312})", "field 'input' must be an integer"},
+        {R"({"t":"usage","call":"turn","input":5120.0,"output":312})", "field 'input' must be an integer"},
+        {R"({"t":"usage","call":"turn","input":5120,"output":[312]})", "field 'output' must be an integer"},
+        {R"({"t":"usage","call":"turn","input":9223372036854775808,"output":312})",
+         "field 'input' must be an integer"},
+        {R"({"t":"usage","call":"turn","input":5120,"output":18446744073709551615})",
+         "field 'output' must be an integer"},
+    };
+    for (const Case& c : cases) {
+        write_bytes(dir / kLogFile, good + c.line + "\n");
+        CHECK_EQ(SAVE_ERROR(load_save(dir)), "log.jsonl line 2: " + std::string(c.message));
+    }
+
+    // The good line alone loads.
+    write_bytes(dir / kLogFile, good);
+    CHECK(load_save(dir).records == std::vector<LogRecord>{usage(true, 4800, 140)});
+}
+
 }  // namespace
 
 int main() {
@@ -439,5 +593,9 @@ int main() {
     run("wrongly_typed_fields", test_wrongly_typed_fields);
     run("missing_files", test_missing_files);
     run("log_position_past_end", test_log_position_past_end);
+    run("summary_usage_bytes", test_summary_usage_bytes);
+    run("large_token_counts", test_large_token_counts);
+    run("other_types_fields_not_written", test_other_types_fields_not_written);
+    run("summary_usage_refusals", test_summary_usage_refusals);
     return test_result();
 }

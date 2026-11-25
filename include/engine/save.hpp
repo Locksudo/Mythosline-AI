@@ -1,6 +1,7 @@
 // include/engine/save.hpp
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -27,7 +28,7 @@ struct Snapshot {
     friend bool operator==(const Snapshot&, const Snapshot&) = default;
 };
 
-enum class RecordType { Op, Roll, Player, Narration };
+enum class RecordType { Op, Roll, Player, Narration, Summary, Usage };
 
 // One line of the operation log.
 struct LogRecord {
@@ -37,7 +38,12 @@ struct LogRecord {
     int sides = 0;               // Roll
     std::string tag;             // Roll: label the script gave, may be empty
     std::vector<int> dice;       // Roll: the results
-    std::string text;            // Player: what the player typed; Narration: what the Storyteller said
+    std::string text;            // Player: what the player typed; Narration: what the Storyteller said;
+                                 // Summary: the whole summary as it now stands
+    int folded = 0;              // Summary: how many turns, from the session's first, the summary now covers
+    bool summary_call = false;   // Usage: the call made the summary, rather than playing a turn
+    std::int64_t input_tokens = 0;   // Usage: the whole prompt, cached tokens included
+    std::int64_t output_tokens = 0;  // Usage
     friend bool operator==(const LogRecord&, const LogRecord&) = default;
 };
 
