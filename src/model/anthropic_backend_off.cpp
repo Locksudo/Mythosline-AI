@@ -15,4 +15,9 @@ bool AnthropicBackend::available() {
     return false;
 }
 
+// Nothing is ever called, so the tally stays all zero.
+const AnthropicUsage& AnthropicBackend::usage() const {
+    return usage_;
+}
+
 }  // namespace engine

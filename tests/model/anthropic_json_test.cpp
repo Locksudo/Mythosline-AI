@@ -1,5 +1,7 @@
 // The translation to and from Anthropic's Messages API JSON. No network: request bodies are compared
-// as parsed JSON, and replies are sample bodies written here.
+// as parsed JSON (and two of them byte for byte), and replies are sample bodies written here.
+#include <climits>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <iostream>
@@ -53,9 +55,9 @@ json parse(const std::string& text) {
 }
 
 // Parses a reply that must parse; reports the error and returns an empty Response when it does not.
-Response parsed(const std::string& body) {
+Response parsed(const std::string& body, AnthropicUsage* usage = nullptr) {
     try {
-        return anthropic_parse_response(body);
+        return anthropic_parse_response(body, usage);
     } catch (const std::exception& e) {
         engine_test::fail("reply parses", __FILE__, __LINE__);
         std::cerr << "    error: " << e.what() << '\n';
@@ -167,7 +169,7 @@ json expected_full_request() {
     json expected = parse(R"({
       "model": "claude-opus-5-5",
       "max_tokens": 2048,
-      "system": "You are the Storyteller.",
+      "system": [{"type": "text", "text": "You are the Storyteller.", "cache_control": {"type": "ephemeral"}}],
       "messages": [
         {"role": "user", "content": [{"type": "text", "text": "I walk up to the gate."}]},
         {"role": "assistant", "content": [
@@ -271,7 +273,7 @@ void test_request_json_invalid_utf8() {
     req.system = "caf\xE9";  // Latin-1, not UTF-8
     req.messages.push_back(Message{Role::User, {TextBlock{"bad \xFF\xFE bytes"}}});
     json got = parse(body_of(req, AnthropicConfig{}));  // replaced, not rejected
-    CHECK_EQ(got["system"], json("caf\xEF\xBF\xBD"));
+    CHECK_EQ(got["system"][0]["text"], json("caf\xEF\xBF\xBD"));
     CHECK_EQ(got["messages"][0]["content"][0]["text"], json("bad \xEF\xBF\xBD\xEF\xBF\xBD bytes"));
 
     // Inside a tool call's arguments and an opaque block too; the rest of each comes through intact.
@@ -310,6 +312,112 @@ void test_request_json_errors() {
                  anthropic_request_json(with_block(ToolCall{"toolu_9", "action.check", "[1, 2]"}), cfg);
              }),
              std::string("the arguments of tool call 'toolu_9' are not a JSON object"));
+}
+
+// How many times `needle` occurs in `text`.
+std::size_t occurrences(const std::string& text, const std::string& needle) {
+    std::size_t count = 0;
+    for (std::size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + needle.size()))
+        ++count;
+    return count;
+}
+
+json cache_marker() {
+    return parse(R"({"type": "ephemeral"})");
+}
+
+// No marker on any block of any message.
+void check_messages_unmarked(const json& body) {
+    for (const json& message : body["messages"])
+        for (const json& block : message["content"]) CHECK(!block.contains("cache_control"));
+}
+
+void test_request_cache_marker() {
+    const AnthropicConfig cfg;
+
+    // System text and tools: one marker, on the system block, which caches the tools with it.
+    const std::string full = body_of(full_request(), cfg);
+    CHECK_EQ(occurrences(full, "cache_control"), std::size_t{1});
+    json got = parse(full);
+    CHECK_EQ(got["system"], parse(R"([{"type": "text", "text": "You are the Storyteller.",
+                                       "cache_control": {"type": "ephemeral"}}])"));
+    CHECK_EQ(got["tools"].size(), std::size_t{3});
+    for (const json& tool : got["tools"]) CHECK(!tool.contains("cache_control"));
+    check_messages_unmarked(got);
+
+    // Tools and no system text: no system key, and the marker is on the last tool only, which is
+    // otherwise unchanged.
+    Request tools_only = full_request();
+    tools_only.system.clear();
+    const std::string tools_body = body_of(tools_only, cfg);
+    CHECK_EQ(occurrences(tools_body, "cache_control"), std::size_t{1});
+    got = parse(tools_body);
+    CHECK(!got.contains("system"));
+    const json expected_tools = expected_full_request()["tools"];
+    CHECK_EQ(got["tools"].size(), std::size_t{3});
+    if (got["tools"].size() == 3) {
+        CHECK_EQ(got["tools"][0], expected_tools[0]);
+        CHECK_EQ(got["tools"][1], expected_tools[1]);
+        CHECK_EQ(got["tools"][2]["cache_control"], cache_marker());
+        json last = got["tools"][2];
+        last.erase("cache_control");
+        CHECK_EQ(last, expected_tools[2]);
+    }
+    check_messages_unmarked(got);
+
+    // A single tool is the last tool.
+    Request one_tool;
+    one_tool.messages.push_back(Message{Role::User, {TextBlock{"Hello."}}});
+    one_tool.tools.push_back(ToolDef{"action.rest", "Rest until the next night.", {}});
+    got = parse(body_of(one_tool, cfg));
+    CHECK_EQ(got["tools"][0]["cache_control"], cache_marker());
+
+    // System text and no tools: the marker is on the system block, and there is no tools key.
+    Request system_only = full_request();
+    system_only.tools.clear();
+    const std::string system_body = body_of(system_only, cfg);
+    CHECK_EQ(occurrences(system_body, "cache_control"), std::size_t{1});
+    got = parse(system_body);
+    CHECK_EQ(got["system"][0]["cache_control"], cache_marker());
+    CHECK(!got.contains("tools"));
+    check_messages_unmarked(got);
+
+    // Neither: no marker anywhere.
+    Request neither = full_request();
+    neither.system.clear();
+    neither.tools.clear();
+    const std::string plain = body_of(neither, cfg);
+    CHECK(plain.find("cache_control") == std::string::npos);
+    got = parse(plain);
+    CHECK(!got.contains("system"));
+    CHECK(!got.contains("tools"));
+    CHECK_EQ(got["messages"], expected_full_request()["messages"]);
+}
+
+// The exact bytes, so the key order (model, max_tokens, system, messages, tools) and the form of the
+// marked blocks are pinned, not only the parsed object.
+void test_request_json_bytes() {
+    Request req;
+    req.system = "You are the Storyteller.";
+    req.messages.push_back(Message{Role::User, {TextBlock{"Hello."}}});
+    req.tools.push_back(ToolDef{"action.rest", "Rest until the next night.", {}});
+    const AnthropicConfig cfg;
+    CHECK_EQ(body_of(req, cfg),
+             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,)"
+                         R"("system":[{"type":"text","text":"You are the Storyteller.",)"
+                         R"("cache_control":{"type":"ephemeral"}}],)"
+                         R"("messages":[{"role":"user","content":[{"type":"text","text":"Hello."}]}],)"
+                         R"("tools":[{"name":"action-rest","description":"Rest until the next night.",)"
+                         R"("input_schema":{"type":"object","properties":{},"required":[],)"
+                         R"("additionalProperties":false}}]})"));
+
+    req.system.clear();
+    CHECK_EQ(body_of(req, cfg),
+             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,)"
+                         R"("messages":[{"role":"user","content":[{"type":"text","text":"Hello."}]}],)"
+                         R"("tools":[{"name":"action-rest","description":"Rest until the next night.",)"
+                         R"("input_schema":{"type":"object","properties":{},"required":[],)"
+                         R"("additionalProperties":false},"cache_control":{"type":"ephemeral"}}]})"));
 }
 
 std::string reply_with_stop(const std::string& stop) {
@@ -454,6 +562,135 @@ void test_parse_tool_use_without_input() {
     }
 }
 
+std::string reply_with_usage(const std::string& usage) {
+    return R"({"type":"message","role":"assistant","content":[{"type":"text","text":"Night falls."}],)"
+           R"("stop_reason":"end_turn","usage":)" +
+           usage + "}";
+}
+
+void test_parse_usage() {
+    // The whole prompt: the tokens not cached, those written to the cache and those read from it.
+    Response r = parsed(reply_with_usage(R"({"input_tokens":100,"cache_creation_input_tokens":2000,)"
+                                         R"("cache_read_input_tokens":3000,"output_tokens":42})"));
+    CHECK_EQ(r.input_tokens, 5100);
+    CHECK_EQ(r.output_tokens, 42);
+
+    // No cache figures: input_tokens alone.
+    r = parsed(reply_with_usage(R"({"input_tokens":100,"output_tokens":42})"));
+    CHECK_EQ(r.input_tokens, 100);
+    CHECK_EQ(r.output_tokens, 42);
+
+    // Only one cache figure, and no input_tokens at all.
+    r = parsed(reply_with_usage(R"({"input_tokens":100,"cache_read_input_tokens":3000,"output_tokens":1})"));
+    CHECK_EQ(r.input_tokens, 3100);
+    r = parsed(reply_with_usage(R"({"cache_creation_input_tokens":2000})"));
+    CHECK_EQ(r.input_tokens, 2000);
+    CHECK_EQ(r.output_tokens, 0);
+
+    // A cache figure that is null, not an integer, or negative counts as 0, as input_tokens does.
+    r = parsed(reply_with_usage(R"({"input_tokens":100,"cache_creation_input_tokens":null,)"
+                                R"("cache_read_input_tokens":-3000,"output_tokens":1})"));
+    CHECK_EQ(r.input_tokens, 100);
+    r = parsed(reply_with_usage(R"({"input_tokens":100,"cache_creation_input_tokens":"2000",)"
+                                R"("cache_read_input_tokens":2.5,"output_tokens":1})"));
+    CHECK_EQ(r.input_tokens, 100);
+    r = parsed(reply_with_usage(R"({"input_tokens":-100,"cache_read_input_tokens":3000,"output_tokens":-1})"));
+    CHECK_EQ(r.input_tokens, 3000);
+    CHECK_EQ(r.output_tokens, 0);
+}
+
+// A usage object whose input figures are 2^64 - 1 (past INT64_MAX), and INT64_MAX twice; with
+// `output`, output_tokens is 2^64 - 1 too.
+std::string huge_usage(bool output) {
+    const std::string uint64_max = "18446744073709551615";
+    const std::string int64_max = "9223372036854775807";
+    std::string usage = R"({"input_tokens":)" + uint64_max + R"(,"cache_creation_input_tokens":)" + int64_max +
+                        R"(,"cache_read_input_tokens":)" + int64_max;
+    if (output) usage += R"(,"output_tokens":)" + uint64_max;
+    return usage + "}";
+}
+
+void test_parse_usage_clamped() {
+    // A sum that passes INT_MAX is clamped to it, though each figure fits.
+    Response r = parsed(reply_with_usage(R"({"input_tokens":1000000000,"cache_creation_input_tokens":1000000000,)"
+                                         R"("cache_read_input_tokens":1000000000,"output_tokens":1})"));
+    CHECK_EQ(r.input_tokens, INT_MAX);
+    CHECK_EQ(r.output_tokens, 1);
+
+    // Either side of the limit: one below is kept exactly, one above is clamped.
+    r = parsed(reply_with_usage(R"({"input_tokens":2147483000,"cache_creation_input_tokens":600,)"
+                                R"("cache_read_input_tokens":46})"));
+    CHECK_EQ(r.input_tokens, 2147483646);
+    r = parsed(reply_with_usage(R"({"input_tokens":2147483000,"cache_creation_input_tokens":600,)"
+                                R"("cache_read_input_tokens":48})"));
+    CHECK_EQ(r.input_tokens, INT_MAX);
+
+    // Figures past INT_MAX, and at or past INT64_MAX, on their own.
+    r = parsed(reply_with_usage(R"({"input_tokens":5,"cache_read_input_tokens":3000000000,)"
+                                R"("output_tokens":3000000000})"));
+    CHECK_EQ(r.input_tokens, INT_MAX);
+    CHECK_EQ(r.output_tokens, INT_MAX);
+    r = parsed(reply_with_usage(huge_usage(true)));
+    CHECK_EQ(r.input_tokens, INT_MAX);
+    CHECK_EQ(r.output_tokens, INT_MAX);
+}
+
+void test_parse_usage_tally() {
+    // The first call writes the cache and the second reads it.
+    AnthropicUsage tally;
+    const Response first = parsed(reply_with_usage(R"({"input_tokens":100,"cache_creation_input_tokens":2000,)"
+                                                   R"("cache_read_input_tokens":0,"output_tokens":40})"),
+                                  &tally);
+    const Response second = parsed(reply_with_usage(R"({"input_tokens":7,"cache_creation_input_tokens":0,)"
+                                                    R"("cache_read_input_tokens":2000,"output_tokens":55})"),
+                                   &tally);
+    CHECK_EQ(first.input_tokens, 2100);
+    CHECK_EQ(second.input_tokens, 2007);
+    CHECK_EQ(tally.calls, 2);
+    CHECK_EQ(tally.input_tokens, std::int64_t{107});
+    CHECK_EQ(tally.cache_write_tokens, std::int64_t{2000});
+    CHECK_EQ(tally.cache_read_tokens, std::int64_t{2000});
+    CHECK_EQ(tally.output_tokens, std::int64_t{95});
+
+    // A reply with no usage is still a reply parsed; one that does not parse adds nothing.
+    parsed(R"({"type":"message","content":[],"stop_reason":"refusal"})", &tally);
+    CHECK_EQ(tally.calls, 3);
+    CHECK_EQ(tally.input_tokens, std::int64_t{107});
+    CHECK_EQ(model_error([&] {
+                 anthropic_parse_response(R"({"type":"error","error":{"type":"api_error","message":"x"}})",
+                                          &tally);
+             }),
+             std::string("Anthropic API error: x"));
+    CHECK_EQ(model_error([&] {
+                 anthropic_parse_response(
+                     R"({"type":"message","content":[],"usage":{"input_tokens":9,"output_tokens":9}})", &tally);
+             }),
+             std::string("the Anthropic reply has no stop reason"));
+    CHECK_EQ(tally.calls, 3);
+    CHECK_EQ(tally.input_tokens, std::int64_t{107});
+    CHECK_EQ(tally.output_tokens, std::int64_t{95});
+
+    // The tally holds the raw figures, past INT_MAX, and is held at INT64_MAX rather than overflowing.
+    AnthropicUsage big;
+    parsed(reply_with_usage(R"({"input_tokens":3000000000,"cache_read_input_tokens":4000000000,)"
+                            R"("output_tokens":5000000000})"),
+           &big);
+    CHECK_EQ(big.input_tokens, std::int64_t{3000000000});
+    CHECK_EQ(big.cache_write_tokens, std::int64_t{0});
+    CHECK_EQ(big.cache_read_tokens, std::int64_t{4000000000});
+    CHECK_EQ(big.output_tokens, std::int64_t{5000000000});
+    parsed(reply_with_usage(huge_usage(false)), &big);
+    CHECK_EQ(big.calls, 2);
+    CHECK_EQ(big.input_tokens, INT64_MAX);
+    CHECK_EQ(big.cache_write_tokens, INT64_MAX);
+    CHECK_EQ(big.cache_read_tokens, INT64_MAX);
+    CHECK_EQ(big.output_tokens, std::int64_t{5000000000});
+
+    // No tally given: nothing to add to, and the reply is the same.
+    const Response untallied = parsed(reply_with_usage(R"({"input_tokens":100,"cache_read_input_tokens":3000})"));
+    CHECK_EQ(untallied.input_tokens, 3100);
+}
+
 void test_parse_errors() {
     CHECK_EQ(model_error([] {
                  anthropic_parse_response(
@@ -494,10 +731,15 @@ int main() {
     test_request_json_minimal();
     test_request_json_invalid_utf8();
     test_request_json_errors();
+    test_request_cache_marker();
+    test_request_json_bytes();
     test_stop_reasons();
     test_parse_thinking_round_trip();
     test_parse_escapes_round_trip();
     test_parse_tool_use_without_input();
+    test_parse_usage();
+    test_parse_usage_clamped();
+    test_parse_usage_tally();
     test_parse_errors();
     return test_result();
 }

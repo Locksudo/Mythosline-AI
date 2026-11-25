@@ -178,6 +178,10 @@ bool AnthropicBackend::available() {
     return true;
 }
 
+const AnthropicUsage& AnthropicBackend::usage() const {
+    return usage_;
+}
+
 Response AnthropicBackend::complete(const Request& req) {
     if (cfg_.api_key.empty()) throw ModelError("no Anthropic API key was given");
     if (cfg_.api_key.find_first_of("\r\n") != std::string::npos)
@@ -189,7 +193,8 @@ Response AnthropicBackend::complete(const Request& req) {
     const int max_retries = cfg_.max_retries > 0 ? cfg_.max_retries : 0;
     for (int retry = 0;; ++retry) {
         const Reply reply = post_once(cfg_, url, body);
-        if (reply.code == CURLE_OK && reply.status == 200) return anthropic_parse_response(reply.body);
+        if (reply.code == CURLE_OK && reply.status == 200)
+            return anthropic_parse_response(reply.body, &usage_);  // the tally takes successful replies only
 
         const bool retryable = reply.code == CURLE_OK ? detail::should_retry_status(reply.status)
                                                       : retryable_failure(reply);

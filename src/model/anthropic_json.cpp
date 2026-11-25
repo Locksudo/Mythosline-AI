@@ -49,15 +49,25 @@ std::optional<std::string> string_member(const Json& object, const char* key) {
     return v->get<std::string>();
 }
 
-int token_count(const Json* usage, const char* key) {
+// One figure of a reply's usage, as the API sent it. Missing, not an integer, or negative counts as 0;
+// a figure beyond INT64_MAX is held there.
+std::int64_t usage_figure(const Json* usage, const char* key) {
     const Json* v = usage ? member(*usage, key) : nullptr;
     if (!v || !v->is_number_integer()) return 0;
     if (v->is_number_unsigned()) {
         const std::uint64_t n = v->get<std::uint64_t>();
-        return n > static_cast<std::uint64_t>(INT_MAX) ? INT_MAX : static_cast<int>(n);
+        return n > static_cast<std::uint64_t>(INT64_MAX) ? INT64_MAX : static_cast<std::int64_t>(n);
     }
     const std::int64_t n = v->get<std::int64_t>();
-    if (n < 0) return 0;
+    return n < 0 ? 0 : n;
+}
+
+// a + b, where b is never negative, held at INT64_MAX instead of overflowing.
+std::int64_t add_figure(std::int64_t a, std::int64_t b) {
+    return a > INT64_MAX - b ? INT64_MAX : a + b;
+}
+
+int clamp_to_int(std::int64_t n) {
     return n > INT_MAX ? INT_MAX : static_cast<int>(n);
 }
 
@@ -65,6 +75,12 @@ Json object_with_type(const char* type) {
     Json j = Json::object();
     j["type"] = type;
     return j;
+}
+
+// Marks `block` as the end of the prefix the API may cache. The prefix runs tools, then system, so one
+// marker on the system text caches the tool definitions with it (design section 14, D-032).
+void mark_cacheable(Json& block) {
+    block["cache_control"] = object_with_type("ephemeral");
 }
 
 // The JSON schema of one value of a kind that is not a list.
@@ -189,7 +205,15 @@ std::string anthropic_request_json(const Request& req, const AnthropicConfig& cf
     Json body = Json::object();
     body["model"] = cfg.model;
     body["max_tokens"] = req.max_tokens;
-    if (!req.system.empty()) body["system"] = req.system;
+    if (!req.system.empty()) {
+        // An array of one text block, because only a block can carry the cache marker.
+        Json text = object_with_type("text");
+        text["text"] = req.system;
+        mark_cacheable(text);
+        Json system = Json::array();
+        system.push_back(std::move(text));
+        body["system"] = std::move(system);
+    }
 
     Json messages = Json::array();
     for (const Message& m : req.messages) {
@@ -205,12 +229,14 @@ std::string anthropic_request_json(const Request& req, const AnthropicConfig& cf
     if (!req.tools.empty()) {
         Json tools = Json::array();
         for (const ToolDef& t : req.tools) tools.push_back(tool_json(t));
+        // With no system text to carry the marker, the last tool carries it and caches the tool list.
+        if (req.system.empty()) mark_cacheable(tools.back());
         body["tools"] = std::move(tools);
     }
     return dump(body);
 }
 
-Response anthropic_parse_response(std::string_view body) {
+Response anthropic_parse_response(std::string_view body, AnthropicUsage* usage) {
     const Json j = Json::parse(body, nullptr, false);
     if (j.is_discarded()) throw ModelError("the Anthropic reply is not JSON");
     if (!j.is_object()) throw ModelError("the Anthropic reply is not a JSON object");
@@ -245,9 +271,23 @@ Response anthropic_parse_response(std::string_view body) {
     if (!stop) throw ModelError("the Anthropic reply has no stop reason");
     r.stop = stop_reason(*stop);
 
-    const Json* usage = member(j, "usage");
-    r.input_tokens = token_count(usage, "input_tokens");
-    r.output_tokens = token_count(usage, "output_tokens");
+    // usage.input_tokens leaves out what was read from or written to the cache; the whole prompt, which
+    // the engine measures its context by, is the sum of all three.
+    const Json* figures = member(j, "usage");
+    const std::int64_t input = usage_figure(figures, "input_tokens");
+    const std::int64_t cache_write = usage_figure(figures, "cache_creation_input_tokens");
+    const std::int64_t cache_read = usage_figure(figures, "cache_read_input_tokens");
+    const std::int64_t output = usage_figure(figures, "output_tokens");
+    r.input_tokens = clamp_to_int(add_figure(add_figure(input, cache_write), cache_read));
+    r.output_tokens = clamp_to_int(output);
+
+    if (usage) {
+        if (usage->calls < INT_MAX) ++usage->calls;
+        usage->input_tokens = add_figure(usage->input_tokens, input);
+        usage->cache_write_tokens = add_figure(usage->cache_write_tokens, cache_write);
+        usage->cache_read_tokens = add_figure(usage->cache_read_tokens, cache_read);
+        usage->output_tokens = add_figure(usage->output_tokens, output);
+    }
     return r;
 }
 

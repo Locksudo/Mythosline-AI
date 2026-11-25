@@ -1,6 +1,8 @@
 // The Anthropic backend without a network: whether it was built, the errors it raises before any
-// connection, and the retry and error-message rules of its HTTP call (src/model/anthropic_detail.hpp).
+// connection (which leave its usage tally at zero), and the retry and error-message rules of its HTTP
+// call (src/model/anthropic_detail.hpp).
 #include <chrono>
+#include <cstdint>
 #include <string>
 
 #include "anthropic_detail.hpp"
@@ -35,6 +37,15 @@ std::string model_error(F f) {
     return "<no throw>";
 }
 
+// The tally of a backend that has parsed no reply.
+void check_no_usage(const AnthropicUsage& u) {
+    CHECK_EQ(u.calls, 0);
+    CHECK_EQ(u.input_tokens, std::int64_t{0});
+    CHECK_EQ(u.cache_write_tokens, std::int64_t{0});
+    CHECK_EQ(u.cache_read_tokens, std::int64_t{0});
+    CHECK_EQ(u.output_tokens, std::int64_t{0});
+}
+
 #if ENGINE_TEST_ANTHROPIC
 
 void test_built() {
@@ -66,6 +77,14 @@ void test_built() {
     const auto start = std::chrono::steady_clock::now();
     CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello()); }), unreachable);
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
+
+    // The tally starts at zero, and calls that fail before any reply add nothing to it.
+    AnthropicBackend backend(cfg);
+    check_no_usage(backend.usage());
+    CHECK_EQ(model_error([&] { backend.complete(hello()); }), unreachable);
+    CHECK_EQ(model_error([&] { backend.complete(other); }),
+             std::string("cannot send a 'openai' block to the Anthropic API"));
+    check_no_usage(backend.usage());
 }
 
 #else
@@ -78,6 +97,7 @@ void test_built() {
     ModelBackend& model = backend;
     CHECK_EQ(model_error([&] { model.complete(hello()); }),
              std::string("this build has no Anthropic backend (ENGINE_ANTHROPIC=OFF)"));
+    check_no_usage(backend.usage());  // all zero in this build, always
 }
 
 #endif
