@@ -91,11 +91,13 @@ Files with(Files files, const std::string& path, const std::string& text) {
     return files;
 }
 
-void expect(const Files& files, const std::vector<std::string>& expected, const char* test) {
+// Builds `files`, checks the problems are exactly `expected`, and returns the Game built.
+Game expect(const Files& files, const std::vector<std::string>& expected, const char* test) {
     const Experience exp = make_experience(files);
     std::vector<Problem> problems;
-    build_game(exp, problems);
+    Game game = build_game(exp, problems);
     expect_problems(problems, expected, test);
+    return game;
 }
 
 const std::string marcus_name = "name = \"Marcus\"\n";
@@ -109,6 +111,8 @@ void test_base_is_good() {
     const Game game = build_game(exp, problems);
     expect_problems(problems, {}, "base_is_good");
     CHECK_EQ(game.entities.size(), std::size_t{4});
+    CHECK(!game.budget.context_tokens);
+    CHECK(!game.budget.session_tokens);
 }
 
 // --- experience.toml ------------------------------------------------------------------------
@@ -182,6 +186,117 @@ void test_owners_not_a_table() {
                 "storyteller = \"You are the Storyteller.\"\n"
                 "owners = \"everyone\"\n"),
            {"experience.toml:4:1: 'owners' must be a table"}, "owners_not_a_table");
+}
+
+// --- experience.toml's [budget] -------------------------------------------------------------
+
+// base()'s experience.toml with `budget` after its three lines, so the [budget] table starts at line 4.
+Files with_budget(const std::string& budget) {
+    return with(base(), "experience.toml",
+                "name = \"Base\"\n"
+                "start = \"scene.gate\"\n"
+                "storyteller = \"You are the Storyteller.\"\n" +
+                    budget);
+}
+
+void test_default_context_tokens() {
+    CHECK_EQ(kDefaultContextTokens, std::int64_t{60000});  // D-035: a change to the default is deliberate
+}
+
+void test_budget_both_keys() {
+    const Game game = expect(with_budget("[budget]\n"
+                                         "context_tokens = 80000\n"
+                                         "session_tokens = 2000000\n"),
+                             {}, "budget_both_keys");
+    CHECK(game.budget.context_tokens == std::optional<std::int64_t>(80000));
+    CHECK(game.budget.session_tokens == std::optional<std::int64_t>(2000000));
+}
+
+void test_budget_one_key() {
+    // A key left out leaves its field empty; the session, not the builder, supplies the default.
+    const Game game = expect(with_budget("[budget]\nsession_tokens = 500000\n"), {}, "budget_one_key");
+    CHECK(!game.budget.context_tokens);
+    CHECK(game.budget.session_tokens == std::optional<std::int64_t>(500000));
+}
+
+void test_budget_boundaries() {
+    const Game game = expect(with_budget("[budget]\n"
+                                         "context_tokens = 1000\n"
+                                         "session_tokens = 1\n"),
+                             {}, "budget_boundaries");
+    CHECK(game.budget.context_tokens == std::optional<std::int64_t>(1000));
+    CHECK(game.budget.session_tokens == std::optional<std::int64_t>(1));
+}
+
+void test_budget_not_a_table() {
+    const Game game = expect(with_budget("budget = 60000\n"),
+                             {"experience.toml:4:1: 'budget' must be a table"}, "budget_not_a_table");
+    CHECK(!game.budget.context_tokens);
+    CHECK(!game.budget.session_tokens);
+}
+
+void test_budget_unknown_key() {
+    // The key beside it is still read.
+    const Game game = expect(with_budget("[budget]\n"                // 4
+                                         "context_tokens = 80000\n"  // 5
+                                         "max_tokens = 4096\n"),     // 6
+                             {"experience.toml:6:1: unknown key 'max_tokens'"}, "budget_unknown_key");
+    CHECK(game.budget.context_tokens == std::optional<std::int64_t>(80000));
+    CHECK(!game.budget.session_tokens);
+}
+
+void test_budget_string() {
+    const Game game = expect(with_budget("[budget]\n"
+                                         "context_tokens = \"60000\"\n"
+                                         "session_tokens = \"2000000\"\n"),
+                             {"experience.toml:5:18: expected integer, got string",
+                              "experience.toml:6:18: expected integer, got string"},
+                             "budget_string");
+    CHECK(!game.budget.context_tokens);
+    CHECK(!game.budget.session_tokens);
+}
+
+void test_budget_float() {
+    const Game game = expect(with_budget("[budget]\n"
+                                         "context_tokens = 60000.0\n"
+                                         "session_tokens = 1.5\n"),
+                             {"experience.toml:5:18: expected a whole number",
+                              "experience.toml:6:18: expected a whole number"},
+                             "budget_float");
+    CHECK(!game.budget.context_tokens);
+    CHECK(!game.budget.session_tokens);
+}
+
+void test_context_tokens_too_small() {
+    const Game game = expect(with_budget("[budget]\n"
+                                         "context_tokens = 999\n"
+                                         "session_tokens = 2000000\n"),
+                             {"experience.toml:5:18: 'context_tokens' must be at least 1000, not 999"},
+                             "context_tokens_too_small");
+    CHECK(!game.budget.context_tokens);
+    CHECK(game.budget.session_tokens == std::optional<std::int64_t>(2000000));
+}
+
+void test_session_tokens_too_small() {
+    const Game game = expect(with_budget("[budget]\n"
+                                         "context_tokens = 80000\n"
+                                         "session_tokens = 0\n"),
+                             {"experience.toml:6:18: 'session_tokens' must be at least 1, not 0"},
+                             "session_tokens_too_small");
+    CHECK(game.budget.context_tokens == std::optional<std::int64_t>(80000));
+    CHECK(!game.budget.session_tokens);
+}
+
+void test_budget_problems_sorted() {
+    // The missing key is found after the budget, but sorts first, at the file.
+    expect(with(base(), "experience.toml",
+                "start = \"scene.gate\"\n"
+                "storyteller = \"You are the Storyteller.\"\n"
+                "budget = { context_tokens = -5, session_tokens = 0 }\n"),
+           {"experience.toml:1:1: missing key 'name'",
+            "experience.toml:3:29: 'context_tokens' must be at least 1000, not -5",
+            "experience.toml:3:50: 'session_tokens' must be at least 1, not 0"},
+           "budget_problems_sorted");
 }
 
 // --- schema files ---------------------------------------------------------------------------
@@ -667,6 +782,18 @@ int main() {
     test_start_not_a_scene();
     test_owners();
     test_owners_not_a_table();
+
+    test_default_context_tokens();
+    test_budget_both_keys();
+    test_budget_one_key();
+    test_budget_boundaries();
+    test_budget_not_a_table();
+    test_budget_unknown_key();
+    test_budget_string();
+    test_budget_float();
+    test_context_tokens_too_small();
+    test_session_tokens_too_small();
+    test_budget_problems_sorted();
 
     test_kind_cannot_have_schema();
     test_schema_unknown_key();

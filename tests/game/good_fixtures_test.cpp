@@ -1,5 +1,6 @@
 // build_game on the two good fixtures, a V5-flavoured one and a d20-flavoured one: no problems, and
-// a Game holding the settings, schemas, actions and entities, with defaults filled in.
+// a Game holding the settings, schemas, actions and entities, with defaults filled in, and an empty
+// Budget, since neither sets one.
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -91,6 +92,8 @@ void test_v5_good() {
         {"setting", "setting-agent"},
     };
     CHECK(game.owners == owners);
+    CHECK(!game.budget.context_tokens);  // no [budget]
+    CHECK(!game.budget.session_tokens);
 
     // One KindSchema per schema file.
     std::vector<std::string> kinds;
@@ -222,6 +225,8 @@ void test_d20_good() {
     CHECK_EQ(game.storyteller, "You are the game master of a d20 dungeon crawl.");
     CHECK_EQ(game.content_hash, exp.content_hash);
     CHECK(game.owners.empty());
+    CHECK(!game.budget.context_tokens);  // no [budget]
+    CHECK(!game.budget.session_tokens);
     CHECK(game.scripts == exp.scripts);
 
     CHECK_EQ(game.schema.kinds.size(), std::size_t{2});

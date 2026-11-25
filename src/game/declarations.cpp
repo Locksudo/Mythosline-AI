@@ -97,6 +97,12 @@ std::string expected(std::string_view what, const Node& node) {
     return "expected " + std::string(what) + ", got " + toml_type_name(node);
 }
 
+std::optional<std::int64_t> read_integer(const Node& node, std::vector<Problem>& problems) {
+    std::optional<Value> v = read_scalar(node, ValueKind::Integer, problems);
+    if (!v) return std::nullopt;
+    return std::get<std::int64_t>(v->data);
+}
+
 std::optional<Value> read_value(const Node& node, const ValueDecl& decl, const IdSet& ids,
                                 std::string_view prefix, std::vector<Problem>& problems) {
     // Checks 4 and 5 together, element by element, so that a list reports every wrong element and

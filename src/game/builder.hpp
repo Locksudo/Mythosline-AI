@@ -1,5 +1,6 @@
 // Private to the game builder: reading values and declarations out of TOML nodes.
 #pragma once
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <set>
@@ -22,6 +23,10 @@ const char* toml_type_name(const Node& node);
 
 // "expected <what>, got <TOML type of node>"
 std::string expected(std::string_view what, const Node& node);
+
+// Reads `node` as a TOML integer. Appends "expected a whole number" for a float, or "expected
+// integer, got <TOML type>" for anything else, at the node, and returns nullopt for either.
+std::optional<std::int64_t> read_integer(const Node& node, std::vector<Problem>& problems);
 
 // Reads `node` as a value of the usable declaration `decl`: converts it by the declared kind
 // (check 4), resolves every reference against `ids` (check 5) and runs check_value for the range

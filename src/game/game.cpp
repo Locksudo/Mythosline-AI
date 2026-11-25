@@ -18,6 +18,7 @@
 #include "engine/game.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <initializer_list>
@@ -46,6 +47,9 @@ using game_detail::expected;
 constexpr std::string_view schema_kind = "schema";
 constexpr std::string_view action_kind = "action";
 constexpr std::string_view scene_kind = "scene";
+
+// The smallest context budget per call [budget] accepts: less cannot hold even standing instructions.
+constexpr std::int64_t min_context_tokens = 1000;
 
 std::string in_quotes(std::string_view text) {
     return "'" + std::string(text) + "'";
@@ -289,6 +293,8 @@ private:
                 read_start(node);
             } else if (key == "owners") {
                 read_owners(node);
+            } else if (key == "budget") {
+                read_budget(node);
             } else {
                 add(node.key_pos, "unknown key " + in_quotes(key));
             }
@@ -331,6 +337,38 @@ private:
                 add(owner.pos, expected(kind_name(ValueKind::Text), owner));
             }
         }
+    }
+
+    // [budget]: the context budget per call and the ceiling on tokens per session (design section
+    // 14). A key left out, or a value refused, leaves its field empty.
+    void read_budget(const Node& node) {
+        const auto* budget = std::get_if<NodeTable>(&node.data);
+        if (budget == nullptr) {
+            add(node.key_pos, "'budget' must be a table");
+            return;
+        }
+        for (std::size_t i = 0; i < budget->keys.size() && i < budget->values.size(); ++i) {
+            const std::string& key = budget->keys[i];
+            const Node& value = budget->values[i];
+            if (key == "context_tokens") {
+                game_.budget.context_tokens = read_tokens(key, value, min_context_tokens);
+            } else if (key == "session_tokens") {
+                game_.budget.session_tokens = read_tokens(key, value, 1);
+            } else {
+                add(value.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+    }
+
+    // A token count of at least `least`, or nullopt after a problem at the value.
+    std::optional<std::int64_t> read_tokens(const std::string& key, const Node& node, std::int64_t least) {
+        const std::optional<std::int64_t> n = game_detail::read_integer(node, problems_);
+        if (!n) return std::nullopt;
+        if (*n < least) {
+            add(node.pos, in_quotes(key) + " must be at least " + std::to_string(least) + ", not " + std::to_string(*n));
+            return std::nullopt;
+        }
+        return n;
     }
 
     // rules/schema/<kind>.toml declares <kind>; its only top-level key is `values`.
