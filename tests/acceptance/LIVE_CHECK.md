@@ -1,15 +1,28 @@
-# Live check of stage one (by hand)
+# Live checks (by hand)
 
-The automated acceptance tests (`ctest -L acceptance`) never reach the network. This check is the
-one that does: a person with an Anthropic API key plays the sample experience with `engine play`,
-stops, and continues the session, on each platform. It proves the stage-one condition "a session
-played with `play` against the Anthropic backend can be saved, the program stopped, and the session
-loaded and continued". On Windows it also tries what BRIEF-S1-09 could not test without a person:
-non-ASCII text typed into a real Windows console, and Ctrl+Z as the end of input.
+The automated acceptance tests (`ctest -L acceptance`) never reach the network. These checks are
+the ones that do: a person with an Anthropic API key plays the sample experience with
+`engine play`, on each platform. Part 1 is stage one's check, of saving, stopping and continuing a
+session; part 2 is stage two's, of caching, the ceiling on tokens and folding.
+
+## Part 1: stage one
+
+Part 1 plays the sample, stops, and continues the session, on each platform. It proves the
+stage-one condition "a session played with `play` against the Anthropic backend can be saved, the
+program stopped, and the session loaded and continued". On Windows it also tries what BRIEF-S1-09
+could not test without a person: non-ASCII text typed into a real Windows console, and Ctrl+Z as
+the end of input.
 
 It makes a dozen or so model calls, which are charged to the key.
 
-## Before you start
+On a stage-two engine: these steps were written for stage one and are kept as they were, so they
+leave out two things a stage-two engine does. `log.jsonl` also holds a `"t":"usage"` line for every
+model call (and a `"t":"summary"` line whenever earlier turns are folded into the summary, which the
+sample's budget of 60000 tokens makes unlikely in so few turns). And a run that called the model
+ends by printing a `Model use: ...` line, after `/quit` or the end of input. Neither is a failure;
+part 2 checks both.
+
+### Before you start
 
 - Build in Release with the Anthropic backend (the default; a build made with
   `-DENGINE_ANTHROPIC=OFF` cannot play), and check `ctest --test-dir build` passes.
@@ -19,7 +32,7 @@ It makes a dozen or so model calls, which are charged to the key.
 - Choose a save directory that does not exist yet: `/tmp/v5_save` on Linux, `C:/Temp/v5_save` on
   Windows (it is created). A directory that exists and is not empty is refused.
 
-## Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
+### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
 
 On Windows, use the "MSYS2 UCRT64" shell and the save directory `C:/Temp/v5_save` wherever
 `/tmp/v5_save` appears.
@@ -99,7 +112,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directory `C:/Temp/v5_save
    (`git diff examples/v5_sample` then shows nothing) and run the command once more: it prints
    `Continuing the saved session.`; type `/quit`.
 
-## Windows only: a real Windows console
+### Windows only: a real Windows console
 
 The UCRT64 shell's own window may not be a Windows console, so on Windows also play once from
 `cmd.exe` (or a Command Prompt tab in Windows Terminal). There the engine reads the keyboard
@@ -129,8 +142,124 @@ through the console's wide-character interface, whatever the console's code page
 Afterwards close the shells (or `unset ANTHROPIC_API_KEY`, `set ANTHROPIC_API_KEY=`) and delete
 the save directories.
 
-## What to report
+### What to report
 
 For each platform: a short transcript of steps 2, 4 and 5 (what you typed, the engine's lines and
 the gist of the narration), which of the four `log.jsonl` line types step 3 found, and on Windows
 the results of step 6. Leave the key out.
+
+## Part 2: stage two
+
+Part 2 proves the stage-two condition "a session played against the Anthropic backend shows cached
+tokens in its reported usage from the second call onwards", and shows with real figures what the
+sample's scripted test cases cannot: the token counts the provider reports, the ceiling on tokens
+stopping a live session, and a fold whose summary the model writes. It makes a handful more model
+calls than part 1, charged to the key in the same way.
+
+### Before you start
+
+- As for part 1: build in Release with the Anthropic backend, check `ctest --test-dir build`
+  passes, run every command from the repository root, and put the key only into the environment
+  variable (part 1's step 1).
+- Part 2 makes two new saves: `/tmp/v5_cache` and `/tmp/v5_fold` on Linux, `C:/Temp/v5_cache` and
+  `C:/Temp/v5_fold` on Windows.
+- Anthropic keeps a cached part of a request for 5 minutes, and each use renews it, so play each
+  step's turns without long pauses.
+
+### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
+
+On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp` wherever
+`/tmp/v5_cache` and `/tmp/v5_fold` appear.
+
+1. **Caching.** Play a new session:
+
+   ```
+   rm -rf /tmp/v5_cache
+   ./build/engine play examples/v5_sample --save /tmp/v5_cache
+   ```
+
+   Play three turns that each call for a check, for example:
+
+   - `I show the gatekeeper the Prince's seal on my letter and ask him to let me through.`
+   - `I glance back down the alley to see whether anyone followed me.`
+   - `I watch his face while he looks at the seal, to see whether he believes me.`
+
+   Then type `/quit`. The last line printed is the line of model use:
+
+   ```
+   Model use: <calls> calls, <input> input tokens (<read> read from the cache, <written> written to it), <output> output tokens.
+   ```
+
+   It passes if `read from the cache` is above 0 and `written to it` is above 0: the first call
+   writes the cached part of the request (the system text and the tools, which are the same in
+   every call of a session), and the later calls read it. `<input>` is the whole prompt over the
+   run, cached tokens included. Then compare the line with the save:
+
+   ```
+   grep -c '"t":"usage"' /tmp/v5_cache/log.jsonl
+   awk -F'"input":' '/"t":"usage"/ { split($2, n, ","); sum += n[1] } END { print sum }' /tmp/v5_cache/log.jsonl
+   ```
+
+   The first prints the number of usage lines, one per model call, which must be `<calls>`; the
+   second adds up their `input` figures, which must come to `<input>`.
+
+2. **The ceiling.** Continue the same save with a ceiling of 1 token:
+
+   ```
+   ./build/engine play examples/v5_sample --save /tmp/v5_cache --session-tokens 1
+   ```
+
+   It prints `Continuing the saved session.`, then `scene.elysium_gate` and the prompt. Type a
+   turn, such as `I wait for him to answer.`. It ends at once with
+
+   ```
+   [The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.]
+   ```
+
+   Type `/quit`: no `Model use:` line is printed, since no call was made. Then continue again
+   without the option, under the experience's own ceiling of 2000000 tokens:
+
+   ```
+   ./build/engine play examples/v5_sample --save /tmp/v5_cache
+   ```
+
+   Play one turn: it plays normally. Type `/quit`; the `Model use:` line counts this run's calls.
+
+3. **A live fold.** Play a new session with the smallest context budget allowed:
+
+   ```
+   rm -rf /tmp/v5_fold
+   ./build/engine play examples/v5_sample --save /tmp/v5_fold --context-tokens 1000
+   ```
+
+   The fixed part of the sample's context, the system text and the tools, is more than 1000
+   tokens on its own (more than 3000 by the engine's estimate, as
+   `examples/v5_sample/scenes/tests/long_session.toml` works out), so from the fourth turn on,
+   every turn first folds its oldest earlier turn into the summary, keeping the two most recent.
+   Play five short turns, such as `I ask Marcus his name.`, `I ask him how long he has kept this
+   door.`, `I ask who is inside tonight.`, `I ask what the Prince is like.` and `I thank him and
+   wait.`, then type `/quit`. Then:
+
+   ```
+   grep -c '"t":"summary"' /tmp/v5_fold/log.jsonl
+   grep '"t":"summary"' /tmp/v5_fold/log.jsonl | tail -n 1
+   ```
+
+   The first prints 2, a summary for each of turns 4 and 5. The second shows the last one,
+   `{"t":"summary","folded":2,"text":"..."}`: its text should tell the story so far in a few
+   sentences, without dice or numbers. If there is no summary line, or a turn printed
+   `[The story so far could not be summarised; earlier turns are sent in full this turn.]`, report
+   it with the `Model use:` line.
+
+If `read from the cache` stays 0 in step 1, report it with the figures. The most likely cause is
+a fixed part shorter than the model's minimum for caching (512 tokens on Claude Opus 5.5, the
+engine's default model), and the fix is outside this check.
+
+Afterwards close the shell (or `unset ANTHROPIC_API_KEY`) and delete the save directories.
+
+### What to report
+
+For each platform, and say which: the `Model use:` line of step 1, of step 2's last run and of
+step 3; the two figures from step 1's `grep` and `awk` beside the line's own; whether step 2's
+first turn printed the notice and no `Model use:` line; and the gist of the last summary in step 3.
+Leave the key out.

@@ -1,0 +1,389 @@
+# The session of long_session.toml under a ceiling of 70000 tokens per session, which it reaches
+# part way through turn 10, after the first fold. Turns 1 to 9 are that test case's, with the same
+# seed, budget and replies, and its comment works through their dice and estimates. Turn 10 is its
+# turn 10, cut short by the ceiling; turns 11 and 12 are this test case's own.
+#
+# The total counts every call's input and output, summary calls included. Turns 1 to 7 use 7139 +
+# 12081 + 8759 + 4935 + 5403 + 5696 + 6045; turn 8 uses 5148 for its summary call and 5061 for its
+# reply; turn 9 uses 5597. After turn 9 the total is 65864.
+#   turn 10  65864 is under 70000, so the first call is made. It uses 5630 + 50, which takes the
+#            total to 71544, past the ceiling, and its tool call is applied: Marcus's attitude
+#            becomes 1. The call that would follow it is not made, so the turn ends with the notice
+#            and no narration.
+#   turn 11  71544 has reached 70000, so no call is made at all.
+#   turn 12  The session is continued from its save with a ceiling of 100000, and the runner checks
+#            that the summary and the total of 71544 come back from it. Its two calls use 5725 + 50
+#            and 5875 + 242, and the total ends at 83436.
+#
+# The estimates: turn 10's is 5630, as in long_session.toml. Its one reply is now its last, so turn
+# 11's estimate is 5680 + 11 = 5691, and turn 12's is 5680 + 74 = 5754: turn 11 made no call, so the
+# last reported figure is still turn 10's, and only the new player's line is added to it. Neither is
+# over 6000, so nothing more is folded. Turn 12's first call is sent 5725: turn 10 and turn 11 are
+# in the window with no narration, and the opening block holds the first summary and the state now,
+# Marcus's attitude 1 among it.
+#
+# The dice: turn 12's contest rolls the dice that follow the 6 of turns 1 and 2, from the dice state
+# the save kept. Her pool is Charisma 3 and Persuasion 2, and at Hunger 3 that is two normal dice, 7
+# and 4, and three Hunger dice, 6, 10 and 9: four successes. His is Resolve 3 and Awareness 3, and
+# at Hunger 1 that is five normal dice, 7, 5, 5, 1 and 6, and one Hunger die, 8: three successes.
+# She wins by 1, and Marcus takes 1 superficial Willpower damage, from 2 to 3.
+#
+# [expect] checks values changed before the save, Marcus's attitude among them (set by the call that
+# reached the ceiling), the value changed after the resume, Marcus's Willpower, and her Willpower,
+# which the contest she won leaves as it was.
+
+seed = 7
+context_tokens = 6000
+context_at_most = 6000
+session_tokens = 70000
+
+# Turn 1: the rouse raises Hunger to 3.
+[[turn]]
+player = """
+Before I go any closer, I stop at the mouth of the alley and let the blood wake a little, so \
+that I can hear what is being said behind that door."""
+
+[[turn.model]]
+call = "action.rouse"
+args = { character = "character.player" }
+input_tokens = 3264
+output_tokens = 50
+
+[[turn.model]]
+text = """
+The blood stirs, and the night opens around you. The rain is no longer one sound but a \
+thousand: drops on the lamp's glass, on the cobbles, on the brim of the gatekeeper's hat. \
+Behind the stage door someone is tuning a cello a string at a time, and further in, two voices \
+are arguing in low tones about where to seat a guest from out of town. One of them thinks the \
+guest should be kept well away from the Prince's box. The other thinks that would be noticed.\n\n\
+The price comes a moment later, a dry tightness at the back of your throat that does not go \
+away. You are hungrier than you were when you turned into Harrow Street, and you will be \
+hungrier still before the night is out.\n\n\
+Marcus has not moved. He stands under the single lamp with his hands folded and the rain \
+running from the brim of his hat, an old man in a good coat, and he watches you come down the \
+alley the way a man watches weather he has seen many times before. You have the odd feeling \
+that he heard the blood wake in you, though there is no way he could have.\n\n\
+When you are close enough to hear him without the blood's help, he speaks. "Good evening. You \
+are not on my list, and I know everyone who is." He waits, as if he has all night, which \
+perhaps he has."""
+input_tokens = 3414
+output_tokens = 411
+
+[[turn.results]]
+ok = true
+result = { die = 4, hunger = 3, rose = true }
+rolls = [ { sides = 10, tag = "rouse", dice = [4] } ]
+
+# Turn 2: a bestial failure, and Marcus's attitude set to -1.
+[[turn]]
+player = """
+I walk up to him, hold out the letter so that he can see the Prince's seal in the lamplight, \
+and tell him that it must reach Prince Vey tonight, from my hand to his."""
+
+[[turn.model]]
+call = "action.check"
+args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 }
+input_tokens = 3724
+output_tokens = 50
+
+[[turn.model]]
+call = "engine.set_value"
+args = { entity = "character.marcus", value = "attitude", to = "-1" }
+input_tokens = 3874
+output_tokens = 50
+
+[[turn.model]]
+text = """
+Marcus looks at the seal for a long moment without touching it. "A great many people have \
+carried that seal to this door," he says. "Some of them were sent by the Prince. Give it to \
+me, and I will have it taken inside, and if it is what you say it is, someone will come out \
+for you. That is how it is done here, and how it has always been done."\n\n\
+It is a reasonable answer, and you hear it as an insult. The thirst the blood woke in you \
+rises into your mouth before you can stop it: your lip draws back, your fangs show, and the \
+sound that comes out of you is not a word. For a heartbeat you are leaning towards his throat, \
+and the part of you that would be ashamed of it is a long way off.\n\n\
+You stop yourself. Marcus has not flinched, but something in his face has closed like a door. \
+"Put those away," he says quietly. "You are standing outside Elysium, not in it, and the \
+Prince's peace does not reach this side of the step. Do not show them to me again."\n\n\
+The letter is still in your hand. Rain has begun to spot the cover, and the ink of the \
+direction is starting to run."""
+input_tokens = 4024
+output_tokens = 359
+
+[[turn.results]]
+ok = true
+result = { passed = false, successes = 2, bestial = true, critical = false, normal = [9, 4], hunger = [1, 1, 10] }
+
+[[turn.results]]
+ok = true
+
+# Turn 3: 2 superficial damage to Health.
+[[turn]]
+player = """
+Ashamed and angry, I tell him the letter cannot wait for his errand boys, and I try to slip \
+past him to the door."""
+
+[[turn.model]]
+call = "action.damage"
+args = { character = "character.player", tracker = "health", kind = "superficial", amount = 2 }
+input_tokens = 4131
+output_tokens = 50
+
+[[turn.model]]
+text = """
+You do not reach it. Marcus moves faster than a man of his years has any right to, takes you \
+by the collar and the arm, and puts you into the brick wall beside the door hard enough to \
+knock out of you the breath you no longer need. Something in your shoulder gives with a wet \
+click, and the side of your face is grazed raw from the temple to the jaw.\n\n\
+He lets you go at once and steps back to his place under the lamp, straightening his coat and \
+settling his hat, as though nothing more had happened than a gust of wind. "That was your \
+second mistake," he says, without any heat. "I would rather you did not make a third. Sit on \
+the step, if you like, and get your breath back. Then we can talk like people."\n\n\
+Inside, the music has stopped. Somewhere beyond the door, someone laughs at something you did \
+not hear, and a glass is set down. Nobody comes to see what the noise in the alley was."""
+input_tokens = 4281
+output_tokens = 297
+
+[[turn.results]]
+ok = true
+result = { tracker = "health", superficial = 2, aggravated = 0, impaired = false, overwhelmed = false }
+
+# Turn 4: talk, with no tool call, until turn 10.
+[[turn]]
+player = """
+I sit on the step and work my shoulder until it goes back into place. Then I apologise to him, \
+properly, and ask why he will not even read the cover of the letter."""
+
+[[turn.model]]
+text = """
+Marcus accepts the apology with a small nod, as if it were a coin of known weight. "I do not \
+read covers, because the cover is the easiest part to forge," he says. "Anyone with a steady \
+hand and a little wax can make a cover. Two winters ago a young man stood where you are \
+sitting, with a seal as good as yours, a sad story and a pleasant manner. He had come a long \
+way, he said, and he was cold, and his master would beat him if the letter did not arrive \
+tonight. I let him in."\n\n\
+He looks out at the rain for a while. "He was a hunter's ghoul, with a stake in his coat and a \
+list of names in his head. He got as far as the second landing before Sabine smelt the garlic \
+on him. Nobody on the list died. The Prince was generous about it. He said that a gatekeeper \
+who has made one mistake is worth more than a new one who has made none, and he kept me on the \
+door. But I have not let anyone in that I did not know since, and I do not intend to begin \
+tonight."\n\n\
+He turns back to you. "So I do not care what the cover says, Miss. I care who is holding it. \
+Tell me who you are, who gave you that letter, and why it cannot wait until tomorrow night. \
+Take your time. The act inside runs for another hour, and I am not going anywhere."\n\n\
+He takes a pipe from his coat, looks at it, looks at the rain, and puts it away again."""
+input_tokens = 4496
+output_tokens = 439
+
+# Turn 5: no fold.
+[[turn]]
+player = """
+I tell him my name is Wren Castell, that I carry messages for Mistress Alder of the river \
+wards, and that she gave me the letter at dusk with orders to put it into the Prince's hand \
+and no other."""
+
+[[turn.model]]
+text = """
+At the name of Alder, Marcus's eyebrows rise a fraction. "The river wards," he says. "I know \
+Mistress Alder. Everyone of my age knows Mistress Alder. She has not sent anyone to this door \
+in eleven years, and the last one she sent carried a declaration of war, which the Prince was \
+gracious enough to tear up unread. He sent the pieces back to her in a silver box. She kept \
+the box, I am told."\n\n\
+He studies you again, more carefully, the way he studied the seal. "You do not know what is in \
+it, I suppose. No, of course you do not. She would not tell a courier, and you would not be \
+fool enough to open it. And a courier who knew would not be standing in the rain arguing with \
+me. She would have sent you with a knife instead of a letter."\n\n\
+Rain drips from the lamp. "Here is my difficulty, Miss Castell. If you are who you say you \
+are, and I keep you out here until dawn, I shall have a great deal to explain, to the Prince \
+and to Mistress Alder both, and neither of them is pleasant to explain things to. If you are \
+not, and I let you in, I shall have nothing to explain ever again, because I shall not be \
+here. You see why I should like to be sure."\n\n\
+Behind him, faintly, the orchestra begins to tune again."""
+input_tokens = 5000
+output_tokens = 403
+
+# Turn 6: no fold.
+[[turn]]
+player = """
+I tell him I understand, and ask what would make him sure. Is there a question he could put to \
+me that only one of Mistress Alder's own people could answer?"""
+
+[[turn.model]]
+text = """
+Marcus considers this for some time. Inside, the orchestra starts again, a slow piece with too \
+many violins, and he tilts his head as if he is listening to it rather than to you.\n\n\
+"There is one," he says at last. "When I was young, before the Prince took this house, I \
+carried messages myself, up and down the river. Mistress Alder kept a boathouse below the iron \
+bridge then, and she had a custom with her couriers. Every one of them learnt it on their \
+first night, and she never told it to anyone else, because she said that a custom everybody \
+knows is only a habit."\n\n\
+He looks at you steadily. "When one of her couriers comes back to the boathouse before dawn, \
+with the work done, what do they leave on the third step?\""""
+input_tokens = 5455
+output_tokens = 241
+
+# Turn 7: no fold; the largest estimate.
+[[turn]]
+player = """
+I tell him the truth: a stone from the riverbank, still wet, so that she knows whoever left it \
+came by the water and not by the road. I have left a good many of them this year."""
+
+[[turn.model]]
+text = """
+For the first time tonight, Marcus smiles, and it changes his whole face. "A wet stone," he \
+says. "She still does it. I left my last one there before your grandmother was born."\n\n\
+He raps twice on the stage door with the back of his hand. It opens a few inches on a young \
+man in shirtsleeves with a programme under his arm, a ghoul by the look of his eyes, and \
+Marcus speaks to him too low for you to hear, even now. The young man glances at you, nods, \
+and is gone.\n\n\
+"I have sent word to the Prince's herald," Marcus says. "She will come out when this act ends. \
+She will read the cover, and ask you whatever she likes, and if she is satisfied she will take \
+you up herself. That is the best I can do, and it is more than I would do for most." He takes \
+a folded handkerchief from his breast pocket and holds it out to you. "For your face. It is \
+healing, but not quickly.\""""
+input_tokens = 5755
+output_tokens = 290
+
+# Turn 8: turns 1 to 4 are folded into the summary.
+[[turn]]
+player = """
+I take the handkerchief and thank him. While we wait, I ask him how long he has kept this \
+door, and whether he ever goes inside to hear the music himself."""
+folded = 4
+
+[turn.summary]
+text = """
+Wren Castell came to the stage door of Elysium with a sealed letter for Prince Vey. She woke \
+her blood to listen at the door, and it left her hungrier. Marcus, the gatekeeper, would not \
+take the letter on the strength of its seal and offered to send it in; she bared her fangs at \
+him, and he warned her that the Prince's peace does not reach the step outside. When she tried \
+to slip past him he threw her against the wall and hurt her.\n\n\
+She sat on the step and apologised. Marcus told her that covers are easily forged: he once let \
+in a hunter's ghoul who carried a seal as good as hers, and he has let in no stranger since. \
+He asked who she is, who sent her, and why the letter cannot wait."""
+input_tokens = 4917
+output_tokens = 231
+
+[[turn.model]]
+text = """
+"Since the night the Prince took the house," Marcus says. "Before that there was no door to \
+keep. The company still played here, for people who did not know what they were sharing the \
+dark with, and we met in cellars and churches and the backs of shops, and settled our quarrels \
+in the street like dogs. Then the Prince declared Elysium, and somebody had to stand outside \
+it and decide who came in. He asked me. I have stood here ever since."\n\n\
+He folds his hands again. "I go in once a year, on the anniversary of that night, when the \
+Prince keeps the door himself for an hour and lets me take his box. It is the only hour of the \
+year I sit down. The rest of the time I hear it through the brick. You would be surprised how \
+much of an opera survives a wall. The singers go, mostly, but the orchestra comes through, and \
+the boards of the stage, and the applause. I know every work they play by the sound of its \
+last act through that door."\n\n\
+He nods at the door behind him, where the violins have given way to a single voice. "That is \
+the death scene. She always takes it too slowly. The conductor has told her, and the Prince \
+has told her, and she smiles at them both and takes it slowly all the same. I have come to \
+like it. It gives a man time to think."\n\n\
+He is quiet, and you listen with him for a while, the rain ticking on the glass of the lamp \
+above you."""
+input_tokens = 4608
+output_tokens = 453
+
+# Turn 9: no fold.
+[[turn]]
+player = """
+I ask him what Mistress Alder was like when he carried her messages, in the days before the \
+Prince took this house."""
+
+[[turn.model]]
+text = """
+Marcus laughs, a short sound, as if it has surprised him. "Frightening," he says. "She is \
+frightening now, I expect, but she was frightening then in the way that the young find \
+exciting. She ran the river from the iron bridge to the sea wall, and nothing moved on the \
+water after dark without her knowing of it. The boatmen called her the Widow, though nobody \
+knew whose widow she was, and nobody asked."\n\n\
+"I carried for her for nine years. She paid well and she paid on time, and she never once sent \
+me anywhere she would not have gone herself. That is rarer than you would think. When the \
+Prince came to the city and began to take the houses north of the river, she was the last to \
+bend the knee to him, and she did it in her own boathouse, in front of all of us, so that we \
+would know it was her choice and not his."\n\n\
+"One hard winter the river froze from bank to bank, and for a week nothing could move on it at \
+all. She walked out onto the ice every night and stood in the middle of it, alone, so that \
+everyone on both banks could see the river was still hers. Nobody tried her. I think of that \
+sometimes, standing here."\n\n\
+He looks down the alley, towards the river you cannot see from here. "I left her service when \
+the Prince asked me to keep this door. She told me I was a fool, and gave me a stone from the \
+third step to take with me. I have it still." He touches his breast pocket, where the \
+handkerchief was. "So you see, Miss Castell, you were not guessing. I would have known.\""""
+input_tokens = 5100
+output_tokens = 497
+
+# Turn 10: the call that reaches the ceiling, which sets Marcus's attitude to 1.
+[[turn]]
+player = """
+I ask him what the herald is like, and whether there is anything I ought to know before I meet \
+her."""
+budget_spent = true
+notices = [
+  "The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.",
+]
+
+[[turn.model]]
+call = "engine.set_value"
+args = { entity = "character.marcus", value = "attitude", to = "1" }
+input_tokens = 5630
+output_tokens = 50
+
+[[turn.results]]
+ok = true
+
+# Turn 11: the ceiling stops the turn before any call.
+[[turn]]
+player = "I nod, and wait for him to go on."
+budget_spent = true
+notices = [
+  "The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.",
+]
+
+# Turn 12: continued from the save under a higher ceiling; Marcus loses a contest.
+[[turn]]
+player = """
+When he says nothing more, I ask whether I might at least wait for her just inside the door, \
+out of the rain. A courier of Mistress Alder's left standing in the street, I tell him, will \
+be noticed by more than the herald."""
+resume = { session_tokens = 100000 }
+
+[[turn.model]]
+call = "action.contest"
+args = { actor = "character.player", actor_pool = ["attribute.charisma", "skill.persuasion"], target = "character.marcus", target_pool = ["attribute.resolve", "skill.awareness"] }
+input_tokens = 5725
+output_tokens = 50
+
+[[turn.model]]
+text = """
+Marcus opens his mouth to refuse, and then closes it again. You can see him weighing it: the \
+rules of his door against the trouble of explaining to Mistress Alder why her courier was left \
+in the rain like a tradesman. It has been a long night, and you have given him a good deal to \
+carry.\n\n\
+"Inside the door," he says at last, "and not one step further. You will stand where I can see \
+you, you will touch nothing, and when Sabine comes you will be standing exactly where I left \
+you." He moves aside just far enough to let you pass, and the warm air of the house, dust and \
+greasepaint and old velvet, closes around you.\n\n\
+Behind you he settles back into his place under the lamp, and for the first time tonight he \
+looks his age."""
+input_tokens = 5875
+output_tokens = 242
+
+[[turn.results]]
+ok = true
+result = { actor_successes = 4, target_successes = 3, margin = 1, loser = "character.marcus", willpower_superficial = 3, willpower_aggravated = 0 }
+rolls = [
+  { sides = 10, tag = "actor_normal", dice = [7, 4] },
+  { sides = 10, tag = "actor_hunger", dice = [6, 10, 9] },
+  { sides = 10, tag = "target_normal", dice = [7, 5, 5, 1, 6] },
+  { sides = 10, tag = "target_hunger", dice = [8] },
+]
+
+[expect]
+"character.player.hunger" = 3
+"character.player.health_superficial" = 2
+"character.marcus.attitude" = 1
+"character.marcus.willpower_superficial" = 3
+"character.player.willpower_superficial" = 0

@@ -1,9 +1,9 @@
 # V5 sample: the Elysium Gate
 
 A tiny Vampire: The Masquerade 5th Edition (V5) experience that uses every part of stage one and
-plays the hard V5 cases of stage two. The player's character, Wren Castell, arrives at the stage
-door of the opera house the Prince has made Elysium, and Marcus, who keeps the door, decides
-whether she gets in. It has:
+proves stage two: the hard V5 cases, and the context and cost of a long session. The player's
+character, Wren Castell, arrives at the stage door of the opera house the Prince has made Elysium,
+and Marcus, who keeps the door, decides whether she gets in. It has:
 
 - six traits, three attributes and three skills, which every character rates (`rules/attributes/`,
   `rules/skills/`, `rules/schema/character.toml`);
@@ -16,7 +16,8 @@ whether she gets in. It has:
 - one scene, `scene.elysium_gate`, and one non-player character, `character.marcus`;
 - one shared fact, `fact.prince`, who rules the city, stated once and cited by both characters;
 - an attitude, from -3 to 3, that the Storyteller sets with `engine.set_value`;
-- six test cases, run with fixed dice and canned model replies.
+- a budget for its model calls, in `experience.toml`'s `[budget]` table;
+- eight test cases, run with fixed dice and canned model replies.
 
 The engine knows nothing about V5: all of the above is data and five Lua scripts.
 
@@ -60,10 +61,40 @@ successes the same way. The loser takes the margin as superficial Willpower dama
 `action.damage` marks it, and no one does on a tie. One script cannot call another, so
 `contest.lua` repeats the lines of `check.lua` and `damage.lua` that it needs.
 
+## The budget, and a long session
+
+`experience.toml`'s `[budget]` table holds the two numbers that keep a session's model use in
+bounds. `context_tokens = 60000` is the context budget per model call: when the engine's estimate
+of a turn's context passes it, the oldest turns are folded into a running summary before the turn
+is played. `session_tokens = 2000000` is the ceiling on tokens per session: once the session's
+calls, summary calls included, have used that many, the engine stops calling the model and tells
+the player that the session's model budget is spent. The summary and the running total are kept
+in the save, so both carry over when a session is continued. `engine play` takes
+`--context-tokens <n>` and `--session-tokens <n>` to override either for one run.
+
+Two test cases set much smaller numbers of their own, so that a few turns of talk reach them:
+
+- `scenes/tests/long_session.toml`: eleven turns at the gate under a context budget of 6000
+  tokens, with canned replies that report token counts as a provider would, summary calls
+  included. Old turns are folded twice, the first fold stopped at three quarters of the budget and
+  the second by the two most recent turns, which are never folded, and every turn's estimate stays
+  within the budget, with no margin. Hunger raised by a rouse and Health marked by a shove into
+  the wall, both before the first fold, and Marcus's attitude, set before it and again after, are
+  checked at the end.
+- `scenes/tests/session_ceiling.toml`: the same turns under a ceiling of 70000 tokens, which the
+  first call of turn 10 reaches, after the first fold. That call is made and its tool call applied;
+  the one after it is not, and turn 11 makes no call at all and gives the notice. Turn 12 continues
+  the session from its save under a higher ceiling and plays on, with the summary, the total, the
+  state and the dice as they were.
+
+Each test case's opening comment works through its arithmetic: the budget, every turn's estimate,
+why it folds or not, the ceiling and the dice.
+
 ## Layout
 
 ```
-experience.toml                   name, start scene, the Storyteller's instructions, owners
+experience.toml                   name, start scene, the Storyteller's instructions, the budget,
+                                  owners
 rules/schema/                     what each kind of entity holds: attribute, skill, character,
                                   scene, fact
 rules/attributes/, rules/skills/  the six traits
@@ -85,6 +116,10 @@ setting/facts/prince.toml         who rules the city
 scenes/elysium_gate.toml          the one scene
 scenes/tests/gate_guard.toml      Marcus is talked round: a check, then his attitude set to 1
 scenes/tests/bad_arguments.toml   three tool calls with bad arguments, all rejected, state unchanged
+scenes/tests/long_session.toml    eleven turns of talk folded twice into the summary, each turn's
+                                  estimated context within a budget of 6000 tokens
+scenes/tests/session_ceiling.toml the same session stopped by a ceiling on tokens, then continued
+                                  from its save under a higher one
 scenes/tests/social_conflict.toml three contests with Marcus, a win, a tie and a loss (the last
                                   with a pool smaller than Hunger), and both characters'
                                   Willpower after them
@@ -104,7 +139,7 @@ From the repository root, after building (see the top-level README):
 ```
 
 `validate` prints `no problems`. `test` prints a `PASS` line with the final state's digest for each
-test case, then `6 tests: 6 passed, 0 failed` and, with `--stats`, the peak memory and the slowest
+test case, then `8 tests: 8 passed, 0 failed` and, with `--stats`, the peak memory and the slowest
 turn. Neither needs a network or an API key.
 
 To play it against the Anthropic API, with your key in `ANTHROPIC_API_KEY`:
@@ -119,3 +154,21 @@ Each turn is saved as it happens; type `/quit` to stop, and run the same command
 Changing any `.toml` or `.lua` file outside a `tests/` directory changes the experience's content
 hash, so a save made before the change will not continue. The test cases and this README are not
 part of the hash.
+
+## What proves stage two
+
+Stage two is done when four conditions hold (DESIGN.md section 2). What shows each:
+
+1. **A test case for each hard V5 case, passing with fixed dice and the scripted backend on both
+   platforms:** `rules/tests/check_rolls.toml` for Hunger dice in full, `rules/tests/damage.toml`
+   for trackers that take two kinds of damage, `rules/tests/hunger.toml` for Hunger rising and
+   falling, and `scenes/tests/social_conflict.toml` for social conflict. The continuous-integration
+   workflow runs them on Linux and on Windows, and both must print exactly
+   `tests/acceptance/expected_test_output.txt`, state digests included.
+2. **A scripted long session that folds old turns into the summary and keeps each turn's estimate
+   within its budget, with no margin (D-036):** `scenes/tests/long_session.toml`.
+3. **The same session stopped by a ceiling on tokens, telling the player, and resumed from its save
+   with the summary intact:** `scenes/tests/session_ceiling.toml`.
+4. **Cached tokens in a live session's reported usage from the second call onwards:** the stage-two
+   part of `tests/acceptance/LIVE_CHECK.md`, done by hand with an Anthropic API key. It also
+   shows what a scripted session cannot: the real token counts, and a live fold.

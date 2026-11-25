@@ -3,5 +3,7 @@ PASS rules/tests/damage.toml (state ef2683691eac8895)
 PASS rules/tests/hunger.toml (state 2340530986fb5f61)
 PASS scenes/tests/bad_arguments.toml (state 1fd66733fb224052)
 PASS scenes/tests/gate_guard.toml (state bcf28254bd24a009)
+PASS scenes/tests/long_session.toml (state 31f7add2ec68406a)
+PASS scenes/tests/session_ceiling.toml (state b6bf1476409142f9)
 PASS scenes/tests/social_conflict.toml (state b752d12e5403cde6)
-6 tests: 6 passed, 0 failed
+8 tests: 8 passed, 0 failed

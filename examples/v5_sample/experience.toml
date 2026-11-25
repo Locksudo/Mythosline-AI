@@ -40,6 +40,12 @@ the engine.set_value tool: entity = "character.marcus", value = "attitude", and 
 number written as text, such as "1".
 """
 
+# Stage two: the context budget per model call (past it, the oldest turns are folded into the
+# summary) and the ceiling on tokens per session (past it, the engine stops calling the model).
+[budget]
+context_tokens = 60000
+session_tokens = 2000000
+
 # Recorded, not enforced, in stage one: each top-level directory and the author who owns it.
 [owners]
 rules = "rules-agent"
