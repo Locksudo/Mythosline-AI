@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-S1-07: Game builder
 
@@ -106,7 +106,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run ends with `100% tests passed, 0 tests failed out of N`.
+To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run prints a line that starts `100% tests passed`: CTest 4.4 and later print `100% tests passed out of N`, and earlier versions print `100% tests passed, 0 tests failed out of N`. Either is a pass.
 
 The repository's continuous-integration workflow (`.github/workflows/build.yml`) builds and tests on both platforms for every push. If you can run only one platform yourself, run that one, say so in your report, and rely on the workflow for the other.
 
@@ -487,7 +487,7 @@ knows = ["fact.prince"]
 
 ### Checks
 
-For declarations (schema and action files): unknown keys (`unknown key 'x'` at the key), a missing or unknown `kind`, a key not allowed for that kind (`'min' is only allowed for integers`), `min` above `max`, a missing `items` for a list, and a `default` that does not fit (message from `check_value`, at the value). A declaration that is not a table: `'x' must be a table` at the key.
+For declarations (schema and action files): unknown keys (`unknown key 'x'` at the key), a missing or unknown `kind`, a key not allowed for that kind (`'min' is only allowed for integers`), `min` above `max`, a missing `items` for a list, and a `default` that does not fit, which is checked as an entity's value is, at the value: check 4's wording for a wrong type, each dangling reference at its own value or list element, and `check_value`'s reason for a value out of range, with no `<value name>: ` prefix. A declaration that is not a table: `'x' must be a table` at the key.
 
 For each other entity:
 

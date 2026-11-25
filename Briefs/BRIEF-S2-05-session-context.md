@@ -1,4 +1,4 @@
-Revision: 3
+Revision: 4
 
 # BRIEF-S2-05: Context and cost in the session
 
@@ -269,7 +269,7 @@ Within a turn, the system text, the tools and the opening block do not change; o
 
 At the start of each turn, before any call, the session works out `E`, its estimate of the turn's context:
 
-- If `last_reported_` is set: `E = *last_reported_ + est(player input) + max(0, est(opening block) - est of the previous turn's opening block)` (keep `last_prefix_bytes_` for this). The last reported figure already holds the previous turn's whole context and reply; the tool exchanges it also held are not sent again, so the figure errs on the large side.
+- If `last_reported_` is set: `E = *last_reported_ + est(player input) + max(0, est(opening block) - est of the previous turn's opening block)` (keep `last_prefix_bytes_` for this). The last reported figure already holds the previous turn's whole context and reply; the tool exchanges it also held are not sent again, so the figure errs on the large side. After a turn that made no call (its call threw `ModelError`, or the ceiling stopped it), `last_reported_` is still an earlier turn's figure, so that turn's player text and `(no narration)` are not counted, and the estimate runs short by their estimates. That is within D-031's small margin.
 - Otherwise (the first turn of a session, or a resumed save with no record of a call that played a turn): `E = est(system text) + est of every message's text + 50 for each tool + est of each tool's name and description`.
 
 ### 3. Folding
@@ -327,17 +327,17 @@ Use `ScriptedBackend` with replies that carry `input_tokens` and `output_tokens`
 - **No folding under budget.** Small token counts: no summary call, the window holds every turn.
 - **Folding.** A small `context_tokens` (for example 1000) and replies whose reported tokens pass it: the next turn makes exactly one summary call first, with the request shown above (check its text), folds the expected number of turns, keeps at least 2, sets `summary_call`, `folded_turns` and `context_estimate`, and the turn's own request then holds the new summary and only the window's turns.
 - **A failed summary.** A summary reply that is refused, one with no text, and one that throws (`ScriptedBackend` with no reply left does): the notice, `summary_call` set, nothing folded, and the turn still played.
-- **The estimate.** The first-turn estimate from the bytes of the request; a later turn's estimate from the last reported figure; `context_estimate` stays at or under the budget after folding whenever the window has more than 2 turns.
+- **The estimate.** The first-turn estimate from the bytes of the request; a later turn's estimate from the last reported figure; `context_estimate` stays at or under the budget after a fold that leaves more than 2 turns in the window and grows the summary's estimate by no more than a quarter of the budget: such a fold stopped only once `E` was at most three quarters of the budget, and then the summary's growth is added. A fold that stops at the 2-turn floor can leave the estimate above the budget.
 - **The ceiling.** `session_tokens` set: the call that would pass it is still made, the next one is not; the notice, `budget_spent`, `tokens_used()`; later turns end at once; summary calls count and are stopped too.
 - **Save and resume.** With seeded dice: play turns that fold at least twice, stop, resume, play more; the summary, `tokens_used()`, the window and the final digest match an uninterrupted run exactly, and no summary call is made on resume. Resume with a higher `session_tokens` continues a session stopped by its ceiling. A hand-edited Summary record covering too many turns gives the replay error.
 - **Overrides.** `SessionOptions::context_tokens` beats `Game::budget`, which beats the default; the three option checks.
-- **Unchanged behaviour.** Every existing session test still passes, changed only where it looked for state or the scene in the system text.
+- **Unchanged behaviour.** Every existing session test still passes, changed only where the new layout or the new Usage and Summary records move what it looked for.
 
 ## Files you may create or change
 
 `include/engine/session.hpp`, `src/session/**` and `tests/session/**`. Also, because the layout moves the scene and the state out of the system text, you may change exactly two assertions in the command line's tests and nothing else there:
 
-- `tests/cli/test_case_tests.cpp`, the check `contains(r.system, std::string("\n## Current scene: ") + e.scene + "\n")`: look for it in the request's first user message instead.
+- `tests/cli/test_case_tests.cpp`, the check `contains(r.system, std::string("\n## Current scene: ") + e.scene + "\n")`: look for `"## Current scene: <scene>\n"` in the first text block of the request's first user message instead. The opening block begins with that heading, so no line break comes before it.
 - `tests/cli/console_tests.cpp`, the check `contains(r.system, "\ncharacter.marcus.hunger = 3\n")`: look for it in the request's first user message instead.
 
 ## Commands that prove the work is done

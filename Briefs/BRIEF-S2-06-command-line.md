@@ -1,4 +1,4 @@
-Revision: 3
+Revision: 4
 
 # BRIEF-S2-06: Budgets, token counts and summaries at the command line
 
@@ -263,11 +263,11 @@ Add fixtures under `tests/cli/fixtures/` as needed (a small experience of its ow
 - **Overrides.** A test case's `context_tokens` makes a session fold that would not fold under the experience's budget; `session_tokens` stops it.
 - **Each check after a turn**, passing and failing, with its exact message: a summary call made and not given, given and not made, the ceiling spent unexpectedly and not spent when expected, `folded` different, an estimate over `context_at_most`, and `notices` different (the spent-budget notice among them).
 - **Resume.** A test case that folds, resumes part way with a raised `session_tokens`, and passes, with the save directory gone afterwards. A failure that stops a test after a resume still removes the directory.
-- **Reader problems.** Every new message above, at its file, line and column, through `engine test` and `engine validate` with expected output files, as the existing `cli_test` entries do.
+- **Reader problems.** Every new message above, at its file, line and column, through `engine test` with expected output files, as the existing `cli_test` entries do (`engine validate` never reads a test case's keys).
 - **Play options.** Each usage error, with expected standard error and the save directory not made; a play option given to `test` is an unknown option. In the console tests (scripted backend): `--session-tokens` reaches a new session and stops it with the notice; a session stopped by its ceiling, continued with a higher one, plays on; `--context-tokens` reaches a continued session.
 - **The tally line.** `usage_line` for several calls and for one, with figures that need 64 bits.
 - **Help.** `expected/help.txt` updated to the new text.
-- **Unchanged behaviour.** Every existing `cli` test still passes, with the expected files changed only where this brief changes the output (the help text).
+- **Unchanged behaviour.** Every existing `cli` test still passes, with the expected files changed only where this brief changes the output (the help text, and the play usage line that every play usage error quotes).
 
 No test reaches the network.
 

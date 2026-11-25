@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-S1-10: Sample V5 experience and stage-one acceptance
 
@@ -106,7 +106,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run ends with `100% tests passed, 0 tests failed out of N`.
+To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run prints a line that starts `100% tests passed`: CTest 4.4 and later print `100% tests passed out of N`, and earlier versions print `100% tests passed, 0 tests failed out of N`. Either is a pass.
 
 The repository's continuous-integration workflow (`.github/workflows/build.yml`) builds and tests on both platforms for every push. If you can run only one platform yourself, run that one, say so in your report, and rely on the workflow for the other.
 
@@ -228,7 +228,7 @@ Run under no network: none of these tests may need `ANTHROPIC_API_KEY`.
 2. `./build/engine play examples/v5_sample --save /tmp/v5_save` (on Windows a path such as `C:/Temp/v5_save`); play two or three turns that trigger a check; type `/quit`.
 3. Look at the save: `header.json`, `snapshot.json`, `log.jsonl` (rolls, operations, player text and narration should all be there).
 4. Run the same `play` command again: it prints `Continuing the saved session.`; play one more turn; the Storyteller's reply should follow on from the earlier turns, and the state should carry over (for example Marcus's attitude).
-5. Edit any file of the sample (add a comment), run `play` again, and check it refuses with the "experience has changed" message; then undo the edit.
+5. Edit a `.toml` or `.lua` file of the sample outside a `tests/` directory (add a comment; only those files are in the content hash), run `play` again, and check it refuses with the "experience has changed" message; then undo the edit.
 
 ## Files you may create or change
 

@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-S1-08: Session and turn loop
 
@@ -106,7 +106,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run ends with `100% tests passed, 0 tests failed out of N`.
+To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run prints a line that starts `100% tests passed`: CTest 4.4 and later print `100% tests passed out of N`, and earlier versions print `100% tests passed, 0 tests failed out of N`. Either is a pass.
 
 The repository's continuous-integration workflow (`.github/workflows/build.yml`) builds and tests on both platforms for every push. If you can run only one platform yourself, run that one, say so in your report, and rely on the workflow for the other.
 
@@ -522,8 +522,8 @@ One `ToolDef` per action, in ID order: `name` is the action ID, `description` th
    - **Refused:** discard the reply; notice `The Storyteller could not continue this turn.`; end the loop.
    - **Paused:** append the reply as an assistant message (all its blocks, in order) and call again.
    - **MaxTokens:** keep the reply's text as narration, ignore any tool calls in it, notice `The Storyteller's reply was cut short.`; end the loop.
-   - **Finished:** keep the reply's text; end the loop.
-   - **ToolUse:** keep the reply's text; append the reply as an assistant message (all blocks, including `OpaqueBlock`s, in order); handle every `ToolCall` in order (below); append one user message holding all the `ToolResult`s, in the same order; record each result's content in `call_results`. If `rejected_calls` now exceeds `opts.retry_limit`, notice `Too many of the Storyteller's requests were refused; the turn has ended.` and end the loop. Otherwise call again.
+   - **Finished**, or **ToolUse** with no tool calls: keep the reply's text; end the loop.
+   - **ToolUse** with at least one tool call: keep the reply's text; append the reply as an assistant message (all blocks, including `OpaqueBlock`s, in order); handle every `ToolCall` in order (below); append one user message holding all the `ToolResult`s, in the same order; record each result's content in `call_results`. If `rejected_calls` now exceeds `opts.retry_limit`, notice `Too many of the Storyteller's requests were refused; the turn has ended.` and end the loop. Otherwise call again.
    - If the loop ends because `max_model_calls` was reached, notice `The Storyteller made too many requests in one turn; the turn has ended.`
 4. `narration` is the text of all kept replies joined with a blank line. If saving, append a `Narration` record with it (even if empty).
 5. Add the turn to the transcript. If saving, write a snapshot (`log_position = writer.log_lines()`, `rng = dice.rng_state()`, all entities).

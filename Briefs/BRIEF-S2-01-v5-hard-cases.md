@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-S2-01: The hard V5 cases in the sample ruleset
 
@@ -234,7 +234,7 @@ Write in each file's opening comment which dice do what, as `gate_guard.toml` do
 
 ### 7. The acceptance expectation
 
-`tests/acceptance/expected_test_output.txt` is what `engine test examples/v5_sample` must print, state digests included, on both platforms. Regenerate it from your Release build (`./build/engine test examples/v5_sample > tests/acceptance/expected_test_output.txt`) and check that the only changes are your new and changed test cases.
+`tests/acceptance/expected_test_output.txt` is what `engine test examples/v5_sample` must print, state digests included, on both platforms. Regenerate it from your Release build (`./build/engine test examples/v5_sample > tests/acceptance/expected_test_output.txt`) and check that the only changes are the lines of your new and changed test cases, the count line at the end, and the state digests of the others, which change because section 2 adds six values to every character.
 
 Also update `README.md` in the sample so its list of contents and its layout table describe what is there now.
 

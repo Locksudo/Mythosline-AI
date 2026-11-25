@@ -1,4 +1,4 @@
-Revision: 3
+Revision: 4
 
 # BRIEF-S2-07: Stage-two acceptance on the sample experience
 
@@ -232,7 +232,7 @@ Describe the `[budget]` table and the two new test cases, and add a short sectio
 
 ### 6. The live check (`tests/acceptance/LIVE_CHECK.md`)
 
-Keep the stage-one steps as they are (they have not been run yet), retitle the file "Live checks (by hand)", and add a part for stage two, for Linux and for Windows in the MSYS2 UCRT64 shell, in the same style. It makes a handful more model calls on the person's key. The steps:
+Keep the stage-one steps as they are (they have not been run yet), with one note at the top of the stage-one part saying what a stage-two engine adds to them, and that none of it is a failure: a usage line in the log for each model call that returns a reply, a summary line per fold, and the `Model use:` line at the end of a run that called the model. Retitle the file "Live checks (by hand)", and add a part for stage two, for Linux and for Windows in the MSYS2 UCRT64 shell, in the same style. It makes a handful more model calls on the person's key. The steps:
 
 1. **Caching.** A new save; play three turns that each call for a check; type `/quit`. The last line printed is the `Model use:` line. It passes if `read from the cache` is above 0 and `written to it` is above 0: the first call writes the cached part of the request, and the later calls read it. Then `grep -c '"t":"usage"' <save>/log.jsonl` is the number of calls in the line, and the `input` figures of those lines add up to the line's input total.
 2. **The ceiling.** Continue the same save with `--session-tokens 1`. The first turn ends at once with `[The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.]`, and no `Model use:` line is printed (no call was made). Type `/quit`, continue again without the option, and play one turn: it plays normally, under the experience's ceiling.

@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-S2-04: Caching and full token counts in the Anthropic backend
 
@@ -227,7 +227,7 @@ The scripted backend does not change.
 
 ## Tests (`tests/model/`, label `model`)
 
-Update the request-body tests, which today pin `"system": "You are the Storyteller."` byte for byte, to the new form, and add:
+Update the request-body tests, which today check `"system": "You are the Storyteller."` in the parsed body (not byte for byte, so the key order is not pinned), to the new form, and add:
 
 - A request with system text and tools: one marker, on the system block, none on the tools.
 - A request with tools and no system text: the marker is on the last tool only.

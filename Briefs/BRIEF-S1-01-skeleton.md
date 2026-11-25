@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-S1-01: Build skeleton, vendored dependencies and shared headers
 
@@ -106,7 +106,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run ends with `100% tests passed, 0 tests failed out of N`.
+To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake` line. To run only your part's tests, add `-L <label>` to `ctest`. A passing run prints a line that starts `100% tests passed`: CTest 4.4 and later print `100% tests passed out of N`, and earlier versions print `100% tests passed, 0 tests failed out of N`. Either is a pass.
 
 The repository's continuous-integration workflow (`.github/workflows/build.yml`) builds and tests on both platforms for every push. If you can run only one platform yourself, run that one, say so in your report, and rely on the workflow for the other.
 
@@ -951,7 +951,7 @@ On each platform (see "Building and testing"):
 
 1. `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release` prints `-- Build files have been written to: ...` with no errors.
 2. `cmake --build build` finishes with no errors and no warnings from engine code.
-3. `ctest --test-dir build --output-on-failure` ends with `100% tests passed, 0 tests failed out of 3`.
+3. `ctest --test-dir build --output-on-failure` prints a line that starts `100% tests passed`, for 3 tests (`100% tests passed out of 3` on CTest 4.4 and later, `100% tests passed, 0 tests failed out of 3` before).
 4. `cmake -S . -B build-nocurl -G Ninja -DENGINE_ANTHROPIC=OFF && cmake --build build-nocurl && ctest --test-dir build-nocurl` also passes.
 5. `grep -rl "toml.hpp" src include` prints nothing, and `grep -rl "json.hpp" include` prints nothing.
 
