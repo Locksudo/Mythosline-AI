@@ -1,0 +1,7 @@
+# The test expects the ceiling to stop the first turn, but there is none: the engine calls the
+# model and finds no reply. Only the first failure is reported.
+seed = 1
+
+[[turn]]
+player = "I wait."
+budget_spent = true

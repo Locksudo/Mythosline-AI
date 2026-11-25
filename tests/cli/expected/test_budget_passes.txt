@@ -1,0 +1,6 @@
+PASS scenes/tests/ceiling.toml (state c303c1ca426e6db3)
+PASS scenes/tests/fold.toml (state c303c1ca426e6db3)
+PASS scenes/tests/fold_exact.toml (state c303c1ca426e6db3)
+PASS scenes/tests/no_fold.toml (state c303c1ca426e6db3)
+PASS scenes/tests/resume.toml (state 3e0d5d2992b98825)
+5 tests: 5 passed, 0 failed

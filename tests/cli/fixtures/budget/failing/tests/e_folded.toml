@@ -1,0 +1,22 @@
+# The wrong number of turns folded, on two turns: neither stops the test.
+seed = 1
+context_tokens = 1000
+
+[[turn]]
+player = "I step into the hall."
+model = [ { text = "The hall is long and narrow.", input_tokens = 300, output_tokens = 60 } ]
+
+[[turn]]
+player = "I look at the portraits."
+model = [ { text = "The portraits are old.", input_tokens = 520, output_tokens = 60 } ]
+
+[[turn]]
+player = "I listen at the far door."
+model = [ { text = "Something knocks.", input_tokens = 900, output_tokens = 150 } ]
+folded = 1
+
+[[turn]]
+player = "I open it."
+summary = { text = "You came into the long hall." }
+model = [ { text = "The door opens onto darkness.", input_tokens = 700, output_tokens = 80 } ]
+folded = 2

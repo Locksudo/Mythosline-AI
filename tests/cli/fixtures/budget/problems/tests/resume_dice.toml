@@ -1,0 +1,11 @@
+# A save keeps only seeded dice, so a test case with a dice list cannot be continued from one.
+dice = [1, 2]
+
+[[turn]]
+player = "One."
+model = [ { text = "Hello." } ]
+
+[[turn]]
+player = "Two."
+resume = { session_tokens = 5000 }
+model = [ { text = "Again." } ]

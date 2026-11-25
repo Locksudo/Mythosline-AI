@@ -46,6 +46,24 @@ cli_test(usage_two_experiences 2 ARGS validate fixtures/good fixtures/mixed STDE
 cli_test(usage_play_no_save 2 ARGS play fixtures/good STDERR usage_play_no_save.txt)
 cli_test(usage_play_bad_seed 2 ARGS play fixtures/good --save ${cli_tmp}/bad_seed --seed 12abc
          STDERR usage_play_bad_seed.txt ABSENT ${cli_tmp}/bad_seed)
+# The two budget options of play (BRIEF-S2-06): digits only, within their ranges, play only.
+cli_test(usage_play_context_tokens_low 2 ARGS play fixtures/good --save ${cli_tmp}/context_low --context-tokens 999
+         STDERR usage_play_context_tokens_low.txt ABSENT ${cli_tmp}/context_low)
+cli_test(usage_play_context_tokens_high 2
+         ARGS play fixtures/good --save ${cli_tmp}/context_high --context-tokens 9223372036854775808
+         STDERR usage_play_context_tokens_high.txt ABSENT ${cli_tmp}/context_high)
+cli_test(usage_play_session_tokens_zero 2 ARGS play fixtures/good --save ${cli_tmp}/session_zero --session-tokens 0
+         STDERR usage_play_session_tokens_zero.txt ABSENT ${cli_tmp}/session_zero)
+cli_test(usage_play_session_tokens_sign 2 ARGS play fixtures/good --save ${cli_tmp}/session_sign --session-tokens +5
+         STDERR usage_play_session_tokens_sign.txt ABSENT ${cli_tmp}/session_sign)
+cli_test(usage_play_tokens_twice 2
+         ARGS play fixtures/good --save ${cli_tmp}/tokens_twice --session-tokens 5 --session-tokens 6
+         STDERR usage_play_tokens_twice.txt ABSENT ${cli_tmp}/tokens_twice)
+cli_test(usage_play_tokens_no_value 2 ARGS play fixtures/good --save ${cli_tmp}/tokens_no_value --context-tokens
+         STDERR usage_play_tokens_no_value.txt ABSENT ${cli_tmp}/tokens_no_value)
+cli_test(usage_test_play_option 2 ARGS test fixtures/good --context-tokens 1000 STDERR usage_test_play_option.txt)
+cli_test(usage_validate_play_option 2 ARGS validate fixtures/good --session-tokens 5
+         STDERR usage_validate_play_option.txt)
 
 # validate
 cli_test(validate_good 0 ARGS validate fixtures/good STDOUT no_problems.txt)
@@ -57,6 +75,8 @@ cli_test(validate_mismatch 1 ARGS validate fixtures/mismatch STDOUT validate_mis
 cli_test(validate_broken_test 1 ARGS validate fixtures/broken_test STDOUT validate_broken_test.txt)
 cli_test(validate_mixed 0 ARGS validate fixtures/mixed STDOUT no_problems.txt)
 cli_test(validate_missing 1 ARGS validate fixtures/missing STDOUT validate_missing.txt)
+# validate does not read a test case's keys, so problems in its budget keys are test's to report.
+cli_test(validate_budget 0 ARGS validate fixtures/budget STDOUT no_problems.txt)
 
 # test
 cli_test(test_good 0 ARGS test fixtures/good STDOUT test_good.txt)
@@ -68,6 +88,11 @@ cli_test(test_no_tests 1 ARGS test fixtures/good --only characters STDOUT test_n
 cli_test(test_broken_ref 1 ARGS test fixtures/broken_ref STDOUT test_broken_ref.txt)
 cli_test(test_broken_ref_only_other 1 ARGS test fixtures/broken_ref --only characters STDOUT test_broken_ref.txt)
 cli_test(test_broken_test 1 ARGS test fixtures/broken_test STDOUT test_broken_test.txt)
+# Budgets, token counts and summaries in test cases (BRIEF-S2-06): runs that pass, a failure of
+# each check after a turn, and the reader's problems with the new keys.
+cli_test(test_budget_passes 0 ARGS test fixtures/budget --only scenes STDOUT test_budget_passes.txt)
+cli_test(test_budget_failing 1 ARGS test fixtures/budget --only failing STDOUT test_budget_failing.txt)
+cli_test(test_budget_problems 1 ARGS test fixtures/budget --only problems STDOUT test_budget_problems.txt)
 
 # play: no network here, so only what it does before it would call the model. The live check is
 # done by hand (BRIEF-S1-10); cli_console covers the console with the scripted backend.
@@ -77,18 +102,26 @@ cli_test(play_broken_ref 1 ARGS play fixtures/broken_ref --save ${cli_tmp}/play_
          STDOUT play_broken_ref.txt ABSENT ${cli_tmp}/play_broken_ref)
 cli_test(play_broken_test 1 ARGS play fixtures/broken_test --save ${cli_tmp}/play_broken_test STDIN play.txt
          STDOUT play_broken_test.txt ABSENT ${cli_tmp}/play_broken_test)
+# Both budget options at the ends of their ranges are taken; the key is then the first thing missing.
+cli_test(play_tokens_no_key 1
+         ARGS play fixtures/good --save ${cli_tmp}/play_tokens_no_key --context-tokens 1000
+              --session-tokens 9223372036854775807
+         STDIN play.txt STDOUT play_no_key.txt ABSENT ${cli_tmp}/play_tokens_no_key)
 if(NOT ENGINE_ANTHROPIC)
     # A key, but no backend to use it with: safe only because this build has no HTTP call at all.
     cli_test(play_no_backend 1 ARGS play fixtures/good --save ${cli_tmp}/play_no_backend STDIN play.txt
              API_KEY not-a-real-key STDOUT play_no_backend.txt ABSENT ${cli_tmp}/play_no_backend)
 endif()
 
-# The console loop, new and continued sessions, and refused input, with the scripted backend.
+# The console loop, new and continued sessions, refused input, and the budget options, with the
+# scripted backend; and the line of model use printed at the end of play.
 engine_add_test(cli_console cli console_tests.cpp LIBS engine_cli)
 target_include_directories(cli_console PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_console PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_console")
 
 # What a test case's replies become, and a run of one, seen from the scripted backend: the start
-# scene a test case names, the stop reasons, and the IDs of its tool calls.
+# scene a test case names, the stop reasons, the IDs of its tool calls, the token counts, the
+# summary reply, and the save directory of a test case that resumes.
 engine_add_test(cli_test_case cli test_case_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_case PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_test_case PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_test_case")

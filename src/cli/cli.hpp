@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "engine/anthropic_backend.hpp"
 #include "engine/doc.hpp"
 #include "engine/game.hpp"
 #include "engine/model.hpp"
@@ -99,11 +100,27 @@ struct PlayOptions {
     std::string save_text;               // the save directory as given, for the message
     std::optional<std::uint64_t> seed;   // none: a seed from std::random_device
     std::optional<std::string> model;    // none: AnthropicConfig's default
+    // SessionOptions' budget numbers, for a new session and a continued one alike; none: the
+    // experience's, else the engine's default.
+    std::optional<std::int64_t> context_tokens;  // at least 1000
+    std::optional<std::int64_t> session_tokens;  // at least 1
 };
+// Checks the experience, makes the Anthropic backend, and runs play_and_report with its tally.
 int run_play(const PlayOptions& opts, Input& in, Output& out);
 
 // The console itself, once the experience is checked and the backend made: opens or continues the
 // save, then plays a turn for each line the player types. Tests run it with the scripted backend.
 int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out);
+
+// play_session, then, whatever came of it, usage_line(usage) on a line of its own if `usage`
+// counts a call. `usage` is read after the session, so it may be a tally that grows as `model`
+// is called. Returns play_session's code.
+int play_and_report(const Game& game, ModelBackend& model, const AnthropicUsage& usage, const PlayOptions& opts,
+                    Input& in, Output& out);
+
+// "Model use: <calls> calls, <input> input tokens (<read> read from the cache, <written> written to it),
+// <output> output tokens." on one line, with "1 call" for one; <input> is the whole prompt, so the sum
+// of the tally's input_tokens, cache_write_tokens and cache_read_tokens.
+std::string usage_line(const AnthropicUsage& usage);
 
 }  // namespace engine::cli

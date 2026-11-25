@@ -1,1 +1,1 @@
-engine: '--seed' needs a whole number from 0 to 18446744073709551615, not '12abc'; usage: engine play <experience> --save <directory> [--seed <n>] [--model <id>]
+engine: '--seed' needs a whole number from 0 to 18446744073709551615, not '12abc'; usage: engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>]

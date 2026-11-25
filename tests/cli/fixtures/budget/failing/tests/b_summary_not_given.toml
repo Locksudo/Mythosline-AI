@@ -1,0 +1,20 @@
+# The fourth turn passes the budget, but the test gives no summary reply: the summary call takes
+# the turn's model reply, and the turn's own call finds none. Only the first failure is reported.
+seed = 1
+context_tokens = 1000
+
+[[turn]]
+player = "I step into the hall."
+model = [ { text = "The hall is long and narrow.", input_tokens = 300, output_tokens = 60 } ]
+
+[[turn]]
+player = "I look at the portraits."
+model = [ { text = "The portraits are old.", input_tokens = 520, output_tokens = 60 } ]
+
+[[turn]]
+player = "I listen at the far door."
+model = [ { text = "Something knocks.", input_tokens = 900, output_tokens = 150 } ]
+
+[[turn]]
+player = "I open it."
+model = [ { text = "The door opens onto darkness.", input_tokens = 700, output_tokens = 80 } ]

@@ -1,6 +1,6 @@
 usage: engine validate <experience> [--only <directory>]
        engine test <experience> [--only <directory>] [--stats]
-       engine play <experience> --save <directory> [--seed <n>] [--model <id>]
+       engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>]
        engine --help
 
 validate  check an experience without running it; each problem is printed as
@@ -10,11 +10,13 @@ test      run the experience's test cases (any .toml under a directory named tes
 play      play the experience at this console against the Anthropic backend, with
           the API key in ANTHROPIC_API_KEY; type /quit to stop
 
---only <directory>  validate: report only the problems in files under this directory
-                    of the experience; test: run only the test cases under it
---stats             after the summary, print the peak memory and the slowest turn
---save <directory>  where the session is saved; a save already there is continued
---seed <n>          the dice seed of a new session (default: a random one)
---model <id>        the Anthropic model (default: claude-opus-5-5)
+--only <directory>    validate: report only the problems in files under this directory
+                      of the experience; test: run only the test cases under it
+--stats               after the summary, print the peak memory and the slowest turn
+--save <directory>    where the session is saved; a save already there is continued
+--seed <n>            the dice seed of a new session (default: a random one)
+--model <id>          the Anthropic model (default: claude-opus-5-5)
+--context-tokens <n>  the context budget per model call, in tokens (default: the experience's, else 60000)
+--session-tokens <n>  the most tokens a session may use (default: the experience's, else no limit)
 
 Exit codes: 0 no problems, 1 problems or a failed test, 2 a usage error.

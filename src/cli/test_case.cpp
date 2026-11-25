@@ -1,5 +1,5 @@
-// Reading a test case from the loader's Node tree (BRIEF-S1-09), and checking a tool result
-// against what it expects.
+// Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys),
+// and checking a tool result against what it expects.
 //
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
@@ -33,6 +33,11 @@ using ojson = nlohmann::ordered_json;  // keys in the order they are written
 using IdSet = std::set<std::string, std::less<>>;
 
 const char* const kSceneKind = "scene";
+
+// The ranges of the budget keys' whole numbers (SessionOptions and Response).
+constexpr std::int64_t kLeastContextTokens = 1000;
+constexpr std::int64_t kMostTokens = std::numeric_limits<std::int64_t>::max();
+constexpr std::int64_t kMostInt = std::numeric_limits<int>::max();
 
 void add(std::vector<Problem>& problems, const SourcePos& pos, std::string message) {
     problems.push_back(Problem{pos, std::move(message)});
@@ -243,6 +248,10 @@ public:
                 read_turns(node);
             } else if (key == "expect") {
                 read_expect(node);
+            } else if (read_budget_key(key, node, case_.budget)) {
+                // context_tokens or session_tokens
+            } else if (key == "context_at_most") {
+                case_.context_at_most = read_whole(node, key, 0, kMostTokens);
             } else {
                 add(problems_, node.key_pos, "unknown key " + in_quotes(key));
             }
@@ -252,6 +261,9 @@ public:
             add(problems_, later.key_pos, "'seed' and 'dice' cannot both be given");
         } else if (seed == nullptr && dice == nullptr) {
             add(problems_, at_file(), "missing key 'seed' or 'dice'");
+        } else if (dice != nullptr) {
+            // A save keeps the dice's seed and state, not a list.
+            for (const SourcePos& pos : resumes_) add(problems_, pos, "'resume' needs 'seed': a save keeps only seeded dice");
         }
         if (!turns) add(problems_, at_file(), "missing key 'turn'");
         return std::move(case_);
@@ -286,6 +298,35 @@ private:
         } else {
             case_.start = *id;
         }
+    }
+
+    // A whole number from `least` to `most`, read as `seed` is: a range problem's message is
+    // prefixed with "<key>: ". Nothing after a problem.
+    std::optional<std::int64_t> read_whole(const Node& node, const std::string& key, std::int64_t least,
+                                           std::int64_t most) {
+        ValueDecl decl;
+        decl.name = key;
+        decl.kind = ValueKind::Integer;
+        decl.min = least;
+        decl.max = most;
+        if (std::optional<Value> v = read_value(node, decl, ids_, key + ": ", problems_)) {
+            return std::get<std::int64_t>(v->data);
+        }
+        return std::nullopt;
+    }
+
+    // `context_tokens` or `session_tokens`, at the top level or in a turn's `resume` table, into
+    // `budget`. False if `key` is neither, so the caller reports it.
+    bool read_budget_key(const std::string& key, const Node& node, TestBudget& budget) {
+        if (key == "context_tokens") {
+            budget.context_tokens = read_whole(node, key, kLeastContextTokens, kMostTokens);
+            return true;
+        }
+        if (key == "session_tokens") {
+            budget.session_tokens = read_whole(node, key, 1, kMostTokens);
+            return true;
+        }
+        return false;
     }
 
     void read_seed(const Node& node) {
@@ -343,8 +384,13 @@ private:
         TestTurn turn;
         turn.pos = node.pos;
         turn.model_pos = node.pos;
+        turn.summary_pos = node.pos;
+        turn.folded_pos = node.pos;
+        turn.notices_pos = node.pos;
+        turn.budget_spent_pos = node.pos;
         bool player = false;
         bool model = false;
+        const Node* no_reply = nullptr;  // a `model` that is an empty array
         for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
             const std::string& key = table.keys[i];
             const Node& value = table.values[i];
@@ -354,28 +400,48 @@ private:
             } else if (key == "model") {
                 model = true;
                 turn.model_pos = value.key_pos;
-                read_model(value, k, turn);
+                if (!read_model(value, k, turn)) no_reply = &value;
             } else if (key == "results") {
                 read_results(value, turn);
+            } else if (key == "summary") {
+                turn.summary_pos = value.key_pos;
+                read_summary(value, turn);
+            } else if (key == "folded") {
+                turn.folded_pos = value.key_pos;
+                if (const std::optional<std::int64_t> n = read_whole(value, key, 0, kMostInt)) {
+                    turn.folded = static_cast<int>(*n);
+                }
+            } else if (key == "notices") {
+                turn.notices_pos = value.key_pos;
+                read_notices(value, turn);
+            } else if (key == "budget_spent") {
+                turn.budget_spent_pos = value.key_pos;
+                if (const std::optional<Value> b = read_scalar(value, ValueKind::Boolean, problems_)) {
+                    turn.budget_spent = std::get<bool>(b->data);
+                }
+            } else if (key == "resume") {
+                read_resume(value, k, turn);
             } else {
                 add(problems_, value.key_pos, "unknown key " + in_quotes(key));
             }
         }
         if (!player) add(problems_, node.pos, "missing key 'player'");
-        if (!model) add(problems_, node.pos, "missing key 'model'");
+        // A turn that the session's ceiling stops makes no call, so it needs no reply.
+        if (!turn.budget_spent) {
+            if (!model) add(problems_, node.pos, "missing key 'model'");
+            if (no_reply != nullptr) add(problems_, no_reply->key_pos, "'model' must hold at least one reply");
+        }
         case_.turns.push_back(std::move(turn));
     }
 
-    void read_model(const Node& node, int k, TestTurn& turn) {
+    // False if `model` is an empty array, which only a turn with budget_spent may have.
+    bool read_model(const Node& node, int k, TestTurn& turn) {
         const auto* array = std::get_if<NodeArray>(&node.data);
         if (array == nullptr) {
             add(problems_, node.key_pos, "'model' must be an array of tables");
-            return;
+            return true;
         }
-        if (array->items.empty()) {
-            add(problems_, node.key_pos, "'model' must hold at least one reply");
-            return;
-        }
+        if (array->items.empty()) return false;
         int n = 0;
         for (const Node& item : array->items) {
             ++n;
@@ -383,26 +449,77 @@ private:
                 add(problems_, item.pos, "'model' must be an array of tables");
                 continue;
             }
-            turn.replies.push_back(read_reply(item, k, n));
+            turn.replies.push_back(read_reply(item, k, n, true));
         }
+        return true;
+    }
+
+    // The reply to the summary call: a canned reply with no tool call.
+    void read_summary(const Node& node, TestTurn& turn) {
+        if (!std::holds_alternative<NodeTable>(node.data)) {
+            add(problems_, node.key_pos, "'summary' must be a table");
+            return;
+        }
+        turn.summary = read_reply(node, 0, 0, false);
+    }
+
+    void read_notices(const Node& node, TestTurn& turn) {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(problems_, node.pos, expected(kind_name(ValueKind::List), node));
+            return;
+        }
+        std::vector<std::string> notices;
+        bool ok = true;
+        for (const Node& item : array->items) {
+            std::string s;
+            if (read_text(item, s)) {
+                notices.push_back(std::move(s));
+            } else {
+                ok = false;
+            }
+        }
+        if (ok) turn.notices = std::move(notices);
+    }
+
+    // `true`, or a table of `context_tokens` and `session_tokens` that replace the test case's own.
+    void read_resume(const Node& node, int k, TestTurn& turn) {
+        TestBudget budget;
+        const auto* flag = std::get_if<bool>(&node.data);
+        if (const auto* table = std::get_if<NodeTable>(&node.data)) {
+            for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
+                const std::string& key = table->keys[i];
+                const Node& value = table->values[i];
+                if (!read_budget_key(key, value, budget)) add(problems_, value.key_pos, "unknown key " + in_quotes(key));
+            }
+        } else if (flag == nullptr || !*flag) {
+            add(problems_, node.key_pos, "'resume' must be true or a table");
+            return;
+        }
+        if (k == 1) add(problems_, node.key_pos, "'resume' cannot be given on the first turn");
+        resumes_.push_back(node.key_pos);
+        turn.resume = budget;
     }
 
     // One canned reply: a TextBlock if `text` is given, then a ToolCall `call_<k>_<n>` if `call` is.
-    Response read_reply(const Node& node, int k, int n) {
+    // Without `calls` (a summary reply), `call` and `args` are unknown keys.
+    Response read_reply(const Node& node, int k, int n, bool calls) {
         const NodeTable& table = std::get<NodeTable>(node.data);
         std::optional<std::string> text;
         std::optional<std::string> call;
         const Node* args = nullptr;
         std::optional<StopReason> stop;
+        std::optional<std::int64_t> input_tokens;
+        std::optional<std::int64_t> output_tokens;
         for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
             const std::string& key = table.keys[i];
             const Node& value = table.values[i];
             std::string s;
             if (key == "text") {
                 if (read_text(value, s)) text = std::move(s);
-            } else if (key == "call") {
+            } else if (key == "call" && calls) {
                 if (read_text(value, s)) call = std::move(s);
-            } else if (key == "args") {
+            } else if (key == "args" && calls) {
                 if (std::holds_alternative<NodeTable>(value.data)) {
                     args = &value;
                 } else {
@@ -410,6 +527,10 @@ private:
                 }
             } else if (key == "stop") {
                 read_stop(value, stop);
+            } else if (key == "input_tokens") {
+                input_tokens = read_whole(value, key, 0, kMostInt);
+            } else if (key == "output_tokens") {
+                output_tokens = read_whole(value, key, 0, kMostInt);
             } else {
                 add(problems_, value.key_pos, "unknown key " + in_quotes(key));
             }
@@ -417,6 +538,8 @@ private:
         if (args != nullptr && table.find("call") == nullptr) add(problems_, args->key_pos, "'args' needs 'call'");
 
         Response reply;
+        if (input_tokens) reply.input_tokens = static_cast<int>(*input_tokens);
+        if (output_tokens) reply.output_tokens = static_cast<int>(*output_tokens);
         if (text) reply.content.emplace_back(TextBlock{*text});
         if (call) {
             ojson j = ojson::object();
@@ -513,6 +636,7 @@ private:
     std::vector<Problem>& problems_;
     IdSet ids_;                                      // every entity ID: what a reference may name
     std::map<std::string, const Entity*> entities_;  // the game's entities, by ID
+    std::vector<SourcePos> resumes_;                 // the key of every `resume` read
     TestCase case_;
 };
 
@@ -581,6 +705,12 @@ void check_result(const Node& expected, const std::string* actual, const std::st
     ojson got = ojson::parse(*actual, nullptr, false);
     if (got.is_discarded()) got = *actual;  // the session always writes JSON; compared as text if not
     compare(expected, got, "", prefix, failures);
+}
+
+std::string json_array(const std::vector<std::string>& items) {
+    ojson j = ojson::array();
+    for (const std::string& item : items) j.push_back(item);
+    return dump(j);
 }
 
 }  // namespace engine::cli

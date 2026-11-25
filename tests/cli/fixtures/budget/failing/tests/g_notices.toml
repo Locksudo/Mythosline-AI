@@ -1,0 +1,18 @@
+# Notices other than the turn's, the spent budget's among them: none stops the test.
+seed = 1
+session_tokens = 100
+
+[[turn]]
+player = "I wait."
+model = [ { text = "Time passes.", input_tokens = 200, output_tokens = 20 } ]
+notices = ["The Storyteller is pleased."]
+
+[[turn]]
+player = "I wait longer."
+budget_spent = true
+notices = []
+
+[[turn]]
+player = "I wait again."
+budget_spent = true
+notices = ["The session's budget is spent.", "Come back later."]

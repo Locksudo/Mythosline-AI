@@ -1,6 +1,6 @@
-// Private to the command-line program: a test case (BRIEF-S1-09's format) read from the loader's
-// Node tree, the check of one tool result against what a test case expects, and the run of one
-// test case. nlohmann/json stays in test_case.cpp.
+// Private to the command-line program: a test case (BRIEF-S1-09's format, with BRIEF-S2-06's
+// budget keys) read from the loader's Node tree, the check of one tool result against what a test
+// case expects, and the run of one test case. nlohmann/json stays in test_case.cpp.
 #pragma once
 #include <chrono>
 #include <cstdint>
@@ -27,18 +27,40 @@ struct ExpectedValue {
     SourcePos pos;       // the key
 };
 
+// The two budget numbers a session is played with (SessionOptions). Each is empty when its key is
+// left out, so the experience's own number, or else the engine's default, holds.
+struct TestBudget {
+    std::optional<std::int64_t> context_tokens;  // at least 1000
+    std::optional<std::int64_t> session_tokens;  // at least 1
+};
+
 struct TestTurn {
     std::string player;
     SourcePos pos;                     // the turn's table: where failures of the whole turn are reported
     SourcePos model_pos;               // its `model` key: where too many or too few replies are reported
-    std::vector<Response> replies;     // one per element of `model`, in order
+    std::vector<Response> replies;     // one per element of `model`, in order; none only if budget_spent
     std::vector<const Node*> results;  // the elements of `results`, in the Document's tree
+
+    std::optional<Response> summary;   // the reply to the summary call made at the start of the turn
+    SourcePos summary_pos;             // its key
+    std::optional<int> folded;         // the turns folded into the summary at the start of the turn
+    SourcePos folded_pos;
+    std::optional<std::vector<std::string>> notices;  // the turn's notices, exactly and in order
+    SourcePos notices_pos;
+    bool budget_spent = false;         // the session's ceiling stops a call in this turn
+    SourcePos budget_spent_pos;        // its key; the turn's table if it is left out
+    // Before the turn, the session is ended and continued from its save, with the test case's
+    // budget, any number given here replacing the test case's own. A failure to continue it is
+    // reported at the turn.
+    std::optional<TestBudget> resume;
 };
 
 struct TestCase {
     std::string start;                  // empty: the game's start scene
     std::optional<std::uint64_t> seed;  // seeded dice, or else the list `dice`
     std::vector<int> dice;
+    TestBudget budget;                  // the top-level `context_tokens` and `session_tokens`
+    std::optional<std::int64_t> context_at_most;  // the most any turn's context estimate may be
     std::vector<TestTurn> turns;
     std::vector<ExpectedValue> expect;
 };
@@ -49,7 +71,9 @@ TestCase read_test_case(const Document& doc, const CheckedExperience& checked, s
 
 // Runs a test case that read_test_case found no problem in, with `backend` (empty) as the model.
 // Appends its failures; sets `digest` to the final state's digest if every turn ran; raises
-// `slowest` to the longest play_turn call. The test case's file is `path`.
+// `slowest` to the longest play_turn call. The test case's file is `path`. A test case with a
+// `resume` is played with a save, in a new directory under std::filesystem::temp_directory_path()
+// that is removed, with everything in it, before this returns.
 void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedBackend& backend,
                    std::vector<Problem>& failures, std::string& digest, std::chrono::steady_clock::duration& slowest);
 
@@ -58,5 +82,8 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
 // at the position of the expected key, its message starting with `prefix`.
 void check_result(const Node& expected, const std::string* actual, const std::string& prefix,
                   std::vector<Problem>& failures);
+
+// `items` as a JSON array of strings, on one line: ["one","two"].
+std::string json_array(const std::vector<std::string>& items);
 
 }  // namespace engine::cli

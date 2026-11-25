@@ -1,11 +1,13 @@
 // `engine play`: the stage-one text console, one player against the Anthropic backend, saving as
 // it goes. Everything the session does is written to the save as it happens, so stopping at any
-// point loses nothing but the turn in progress.
+// point loses nothing but the turn in progress. At the end it shows what the provider reported
+// over the run (BRIEF-S2-06).
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <random>
 #include <stdexcept>
@@ -48,7 +50,38 @@ void print_turn(const TurnResult& turn, Output& out) {
     out.line("");
 }
 
+// a + b for counts that are never below 0, held at the largest 64-bit count instead of overflowing,
+// as the backend holds each figure of its tally.
+std::int64_t plus(std::int64_t a, std::int64_t b) {
+    constexpr std::int64_t kMost = std::numeric_limits<std::int64_t>::max();
+    return b > 0 && a > kMost - b ? kMost : a + b;
+}
+
+// Passes everything on to `out`, and notes whether what was written last left its line open.
+class LineWatch : public Output {
+public:
+    explicit LineWatch(Output& out) : out_(out) {}
+    void write(std::string_view text) override {
+        out_.write(text);
+        if (!text.empty()) open_ = text.back() != '\n';
+    }
+    void flush() override { out_.flush(); }
+    bool open() const { return open_; }
+
+private:
+    Output& out_;
+    bool open_ = false;
+};
+
 }  // namespace
+
+std::string usage_line(const AnthropicUsage& usage) {
+    const std::int64_t input = plus(plus(usage.input_tokens, usage.cache_write_tokens), usage.cache_read_tokens);
+    return "Model use: " + std::to_string(usage.calls) + (usage.calls == 1 ? " call, " : " calls, ") +
+           std::to_string(input) + " input tokens (" + std::to_string(usage.cache_read_tokens) +
+           " read from the cache, " + std::to_string(usage.cache_write_tokens) + " written to it), " +
+           std::to_string(usage.output_tokens) + " output tokens.";
+}
 
 StdOutput::StdOutput(int stream) : stream_(stream) {
     if (!platform::is_console(stream_)) platform::set_binary(stream_);
@@ -79,15 +112,20 @@ bool StdInput::read_line(std::string& line) {
 }
 
 int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out) {
+    // The budget numbers given at launch hold for a continued session too, so a session stopped by
+    // its ceiling plays on when started again with a higher one.
+    SessionOptions session_opts;
+    session_opts.context_tokens = opts.context_tokens;
+    session_opts.session_tokens = opts.session_tokens;
     std::optional<Session> session;
     try {
         std::error_code ec;
         if (std::filesystem::exists(opts.save / "header.json", ec)) {
-            session.emplace(Session::resume(game, model, opts.save));
+            session.emplace(Session::resume(game, model, opts.save, session_opts));
             out.line("Continuing the saved session.");
         } else {
             const std::uint64_t seed = opts.seed ? *opts.seed : random_seed();
-            session.emplace(game, model, Dice::seeded(seed), SessionOptions{}, opts.save);
+            session.emplace(game, model, Dice::seeded(seed), session_opts, opts.save);
             out.line("New session saved in " + opts.save_text + ".");
         }
     } catch (const std::exception& e) {  // SaveError above all: a save made from other files, or damaged
@@ -125,6 +163,19 @@ int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts,
     }
 }
 
+int play_and_report(const Game& game, ModelBackend& model, const AnthropicUsage& usage, const PlayOptions& opts,
+                    Input& in, Output& out) {
+    LineWatch watched(out);
+    const int code = play_session(game, model, opts, in, watched);
+    if (usage.calls > 0) {
+        // After /quit the prompt's line is still open: a console's echo ends it, but a file or
+        // pipe does not, and the line of model use must start a line of its own.
+        if (watched.open()) out.line("");
+        out.line(usage_line(usage));
+    }
+    return code;
+}
+
 int run_play(const PlayOptions& opts, Input& in, Output& out) {
     const CheckedExperience checked = check_experience(opts.experience);
     if (!checked.runnable) {
@@ -132,7 +183,8 @@ int run_play(const PlayOptions& opts, Input& in, Output& out) {
         return 1;
     }
 
-    // The only environment variable the program reads.
+    // The only environment variable play reads; test reads none but the temporary directory's,
+    // for a test case that resumes.
     const char* key = std::getenv("ANTHROPIC_API_KEY");
     if (key == nullptr || *key == '\0') {
         out.line("ANTHROPIC_API_KEY is not set");
@@ -146,7 +198,9 @@ int run_play(const PlayOptions& opts, Input& in, Output& out) {
     config.api_key = key;
     if (opts.model) config.model = *opts.model;
     AnthropicBackend backend(config);
-    return play_session(checked.game, backend, opts, in, out);
+    // The provider's own figures, cached tokens included, so a person can see caching work. The
+    // tally is the backend's own, which grows as the session calls it.
+    return play_and_report(checked.game, backend, backend.usage(), opts, in, out);
 }
 
 }  // namespace engine::cli

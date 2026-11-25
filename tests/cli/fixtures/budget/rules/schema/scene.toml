@@ -1,0 +1,8 @@
+# A scene: its title, and a mood the Storyteller judges.
+[values.title]
+kind = "text"
+
+[values.mood]
+kind = "text"
+default = "calm"
+storyteller = true

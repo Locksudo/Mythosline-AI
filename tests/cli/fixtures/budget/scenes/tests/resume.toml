@@ -1,0 +1,50 @@
+# A session played with a save: it folds on the fourth turn, its ceiling of 3000 tokens stops the
+# fifth, and the sixth continues it from its save with a ceiling of 10000, which takes the summary
+# and the token total back from the save. It plays on, and on the seventh folds the three oldest
+# turns of the window, keeping the two most recent.
+seed = 7
+context_tokens = 1000
+session_tokens = 3000
+context_at_most = 1000
+
+[[turn]]
+player = "I step into the hall."
+model = [ { text = "The hall is long and narrow, lit by a row of candles that gutter in a draught you cannot feel. Portraits line both walls, their faces turned a little towards the far door, as if they had all been listening to something on the other side of it and had stopped only when you came in. The floor is bare stone, swept clean, and your steps sound louder than they should.", input_tokens = 300, output_tokens = 60 } ]
+
+[[turn]]
+player = "I look at the portraits."
+model = [ { text = "The portraits are old. Their painters were careful with the eyes and careless with everything else, so that each face swims in a fog of brown varnish except where it looks at you.", input_tokens = 520, output_tokens = 60 } ]
+
+[[turn]]
+player = "I listen at the far door."
+model = [ { text = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's.", input_tokens = 900, output_tokens = 150 } ]
+
+[[turn]]
+player = "I open it."
+summary = { text = "You came into the long hall, where candles gutter and the portraits all look towards the far door.", input_tokens = 420, output_tokens = 40 }
+folded = 1
+model = [ { text = "The door opens onto darkness and a smell of wet earth. Nothing comes out.", input_tokens = 600, output_tokens = 50 } ]
+
+[[turn]]
+player = "I step through."
+budget_spent = true
+notices = ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
+
+[[turn]]
+player = "I step through, again."
+resume = { session_tokens = 10000 }
+model = [
+  { call = "engine.set_value", args = { entity = "scene.hall", value = "mood", to = "uneasy" }, input_tokens = 640, output_tokens = 30 },
+  { text = "Beyond the door a stair goes down into the earth.", input_tokens = 950, output_tokens = 100 },
+]
+results = [ { ok = true } ]
+notices = []
+
+[[turn]]
+player = "I go down."
+summary = { text = "You came into the long hall and opened the far door; beyond it a stair goes down.", input_tokens = 500, output_tokens = 40 }
+folded = 3
+model = [ { text = "The stair is longer than the hall.", input_tokens = 500, output_tokens = 40 } ]
+
+[expect]
+"scene.hall.mood" = "uneasy"

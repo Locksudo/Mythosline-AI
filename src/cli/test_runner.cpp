@@ -1,14 +1,20 @@
 // `engine test`: runs every test case of an experience with fixed dice and the scripted backend.
 //
-// A test stops at the first turn that leaves the session somewhere the test does not describe:
-// replies left over or missing, or a turn that threw. Its later turns and [expect] are then not
-// checked. A `results` difference does not stop it, since the session is still where it should be.
+// A test stops at the first turn that leaves the session somewhere the test does not describe: a
+// summary call made or not made against the test, the session's ceiling spent or not against it,
+// replies left over or missing, a turn that threw, or a session that did not come back from its
+// save as it went in. Its later turns and [expect] are then not checked. A difference in what the
+// turn folded, its context estimate, its notices or its `results` does not stop it, since the
+// session is still where it should be.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <optional>
+#include <random>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -43,25 +49,122 @@ std::string milliseconds(Clock::duration d) {
     return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
 }
 
+// "<n> turns", with "1 turn" for one.
+std::string turns(int n) {
+    return std::to_string(n) + (n == 1 ? " turn" : " turns");
+}
+
+// A test case's start scene and budget, with `replace`'s numbers in place of the test case's own.
+SessionOptions session_options(const TestCase& test, const TestBudget& replace) {
+    SessionOptions opts;
+    opts.start_scene = test.start;
+    opts.context_tokens = replace.context_tokens ? replace.context_tokens : test.budget.context_tokens;
+    opts.session_tokens = replace.session_tokens ? replace.session_tokens : test.budget.session_tokens;
+    return opts;
+}
+
+// The directory a test case's save is kept in, removed with everything in it when the test ends,
+// whether it passed or failed; an error in the removal is ignored. Empty until one is made.
+class SaveDirectory {
+public:
+    SaveDirectory() = default;
+    SaveDirectory(const SaveDirectory&) = delete;
+    SaveDirectory& operator=(const SaveDirectory&) = delete;
+    ~SaveDirectory() {
+        if (path_.empty()) return;
+        std::error_code ignored;
+        std::filesystem::remove_all(path_, ignored);
+    }
+
+    // Makes a new, empty directory "engine-test-<16 hexadecimal digits>" under the system's
+    // temporary directory. Naming it is outside the turn logic, so it may read the environment
+    // and a random source. Returns "", or the reason it could not be made.
+    std::string make() {
+        try {
+            std::error_code ec;
+            const std::filesystem::path temp = std::filesystem::temp_directory_path(ec);
+            if (ec) return ec.message();
+            std::random_device device;
+            const std::uint64_t bits = (static_cast<std::uint64_t>(device()) << 32) ^ device();
+            const char* const digits = "0123456789abcdef";
+            std::string name = "engine-test-";
+            for (int shift = 60; shift >= 0; shift -= 4) name += digits[(bits >> shift) & 0xf];
+            const std::filesystem::path dir = temp / name;
+            if (!std::filesystem::create_directory(dir, ec)) return ec ? ec.message() : "it already exists";
+            path_ = dir;  // only now is it this test's to remove
+            return "";
+        } catch (const std::exception& e) {  // no random source, above all
+            return e.what();
+        }
+    }
+
+    const std::filesystem::path& path() const { return path_; }
+
+private:
+    std::filesystem::path path_;
+};
+
 }  // namespace
 
 void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedBackend& backend,
                    std::vector<Problem>& failures, std::string& digest, Clock::duration& slowest) {
-    SessionOptions opts;
-    opts.start_scene = test.start;
+    const SessionOptions opts = session_options(test, TestBudget{});
+    bool resumes = false;
+    for (const TestTurn& turn : test.turns) resumes = resumes || turn.resume.has_value();
+
+    // Made before the session, so the session has closed its files when the directory is removed.
+    SaveDirectory save;
+    if (resumes) {
+        const std::string reason = save.make();
+        if (!reason.empty()) {
+            failures.push_back(Problem{SourcePos{path, 1, 1}, "could not make a save directory for the test: " + reason});
+            return;
+        }
+    }
+
     std::optional<Session> session;
     try {
         Dice dice = test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice);
-        session.emplace(game, backend, std::move(dice), opts);
+        session.emplace(game, backend, std::move(dice), opts, save.path());  // no save if the path is empty
     } catch (const std::exception& e) {
         // read_test_case has checked the start scene, and check_experience the scripts.
         failures.push_back(Problem{SourcePos{path, 1, 1}, e.what()});
         return;
     }
 
-    std::size_t pushed = 0;  // replies pushed so far, over every turn
+    std::size_t pushed = 0;  // replies pushed so far, over every turn, summary replies included
     for (std::size_t k = 1; k <= test.turns.size(); ++k) {
         const TestTurn& turn = test.turns[k - 1];
+
+        // The session ended and continued from its save, which must give back what went in.
+        if (turn.resume) {
+            const std::string summary = session->summary();
+            const std::int64_t total = session->tokens_used();
+            session.reset();
+            try {
+                session.emplace(Session::resume(game, backend, save.path(), session_options(test, *turn.resume)));
+            } catch (const std::exception& e) {
+                failures.push_back(Problem{turn.pos, turn_prefix(k) + e.what()});
+                return;
+            }
+            if (session->summary() != summary) {
+                failures.push_back(
+                    Problem{turn.pos, turn_prefix(k) + "the summary read back from the save differs from the one written"});
+                return;
+            }
+            if (session->tokens_used() != total) {
+                failures.push_back(Problem{turn.pos, turn_prefix(k) + "the token total read back from the save is " +
+                                                         std::to_string(session->tokens_used()) + ", not " +
+                                                         std::to_string(total)});
+                return;
+            }
+        }
+
+        // The summary call is the turn's first, so its reply goes first.
+        if (turn.summary) {
+            backend.push(*turn.summary);
+            ++pushed;
+        }
         for (const Response& reply : turn.replies) backend.push(reply);
         pushed += turn.replies.size();
 
@@ -78,18 +181,49 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         const Clock::duration took = Clock::now() - start;
         if (took > slowest) slowest = took;
 
-        // The session turns the scripted backend's "replies exhausted" into a notice and ends the
-        // turn, so running out shows as a request with no reply left to answer it.
-        bool stop = false;
-        if (backend.requests().size() > pushed) {
+        // Checks 1 to 3 each leave the session somewhere the test does not describe; only the first
+        // that fails is reported, since the scripted backend answers in order and a summary call
+        // made or missed shifts every reply after it. The session turns the scripted backend's
+        // "replies exhausted" into a notice and ends the turn, so running out shows as a request
+        // with no reply left to answer it.
+        bool stop = true;
+        if (turn.summary && !result.summary_call) {
+            failures.push_back(Problem{
+                turn.summary_pos, turn_prefix(k) + "the test gives a summary reply, but the engine made no summary call"});
+        } else if (!turn.summary && result.summary_call) {
+            failures.push_back(
+                Problem{turn.pos, turn_prefix(k) + "the engine made a summary call, but the test gives no summary reply"});
+        } else if (result.budget_spent && !turn.budget_spent) {
+            failures.push_back(Problem{turn.budget_spent_pos, turn_prefix(k) + "the session's model budget was spent"});
+        } else if (!result.budget_spent && turn.budget_spent) {
+            failures.push_back(
+                Problem{turn.budget_spent_pos, turn_prefix(k) + "expected the session's model budget to be spent"});
+        } else if (backend.requests().size() > pushed) {
             failures.push_back(Problem{
                 turn.model_pos, turn_prefix(k) + "the engine asked the model for more replies than the test gives"});
-            stop = true;
         } else if (backend.remaining() > 0) {
             // The brief's wording for every count, one included: the output is a contract.
             failures.push_back(Problem{turn.model_pos, turn_prefix(k) + std::to_string(backend.remaining()) +
                                                            " canned replies were not used"});
-            stop = true;
+        } else {
+            stop = false;
+        }
+
+        if (turn.folded && *turn.folded != result.folded_turns) {
+            failures.push_back(Problem{turn.folded_pos, turn_prefix(k) + "expected " + turns(*turn.folded) +
+                                                            " folded into the summary, got " +
+                                                            std::to_string(result.folded_turns)});
+        }
+        if (test.context_at_most && result.context_estimate > *test.context_at_most) {
+            failures.push_back(Problem{turn.pos, turn_prefix(k) + "the estimated context is " +
+                                                     std::to_string(result.context_estimate) +
+                                                     " tokens, more than the test's context_at_most of " +
+                                                     std::to_string(*test.context_at_most)});
+        }
+        if (turn.notices && *turn.notices != result.notices) {
+            failures.push_back(Problem{turn.notices_pos, turn_prefix(k) + "expected the notices " +
+                                                             json_array(*turn.notices) + ", got " +
+                                                             json_array(result.notices)});
         }
         for (std::size_t i = 0; i < turn.results.size(); ++i) {
             const std::string* actual = i < result.call_results.size() ? &result.call_results[i] : nullptr;

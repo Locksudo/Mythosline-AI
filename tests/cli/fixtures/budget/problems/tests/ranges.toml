@@ -1,0 +1,35 @@
+# Problems in the budget keys of a test case, each at its key or value. The test is not run.
+context_tokens = 999
+session_tokens = 0
+context_at_most = -1
+seed = 1
+
+[[turn]]
+player = "One."
+resume = true
+model = [ { text = "Hello.", input_tokens = -1, output_tokens = 2147483648 } ]
+summary = "Too short."
+folded = -1
+
+[[turn]]
+player = "Two."
+resume = false
+summary = { text = "So far.", call = "action.wait", args = { n = 1 }, input_tokens = 2147483648, stop = "done" }
+folded = 2147483648
+context_tokens = 1000
+
+[[turn]]
+player = "Three."
+resume = { context_tokens = 999, session_tokens = 0, seed = 1 }
+model = []
+
+[[turn]]
+player = "Four."
+resume = "yes"
+budget_spent = true
+
+[[turn]]
+player = "Five."
+model = []
+budget_spent = true
+resume = {}

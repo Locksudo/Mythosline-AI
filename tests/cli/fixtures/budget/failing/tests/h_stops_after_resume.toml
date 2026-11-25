@@ -1,0 +1,17 @@
+# Continued from its save on the second turn, the session asks for a reply the test does not give,
+# which stops the test; its save directory is removed all the same.
+seed = 1
+
+[[turn]]
+player = "I wait."
+model = [ { text = "Time passes." } ]
+
+[[turn]]
+player = "I call the mood."
+resume = true
+model = [ { call = "engine.set_value", args = { entity = "scene.hall", value = "mood", to = "tense" } } ]
+results = [ { ok = true } ]
+
+[[turn]]
+player = "Never played."
+model = [ { text = "Never sent." } ]

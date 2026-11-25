@@ -1,0 +1,14 @@
+# A summary reply on the first turn, which has nothing to fold: the engine makes no summary call.
+# The turn's only call takes the summary reply, so the model reply is left over, but only the first
+# of those failures is reported. The turn's `folded` is still checked, and then the test stops.
+seed = 1
+
+[[turn]]
+player = "I step into the hall."
+summary = { text = "Nothing has happened yet." }
+model = [ { text = "The hall is long and narrow." } ]
+folded = 1
+
+[[turn]]
+player = "Never played."
+model = [ { text = "Never sent." } ]

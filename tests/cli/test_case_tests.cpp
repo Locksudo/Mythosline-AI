@@ -1,10 +1,20 @@
 // Test cases (BRIEF-S1-09) seen from the scripted backend: what each element of `model` becomes
 // (its stop reason, and its tool call's ID `call_<turn>_<element>`), and that a test case's `start`
 // is the scene its session starts in. Runs from tests/cli, so the experience is fixtures/good.
+//
+// BRIEF-S2-06's keys, from fixtures/budget: the token counts of a reply, the summary reply pushed
+// first, and the save directory of a test case that resumes, made under the system's temporary
+// directory and removed whether the test passes or fails.
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <variant>
 #include <vector>
 
@@ -14,13 +24,27 @@
 #include "engine/scripted_backend.hpp"
 #include "test_case.hpp"
 
+namespace fs = std::filesystem;
 using namespace engine;
 using namespace engine::cli;
 
 namespace {
 
+using Clock = std::chrono::steady_clock;
+
 bool contains(const std::string& text, std::string_view part) {
     return text.find(part) != std::string::npos;
+}
+
+bool starts_with(const std::string& text, std::string_view part) {
+    return text.compare(0, part.size(), part) == 0;
+}
+
+// The text of the first block of the first message, or "".
+std::string first_text(const Request& r) {
+    if (r.messages.empty() || r.messages[0].blocks.empty()) return "";
+    const auto* text = std::get_if<TextBlock>(&r.messages[0].blocks[0]);
+    return text != nullptr ? text->text : "";
 }
 
 const Document* find_document(const Experience& exp, std::string_view path) {
@@ -123,7 +147,8 @@ model = [
 }
 
 // The session starts in the test case's `start` if it gives one, otherwise in the experience's
-// start scene; every request names that scene in its system text.
+// start scene; every request names that scene in the turn's opening block, the first text block of
+// its first user message.
 void start_scene() {
     const CheckedExperience c = check_experience("fixtures/good");
     CHECK(c.runnable);
@@ -160,10 +185,195 @@ void start_scene() {
     }
 }
 
+// A reply's `input_tokens` and `output_tokens` become its Response's, 0 when left out; a turn's
+// `summary` is a reply with no tool call.
+void reply_tokens() {
+    const CheckedExperience c = check_experience("fixtures/budget");
+    CHECK(c.runnable);
+
+    const std::string path = "scenes/tests/tokens.toml";
+    std::vector<Problem> problems;
+    Document doc;
+    doc.path = path;
+    doc.role = FileRole::TestCase;
+    doc.root = parse_toml(R"(seed = 3
+context_tokens = 1000
+session_tokens = 9223372036854775807
+context_at_most = 0
+
+[[turn]]
+player = "One."
+model = [
+  { text = "Counted.", input_tokens = 2147483647, output_tokens = 12 },
+  { text = "Not counted." },
+]
+
+[[turn]]
+player = "Two."
+summary = { text = "So far.", input_tokens = 40, output_tokens = 5, stop = "refused" }
+folded = 0
+notices = ["One.", "Two."]
+model = [ { input_tokens = 7 } ]
+)",
+                           path, problems);
+    CHECK(problems.empty());
+    const TestCase test = read_test_case(doc, c, problems);
+    CHECK(problems.empty());
+    CHECK(test.budget.context_tokens == std::optional<std::int64_t>(1000));
+    CHECK(test.budget.session_tokens == std::optional<std::int64_t>(INT64_MAX));
+    CHECK(test.context_at_most == std::optional<std::int64_t>(0));
+    CHECK_EQ(test.turns.size(), 2u);
+    if (test.turns.size() != 2 || test.turns[0].replies.size() != 2 || test.turns[1].replies.size() != 1) return;
+
+    const TestTurn& one = test.turns[0];
+    CHECK_EQ(one.replies[0].input_tokens, 2147483647);
+    CHECK_EQ(one.replies[0].output_tokens, 12);
+    CHECK_EQ(one.replies[1].input_tokens, 0);
+    CHECK_EQ(one.replies[1].output_tokens, 0);
+    CHECK(!one.summary.has_value());
+    CHECK(!one.folded.has_value());
+    CHECK(!one.notices.has_value());
+    CHECK(!one.budget_spent);
+    CHECK(!one.resume.has_value());
+
+    const TestTurn& two = test.turns[1];
+    CHECK(two.summary.has_value());
+    if (two.summary) {
+        CHECK_EQ(two.summary->content.size(), 1u);
+        CHECK(text_at(*two.summary, 0) != nullptr && text_at(*two.summary, 0)->text == "So far.");
+        CHECK(two.summary->stop == StopReason::Refused);
+        CHECK_EQ(two.summary->input_tokens, 40);
+        CHECK_EQ(two.summary->output_tokens, 5);
+    }
+    CHECK(two.folded == std::optional<int>(0));
+    CHECK(two.notices == std::optional<std::vector<std::string>>(std::vector<std::string>{"One.", "Two."}));
+    CHECK(two.replies[0].content.empty());
+    CHECK_EQ(two.replies[0].input_tokens, 7);
+    CHECK_EQ(two.replies[0].output_tokens, 0);
+
+    // What the scripted backend hands back is what was pushed.
+    ScriptedBackend backend;
+    backend.push(one.replies[0]);
+    const Response back = backend.complete(Request{});
+    CHECK_EQ(back.input_tokens, 2147483647);
+    CHECK_EQ(back.output_tokens, 12);
+}
+
+// Runs the test case at `path` of the checked experience `c` with a fresh scripted backend.
+std::vector<Problem> run(const CheckedExperience& c, std::string_view path, ScriptedBackend& backend) {
+    std::vector<Problem> failures;
+    const Document* doc = find_document(c.exp, path);
+    CHECK(doc != nullptr);
+    if (doc == nullptr) return failures;
+    std::vector<Problem> problems;
+    const TestCase test = read_test_case(*doc, c, problems);
+    CHECK(problems.empty());
+    std::string digest;
+    Clock::duration slowest = Clock::duration::zero();
+    run_test_case(c.game, test, doc->path, backend, failures, digest, slowest);
+    return failures;
+}
+
+// fold.toml: its fourth turn's summary reply is pushed before the turn's own and answers the
+// summary call, the request made with the summary call's limit and the fold's instructions; the
+// turn's own call then follows.
+void summary_first() {
+    const CheckedExperience c = check_experience("fixtures/budget");
+    CHECK(c.runnable);
+    ScriptedBackend backend;
+    const std::vector<Problem> failures = run(c, "scenes/tests/fold.toml", backend);
+    CHECK(failures.empty());
+    const std::vector<Request>& requests = backend.requests();
+    CHECK_EQ(requests.size(), 6u);  // three turns, the summary call, the fourth turn and the fifth
+    if (requests.size() != 6) return;
+    for (std::size_t i = 0; i < requests.size(); ++i) {
+        const bool summary = i == 3;
+        CHECK_EQ(requests[i].max_tokens, summary ? 1024 : 4096);
+        CHECK_EQ(starts_with(first_text(requests[i]), "Fold the turns below into the story so far."), summary);
+    }
+    // The turn after the summary call sends the summary its reply gave.
+    CHECK(contains(first_text(requests[4]),
+                   "You came into the long hall, where candles gutter and the portraits all look towards the far door."));
+}
+
+// Points std::filesystem::temp_directory_path() at `dir` for the rest of this process.
+void set_temp_directory(const fs::path& dir) {
+#ifdef _WIN32
+    _putenv_s("TMP", dir.string().c_str());
+    _putenv_s("TEMP", dir.string().c_str());
+#else
+    setenv("TMPDIR", dir.c_str(), 1);
+#endif
+}
+
+bool is_empty_directory(const fs::path& dir) {
+    std::error_code ec;
+    return fs::is_directory(dir, ec) && fs::is_empty(dir, ec) && !ec;
+}
+
+// A test case that resumes is played with a save in a new directory under the temporary
+// directory, removed when it passes and when a failure stops it after the resume. A temporary
+// directory that does not exist fails the test at line 1, column 1, and plays nothing.
+void save_directory() {
+    const CheckedExperience c = check_experience("fixtures/budget");
+    CHECK(c.runnable);
+    const fs::path temp = fs::absolute(fs::path(CLI_TEST_TMP) / "temp");
+    std::error_code ignored;
+    fs::remove_all(temp, ignored);
+    fs::create_directories(temp);
+    set_temp_directory(temp);
+    std::error_code ec;
+    const fs::path now = fs::temp_directory_path(ec);
+    CHECK(!ec && fs::equivalent(now, temp, ec) && !ec);  // else the checks below prove nothing
+
+    {
+        ScriptedBackend backend;
+        const std::vector<Problem> failures = run(c, "scenes/tests/resume.toml", backend);
+        CHECK(failures.empty());
+        for (const Problem& f : failures) std::cerr << "    " << format_problem(f) << '\n';
+        CHECK_EQ(backend.requests().size(), 9u);  // the fifth turn made none, the sixth two, each fold one
+        CHECK(is_empty_directory(temp));
+    }
+    {
+        ScriptedBackend backend;
+        const std::vector<Problem> failures = run(c, "failing/tests/h_stops_after_resume.toml", backend);
+        CHECK_EQ(failures.size(), 1u);
+        if (failures.size() == 1) {
+            CHECK_EQ(format_problem(failures[0]),
+                     "failing/tests/h_stops_after_resume.toml:12:1: turn 2: the engine asked the model for more "
+                     "replies than the test gives");
+        }
+        CHECK(is_empty_directory(temp));
+    }
+    {
+        set_temp_directory(temp / "missing");
+        ScriptedBackend backend;
+        const std::vector<Problem> failures = run(c, "scenes/tests/resume.toml", backend);
+        CHECK_EQ(failures.size(), 1u);
+        if (failures.size() == 1) {
+            CHECK_EQ(failures[0].pos.file, "scenes/tests/resume.toml");
+            CHECK_EQ(failures[0].pos.line, 1);
+            CHECK_EQ(failures[0].pos.column, 1);
+            CHECK(starts_with(failures[0].message, "could not make a save directory for the test: "));
+            CHECK(failures[0].message.size() > std::string("could not make a save directory for the test: ").size());
+        }
+        CHECK(backend.requests().empty());
+        CHECK(!fs::exists(temp / "missing"));
+        // A test case that does not resume needs no save directory, so it still runs.
+        CHECK(run(c, "scenes/tests/fold.toml", backend).empty());
+    }
+    set_temp_directory(temp);
+}
+
 }  // namespace
 
 int main() {
     replies();
     start_scene();
+    reply_tokens();
+    summary_first();
+    save_directory();
+    std::error_code ignored;
+    fs::remove_all(CLI_TEST_TMP, ignored);
     return test_result();
 }

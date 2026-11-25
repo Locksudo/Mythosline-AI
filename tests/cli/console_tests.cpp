@@ -1,6 +1,7 @@
 // The play console (BRIEF-S1-09) with the scripted backend: a new session saved as it goes, a
 // session continued from its save, lines that are ignored or refused, notices, and the save errors
-// that stop it. Runs from tests/cli, so the experience is fixtures/good.
+// that stop it; the budget options for new and continued sessions, and the line of model use
+// (BRIEF-S2-06). Runs from tests/cli, so the experience is fixtures/good.
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -169,6 +170,186 @@ void not_a_save() {
     CHECK(!fs::exists(save / "header.json"));
 }
 
+Response counted_reply(std::string text, int input_tokens, int output_tokens) {
+    Response r = text_reply(std::move(text));
+    r.input_tokens = input_tokens;
+    r.output_tokens = output_tokens;
+    return r;
+}
+
+const char* const kSpent =
+    "[The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.]\n";
+
+// --session-tokens reaches a new session, whose ceiling stops it with the notice. Continued with
+// the same ceiling it is still spent, since the save keeps the total; with a higher one it plays on.
+void session_tokens() {
+    const CheckedExperience c = check_experience("fixtures/good");
+    const fs::path save = fresh_dir("session_tokens");
+    PlayOptions o = options(save, 1);
+    o.session_tokens = 100;
+
+    ScriptedBackend first;
+    first.push(counted_reply("Time passes.", 90, 20));
+    std::string out;
+    CHECK_EQ(play(c.game, first, o, "I wait.\nI wait longer.\n", out), 0);
+    CHECK_EQ(out, std::string("New session saved in the save.\n"
+                              "scene.gate\n"
+                              "> Time passes.\n"
+                              "\n"
+                              "> ") +
+                      kSpent +
+                      "\n"
+                      "> \n");
+    CHECK_EQ(first.requests().size(), 1u);
+
+    ScriptedBackend same;
+    CHECK_EQ(play(c.game, same, o, "Again.\n", out), 0);
+    CHECK_EQ(out, std::string("Continuing the saved session.\n"
+                              "scene.gate\n"
+                              "> ") +
+                      kSpent +
+                      "\n"
+                      "> \n");
+    CHECK(same.requests().empty());
+
+    o.session_tokens = 1000;
+    ScriptedBackend higher;
+    higher.push(text_reply("The night goes on."));
+    CHECK_EQ(play(c.game, higher, o, "Again.\n", out), 0);
+    CHECK_EQ(out,
+             "Continuing the saved session.\n"
+             "scene.gate\n"
+             "> The night goes on.\n"
+             "\n"
+             "> \n");
+    CHECK_EQ(higher.requests().size(), 1u);
+}
+
+// --context-tokens reaches a continued session: three turns whose last reply reports 1050 tokens
+// fold nothing under the experience's default budget, continued or not, but continued with a
+// budget of 1000 the next turn first makes a summary call, which the player does not see.
+void context_tokens() {
+    const CheckedExperience c = check_experience("fixtures/good");
+    CHECK(!c.game.budget.context_tokens.has_value());  // the default budget, 60000, holds
+    const fs::path save = fresh_dir("context_tokens");
+    PlayOptions o = options(save, 1);
+
+    ScriptedBackend first;
+    first.push(counted_reply("One.", 300, 60));
+    first.push(counted_reply("Two.", 520, 60));
+    first.push(counted_reply("Three.", 900, 150));
+    std::string out;
+    CHECK_EQ(play(c.game, first, o, "I wait.\nI wait longer.\nI listen.\n", out), 0);
+    CHECK_EQ(first.requests().size(), 3u);
+
+    ScriptedBackend unchanged;
+    unchanged.push(counted_reply("Four.", 900, 150));
+    CHECK_EQ(play(c.game, unchanged, o, "I wait again.\n", out), 0);
+    CHECK_EQ(unchanged.requests().size(), 1u);
+    if (unchanged.requests().size() == 1) CHECK_EQ(unchanged.requests()[0].max_tokens, 4096);
+
+    o.context_tokens = 1000;
+    ScriptedBackend folding;
+    folding.push(text_reply("You waited at the gate."));
+    folding.push(text_reply("The gate stays shut."));
+    CHECK_EQ(play(c.game, folding, o, "I knock.\n", out), 0);
+    CHECK_EQ(out,
+             "Continuing the saved session.\n"
+             "scene.gate\n"
+             "> The gate stays shut.\n"
+             "\n"
+             "> \n");
+    CHECK_EQ(folding.requests().size(), 2u);
+    if (folding.requests().size() == 2) {
+        const Request& summary = folding.requests()[0];
+        CHECK_EQ(summary.max_tokens, 1024);  // SessionOptions::summary_max_tokens
+        CHECK(!summary.messages.empty() && !summary.messages[0].blocks.empty() &&
+              std::holds_alternative<TextBlock>(summary.messages[0].blocks[0]) &&
+              std::get<TextBlock>(summary.messages[0].blocks[0]).text.rfind("Fold the turns below", 0) == 0);
+        const Request& turn = folding.requests()[1];
+        CHECK(!turn.messages.empty() && !turn.messages[0].blocks.empty() &&
+              std::holds_alternative<TextBlock>(turn.messages[0].blocks[0]) &&
+              contains(std::get<TextBlock>(turn.messages[0].blocks[0]).text, "You waited at the gate."));
+    }
+}
+
+// The line at the end of play: the whole prompt is the three input figures added up, which here
+// need 64 bits; "1 call" for one; a sum past the largest count is held there.
+void usage_lines() {
+    AnthropicUsage several;
+    several.calls = 3;
+    several.input_tokens = 1200;
+    several.cache_write_tokens = 4000000000;
+    several.cache_read_tokens = 8000000000;
+    several.output_tokens = 5000000000;
+    CHECK_EQ(usage_line(several),
+             "Model use: 3 calls, 12000001200 input tokens (8000000000 read from the cache, 4000000000 written to "
+             "it), 5000000000 output tokens.");
+
+    AnthropicUsage one;
+    one.calls = 1;
+    one.input_tokens = 2500;
+    one.output_tokens = 300;
+    CHECK_EQ(usage_line(one),
+             "Model use: 1 call, 2500 input tokens (0 read from the cache, 0 written to it), 300 output tokens.");
+
+    AnthropicUsage most;
+    most.calls = 2;
+    most.input_tokens = 1;
+    most.cache_write_tokens = 9223372036854775807;
+    most.cache_read_tokens = 9223372036854775807;
+    most.output_tokens = 9223372036854775807;
+    CHECK_EQ(usage_line(most),
+             "Model use: 2 calls, 9223372036854775807 input tokens (9223372036854775807 read from the cache, "
+             "9223372036854775807 written to it), 9223372036854775807 output tokens.");
+}
+
+// play_and_report: after the session, whatever came of it, the line of model use if the tally
+// counts a call, on a line of its own even when /quit left the prompt's line open, as it does with
+// input from a file or pipe, which nothing echoes. With no call counted, the output is play's alone.
+void model_use_after_play() {
+    const CheckedExperience c = check_experience("fixtures/good");
+    AnthropicUsage one;
+    one.calls = 1;
+    one.input_tokens = 2500;
+    one.output_tokens = 300;
+    const std::string used =
+        "Model use: 1 call, 2500 input tokens (0 read from the cache, 0 written to it), 300 output tokens.\n";
+    const std::string played = "New session saved in the save.\n"
+                               "scene.gate\n"
+                               "> Time passes.\n"
+                               "\n"
+                               "> ";
+
+    const auto report = [&](const fs::path& save, const std::string& input, const AnthropicUsage& usage,
+                            std::string& output) {
+        ScriptedBackend backend;
+        backend.push(text_reply("Time passes."));
+        std::istringstream in(input);
+        StreamInput lines(in);
+        StringOutput out;
+        const int code = play_and_report(c.game, backend, usage, options(save, 1), lines, out);
+        output = out.text;
+        return code;
+    };
+
+    std::string out;
+    CHECK_EQ(report(fresh_dir("report_quit"), "I wait.\n/quit\n", one, out), 0);
+    CHECK_EQ(out, played + "\n" + used);
+    CHECK_EQ(report(fresh_dir("report_end"), "I wait.\n", one, out), 0);
+    CHECK_EQ(out, played + "\n" + used);  // the end of input has ended the prompt's line already
+    CHECK_EQ(report(fresh_dir("report_none"), "I wait.\n/quit\n", AnthropicUsage{}, out), 0);
+    CHECK_EQ(out, played);
+
+    const fs::path taken = fresh_dir("report_taken");
+    fs::create_directories(taken);
+    std::ofstream(taken / "notes.txt", std::ios::binary) << "mine\n";
+    CHECK_EQ(report(taken, "I wait.\n", one, out), 1);
+    CHECK(out.rfind("cannot create a save in ", 0) == 0);
+    CHECK(out.size() > used.size() && out.compare(out.size() - used.size(), used.size(), used) == 0 &&
+          out[out.size() - used.size() - 1] == '\n');
+}
+
 // Lines from a file or pipe: a trailing '\r' is removed, nothing else.
 void stream_input() {
     std::istringstream in("one\r\n two \n\r\nlast");
@@ -192,6 +373,10 @@ int main() {
     notices();
     changed_experience();
     not_a_save();
+    session_tokens();
+    context_tokens();
+    usage_lines();
+    model_use_after_play();
     stream_input();
     std::error_code ignored;
     fs::remove_all(CLI_TEST_TMP, ignored);  // every save the checks made

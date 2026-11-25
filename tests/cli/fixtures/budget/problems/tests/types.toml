@@ -1,0 +1,19 @@
+# Budget keys of the wrong type, each with the message the rest of the format gives for it.
+seed = 1
+context_tokens = "lots"
+session_tokens = 1.5
+context_at_most = true
+
+[[turn]]
+player = "One."
+model = [ { text = "Hello.", input_tokens = 1.5, output_tokens = "ten" } ]
+summary = { text = 3, output_tokens = false }
+folded = "one"
+budget_spent = 1
+notices = "none"
+
+[[turn]]
+player = "Two."
+model = [ { text = "Again." } ]
+notices = [ "One.", 2 ]
+budget_spent = "yes"

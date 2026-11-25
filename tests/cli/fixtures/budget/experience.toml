@@ -1,0 +1,11 @@
+# The command-line tests' budget experience (BRIEF-S2-06): one hall whose mood the Storyteller
+# judges, and a context budget of its own, which the test cases' smaller one overrides. Nothing in
+# it names a rules system. Each directory of test cases is run on its own, with --only: scenes/tests
+# holds runs that pass, failing/tests a failure of each check after a turn, and problems/tests the
+# reader's problems with the new keys.
+name = "Budget Hall"
+start = "scene.hall"
+storyteller = "You are the Storyteller."
+
+[budget]
+context_tokens = 20000
