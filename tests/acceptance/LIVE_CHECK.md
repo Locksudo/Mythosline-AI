@@ -165,6 +165,10 @@ calls than part 1, charged to the key in the same way.
   `C:/Temp/v5_fold` on Windows.
 - Anthropic keeps a cached part of a request for 5 minutes, and each use renews it, so play each
   step's turns without long pauses.
+- Start step 1 at least 5 minutes after the last model call of any earlier session of the sample
+  (part 1, or an earlier try of this step). Every session of the sample sends the same cached part,
+  so a call made within 5 minutes of an earlier session reads that part instead of writing it, and
+  step 1's first call would write nothing.
 
 ### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
 
@@ -190,10 +194,15 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
    Model use: <calls> calls, <input> input tokens (<read> read from the cache, <written> written to it), <output> output tokens.
    ```
 
-   It passes if `read from the cache` is above 0 and `written to it` is above 0: the first call
-   writes the cached part of the request (the system text and the tools, which are the same in
-   every call of a session), and the later calls read it. `<input>` is the whole prompt over the
-   run, cached tokens included. Then compare the line with the save:
+   It passes if `written to it` is above 0 and `read from the cache` is at least (`<calls>` − 1)
+   times `written to it`. The first call writes the cached part of the request (the system text
+   and the tools, which are the same in every call of a session), and every later call reads all
+   of it, so with caching working from the second call onwards the tokens read are (`<calls>` − 1)
+   times the tokens written. A later call that missed the cache would write the part again, which
+   raises `written to it` and lowers `read from the cache`, and the step fails. For example, 6 calls
+   that wrote 3400 tokens pass only if at least 17000 were read. Note `<calls>`, `<read>` and
+   `<written>` whether the step passes or fails. `<input>` is the whole prompt over the run, cached
+   tokens included. Then compare the line with the save:
 
    ```
    grep -c '"t":"usage"' /tmp/v5_cache/log.jsonl
@@ -251,15 +260,20 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
    `[The story so far could not be summarised; earlier turns are sent in full this turn.]`, report
    it with the `Model use:` line.
 
-If `read from the cache` stays 0 in step 1, report it with the figures. The most likely cause is
-a fixed part shorter than the model's minimum for caching (512 tokens on Claude Opus 5.5, the
-engine's default model), and the fix is outside this check.
+If step 1 fails, report it with the figures. If `written to it` is 0, the first call found the
+part already cached: wait 5 minutes and play the step again in a new save. If `read from the
+cache` is 0, the most likely cause is a fixed part shorter than the model's minimum for caching
+(512 tokens on Claude Opus 5.5, the engine's default model), and the fix is outside this check.
+If it is above 0 but less than (`<calls>` − 1) times `written to it`, a call after the first
+missed the cache, most often after a pause of more than 5 minutes between turns: play the step
+again in a new save, without pauses, before reporting it.
 
 Afterwards close the shell (or `unset ANTHROPIC_API_KEY`) and delete the save directories.
 
 ### What to report
 
 For each platform, and say which: the `Model use:` line of step 1, of step 2's last run and of
-step 3; the two figures from step 1's `grep` and `awk` beside the line's own; whether step 2's
-first turn printed the notice and no `Model use:` line; and the gist of the last summary in step 3.
-Leave the key out.
+step 3; whether step 1 passed, with its `<calls>`, `<read>` and `<written>` and the figure
+(`<calls>` − 1) times `<written>`; the two figures from step 1's `grep` and `awk` beside the line's
+own; whether step 2's first turn printed the notice and no `Model use:` line; and the gist of the
+last summary in step 3. Leave the key out.

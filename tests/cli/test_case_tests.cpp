@@ -254,7 +254,7 @@ model = [ { input_tokens = 7 } ]
     // What the scripted backend hands back is what was pushed.
     ScriptedBackend backend;
     backend.push(one.replies[0]);
-    const Response back = backend.complete(Request{});
+    const Response back = backend.complete(Request{}, {});
     CHECK_EQ(back.input_tokens, 2147483647);
     CHECK_EQ(back.output_tokens, 12);
 }

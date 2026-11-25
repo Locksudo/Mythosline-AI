@@ -246,7 +246,7 @@ std::optional<std::string> summarise(ModelBackend& model, const Request& request
                                      TurnResult& turn, SaveWriter* save) {
     Response reply;
     try {
-        reply = model.complete(request);
+        reply = model.complete(request, TextFunction{});
     } catch (const ModelError&) {
         return std::nullopt;
     }
@@ -623,7 +623,8 @@ TurnResult Session::play_turn(const std::string& player_input) {
         ++turn.model_calls;
         Response reply;
         try {
-            reply = model_->complete(request);
+            // BRIEF-S3-04 passes a function when a front-end is listening.
+            reply = model_->complete(request, TextFunction{});
         } catch (const ModelError& e) {
             turn.notices.push_back(kUnreachable + std::string(e.what()));
             break;

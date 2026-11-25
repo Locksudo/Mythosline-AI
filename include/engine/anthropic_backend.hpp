@@ -28,7 +28,7 @@ struct AnthropicUsage {
 class AnthropicBackend : public ModelBackend {
 public:
     explicit AnthropicBackend(AnthropicConfig cfg);
-    Response complete(const Request& req) override;  // throws ModelError
+    Response complete(const Request& req, const TextFunction& on_text) override;  // throws ModelError
     static bool available();                         // false when built with ENGINE_ANTHROPIC=OFF
     const AnthropicUsage& usage() const;             // every reply parsed so far, added up
 private:

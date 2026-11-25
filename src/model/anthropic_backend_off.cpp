@@ -7,7 +7,7 @@ namespace engine {
 
 AnthropicBackend::AnthropicBackend(AnthropicConfig cfg) : cfg_(std::move(cfg)) {}
 
-Response AnthropicBackend::complete(const Request&) {
+Response AnthropicBackend::complete(const Request&, const TextFunction&) {
     throw ModelError("this build has no Anthropic backend (ENGINE_ANTHROPIC=OFF)");
 }
 

@@ -182,7 +182,7 @@ const AnthropicUsage& AnthropicBackend::usage() const {
     return usage_;
 }
 
-Response AnthropicBackend::complete(const Request& req) {
+Response AnthropicBackend::complete(const Request& req, const TextFunction& on_text) {
     if (cfg_.api_key.empty()) throw ModelError("no Anthropic API key was given");
     if (cfg_.api_key.find_first_of("\r\n") != std::string::npos)
         throw ModelError("the Anthropic API key contains a line break");
@@ -193,8 +193,17 @@ Response AnthropicBackend::complete(const Request& req) {
     const int max_retries = cfg_.max_retries > 0 ? cfg_.max_retries : 0;
     for (int retry = 0;; ++retry) {
         const Reply reply = post_once(cfg_, url, body);
-        if (reply.code == CURLE_OK && reply.status == 200)
-            return anthropic_parse_response(reply.body, &usage_);  // the tally takes successful replies only
+        if (reply.code == CURLE_OK && reply.status == 200) {
+            Response parsed = anthropic_parse_response(reply.body, &usage_);  // the tally takes successful replies only
+            // Until the provider's stream is read (BRIEF-S3-03), each text block is passed whole.
+            if (on_text) {
+                for (const Block& block : parsed.content) {
+                    const auto* t = std::get_if<TextBlock>(&block);
+                    if (t && !t->text.empty()) on_text(t->text);
+                }
+            }
+            return parsed;
+        }
 
         const bool retryable = reply.code == CURLE_OK ? detail::should_retry_status(reply.status)
                                                       : retryable_failure(reply);

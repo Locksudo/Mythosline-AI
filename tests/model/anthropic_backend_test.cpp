@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "anthropic_detail.hpp"
 #include "check.hpp"
@@ -37,6 +38,11 @@ std::string model_error(F f) {
     return "<no throw>";
 }
 
+// A text function that counts its calls in `calls`. No failure here may call it (BRIEF-S3-01).
+TextFunction counting(int& calls) {
+    return [&calls](std::string_view) { ++calls; };
+}
+
 // The tally of a backend that has parsed no reply.
 void check_no_usage(const AnthropicUsage& u) {
     CHECK_EQ(u.calls, 0);
@@ -50,41 +56,55 @@ void check_no_usage(const AnthropicUsage& u) {
 
 void test_built() {
     CHECK(AnthropicBackend::available());
+    // Each failure below is also provoked with a text function given: the message is the same, and
+    // the function is never called.
+    int text_calls = 0;
+    const TextFunction record = counting(text_calls);
 
     // Each of these fails before any connection is attempted.
     AnthropicConfig cfg;
     cfg.base_url = "unsupported-scheme://api.example.invalid";  // and libcurl could not reach this anyway
-    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello()); }),
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello(), {}); }),
+             std::string("no Anthropic API key was given"));
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello(), record); }),
              std::string("no Anthropic API key was given"));
 
     cfg.api_key = "sk-ant-secret\r\nx-injected: 1";
-    const std::string broken = model_error([&] { AnthropicBackend(cfg).complete(hello()); });
+    const std::string broken = model_error([&] { AnthropicBackend(cfg).complete(hello(), {}); });
     CHECK_EQ(broken, std::string("the Anthropic API key contains a line break"));
     CHECK(broken.find("sk-ant-secret") == std::string::npos);
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello(), record); }), broken);
 
     cfg.api_key = "sk-ant-secret-key";
     Request other = hello();
     other.messages.push_back(Message{Role::Assistant, {OpaqueBlock{"openai", "{}"}}});
-    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(other); }),
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(other, {}); }),
+             std::string("cannot send a 'openai' block to the Anthropic API"));
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(other, record); }),
              std::string("cannot send a 'openai' block to the Anthropic API"));
 
     // A URL libcurl rejects without opening a connection: the transfer fails at once, is not
     // retried, and the key is not in the message.
-    const std::string unreachable = model_error([&] { AnthropicBackend(cfg).complete(hello()); });
+    const std::string unreachable = model_error([&] { AnthropicBackend(cfg).complete(hello(), {}); });
     CHECK(unreachable.rfind("could not reach the Anthropic API: ", 0) == 0);
     CHECK(unreachable.find("sk-ant-secret-key") == std::string::npos);
     // Timed once libcurl is initialised: a retry would first wait 1 second.
     const auto start = std::chrono::steady_clock::now();
-    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello()); }), unreachable);
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello(), {}); }), unreachable);
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
+    CHECK_EQ(model_error([&] { AnthropicBackend(cfg).complete(hello(), record); }), unreachable);
 
     // The tally starts at zero, and calls that fail before any reply add nothing to it.
     AnthropicBackend backend(cfg);
     check_no_usage(backend.usage());
-    CHECK_EQ(model_error([&] { backend.complete(hello()); }), unreachable);
-    CHECK_EQ(model_error([&] { backend.complete(other); }),
+    CHECK_EQ(model_error([&] { backend.complete(hello(), {}); }), unreachable);
+    CHECK_EQ(model_error([&] { backend.complete(other, {}); }),
+             std::string("cannot send a 'openai' block to the Anthropic API"));
+    CHECK_EQ(model_error([&] { backend.complete(hello(), record); }), unreachable);
+    CHECK_EQ(model_error([&] { backend.complete(other, record); }),
              std::string("cannot send a 'openai' block to the Anthropic API"));
     check_no_usage(backend.usage());
+    CHECK_EQ(text_calls, 0);
 }
 
 #else
@@ -95,8 +115,13 @@ void test_built() {
     cfg.api_key = "sk-ant-secret-key";
     AnthropicBackend backend(cfg);
     ModelBackend& model = backend;
-    CHECK_EQ(model_error([&] { model.complete(hello()); }),
+    CHECK_EQ(model_error([&] { model.complete(hello(), {}); }),
              std::string("this build has no Anthropic backend (ENGINE_ANTHROPIC=OFF)"));
+    // With a text function given: the same message, and the function is never called.
+    int text_calls = 0;
+    CHECK_EQ(model_error([&] { model.complete(hello(), counting(text_calls)); }),
+             std::string("this build has no Anthropic backend (ENGINE_ANTHROPIC=OFF)"));
+    CHECK_EQ(text_calls, 0);
     check_no_usage(backend.usage());  // all zero in this build, always
 }
 

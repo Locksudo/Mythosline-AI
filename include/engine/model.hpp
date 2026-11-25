@@ -1,7 +1,9 @@
 // include/engine/model.hpp
 #pragma once
+#include <functional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 #include "engine/schema.hpp"
@@ -73,10 +75,20 @@ struct ModelError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// Called with each piece of a reply's text as it arrives, before complete() returns (design
+// section 11). A backend given a function passes it the text of the reply's text blocks only, never
+// reasoning or tool calls; the pieces of one reply, joined in order, are exactly the reply's text
+// blocks joined with nothing between them; each piece is whole UTF-8 characters and is never empty;
+// and every call is made on the thread that called complete(), before complete() returns.
+using TextFunction = std::function<void(std::string_view piece)>;
+
 // The whole model interface (design section 11). Blocking; throws ModelError on failure.
 struct ModelBackend {
     virtual ~ModelBackend() = default;
-    virtual Response complete(const Request&) = 0;
+    // `on_text` may be empty, and then nothing is streamed. Either way the whole reply is returned.
+    // If complete() throws, some pieces may already have been passed; the caller decides what to do
+    // with them. complete() does not catch an exception thrown by `on_text`; it passes to the caller.
+    virtual Response complete(const Request& req, const TextFunction& on_text) = 0;
 };
 
 }  // namespace engine

@@ -496,14 +496,14 @@ public:
     ScriptedBackend scripted;
     int summaries = 0;
 
-    Response complete(const Request& req) override {
+    Response complete(const Request& req, const TextFunction& on_text) override {
         Response r;
         if (is_summary_request(req)) {
             ++summaries;
             r = say("Marcus came to the gate and waited; this is summary " + std::to_string(summaries) + ".");
             requests_.push_back(req);
         } else {
-            r = scripted.complete(req);
+            r = scripted.complete(req, on_text);
             requests_.push_back(req);
         }
         std::string text;
