@@ -1,0 +1,3 @@
+Playing Client Test (scene.start).
+> 
+State digest: 0000000000000001

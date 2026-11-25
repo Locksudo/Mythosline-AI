@@ -1,0 +1,5 @@
+# 8. The engine stops part-way: after a piece of text it exits with 1 and writes nothing more.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I run."}
+< {"type":"text","reply":1,"text":"You run "}
+exit 1

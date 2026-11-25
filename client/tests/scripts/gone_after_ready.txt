@@ -1,0 +1,4 @@
+# An engine gone after ready: it exits with 0 before it reads a turn, so the client finds it gone
+# when it sends one, whether the write fails or the output's end is read first.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+exit 0

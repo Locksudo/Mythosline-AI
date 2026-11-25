@@ -1,0 +1,9 @@
+# 5. A refused line: the stand-in answers the first turn with an error of kind bad_message and no
+# turn_end; the client prompts again and the next turn plays.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"first"}
+< {"type":"error","kind":"bad_message","text":"a turn needs text that is not empty"}
+> {"type":"turn","text":"second"}
+< {"type":"text","reply":1,"text":"Played."}
+< {"type":"turn_end","narration":"Played.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+eof

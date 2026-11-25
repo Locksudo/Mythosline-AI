@@ -1,0 +1,4 @@
+# The engine's standard error, passed straight through: the stand-in expects a line the client
+# does not send, so its check fails on standard error, with exit code 3.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"the line the stand-in expects"}

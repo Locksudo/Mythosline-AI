@@ -1,0 +1,10 @@
+# 7. The session fails part-way: one turn ends, then after some text of the next an error of kind
+# failed, and exit 1. The client reads no more of the player's lines.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I open the door."}
+< {"type":"text","reply":1,"text":"The door opens."}
+< {"type":"turn_end","narration":"The door opens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"I climb the stairs."}
+< {"type":"text","reply":1,"text":"The stairs "}
+< {"type":"error","kind":"failed","text":"the save could not be written"}
+exit 1

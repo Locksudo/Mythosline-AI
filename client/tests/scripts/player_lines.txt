@@ -1,0 +1,12 @@
+# 10. The player's lines. The input's first three lines are blank once trimmed and are skipped;
+# then a double quote, a backslash and an e with an acute accent, sent exactly; a line sent with
+# its spaces; a byte 0xFF, not UTF-8, sent as U+FFFD; then /quit, with a tab before it and a space
+# after, ends the session, and the line after it is never sent.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"He said \"go\" \\ café"}
+< {"type":"turn_end","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"  spaced out  "}
+< {"type":"turn_end","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+> {"type":"turn","text":"bad � byte"}
+< {"type":"turn_end","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004"}
+eof

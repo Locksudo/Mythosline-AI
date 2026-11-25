@@ -1,0 +1,12 @@
+Playing Client Test (scene.start).
+> Rain falls.
+
+> 
+The hall is empty.
+
+Dust lies on every step.
+
+> 
+
+> 
+State digest: 0000000000000004

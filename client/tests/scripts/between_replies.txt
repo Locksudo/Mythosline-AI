@@ -1,0 +1,22 @@
+# One empty line between two replies when an action or a notice line came between them, not the
+# brief's two; with nothing between, the brief's two (Kale's calls of 2026-11-25). Turn 1: an action
+# line between reply 1 and reply 2. Turn 2: reply 1's text ends in a line feed, and reply 2 follows
+# it. Turn 3: a notice line between reply 1 and reply 2.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I show the guard my letter."}
+< {"type":"text","reply":1,"text":"The guard "}
+< {"type":"text","reply":1,"text":"looks up."}
+< {"type":"action","name":"action.check","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]}]}
+< {"type":"text","reply":2,"text":"He waves "}
+< {"type":"text","reply":2,"text":"you through."}
+< {"type":"turn_end","narration":"The guard looks up.\n\nHe waves you through.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"I wait."}
+< {"type":"text","reply":1,"text":"Time passes.\n"}
+< {"type":"text","reply":2,"text":"Dawn comes."}
+< {"type":"turn_end","narration":"Time passes.\n\n\nDawn comes.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+> {"type":"turn","text":"I sleep."}
+< {"type":"text","reply":1,"text":"Night falls."}
+< {"type":"notice","kind":"cut_short","text":"The Storyteller's reply was cut short."}
+< {"type":"text","reply":2,"text":"Morning comes."}
+< {"type":"turn_end","narration":"Night falls.\n\nMorning comes.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004"}
+eof

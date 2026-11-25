@@ -1,0 +1,11 @@
+# 3. Narration without pieces. Turn 1 has pieces, so its narration is not printed again; turn 2
+# has none, so its narration is; turn 3 has none and an empty narration.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I step outside."}
+< {"type":"text","reply":1,"text":"Rain falls."}
+< {"type":"turn_end","narration":"Rain falls.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"I go back in."}
+< {"type":"turn_end","narration":"The hall is empty.\n\nDust lies on every step.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+> {"type":"turn","text":"I wait."}
+< {"type":"turn_end","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004"}
+eof

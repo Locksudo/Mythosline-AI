@@ -1,0 +1,2 @@
+engine-client [--log <file>] <engine> <experience> [<serve argument>...]
+engine-client --help

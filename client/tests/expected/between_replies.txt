@@ -1,0 +1,18 @@
+Playing Client Test (scene.start).
+> The guard looks up.
+[action.check: normal 7 2 9]
+
+He waves you through.
+
+> Time passes.
+
+
+Dawn comes.
+
+> Night falls.
+[The Storyteller's reply was cut short.]
+
+Morning comes.
+
+> 
+State digest: 0000000000000004

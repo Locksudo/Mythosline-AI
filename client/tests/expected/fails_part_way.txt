@@ -1,0 +1,7 @@
+Playing Client Test (scene.start).
+> The door opens.
+
+> The stairs 
+[The session failed: the save could not be written]
+[The engine stopped with exit code 1.]
+State digest: 0000000000000002

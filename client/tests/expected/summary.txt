@@ -1,0 +1,12 @@
+Continuing Client Test (scene.start).
+> 
+[Summarising 1 earlier turn.]
+The night wears on.
+
+> 
+[Summarising 2 earlier turns.]
+[The story so far could not be summarised; earlier turns are sent in full this turn.]
+Dawn comes.
+
+> 
+State digest: 0000000000000003

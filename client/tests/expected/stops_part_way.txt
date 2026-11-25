@@ -1,0 +1,5 @@
+Playing Client Test (scene.start).
+> You run 
+[The engine stopped in the middle of a turn.]
+[The engine stopped with exit code 1.]
+State digest: 0000000000000001

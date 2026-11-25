@@ -1,0 +1,4 @@
+Playing Client Test (scene.start).
+> 
+[The engine stopped in the middle of a turn.]
+State digest: 0000000000000001

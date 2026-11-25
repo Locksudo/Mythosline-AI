@@ -1,0 +1,8 @@
+# A line of any length: a piece of text of more than 100000 bytes, many times what the client reads
+# at once, ending in \r\n, and a turn_end as long. client/tests/CMakeLists.txt puts the text in
+# when it configures this file and the expected output, so that neither is kept that long.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I listen to the rain."}
+<crlf {"type":"text","reply":1,"text":"@client_long_text@"}
+<crlf {"type":"turn_end","narration":"@client_long_text@","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+eof

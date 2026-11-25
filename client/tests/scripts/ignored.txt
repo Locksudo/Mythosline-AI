@@ -1,0 +1,23 @@
+# 11. What the client ignores. Before ready: a notice and a piece of text, a line that is not JSON
+# and JSON that is not an object. Then ready, ending in \r\n, with a field the client does not
+# know. In the turn: the state, a message of an unknown type, lines that are not JSON objects, a
+# type that is not a string, a change, then a notice of an unknown kind (shown), an action and a
+# piece of text with unknown fields (shown), some ending in \r\n.
+< {"type":"notice","kind":"refused","text":"Not shown: it came before ready."}
+< {"type":"text","reply":1,"text":"Not shown: it came before ready."}
+< this line is not JSON
+< ["an array"]
+<crlf {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","added_later":"a field the client does not know"}
+< {"type":"state","entities":{"character.player":{"hunger":2,"notes":["a secret"]}}}
+> {"type":"turn","text":"I wait."}
+< {"type":"weather","text":"Not shown: an unknown type."}
+<crlf {"text":"Not shown: no type."}
+< {"type":7,"text":"Not shown: a type that is not a string."}
+< "a string"
+< {"type":"notice", "kind":
+< {"type":"change","entity":"character.player","value":"hunger","to":3}
+<crlf {"type":"notice","kind":"omen","text":"A crow lands on the sill.","colour":"black"}
+< {"type":"action","name":"action.wait","args":{},"result":null,"rolls":[],"seconds":5}
+<crlf {"type":"text","reply":1,"text":"Nothing happens.","style":"bold"}
+< {"type":"turn_end","narration":"Nothing happens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","mood":"calm"}
+eof

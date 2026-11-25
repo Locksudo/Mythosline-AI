@@ -1,0 +1,17 @@
+# Fields missing or of the wrong type are read as empty: an empty string, no rolls, 0. A ready with
+# only its digest; actions whose rolls are not all objects, whose tags and dice are missing or of
+# the wrong type, or that have no name and rolls that are not a list; a notice with no text; a
+# summary with no count; a piece with a reply that is not a number, and one whose text is not a
+# string; a turn_end whose narration and digest are numbers; an error with no kind.
+< {"type":"ready","digest":"0000000000000009"}
+> {"type":"turn","text":"go"}
+< {"type":"action","name":"action.attack","rolls":[{"sides":20,"tag":"","dice":[17]},{"sides":6,"dice":[3,5]},{"tag":"bonus"},"not a roll",{"tag":7,"dice":["x",4]}]}
+< {"type":"action","rolls":"none"}
+< {"type":"notice","kind":"refused"}
+< {"type":"summarising"}
+< {"type":"text","reply":"one","text":"A"}
+< {"type":"text","reply":1,"text":5}
+< {"type":"turn_end","narration":7,"digest":12}
+> {"type":"turn","text":"again"}
+< {"type":"error","text":"no kind"}
+exit 1

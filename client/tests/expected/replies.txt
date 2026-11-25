@@ -1,0 +1,15 @@
+Playing Client Test (scene.start).
+> You 
+[The Storyteller's reply was withdrawn.]
+[The Storyteller could not continue this turn.]
+
+> The guard shrugs.
+
+Midnight comes.
+
+> Then 
+[The Storyteller's reply was withdrawn.]
+The bell rings.
+
+> 
+State digest: 0000000000000004

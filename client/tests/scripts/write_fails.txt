@@ -1,0 +1,7 @@
+# A turn that cannot be written: the stand-in closes its standard input before it sends ready, so
+# the client's write of the turn fails, every run (EPIPE with SIGPIPE ignored on Linux,
+# ERROR_NO_DATA on Windows), and is taken as the end of the engine's output. The turn_end already
+# sent after ready is never read, so a client that read on after the failed write would show it.
+close
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+< {"type":"turn_end","narration":"Not shown: it comes after the failed write.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}

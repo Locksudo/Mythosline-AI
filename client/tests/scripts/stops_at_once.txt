@@ -1,0 +1,2 @@
+# 9. The engine stops at once: it exits with 2 before writing anything.
+exit 2

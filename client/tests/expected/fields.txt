@@ -1,0 +1,12 @@
+Playing  ().
+> 
+[action.attack: 17; 3 5; bonus; ; 0 4]
+[]
+[]
+[Summarising 0 earlier turns.]
+A
+
+> 
+[The session failed: no kind]
+[The engine stopped with exit code 1.]
+State digest: 

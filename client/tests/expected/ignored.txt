@@ -1,0 +1,8 @@
+Playing Client Test (scene.start).
+> 
+[A crow lands on the sill.]
+[action.wait]
+Nothing happens.
+
+> 
+State digest: 0000000000000002

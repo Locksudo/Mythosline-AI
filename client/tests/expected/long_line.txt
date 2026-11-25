@@ -1,0 +1,5 @@
+Playing Client Test (scene.start).
+> @client_long_text@
+
+> 
+State digest: 0000000000000002

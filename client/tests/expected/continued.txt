@@ -1,0 +1,4 @@
+Continuing V5 Sample: The Elysium Gate (scene.elysium_gate).
+> 
+[After the end.]
+State digest: 77e1c0a4f5b23d96

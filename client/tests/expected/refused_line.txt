@@ -1,0 +1,7 @@
+Playing Client Test (scene.start).
+> 
+[The engine refused a line: a turn needs text that is not empty]
+> Played.
+
+> 
+State digest: 0000000000000002

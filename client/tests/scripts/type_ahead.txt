@@ -1,0 +1,12 @@
+# Two turns for client_terminal's type-ahead case (terminal_test.cpp): the player types the second
+# line together with the first, before its prompt shows.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I look."}
+< {"type":"action","name":"action.check","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[7]}]}
+< {"type":"text","reply":1,"text":"Seen."}
+< {"type":"turn_end","narration":"Seen.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"I wait."}
+< {"type":"action","name":"action.check","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[2]}]}
+< {"type":"text","reply":1,"text":"Waited."}
+< {"type":"turn_end","narration":"Waited.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+eof

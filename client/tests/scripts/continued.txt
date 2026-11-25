@@ -1,0 +1,5 @@
+# 12. A continued session: ready with continued true, then the end of input at the first prompt.
+# A notice sent once the client has closed the engine's input is still shown, before the digest.
+< {"type":"ready","protocol":1,"experience":"V5 Sample: The Elysium Gate","scene":"scene.elysium_gate","continued":true,"budget":{"used":70412,"ceiling":140000,"spent":false},"digest":"77e1c0a4f5b23d96"}
+eof
+< {"type":"notice","kind":"later","text":"After the end."}

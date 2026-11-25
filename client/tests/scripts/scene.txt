@@ -1,0 +1,17 @@
+# 1. A scene played: ready, the state, one turn with a check of two rolls, two changes and the
+# narration of reply 3 in pieces, then the end of input. The experience's path is the script's.
+arg 1 serve
+arg 2 scripts/scene.txt
+< {"type":"ready","protocol":1,"experience":"V5 Sample: The Elysium Gate","scene":"scene.elysium_gate","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"5d0c3a9e12b4f871"}
+< {"type":"state","entities":{"character.marcus":{"attitude":0,"hunger":1},"character.player":{"hunger":2}}}
+> {"type":"turn","text":"I show Marcus the Prince's seal on my letter and ask him, politely, to let me through."}
+< {"type":"action","name":"action.check","args":{"character":"character.player","pool":["attribute.charisma","skill.persuasion"],"difficulty":2},"result":{"successes":3,"difficulty":2,"passed":true,"normal":[7,2,9],"hunger":[6,4]},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6,4]}]}
+< {"type":"change","entity":"character.marcus","value":"attitude","to":1}
+< {"type":"change","entity":"character.player","value":"hunger","to":2}
+< {"type":"text","reply":3,"text":"Marcus "}
+< {"type":"text","reply":3,"text":"turns "}
+< {"type":"text","reply":3,"text":"the "}
+< {"type":"text","reply":3,"text":"letter "}
+< {"type":"text","reply":3,"text":"over."}
+< {"type":"turn_end","narration":"Marcus turns the letter over.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bcf28254bd24a009"}
+eof

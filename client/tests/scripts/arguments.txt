@@ -1,0 +1,14 @@
+# 13. Arguments passed through: serve first, then the experience (this script's path) and every
+# serve argument exactly, one that starts with "--", one with a space, two with double quotes, one
+# with a tab, which needs quoting on Windows as a space does, and a last one with a space and a
+# backslash at its end, the one before the closing quote on Windows.
+arg 1 serve
+arg 2 scripts/arguments.txt
+arg 3 --scripted
+arg 4 two words
+arg 5 say "hi"
+arg 6 a\"b
+arg 7 tab	here
+arg 8 C:\some dir\
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+eof

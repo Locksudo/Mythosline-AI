@@ -1,0 +1,22 @@
+# 2. Replies and a discard. Turn 1: reply 1's text is withdrawn and the model refused. Turn 2:
+# replies 1 and 2, a blank line between them. Turn 3: reply 1 withdrawn, then reply 2, with no
+# blank line before it, as no text was shown since the discard.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":false,"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I ask the guard for the time."}
+< {"type":"text","reply":1,"text":"You "}
+< {"type":"discard","reply":1}
+< {"type":"notice","kind":"refused","text":"The Storyteller could not continue this turn."}
+< {"type":"turn_end","narration":"","budget":{"used":41250,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"I wait."}
+< {"type":"text","reply":1,"text":"The guard "}
+< {"type":"text","reply":1,"text":"shrugs."}
+< {"type":"text","reply":2,"text":"Midnight "}
+< {"type":"text","reply":2,"text":"comes."}
+< {"type":"turn_end","narration":"The guard shrugs.\n\nMidnight comes.","budget":{"used":82000,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+> {"type":"turn","text":"I listen."}
+< {"type":"text","reply":1,"text":"Then "}
+< {"type":"discard","reply":1}
+< {"type":"text","reply":2,"text":"The bell "}
+< {"type":"text","reply":2,"text":"rings."}
+< {"type":"turn_end","narration":"The bell rings.","budget":{"used":123000,"ceiling":null,"spent":false},"digest":"0000000000000004"}
+eof

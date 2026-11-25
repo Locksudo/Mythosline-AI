@@ -1,0 +1,12 @@
+# 4. A summary of one earlier turn, then of two, whose summary call failed.
+< {"type":"ready","protocol":1,"experience":"Client Test","scene":"scene.start","continued":true,"budget":{"used":9000,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","text":"I keep watch."}
+< {"type":"summarising","turns":1}
+< {"type":"text","reply":1,"text":"The night wears on."}
+< {"type":"turn_end","narration":"The night wears on.","budget":{"used":12000,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","text":"I keep watch still."}
+< {"type":"summarising","turns":2}
+< {"type":"notice","kind":"summary_failed","text":"The story so far could not be summarised; earlier turns are sent in full this turn."}
+< {"type":"text","reply":1,"text":"Dawn comes."}
+< {"type":"turn_end","narration":"Dawn comes.","budget":{"used":16000,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+eof
