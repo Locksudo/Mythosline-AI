@@ -124,6 +124,26 @@ inline std::string render(const Request& r) {
     return out;
 }
 
+// The turn's opening block (BRIEF-S2-05): the first text block of the request's first message, or
+// "" if that is not a text block.
+inline std::string opening_of(const Request& r) {
+    if (r.messages.empty() || r.messages[0].blocks.empty()) return "";
+    const auto* t = std::get_if<TextBlock>(&r.messages[0].blocks[0]);
+    return t != nullptr ? t->text : "";
+}
+
+// Every message of the request, one block per line, with the opening block left out: the turns
+// of the window, the player's input, and the exchanges of the turn so far.
+inline std::string render_turns(const Request& r) {
+    std::string out;
+    for (std::size_t i = 0; i < r.messages.size(); ++i) {
+        Message m = r.messages[i];
+        if (i == 0 && !m.blocks.empty()) m.blocks.erase(m.blocks.begin());
+        out += render(m);
+    }
+    return out;
+}
+
 // The text of a message made of one text block, or "" otherwise.
 inline std::string only_text(const Message& m) {
     if (m.blocks.size() != 1) return "";

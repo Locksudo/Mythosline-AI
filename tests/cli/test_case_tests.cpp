@@ -152,7 +152,10 @@ void start_scene() {
         CHECK(!digest.empty());
         CHECK(!backend.requests().empty());
         for (const Request& r : backend.requests()) {
-            CHECK(contains(r.system, std::string("\n## Current scene: ") + e.scene + "\n"));
+            CHECK(!r.messages.empty() && !r.messages[0].blocks.empty() &&
+                  std::holds_alternative<TextBlock>(r.messages[0].blocks[0]) &&
+                  contains(std::get<TextBlock>(r.messages[0].blocks[0]).text,
+                           std::string("## Current scene: ") + e.scene + "\n"));
         }
     }
 }

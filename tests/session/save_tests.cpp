@@ -174,16 +174,16 @@ void resume_after_a_turn_cut_off() {
     Session resumed = Session::resume(game, model, dir);
     model.push(say("Time passes."));
     resumed.play_turn("I look around.");
-    std::string messages;
-    for (const Message& m : model.requests().back().messages) messages += render(m);
-    CHECK_EQ(messages, std::string("user text: I approach the gate.\n"
-                                   "assistant text: Marcus calls on the blood.\n\nThe Beast stirs.\n"
-                                   "user text: I wait.\n"
-                                   "assistant text: (no narration)\n"
-                                   "user text: I look around.\n"));
-    // The partial line was cut off before the new turn was appended.
+    CHECK_EQ(render_turns(model.requests().back()),
+             std::string("user text: I approach the gate.\n"
+                         "assistant text: Marcus calls on the blood.\n\nThe Beast stirs.\n"
+                         "user text: I wait.\n"
+                         "assistant text: (no narration)\n"
+                         "user text: I look around.\n"));
+    // The partial line was cut off before the new turn was appended: the cut-off turn's Player
+    // record, then the new turn's Player, Usage and Narration.
     const LoadedSave saved = load_save(dir);
-    CHECK_EQ(saved.records.size(), lines + 3);
+    CHECK_EQ(saved.records.size(), lines + 4);
     CHECK(saved.records.back().type == RecordType::Narration && saved.records.back().text == "Time passes.");
 }
 
@@ -224,24 +224,25 @@ void roll_that_no_longer_matches() {
     TempDir tmp("roll_mismatch");
     const fs::path dir = tmp / "save";
     std::vector<std::string> lines = save_one_rouse(game, dir);
-    CHECK(lines.size() >= 3);
-    if (lines.size() < 3) return;
-    // Line 2 is the Rouse check's roll: {"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[N]}
+    CHECK(lines.size() >= 4);
+    if (lines.size() < 4) return;
+    // Line 3, after the Player record and the first call's Usage record, is the Rouse check's roll:
+    // {"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[N]}
     const std::string prefix = R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[)";
-    CHECK_EQ(lines[1].substr(0, prefix.size()), prefix);
-    const std::string die = lines[1].substr(prefix.size(), lines[1].size() - prefix.size() - 2);
+    CHECK_EQ(lines[2].substr(0, prefix.size()), prefix);
+    const std::string die = lines[2].substr(prefix.size(), lines[2].size() - prefix.size() - 2);
     const std::string other = std::to_string(std::stoi(die) % 10 + 1);
-    lines[1] = prefix + other + "]}";
+    lines[2] = prefix + other + "]}";
     write_bytes(dir / "log.jsonl", joined_lines(lines));
     ScriptedBackend model;
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
-             "the save does not replay: log line 2: re-rolling 1d10 gives [" + die + "], but the log has [" + other +
+             "the save does not replay: log line 3: re-rolling 1d10 gives [" + die + "], but the log has [" + other +
                  "]");
 
-    lines[1] = R"({"t":"roll","count":101,"sides":10,"tag":"rouse","dice":[1]})";
+    lines[2] = R"({"t":"roll","count":101,"sides":10,"tag":"rouse","dice":[1]})";
     write_bytes(dir / "log.jsonl", joined_lines(lines));
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
-             std::string("the save does not replay: log line 2: dice count 101 is outside 0..100"));
+             std::string("the save does not replay: log line 3: dice count 101 is outside 0..100"));
 }
 
 void operation_that_no_longer_applies() {
@@ -258,14 +259,14 @@ void operation_that_no_longer_applies() {
         write_bytes(dir / "snapshot.json", initial);
     }
     std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    CHECK(lines.size() == 3);
-    if (lines.size() != 3) return;
-    CHECK_EQ(lines[1], std::string(R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})"));
-    lines[1] = replaced(lines[1], "\"arg\":1", "\"arg\":7");
+    CHECK(lines.size() == 5);  // Player, Usage, Op, Usage, Narration
+    if (lines.size() != 5) return;
+    CHECK_EQ(lines[2], std::string(R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})"));
+    lines[2] = replaced(lines[2], "\"arg\":1", "\"arg\":7");
     write_bytes(dir / "log.jsonl", joined_lines(lines));
     ScriptedBackend model;
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
-             std::string("the save does not replay: log line 2: character.marcus.attitude: 7 is above the maximum 3"));
+             std::string("the save does not replay: log line 3: character.marcus.attitude: 7 is above the maximum 3"));
 }
 
 void narration_with_no_player_input() {
@@ -363,15 +364,18 @@ void what_a_turn_writes() {
     model.push(say("It fails."));
     session.play_turn("I begin the ritual.");
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    CHECK_EQ(lines.size(), std::size_t{4});
-    if (lines.size() != 4) return;
+    CHECK_EQ(lines.size(), std::size_t{6});
+    if (lines.size() != 6) return;
     CHECK_EQ(lines[0], std::string(R"({"t":"player","text":"I begin the ritual."})"));
+    // Each call's Usage record comes before the records of its tool calls (BRIEF-S2-05).
+    CHECK_EQ(lines[1], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
     // The failed ritual's dice are logged, and its operation is not.
-    CHECK_STARTS(lines[1], R"({"t":"roll","count":2,"sides":10,"tag":"ritual","dice":[)");
-    CHECK_EQ(lines[2], std::string(R"({"t":"op","op":"set","entity":"scene.gate","value":"lit","arg":false})"));
-    CHECK_EQ(lines[3], std::string(R"({"t":"narration","text":"The circle is drawn.\n\nIt fails."})"));
+    CHECK_STARTS(lines[2], R"({"t":"roll","count":2,"sides":10,"tag":"ritual","dice":[)");
+    CHECK_EQ(lines[3], std::string(R"({"t":"op","op":"set","entity":"scene.gate","value":"lit","arg":false})"));
+    CHECK_EQ(lines[4], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
+    CHECK_EQ(lines[5], std::string(R"({"t":"narration","text":"The circle is drawn.\n\nIt fails."})"));
     const LoadedSave after = load_save(dir);
-    CHECK_EQ(after.snapshot.log_position, std::size_t{4});
+    CHECK_EQ(after.snapshot.log_position, std::size_t{6});
 }
 
 void a_turn_the_model_never_answered() {
@@ -389,9 +393,8 @@ void a_turn_the_model_never_answered() {
     Session resumed = Session::resume(game, model, dir);
     model.push(say("Yes?"));
     resumed.play_turn("Is anyone there?");
-    std::string messages;
-    for (const Message& m : model.requests().back().messages) messages += render(m);
-    CHECK_EQ(messages, std::string("user text: Hello?\nassistant text: (no narration)\nuser text: Is anyone there?\n"));
+    CHECK_EQ(render_turns(model.requests().back()),
+             std::string("user text: Hello?\nassistant text: (no narration)\nuser text: Is anyone there?\n"));
 }
 
 void text_that_is_not_utf8_is_never_logged() {
@@ -412,10 +415,11 @@ void text_that_is_not_utf8_is_never_logged() {
         CHECK_EQ(turn.rejected_calls, 1);
     }
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    CHECK_EQ(lines.size(), std::size_t{3});  // no Op record for the nickname that was not kept
-    if (lines.size() != 3) return;
-    CHECK_STARTS(lines[1], "{\"t\":\"roll\",\"count\":1,\"sides\":10,\"tag\":\"\xEF\xBF\xBD\",\"dice\":[");
-    CHECK_EQ(lines[2], std::string("{\"t\":\"narration\",\"text\":\"caf\xEF\xBF\xBD au lait\"}"));
+    // Player, Usage, Roll, Usage, Narration: no Op record for the nickname that was not kept.
+    CHECK_EQ(lines.size(), std::size_t{5});
+    if (lines.size() != 5) return;
+    CHECK_STARTS(lines[2], "{\"t\":\"roll\",\"count\":1,\"sides\":10,\"tag\":\"\xEF\xBF\xBD\",\"dice\":[");
+    CHECK_EQ(lines[4], std::string("{\"t\":\"narration\",\"text\":\"caf\xEF\xBF\xBD au lait\"}"));
 
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir);

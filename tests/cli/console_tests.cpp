@@ -112,7 +112,9 @@ void new_then_continued() {
     if (second.requests().size() == 1) {
         const Request& r = second.requests()[0];
         CHECK_EQ(r.messages.size(), 3u);  // the first turn's player and narration, then this line
-        CHECK(contains(r.system, "\ncharacter.marcus.hunger = 3\n"));
+        CHECK(!r.messages.empty() && !r.messages[0].blocks.empty() &&
+              std::holds_alternative<TextBlock>(r.messages[0].blocks[0]) &&
+              contains(std::get<TextBlock>(r.messages[0].blocks[0]).text, "\ncharacter.marcus.hunger = 3\n"));
     }
 }
 

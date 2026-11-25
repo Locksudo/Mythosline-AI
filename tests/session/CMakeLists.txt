@@ -2,12 +2,15 @@
 engine_add_test(session_turns session turn_tests.cpp LIBS engine_session engine_loader)
 engine_add_test(session_saves session save_tests.cpp LIBS engine_session engine_loader)
 
+# Context and cost (BRIEF-S2-05): the layout, the estimate, folding, the ceiling, and resuming them.
+engine_add_test(session_context session context_tests.cpp LIBS engine_session engine_loader)
+
 # Reaches the private helpers in src/session/session_detail.hpp.
 engine_add_test(session_utf8 session utf8_tests.cpp LIBS engine_session)
 target_include_directories(session_utf8 PRIVATE ${PROJECT_SOURCE_DIR}/src/session)
 
 # Each test executable makes its temporary directories under its own folder of the build tree.
-foreach(test session_turns session_saves)
+foreach(test session_turns session_saves session_context)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()

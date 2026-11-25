@@ -17,22 +17,16 @@ namespace {
 const std::string kHowToAct =
     "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
     "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it.\n";
+    "around it. The state given at the start of each turn replaces any value above that it names, and the story so "
+    "far is a summary in your own words: where it disagrees with the state, the state is right.\n";
 
 const std::string kMarcus = R"("character":"character.marcus")";
 
-// The gate fixture's system text at the start, from the template in the brief.
+// The gate fixture's system text, from the template in BRIEF-S2-05: the same for the whole session.
 const std::string kGateSystem =
     "You are the Storyteller of a Vampire: The Masquerade chronicle.\n"
     "\n"
-    "## Current scene: scene.gate\n"
-    "cast = [character.marcus, character.guard]\n"
-    "lit = true\n"
-    "mood = \"calm\"\n"
-    "spotlight = character.marcus\n"
-    "title = \"The Elysium Gate\"\n"
-    "\n"
-    "## State\n"
+    "## The setting when the session began\n"
     "attribute.charisma.label = \"Charisma\"\n"
     "character.guard.attitude = 0\n"  // "atti" sorts before "attr"
     "character.guard.attribute.charisma = 1\n"
@@ -55,6 +49,21 @@ const std::string kGateSystem =
     "\n"
     "## How to act\n" +
     kHowToAct;
+
+// The gate fixture's opening block on the first turn, before anything has changed.
+const std::string kGateOpening =
+    "## Current scene: scene.gate\n"
+    "cast = [character.marcus, character.guard]\n"
+    "lit = true\n"
+    "mood = \"calm\"\n"
+    "spotlight = character.marcus\n"
+    "title = \"The Elysium Gate\"\n"
+    "\n"
+    "## The story so far\n"
+    "(Nothing yet: every earlier turn follows in full.)\n"
+    "\n"
+    "## The state now\n"
+    "(Nothing has changed since the session began.)\n";
 
 std::string rejection(const std::string& error) {
     return R"({"ok":false,"error":")" + error + R"("})";
@@ -80,12 +89,14 @@ void valid_call_then_narration() {
     const std::vector<Request>& sent = t.model.requests();
     CHECK_EQ(sent.size(), std::size_t{2});
     if (sent.size() != 2) return;
-    // Built once for the turn: the second call still shows Hunger 2, though it is now 3.
+    // The opening block is built once for the turn: the second call still shows no change, though
+    // Hunger is now 3.
     CHECK_EQ(sent[0].system, kGateSystem);
     CHECK_EQ(sent[1].system, sent[0].system);
     CHECK_EQ(sent[0].max_tokens, 4096);
     CHECK_EQ(sent[0].messages.size(), std::size_t{1});
-    CHECK_EQ(render(sent[0].messages[0]), std::string("user text: I steady myself.\n"));
+    CHECK_EQ(render(sent[0].messages[0]), "user text: " + kGateOpening + "\nuser text: I steady myself.\n");
+    CHECK_EQ(render(sent[1].messages[0]), render(sent[0].messages[0]));
 
     CHECK_EQ(sent[1].messages.size(), std::size_t{3});
     if (sent[1].messages.size() != 3) return;
@@ -147,9 +158,7 @@ void earlier_turns_are_plain_text() {
 
     const Request& last = t.model.requests().back();
     CHECK_EQ(last.max_tokens, 512);
-    std::string messages;
-    for (const Message& m : last.messages) messages += render(m);
-    CHECK_EQ(messages, std::string("user text: I steady myself.\n"
+    CHECK_EQ(render_turns(last), std::string("user text: I steady myself.\n"
                                    "assistant text: Marcus calls on the blood.\n\nNothing stirs.\n"
                                    "user text: I wait.\n"
                                    "assistant text: (no narration)\n"

@@ -1,9 +1,13 @@
 // The session and turn loop (BRIEF-S1-08): starting and resuming a session, and playing a turn.
+// The context's layout, folding old turns into the summary, and counting tokens against the
+// session's ceiling are BRIEF-S2-05's.
 #include "engine/session.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -29,7 +33,10 @@ const char* const kRefused = "The Storyteller could not continue this turn.";
 const char* const kCutShort = "The Storyteller's reply was cut short.";
 const char* const kTooManyRefused = "Too many of the Storyteller's requests were refused; the turn has ended.";
 const char* const kTooManyCalls = "The Storyteller made too many requests in one turn; the turn has ended.";
-const char* const kNoNarration = "(no narration)";
+const char* const kNotSummarised =
+    "The story so far could not be summarised; earlier turns are sent in full this turn.";
+const char* const kBudgetSpent =
+    "The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.";
 
 std::string in_quotes(std::string_view s) {
     return "'" + std::string(s) + "'";
@@ -61,6 +68,55 @@ void check_options(const SessionOptions& opts) {
     if (opts.max_model_calls < 1) {
         throw std::invalid_argument("max_model_calls must be at least 1, not " + std::to_string(opts.max_model_calls));
     }
+    if (opts.context_tokens && *opts.context_tokens < 1000) {
+        throw std::invalid_argument("context_tokens must be at least 1000, not " +
+                                    std::to_string(*opts.context_tokens));
+    }
+    if (opts.session_tokens && *opts.session_tokens < 1) {
+        throw std::invalid_argument("session_tokens must be at least 1, not " + std::to_string(*opts.session_tokens));
+    }
+    if (opts.summary_max_tokens < 1) {
+        throw std::invalid_argument("summary_max_tokens must be at least 1, not " +
+                                    std::to_string(opts.summary_max_tokens));
+    }
+}
+
+// ---- Tokens ----
+
+// The context budget per call in force: the option, else the experience's, else the default.
+std::int64_t context_budget(const SessionOptions& opts, const Game& game) {
+    if (opts.context_tokens) return *opts.context_tokens;
+    if (game.budget.context_tokens) return *game.budget.context_tokens;
+    return kDefaultContextTokens;
+}
+
+// The ceiling on tokens per session in force: the option, else the experience's, else none.
+std::optional<std::int64_t> session_ceiling(const SessionOptions& opts, const Game& game) {
+    return opts.session_tokens ? opts.session_tokens : game.budget.session_tokens;
+}
+
+// a + b, held at the largest 64-bit count instead of overflowing: a save may hold any count up to it.
+std::int64_t plus(std::int64_t a, std::int64_t b) {
+    constexpr std::int64_t kMost = std::numeric_limits<std::int64_t>::max();
+    if (b > 0 && a > kMost - b) return kMost;
+    return a + b;
+}
+
+// What a call used: its whole prompt and its reply. A count below 0 means nothing and a save cannot
+// hold it, so it counts as 0.
+std::int64_t input_of(const Response& reply) {
+    return std::max(0, reply.input_tokens);
+}
+std::int64_t output_of(const Response& reply) {
+    return std::max(0, reply.output_tokens);
+}
+std::int64_t tokens_of(const Response& reply) {
+    return input_of(reply) + output_of(reply);
+}
+
+// Three quarters of `budget`, rounded down, without overflowing.
+std::int64_t three_quarters(std::int64_t budget) {
+    return budget / 4 * 3 + budget % 4 * 3 / 4;
 }
 
 Store initial_store(const Game& game) {
@@ -108,11 +164,63 @@ LogRecord roll_record(const RollRecord& roll) {
     return r;
 }
 
+LogRecord usage_record(const Response& reply, bool summary_call) {
+    LogRecord r;
+    r.type = RecordType::Usage;
+    r.summary_call = summary_call;
+    r.input_tokens = input_of(reply);
+    r.output_tokens = output_of(reply);
+    return r;
+}
+
+LogRecord summary_record(std::size_t folded, std::string text) {
+    LogRecord r;
+    r.type = RecordType::Summary;
+    r.folded = static_cast<int>(folded);
+    r.text = std::move(text);
+    return r;
+}
+
 Message text_message(Role role, std::string text) {
     Message m;
     m.role = role;
     m.blocks.emplace_back(TextBlock{std::move(text)});
     return m;
+}
+
+using Transcript = std::vector<std::pair<std::string, std::string>>;  // (player, narration) per turn
+
+// An earlier turn's narration as the model is sent it.
+std::string sent_narration(const std::string& narration) {
+    return narration.empty() ? std::string(kNoNarration) : narration;
+}
+
+// The estimate of one earlier turn as the window sends it.
+std::int64_t turn_estimate(const std::pair<std::string, std::string>& turn) {
+    return estimate(turn.first) + estimate(sent_narration(turn.second));
+}
+
+// A turn's messages: each turn of the window (`transcript` from `from`) as the player's text and the
+// narration, then the player's new input, with the opening block as the first text block of the
+// first, so that the messages still alternate user and assistant.
+std::vector<Message> turn_messages(const Transcript& transcript, std::size_t from, const std::string& opening,
+                                   const std::string& input) {
+    std::vector<Message> messages;
+    for (std::size_t i = from; i < transcript.size(); ++i) {
+        messages.push_back(text_message(Role::User, transcript[i].first));
+        messages.push_back(text_message(Role::Assistant, sent_narration(transcript[i].second)));
+    }
+    messages.push_back(text_message(Role::User, input));
+    std::vector<Block>& first = messages.front().blocks;
+    first.insert(first.begin(), Block(TextBlock{opening}));
+    return messages;
+}
+
+// Adds what a call used to the session's total and the turn's, and logs it at once.
+void count_tokens(const Response& reply, bool summary_call, std::int64_t& total, TurnResult& turn, SaveWriter* save) {
+    total = plus(total, tokens_of(reply));
+    turn.tokens_used = plus(turn.tokens_used, tokens_of(reply));
+    if (save != nullptr) save->append(usage_record(reply, summary_call));
 }
 
 // The reply's text blocks, in order, with nothing between them.
@@ -129,6 +237,24 @@ bool has_tool_call(const Response& reply) {
         if (std::holds_alternative<ToolCall>(block)) return true;
     }
     return false;
+}
+
+// Makes a summary call and counts what it used. Returns the new story so far: the reply's text,
+// valid UTF-8 as narration is, with any tool calls ignored. Returns nothing if the call threw, was
+// refused or gave no text.
+std::optional<std::string> summarise(ModelBackend& model, const Request& request, std::int64_t& total,
+                                     TurnResult& turn, SaveWriter* save) {
+    Response reply;
+    try {
+        reply = model.complete(request);
+    } catch (const ModelError&) {
+        return std::nullopt;
+    }
+    count_tokens(reply, true, total, turn, save);
+    if (reply.stop == StopReason::Refused) return std::nullopt;
+    std::string text = to_valid_utf8(text_of(reply));
+    if (text.empty()) return std::nullopt;
+    return text;
 }
 
 std::string dice_text(const std::vector<int>& dice) {
@@ -271,6 +397,7 @@ Session::Session(const Game& game, ModelBackend& model, SessionOptions opts, Sto
         for (const Problem& p : problems) message += "\n" + format_problem(p);
         throw std::runtime_error(message);
     }
+    system_ = system_text(game);  // from the game alone, so a resumed session sends the same bytes
 }
 
 Session::Session(const Game& game, ModelBackend& model, Dice dice, SessionOptions opts, const fs::path& save_dir)
@@ -342,18 +469,37 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     }
 
     // Each Player record starts a turn and the next Narration completes it. A turn cut off by a
-    // crash has no Narration and keeps an empty one.
-    std::vector<std::pair<std::string, std::string>> transcript;
+    // crash has no Narration and keeps an empty one. The last Summary record is the story so far,
+    // and the Usage records add up to what the session has used, so no call is made again.
+    Transcript transcript;
     bool open_turn = false;
+    std::size_t last_player = records.size();  // the last Player record, if any
+    std::string summary;
+    std::size_t folded = 0;
+    std::int64_t total = 0;
+    std::optional<std::int64_t> last_reported;
     for (std::size_t i = 0; i < records.size(); ++i) {
         const LogRecord& r = records[i];
         if (r.type == RecordType::Player) {
             transcript.emplace_back(r.text, std::string());
             open_turn = true;
+            last_player = i;
         } else if (r.type == RecordType::Narration) {
             if (!open_turn) does_not_replay(i + 1, "a narration with no player input before it");
             transcript.back().second = r.text;
             open_turn = false;
+        } else if (r.type == RecordType::Summary) {
+            // The reader refuses a count below 1, so the cast keeps the count.
+            if (static_cast<std::size_t>(r.folded) > transcript.size()) {
+                does_not_replay(i + 1, "the summary covers " + std::to_string(r.folded) + " turns, but only " +
+                                           std::to_string(transcript.size()) + " came before it");
+            }
+            summary = r.text;
+            folded = static_cast<std::size_t>(r.folded);
+        } else if (r.type == RecordType::Usage) {
+            const std::int64_t used = plus(r.input_tokens, r.output_tokens);
+            total = plus(total, used);
+            if (!r.summary_call) last_reported = used;
         }
     }
 
@@ -362,9 +508,28 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
                         " is not a scene in this experience");
     }
 
+    // The size of the last turn's opening block, which the next turn's estimate grows from, as that
+    // turn built it: the scene and the state as they were when it started (the game's start with
+    // every operation logged before its Player record applied), and the summary it was played with,
+    // so that the estimate is the same as if the session had never stopped. An operation that does
+    // not apply was refused above if it comes after the snapshot; one before it changes only this size.
+    std::size_t last_prefix_bytes = 0;
+    if (last_player < records.size()) {
+        Store then = initial_store(game);
+        for (std::size_t i = 0; i < last_player; ++i) {
+            if (records[i].type == RecordType::Op) then.apply(records[i].op);
+        }
+        last_prefix_bytes = opening_block(game, then, saved.header.start_scene, summary).size();
+    }
+
     Session session(game, model, std::move(opts), std::move(store), std::move(dice));
     session.scene_ = saved.header.start_scene;
     session.transcript_ = std::move(transcript);
+    session.summary_ = std::move(summary);
+    session.folded_ = folded;
+    session.tokens_total_ = total;
+    session.last_reported_ = last_reported;
+    session.last_prefix_bytes_ = last_prefix_bytes;
     session.save_.emplace(SaveWriter::open(save_dir));
     return session;
 }
@@ -381,15 +546,64 @@ TurnResult Session::play_turn(const std::string& player_input) {
     SaveWriter* save = save_ ? &*save_ : nullptr;
     if (save != nullptr) save->append(text_record(RecordType::Player, player_input));
 
+    const std::int64_t budget = context_budget(opts_, *game_);
+    const std::optional<std::int64_t> ceiling = session_ceiling(opts_, *game_);
+    const auto spent = [&] { return ceiling && tokens_total_ >= *ceiling; };
+
+    // The context, assembled once for the turn and the same for every call within it (design
+    // section 14): the system text and the tools never change in a session; the opening block and
+    // the window are built afresh. Outcomes reach the model through tool results.
     Request request;
-    request.system = system_text(*game_, store_, scene_);  // fixed for the whole turn
-    for (const auto& [player, narration] : transcript_) {
-        request.messages.push_back(text_message(Role::User, player));
-        request.messages.push_back(text_message(Role::Assistant, narration.empty() ? kNoNarration : narration));
-    }
-    request.messages.push_back(text_message(Role::User, player_input));
+    request.system = system_;
     request.tools = tool_defs(*game_);
     request.max_tokens = opts_.max_tokens;
+    std::string opening = opening_block(*game_, store_, scene_, summary_);
+    request.messages = turn_messages(transcript_, folded_, opening, player_input);
+
+    // The estimate of this turn's context: the last reported figure held the previous turn's whole
+    // context and reply, so only what is new is added to it.
+    std::int64_t estimated = 0;
+    if (last_reported_) {
+        const std::int64_t growth = std::max<std::int64_t>(0, estimate(opening) - estimate_bytes(last_prefix_bytes_));
+        estimated = plus(plus(*last_reported_, estimate(player_input)), growth);
+    } else {
+        estimated = estimate(system_) + estimate(request.messages) + estimate(request.tools);
+    }
+
+    // Past the budget, the oldest turns of the window are chosen to fold, keeping the 2 most recent.
+    const std::size_t window = transcript_.size() - folded_;
+    std::size_t chosen = 0;
+    std::int64_t without = estimated;  // the estimate with the chosen turns left out
+    if (estimated > budget && window > 2) {
+        const std::int64_t enough = three_quarters(budget);
+        do {
+            without -= turn_estimate(transcript_[folded_ + chosen]);
+            ++chosen;
+        } while (without > enough && window - chosen > 2);
+    }
+    // A spent budget stops the summary call too; the model loop below then ends the turn at once.
+    if (chosen > 0 && !spent()) {
+        turn.summary_call = true;
+        Request fold;
+        fold.system = system_;
+        fold.tools = request.tools;
+        fold.messages.push_back(text_message(Role::User, fold_prompt(summary_, transcript_, folded_, chosen)));
+        fold.max_tokens = opts_.summary_max_tokens;
+        std::optional<std::string> story = summarise(*model_, fold, tokens_total_, turn, save);
+        if (story) {
+            estimated = plus(without, estimate(*story) - estimate(summary_));
+            summary_ = std::move(*story);
+            folded_ += chosen;
+            turn.folded_turns = static_cast<int>(chosen);
+            if (save != nullptr) save->append(summary_record(folded_, summary_));
+            opening = opening_block(*game_, store_, scene_, summary_);
+            request.messages = turn_messages(transcript_, folded_, opening, player_input);
+        } else {
+            turn.notices.push_back(kNotSummarised);
+        }
+    }
+    turn.context_estimate = estimated;
+    last_prefix_bytes_ = opening.size();
 
     bool set_value_offered = false;
     for (const ToolDef& tool : request.tools) set_value_offered = set_value_offered || tool.name == kSetValue;
@@ -401,6 +615,11 @@ TurnResult Session::play_turn(const std::string& player_input) {
             turn.notices.push_back(kTooManyCalls);
             break;
         }
+        if (spent()) {
+            turn.notices.push_back(kBudgetSpent);
+            turn.budget_spent = true;
+            break;
+        }
         ++turn.model_calls;
         Response reply;
         try {
@@ -409,6 +628,9 @@ TurnResult Session::play_turn(const std::string& player_input) {
             turn.notices.push_back(kUnreachable + std::string(e.what()));
             break;
         }
+        // Logged before the Roll and Op records of the reply's tool calls.
+        count_tokens(reply, false, tokens_total_, turn, save);
+        last_reported_ = tokens_of(reply);
         bool call_again = false;
         switch (reply.stop) {
             case StopReason::Refused:
@@ -473,6 +695,14 @@ const Store& Session::store() const {
 
 const std::string& Session::scene() const {
     return scene_;
+}
+
+const std::string& Session::summary() const {
+    return summary_;
+}
+
+std::int64_t Session::tokens_used() const {
+    return tokens_total_;
 }
 
 Session::Session(Session&&) noexcept = default;

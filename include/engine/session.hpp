@@ -1,5 +1,6 @@
 // include/engine/session.hpp
 #pragma once
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -16,9 +17,12 @@ namespace engine {
 
 struct SessionOptions {
     std::string start_scene;    // empty: the game's start scene
-    int max_tokens = 4096;      // the fixed limit on each model call
+    int max_tokens = 4096;      // the fixed limit on each model call's reply
     int retry_limit = 3;        // rejected or failed tool calls allowed in one turn
-    int max_model_calls = 8;    // model calls allowed in one turn
+    int max_model_calls = 8;    // model calls allowed in one turn, not counting a summary call
+    std::optional<std::int64_t> context_tokens;  // overrides Game::budget; at least 1000
+    std::optional<std::int64_t> session_tokens;  // overrides Game::budget; at least 1
+    int summary_max_tokens = 1024;               // the limit on a summary call's reply
 };
 
 struct TurnResult {
@@ -27,7 +31,12 @@ struct TurnResult {
     std::vector<std::string> call_results;  // the content of every ToolResult this turn, in order
     int applied_calls = 0;
     int rejected_calls = 0;
-    int model_calls = 0;
+    int model_calls = 0;                    // calls that played the turn, not counting a summary call
+    bool summary_call = false;              // a summary call was made at the start of this turn, whatever came of it
+    int folded_turns = 0;                   // turns folded into the summary at the start of this turn
+    std::int64_t context_estimate = 0;      // the estimate for this turn's context, after any folding
+    std::int64_t tokens_used = 0;           // input plus output of every call this turn, summary call included
+    bool budget_spent = false;              // the session's ceiling stopped a call this turn
 };
 
 // Loads every action's script into `host` and checks that each `run` function's parameter names
@@ -50,6 +59,8 @@ public:
 
     const Store& store() const;
     const std::string& scene() const;
+    const std::string& summary() const;    // the running summary; empty until the first fold
+    std::int64_t tokens_used() const;      // input plus output of every call in the session, across resumes
 
     Session(Session&&) noexcept;
     Session& operator=(Session&&) noexcept;
@@ -67,6 +78,12 @@ private:
     std::string scene_;
     std::vector<std::pair<std::string, std::string>> transcript_;  // (player, narration) per turn
     std::optional<SaveWriter> save_;
+    std::string system_;                    // the unchanging system text, built once per session
+    std::string summary_;
+    std::size_t folded_ = 0;                // turns of transcript_ the summary covers, from the first
+    std::int64_t tokens_total_ = 0;
+    std::optional<std::int64_t> last_reported_;  // input + output of the last call that played a turn
+    std::size_t last_prefix_bytes_ = 0;     // size of the last turn's scene, summary and state block
 };
 
 }  // namespace engine
