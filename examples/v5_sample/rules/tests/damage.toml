@@ -1,0 +1,103 @@
+# The damage script on its own: the player's character's Health tracker, six boxes, all empty at
+# the start, filled and then overwhelmed one call at a time, and then Marcus's Willpower tracker,
+# five boxes, two of them already superficial. Each result gives the superficial and aggravated
+# boxes after the call. Damage rolls no dice, so the dice list is empty and a single die drawn
+# would fail the test.
+#
+#   turn 1  4 superficial into empty boxes            4 superficial, 0 aggravated
+#   turn 2  2 aggravated into the last empty boxes    4, 2: full, so impaired
+#   turn 3  1 superficial with no empty box           3, 3: a superficial box turns aggravated
+#   turn 4  1 aggravated with no empty box            2, 4: the same
+#   turn 5  3 superficial, then 2 aggravated          0, 6: overwhelmed after two points; the
+#                                                     third point and both aggravated do nothing
+#   turn 6  an unknown tracker, then an unknown kind  refused by the script, nothing changed
+#   turn 7  4 superficial Willpower on Marcus, from   4, 1: three points fill his empty boxes, and
+#           2 superficial                             the fourth turns a superficial box aggravated
+dice = []
+
+[[turn]]
+player = "Marcus's ghoul comes at me with a cosh before I can say a word."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 4 } },
+  { text = "The blows land hard, but the dead do not bruise easily." },
+]
+results = [
+  { ok = true, result = { tracker = "health", superficial = 4, aggravated = 0, max = 6, impaired = false, overwhelmed = false }, rolls = [] },
+]
+
+[[turn]]
+player = "I back into the lamp, and it bursts against my coat."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 2 } },
+  { text = "Fire. The one thing you were warned about." },
+]
+results = [
+  { ok = true, result = { tracker = "health", superficial = 4, aggravated = 2, max = 6, impaired = true, overwhelmed = false } },
+]
+
+[[turn]]
+player = "I stagger into the alley wall."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 1 } },
+  { text = "The brick does more than it should to a body this far gone." },
+]
+results = [
+  { ok = true, result = { tracker = "health", superficial = 3, aggravated = 3, max = 6, impaired = true, overwhelmed = false } },
+]
+
+[[turn]]
+player = "I try to beat out the flames with my bare hands."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 1 } },
+  { text = "Your palms blister and blacken." },
+]
+results = [
+  { ok = true, result = { tracker = "health", superficial = 2, aggravated = 4, max = 6, impaired = true, overwhelmed = false } },
+]
+
+[[turn]]
+player = "I get up and go for the ghoul again."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 3 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 2 } },
+  { text = "The cosh, then the fire again, and then nothing at all: you sink into torpor." },
+]
+results = [
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 6, max = 6, impaired = true, overwhelmed = true } },
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 6, max = 6, impaired = true, overwhelmed = true } },
+]
+
+# A tracker or kind the script does not know is a failed call with the script's message, which
+# names the line of damage.lua that refused it; moving that line means updating the message here.
+[[turn]]
+player = "I lie still and dream."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "blood", kind = "superficial", amount = 1 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "lethal", amount = 1 } },
+  { text = "Nothing reaches you here." },
+]
+results = [
+  { ok = false, error = "rules/actions/damage.lua:43: unknown tracker 'blood': expected 'health' or 'willpower'", rolls = [] },
+  { ok = false, error = "rules/actions/damage.lua:46: unknown kind 'lethal': expected 'superficial' or 'aggravated'", rolls = [] },
+]
+
+# The Willpower tracker, which has its own boxes: Marcus's five, not the six of Health.
+[[turn]]
+player = "I wake to find Marcus standing over me, shaken that a guest burned at his door."
+model = [
+  { call = "action.damage", args = { character = "character.marcus", tracker = "willpower", kind = "superficial", amount = 4 } },
+  { text = "His hands are not quite steady. A century at this door, and he has never lost a guest to fire." },
+]
+results = [
+  { ok = true, result = { tracker = "willpower", superficial = 4, aggravated = 1, max = 5, impaired = true, overwhelmed = false } },
+]
+
+[expect]
+"character.player.health_superficial" = 0
+"character.player.health_aggravated" = 6
+"character.player.willpower_superficial" = 0
+"character.player.willpower_aggravated" = 0
+"character.marcus.health_superficial" = 0
+"character.marcus.health_aggravated" = 0
+"character.marcus.willpower_superficial" = 4
+"character.marcus.willpower_aggravated" = 1

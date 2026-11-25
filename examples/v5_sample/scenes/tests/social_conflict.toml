@@ -1,0 +1,61 @@
+# Social conflict at the gate: three contests between the player's character and Marcus, each
+# with both pools rolled in the order actor's normal dice, actor's Hunger dice, target's normal
+# dice, target's Hunger dice. She has Hunger 2 and Willpower 5 with no damage; Marcus has Hunger 1
+# and Willpower 5 with two boxes of superficial damage already marked.
+#
+# 1. She presses with Charisma 3 + Persuasion 2 (three normal dice, two Hunger dice) and he
+#    resists with Resolve 3 + Awareness 3 (five normal, one Hunger). Her normal 10, 6 and 8 and her
+#    Hunger die's 10 are a pair of tens, one on each kind of die, and two more successes, six; his
+#    6 and 9 are two. She wins by 4: three points fill his three empty Willpower boxes, and the
+#    fourth, with no box empty, turns one superficial box aggravated. He ends at 4 superficial and
+#    1 aggravated.
+# 2. Marcus presses her with Charisma 2 + Intimidation 3 (four normal, one Hunger) and she resists
+#    with Resolve 2 + Awareness 1 (one normal, two Hunger). His 6 and 7 are two successes, her 9
+#    and 8 two more: a tie, and no one is hurt. Her Hunger die's 1 means nothing in a contest.
+# 3. She presses him with Intimidation 1 alone, a pool smaller than her Hunger: its one die is a
+#    Hunger die, and she rolls no normal dice. He resists as in 1, and she loses: her 6 is one
+#    success, his 7, 8, 9 and 6 are four. The margin is -3, so she takes 3 superficial Willpower
+#    damage into empty boxes.
+dice = [
+  10, 6, 8, 10, 2, 3, 4, 6, 2, 5, 9,  # contest 1: her 3 normal, her 2 Hunger, his 5 normal, his 1 Hunger
+  6, 2, 3, 4, 7, 9, 1, 8,             # contest 2: his 4 normal, his 1 Hunger, her 1 normal, her 2 Hunger
+  6, 7, 8, 9, 3, 2, 6,                # contest 3: her 1 Hunger, his 5 normal, his 1 Hunger
+]
+
+[[turn]]
+player = "I tell Marcus that if my letter is late, it is his name the Prince will hear, not mine."
+model = [
+  { call = "action.contest", args = { actor = "character.player", actor_pool = ["attribute.charisma", "skill.persuasion"], target = "character.marcus", target_pool = ["attribute.resolve", "skill.awareness"] } },
+  { text = "Marcus's composure cracks. For a moment he looks very tired, and very old." },
+]
+results = [
+  { ok = true, result = { actor_successes = 6, target_successes = 2, margin = 4, loser = "character.marcus", willpower_superficial = 4, willpower_aggravated = 1 }, rolls = [ { sides = 10, tag = "actor_normal", dice = [10, 6, 8] }, { sides = 10, tag = "actor_hunger", dice = [10, 2] }, { sides = 10, tag = "target_normal", dice = [3, 4, 6, 2, 5] }, { sides = 10, tag = "target_hunger", dice = [9] } ] },
+]
+
+[[turn]]
+player = "I stand my ground while he tells me, slowly, what happens to couriers who make threats."
+model = [
+  { call = "action.contest", args = { actor = "character.marcus", actor_pool = ["attribute.charisma", "skill.intimidation"], target = "character.player", target_pool = ["attribute.resolve", "skill.awareness"] } },
+  { text = "Neither of you looks away. The rain fills the silence." },
+]
+results = [
+  { ok = true, result = { actor_successes = 2, target_successes = 2, margin = 0, loser = "", willpower_superficial = 0, willpower_aggravated = 0 }, rolls = [ { sides = 10, tag = "actor_normal", dice = [6, 2, 3, 4] }, { sides = 10, tag = "actor_hunger", dice = [7] }, { sides = 10, tag = "target_normal", dice = [9] }, { sides = 10, tag = "target_hunger", dice = [1, 8] } ] },
+]
+
+[[turn]]
+player = "I lose my patience and tell him what I will do to him myself if he keeps me waiting."
+model = [
+  { call = "action.contest", args = { actor = "character.player", actor_pool = ["skill.intimidation"], target = "character.marcus", target_pool = ["attribute.resolve", "skill.awareness"] } },
+  { text = "Marcus has found his footing again. The threat slides off him, and you feel the night's strain settle on you." },
+]
+results = [
+  { ok = true, result = { actor_successes = 1, target_successes = 4, margin = -3, loser = "character.player", willpower_superficial = 3, willpower_aggravated = 0 }, rolls = [ { sides = 10, tag = "actor_hunger", dice = [6] }, { sides = 10, tag = "target_normal", dice = [7, 8, 9, 3, 2] }, { sides = 10, tag = "target_hunger", dice = [6] } ] },
+]
+
+[expect]
+"character.player.willpower_superficial" = 3
+"character.player.willpower_aggravated" = 0
+"character.marcus.willpower_superficial" = 4
+"character.marcus.willpower_aggravated" = 1
+"character.player.hunger" = 2
+"character.marcus.hunger" = 1

@@ -1,0 +1,80 @@
+# Hunger rising and falling: the rouse and feed scripts on their own, on the player's character,
+# who starts at Hunger 2. Each rouse rolls one die, tagged "rouse"; 6 or more and Hunger stays
+# where it is, 5 or less and it rises by 1, unless it is already 5. Feeding rolls no dice.
+dice = [
+  6,     # turn 1: the blood answers; Hunger stays at 2
+  3,     # turn 2: Hunger rises to 3
+  5, 1,  # turn 3: two rouses, both failed; Hunger rises to 4, then to 5
+  2,     # turn 4: a failed rouse at Hunger 5; Hunger stays at 5
+]        # turns 5 and 6 feed, and draw none
+
+# A 6 is enough: the lowest face on which Hunger does not rise.
+[[turn]]
+player = "I let the blood sharpen my senses as Marcus reads the letter."
+model = [
+  { call = "action.rouse", args = { character = "character.player" } },
+  { text = "The alley comes into focus, every drop of rain distinct." },
+]
+results = [
+  { ok = true, result = { die = 6, hunger = 2, rose = false, hunger_at_max = false }, rolls = [ { sides = 10, tag = "rouse", dice = [6] } ] },
+]
+
+[[turn]]
+player = "I wake the blood again to hear what is said behind the door."
+model = [
+  { call = "action.rouse", args = { character = "character.player" } },
+  { text = "You hear it, and you feel the price: a dry ache at the back of the throat." },
+]
+results = [
+  { ok = true, result = { die = 3, hunger = 3, rose = true, hunger_at_max = false } },
+]
+
+# A 5 is not enough.
+[[turn]]
+player = "I push the blood into my limbs, twice, to climb to the balcony above the door."
+model = [
+  { call = "action.rouse", args = { character = "character.player" } },
+  { call = "action.rouse", args = { character = "character.player" } },
+  { text = "You reach the balcony. The ache in your throat is a roar now." },
+]
+results = [
+  { ok = true, result = { die = 5, hunger = 4, rose = true, hunger_at_max = false } },
+  { ok = true, result = { die = 1, hunger = 5, rose = true, hunger_at_max = true } },
+]
+
+# At Hunger 5 a failed rouse can raise it no further.
+[[turn]]
+player = "I rouse the blood once more, to hide my face from him."
+model = [
+  { call = "action.rouse", args = { character = "character.player" } },
+  { text = "Your features blur. The Beast is very close now." },
+]
+results = [
+  { ok = true, result = { die = 2, hunger = 5, rose = false, hunger_at_max = true } },
+]
+
+# Feeding by 2 from Hunger 5: Hunger falls by the whole amount, to 3.
+[[turn]]
+player = "I find a drunk in the next alley and take a few careful mouthfuls."
+model = [
+  { call = "action.feed", args = { character = "character.player", amount = 2 } },
+  { text = "It takes the edge off. He mumbles, and does not wake." },
+]
+results = [
+  { ok = true, result = { hunger = 3, fell_by = 2 }, rolls = [] },
+]
+
+# Feeding by 5 from Hunger 3 would go below 0, but feeding stops at 1: Hunger falls by 2.
+[[turn]]
+player = "It is not enough. I drink deep."
+model = [
+  { call = "action.feed", args = { character = "character.player", amount = 5 } },
+  { text = "Warmth, at last. You leave him sleeping, alive." },
+]
+results = [
+  { ok = true, result = { hunger = 1, fell_by = 2 }, rolls = [] },
+]
+
+[expect]
+"character.player.hunger" = 1
+"character.marcus.hunger" = 1

@@ -4,10 +4,10 @@
 # tells the model why; then the model narrates. The dice list is empty, so a single die drawn
 # would fail the test.
 #
-# [expect] checks the values play is meant to change: the attitude the Storyteller may set, and
-# each character's Hunger, which V5's rules raise and lower. The PASS line's state digest covers
-# every other value: it is the same as for rules/tests/check_rolls.toml, whose checks change
-# nothing.
+# [expect] checks two of the values play is meant to change: the attitude the Storyteller may set,
+# and each character's Hunger, which V5's rules raise and lower. The PASS line's state digest
+# covers every other value, the damage on each character's Health and Willpower included: it is
+# the same as for rules/tests/check_rolls.toml, whose checks change nothing.
 dice = []
 
 [[turn]]

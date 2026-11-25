@@ -7,12 +7,47 @@ kind = "text"
 [values.concept]
 kind = "text"
 
-# Hunger rises and falls in play (stage two); action.check rolls this many of its dice as Hunger
-# dice.
+# Hunger rises and falls in play: action.rouse may raise it and action.feed lowers it.
+# action.check and action.contest roll this many of a pool's dice as Hunger dice.
 [values.hunger]
 kind = "integer"
 min = 0
 max = 5
+
+# Two trackers, Health and Willpower. Each has `max` boxes, and every box is empty, holds
+# superficial damage or holds aggravated damage, so superficial + aggravated is at most max. The
+# schema cannot check that sum: each character file keeps to it, and action.damage and
+# action.contest, which mark the damage, never take it past max. There are no defaults, so every
+# character file gives all six.
+[values.health_max]
+kind = "integer"
+min = 0
+max = 10
+
+[values.health_superficial]
+kind = "integer"
+min = 0
+max = 10
+
+[values.health_aggravated]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_max]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_superficial]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_aggravated]
+kind = "integer"
+min = 0
+max = 10
 
 [values."attribute.charisma"]
 kind = "integer"

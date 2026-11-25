@@ -1,11 +1,21 @@
 # The check script on its own, one check per turn, with the dice given in order. The normal dice
 # are rolled first, then the Hunger dice. The player's character has Hunger 2, Marcus Hunger 1.
+# Turns 1 to 5 are stage one's; turns 6 to 13 are what the Hunger dice and pairs of tens do.
 dice = [
-  6, 10, 2, 7, 5,   # turn 1: three normal dice, then two Hunger dice
-  5, 6, 3,          # turn 2: one normal die, then two Hunger dice
-  9, 1, 4, 6, 8, 1, # turn 3: five normal dice, then one Hunger die
-  8,                # turn 4: one Hunger die and no normal dice
-]                   # turn 5 draws none
+  6, 10, 2, 7, 5,        # turn 1: three normal dice, then two Hunger dice
+  5, 6, 3,               # turn 2: one normal die, then two Hunger dice
+  9, 1, 4, 6, 8, 1,      # turn 3: five normal dice, then one Hunger die
+  8,                     # turn 4: one Hunger die and no normal dice
+                         # turn 5 draws none
+  10, 10, 3, 4, 7,       # turn 6: three normal dice, two of them tens, then two Hunger dice
+  10, 2, 5, 10, 3,       # turn 7: three normal dice, then two Hunger dice; one ten of each kind
+  7, 1, 4,               # turn 8: one normal die, then two Hunger dice, one of them a 1
+  1, 3, 5, 2, 4,         # turn 9: three normal dice, then two Hunger dice; none above 5
+  10, 10, 10, 4, 2, 3,   # turn 10: Marcus's five normal dice, three of them tens, then his Hunger die
+  10, 10, 4,             # turn 11: one normal die, then two Hunger dice; one ten of each kind
+  6, 7, 2, 10, 1,        # turn 12: three normal dice, then two Hunger dice: a lone ten and a 1
+  10, 10, 10, 10, 2, 3,  # turn 13: Marcus's five normal dice, four of them tens, then his Hunger die
+]
 
 # A pass that only just reaches the difficulty. Charisma 3 + Persuasion 2 is five dice; 6, 10 and
 # the Hunger die's 7 are three successes, against 3.
@@ -32,7 +42,8 @@ results = [
 ]
 
 # A failure in which the Hunger die shows 1. Marcus's Wits 3 + Awareness 3 is six dice, one of
-# them a Hunger die. Stage one only reports the 1 in `hunger`; what it means is stage two.
+# them a Hunger die; 9, 6 and 8 are three successes, against 4. A failure with a 1 on a Hunger die
+# is bestial; the normal die's 1 alone would not make it so.
 [[turn]]
 player = "I slip a forged invitation into the stack Marcus is checking."
 model = [
@@ -40,7 +51,7 @@ model = [
   { text = "Marcus does not notice the forgery." },
 ]
 results = [
-  { ok = true, result = { successes = 3, difficulty = 4, passed = false, normal = [9, 1, 4, 6, 8], hunger = [1] } },
+  { ok = true, result = { successes = 3, difficulty = 4, passed = false, bestial = true, normal = [9, 1, 4, 6, 8], hunger = [1] } },
 ]
 
 # A pool smaller than the Hunger: Intimidation 1 alone is one die, so it is the only Hunger die
@@ -66,7 +77,110 @@ model = [
   { text = "Marcus has heard it all before." },
 ]
 results = [
-  { ok = false, error = "rules/actions/check.lua:35: character.player.fact.prince: 'fact.prince' is not a value of 'character.player'", rolls = [] },
+  { ok = false, error = "rules/actions/check.lua:53: character.player.fact.prince: 'fact.prince' is not a value of 'character.player'", rolls = [] },
+]
+
+# A critical. Charisma 3 + Persuasion 2 is five dice. The normal dice's two tens are a pair, worth
+# four successes, and the Hunger die's 7 is one more: five, against 3. Both tens are on normal
+# dice, so the critical is clean, not messy.
+[[turn]]
+player = "I tell Marcus whose seal is on my letter, and how the Prince treats those who delay him."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { text = "Marcus bows, very slightly, and reaches for the door." },
+]
+results = [
+  { ok = true, result = { successes = 5, difficulty = 3, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 3], hunger = [4, 7] } },
+]
+
+# A messy critical. The same five dice: the normal die's 10 and the Hunger die's 10 are a pair,
+# worth four successes, and no other die succeeds: four, against 4. One of the tens is on a Hunger
+# die, so she succeeds, but the Beast decides how.
+[[turn]]
+player = "I stop asking. I tell him to open the door."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { text = "Something behind your eyes makes Marcus step back before he knows he has." },
+]
+results = [
+  { ok = true, result = { successes = 4, difficulty = 4, passed = true, critical = true, messy = true, bestial = false, total_failure = false, normal = [10, 2, 5], hunger = [10, 3] } },
+]
+
+# A bestial failure. Resolve 2 + Awareness 1 is three dice, two of them Hunger dice. The normal
+# die's 7 is the only success, against 2, and a Hunger die shows 1: the Beast makes it worse.
+[[turn]]
+player = "I keep my temper while he searches my coat."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.resolve", "skill.awareness"], difficulty = 2 } },
+  { text = "Your lip curls back from your fangs before you can stop it." },
+]
+results = [
+  { ok = true, result = { successes = 1, difficulty = 2, passed = false, critical = false, messy = false, bestial = true, total_failure = false, normal = [7], hunger = [1, 4] } },
+]
+
+# A total failure. Charisma 3 + Persuasion 2 is five dice, and not one shows 6 or more. The normal
+# die's 1 does not make the failure bestial, and no Hunger die shows 1.
+[[turn]]
+player = "I try a joke about the weather."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { text = "The silence that follows is very long." },
+]
+results = [
+  { ok = true, result = { successes = 0, difficulty = 2, passed = false, critical = false, messy = false, bestial = false, total_failure = true, normal = [1, 3, 5], hunger = [2, 4] } },
+]
+
+# Three tens. Marcus's Wits 3 + Awareness 3 is six dice, five of them normal. The three tens are
+# one pair, worth four successes, and one ten left over, worth one: five, against 5. No other die
+# succeeds, and no ten is on his Hunger die, so the critical is not messy.
+[[turn]]
+player = "I try to slip past while Marcus is busy with the next guest."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.wits", "skill.awareness"], difficulty = 5 } },
+  { text = "Marcus's hand is on your shoulder before you have taken a step." },
+]
+results = [
+  { ok = true, result = { successes = 5, difficulty = 5, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 10, 4, 2], hunger = [3] } },
+]
+
+# A pair of tens that still falls short. Resolve 2 + Awareness 1 is three dice, two of them Hunger
+# dice. The normal die's 10 and a Hunger die's 10 are a pair, four successes, against 5: the check
+# fails, so it is no critical, and a ten on a Hunger die makes nothing messy without one.
+[[turn]]
+player = "I try to read, from his face, whether the Prince is even here tonight."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.resolve", "skill.awareness"], difficulty = 5 } },
+  { text = "You learn a great deal about Marcus, and nothing about the Prince." },
+]
+results = [
+  { ok = true, result = { successes = 4, difficulty = 5, passed = false, critical = false, messy = false, bestial = false, total_failure = false, normal = [10], hunger = [10, 4] } },
+]
+
+# A plain pass, whatever the Hunger dice show. Charisma 3 + Persuasion 2 is five dice, two of them
+# Hunger dice. The normal dice's 6 and 7 and the Hunger die's 10 are three successes, against 3. A
+# lone ten is no pair, so the pass is no critical and a ten on a Hunger die makes nothing messy;
+# and a Hunger die's 1 makes only a failure bestial, so on a pass it means nothing.
+[[turn]]
+player = "I hand Marcus the letter and wait, saying nothing at all."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { text = "Marcus reads it twice, and nods." },
+]
+results = [
+  { ok = true, result = { successes = 3, difficulty = 3, passed = true, critical = false, messy = false, bestial = false, total_failure = false, normal = [6, 7, 2], hunger = [10, 1] } },
+]
+
+# Four tens. Marcus's Wits 3 + Awareness 3 is six dice, five of them normal. The four tens are two
+# pairs, worth four successes each: eight, against 5. No other die succeeds, and no ten is on his
+# Hunger die, so the critical is not messy.
+[[turn]]
+player = "I wait for the next crowd of guests and try to slip past him again."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.wits", "skill.awareness"], difficulty = 5 } },
+  { text = "Marcus does not even turn his head. \"No.\"" },
+]
+results = [
+  { ok = true, result = { successes = 8, difficulty = 5, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 10, 10, 2], hunger = [3] } },
 ]
 
 [expect]

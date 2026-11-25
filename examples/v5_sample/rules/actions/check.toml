@@ -4,7 +4,9 @@
 description = """
 Roll a V5 check: one ten-sided die per point of the character's ratings in the pool's traits, \
 against a difficulty (the number of successes needed). Returns the dice and whether the check \
-passed."""
+passed. critical means it passed with at least one pair of tens, and messy means a critical with \
+a ten on a Hunger die (success, but the Beast chooses how); bestial means it failed with a 1 on a \
+Hunger die (the Beast makes it worse), and total_failure means not one success."""
 script = "check.lua"
 
 [params.character]

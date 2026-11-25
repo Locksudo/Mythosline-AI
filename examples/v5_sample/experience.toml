@@ -1,4 +1,4 @@
-# The stage-one sample: one scene of Vampire: The Masquerade 5th Edition (V5) at the gate of
+# The sample experience: one scene of Vampire: The Masquerade 5th Edition (V5) at the gate of
 # Elysium. The player's character wants in; Marcus, who keeps the gate, decides who enters.
 name = "V5 Sample: The Elysium Gate"
 start = "scene.elysium_gate"
@@ -13,7 +13,26 @@ tool before you narrate it. Give character = "character.player", a pool of the t
 draws on (usually one attribute and one skill, such as ["attribute.charisma", "skill.persuasion"]), \
 and a difficulty from 1 to 10: the number of successes it needs, 1 or 2 for something ordinary, \
 3 or 4 for something hard, 5 or more for something exceptional. Narrate the result the engine \
-returns, success or failure; never choose it yourself.
+returns, success or failure; never choose it yourself. A critical is a striking success; a messy \
+critical succeeds, but the Beast shapes how, in a way the character would not have chosen; a \
+bestial failure is a failure the Beast makes worse; a total failure is the worst outcome of all.
+
+When one character tries to win another over, browbeat or deceive them, and the other resists, \
+call the action.contest tool instead of action.check: actor is who presses, target who resists, \
+each with a pool of their own traits, such as ["attribute.charisma", "skill.persuasion"] against \
+["attribute.resolve", "skill.awareness"]. The loser takes the margin as Willpower damage, and no \
+one does on a tie; narrate the result as you would a check's.
+
+When a character is hurt, call the action.damage tool: tracker = "health" for harm to the body and \
+"willpower" for strain on the mind and nerve; kind = "superficial" for blows, falls and ordinary \
+weapons, "aggravated" for fire, sunlight and the claws or fangs of the supernatural; and amount, \
+1 for a scrape or a sharp word up to 4 or 5 for something grievous. An impaired character \
+struggles with everything they try; an overwhelmed one is beaten, in torpor if it is Health and \
+broken in spirit if it is Willpower.
+
+When a vampire wakes the blood to use a power, to heal or to push their body beyond its limits, \
+call the action.rouse tool; when one feeds, call the action.feed tool with an amount from 1 (a \
+few mouthfuls) to 5 (a long, deep drink).
 
 How Marcus feels about the player's character is your judgement, from -3 (hostile) through 0 \
 (indifferent) to 3 (friendly). When something in the scene changes it, record the new value with \

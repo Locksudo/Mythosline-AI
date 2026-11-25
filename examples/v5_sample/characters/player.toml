@@ -1,7 +1,7 @@
 # The player's character: a young vampire sent to Elysium with a message, and already a little
 # hungry: with Hunger 2, up to two of the dice in any check she makes are Hunger dice. She knows
 # who rules the city (fact.prince), since her letter is for him; Marcus knows it too, so the fact
-# is shared, not a secret.
+# is shared, not a secret. She arrives unhurt: Health 6 and Willpower 5, no damage on either.
 name = "Wren Castell"
 concept = "A neonate courier carrying a sealed letter that must reach the Prince tonight"
 hunger = 2
@@ -11,4 +11,10 @@ hunger = 2
 "skill.persuasion" = 2
 "skill.intimidation" = 1
 "skill.awareness" = 1
+health_max = 6
+health_superficial = 0
+health_aggravated = 0
+willpower_max = 5
+willpower_superficial = 0
+willpower_aggravated = 0
 knows = ["fact.prince"]

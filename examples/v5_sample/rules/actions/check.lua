@@ -1,11 +1,19 @@
--- The V5 check, as stage one plays it.
+-- The V5 check, with what the Hunger dice do to it.
 --
 -- The pool is the sum of the character's ratings in the traits named in `pool`: that many
 -- ten-sided dice. As many of them as the character's Hunger, but never more than the pool holds,
--- are Hunger dice; the rest are normal dice. Every die showing 6 or more is a success, whichever
--- kind it is, and the check passes when the successes reach the difficulty. The two kinds are
--- rolled and reported apart (tags "normal" and "hunger"), but stage one gives Hunger dice no
--- meaning of their own: what they do to a result, and what a pair of tens does, is stage two.
+-- are Hunger dice; the rest are normal dice. The two kinds are rolled apart (tags "normal" and
+-- "hunger") and reported apart.
+--
+-- Every die showing 6 or more is a success, whichever kind it is. Tens count in pairs: each pair
+-- of tens, on dice of either kind, is worth four successes instead of two, and a ten left over
+-- counts as one. The check passes when the successes reach the difficulty. Four more fields say
+-- what kind of result it was, two of them decided by the Hunger dice:
+--   critical       it passed, and at least one pair of tens was counted;
+--   messy          a critical with a ten on a Hunger die: the character succeeds, but the Beast
+--                  chooses how;
+--   bestial        it failed, and a Hunger die shows 1: the Beast makes the failure worse;
+--   total_failure  not one success.
 --
 -- The script reads state and changes none of it. It keeps to DESIGN.md section 6: nothing is kept
 -- between runs (the only top-level local is a constant), no library table is changed, no table is
@@ -19,6 +27,16 @@ local function roll(count, tag)
   return engine.roll(count, 10, tag)
 end
 
+-- How many dice in `dice` show `face`.
+local function showing(dice, face)
+  local n = 0
+  for _, die in ipairs(dice) do
+    if die == face then n = n + 1 end
+  end
+  return n
+end
+
+-- How many dice in `dice` show a success.
 local function successes_in(dice)
   local n = 0
   for _, die in ipairs(dice) do
@@ -38,12 +56,21 @@ function run(character, pool, difficulty)
   local hunger_count = math.min(engine.get(character, "hunger"), size)
   local normal = roll(size - hunger_count, "normal")
   local hunger = roll(hunger_count, "hunger")
-  local successes = successes_in(normal) + successes_in(hunger)
+
+  -- Each ten is already one success; a pair adds two more, to make four.
+  local pairs_of_tens = (showing(normal, 10) + showing(hunger, 10)) // 2
+  local successes = successes_in(normal) + successes_in(hunger) + 2 * pairs_of_tens
+  local passed = successes >= difficulty
+  local critical = passed and pairs_of_tens > 0
 
   return {
     successes = successes,
     difficulty = difficulty,
-    passed = successes >= difficulty,
+    passed = passed,
+    critical = critical,
+    messy = critical and showing(hunger, 10) > 0,
+    bestial = not passed and showing(hunger, 1) > 0,
+    total_failure = successes == 0,
     normal = normal,
     hunger = hunger,
   }

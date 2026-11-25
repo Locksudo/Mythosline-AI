@@ -1,5 +1,7 @@
 # Marcus keeps the gate of Elysium. He knows who rules the city (fact.prince) and admits no one
-# without good reason. His attitude to the player's character starts at the default, 0.
+# without good reason. His attitude to the player's character starts at the default, 0. It has
+# been a long night at the door: two of his five Willpower boxes already hold superficial damage,
+# so a hard enough argument fills his tracker (scenes/tests/social_conflict.toml).
 name = "Marcus"
 concept = "An old, patient vampire who keeps Elysium's gate for the Prince"
 hunger = 1
@@ -9,4 +11,10 @@ hunger = 1
 "skill.persuasion" = 1
 "skill.intimidation" = 3
 "skill.awareness" = 3
+health_max = 6
+health_superficial = 0
+health_aggravated = 0
+willpower_max = 5
+willpower_superficial = 2
+willpower_aggravated = 0
 knows = ["fact.prince"]

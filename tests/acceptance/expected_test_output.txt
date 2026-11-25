@@ -1,4 +1,7 @@
-PASS rules/tests/check_rolls.toml (state 9d3feb48b708c91e)
-PASS scenes/tests/bad_arguments.toml (state 9d3feb48b708c91e)
-PASS scenes/tests/gate_guard.toml (state 8f7c650e16d146bd)
-3 tests: 3 passed, 0 failed
+PASS rules/tests/check_rolls.toml (state 1fd66733fb224052)
+PASS rules/tests/damage.toml (state ef2683691eac8895)
+PASS rules/tests/hunger.toml (state 2340530986fb5f61)
+PASS scenes/tests/bad_arguments.toml (state 1fd66733fb224052)
+PASS scenes/tests/gate_guard.toml (state bcf28254bd24a009)
+PASS scenes/tests/social_conflict.toml (state b752d12e5403cde6)
+6 tests: 6 passed, 0 failed

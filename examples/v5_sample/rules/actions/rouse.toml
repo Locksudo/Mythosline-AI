@@ -1,0 +1,10 @@
+# A rouse check: the Storyteller calls it whenever a character wakes the blood; the engine rolls
+# the die and rouse.lua decides whether Hunger rises.
+description = """
+Rouse the character's blood, as a vampire must to use a power or to push the body beyond its \
+limits: one die, and on a 5 or less Hunger rises by 1. Returns the die, the Hunger after it, \
+whether Hunger rose, and hunger_at_max, true when Hunger is 5 and can rise no further."""
+script = "rouse.lua"
+
+[params.character]
+kind = "reference"   # the character who rouses the blood, such as character.player
