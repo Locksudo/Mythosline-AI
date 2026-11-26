@@ -1,8 +1,9 @@
-# The model interface's two backends (BRIEF-S1-04). The JSON translation is always built, so its
-# tests run even without libcurl; only the HTTP call depends on ENGINE_ANTHROPIC.
+# The model interface's two backends (BRIEF-S1-04). The JSON translation and the stream reader are
+# always built, so their tests run even without libcurl; only the HTTP call depends on ENGINE_ANTHROPIC.
 add_library(engine_model STATIC
     scripted_backend.cpp
     anthropic_json.cpp
+    anthropic_stream.cpp
 )
 
 if(ENGINE_ANTHROPIC)

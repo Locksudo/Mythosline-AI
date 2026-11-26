@@ -13,14 +13,15 @@
 #include <json.hpp>
 
 #include "anthropic_detail.hpp"
+#include "anthropic_json.hpp"
 #include "engine/anthropic_backend.hpp"
 
 namespace engine {
 namespace {
 
-// ordered_json keeps an object's keys in the order they were written or received, so a block the
-// engine carries as opaque data goes back to the API with its keys in the order the API sent them.
-using Json = nlohmann::ordered_json;
+using anthropic_detail::Json;  // ordered_json, as anthropic_json.hpp explains
+using anthropic_detail::member;
+using anthropic_detail::string_member;
 
 std::string dump(const Json& j) {
     return j.dump(-1, ' ', false, Json::error_handler_t::replace);
@@ -35,31 +36,6 @@ Json parse_carried(const std::string& text) {
     const Json cleaned = Json::parse(dump(Json(text)), nullptr, false);
     if (!cleaned.is_string()) return j;
     return Json::parse(cleaned.get_ref<const std::string&>(), nullptr, false);
-}
-
-const Json* member(const Json& object, const char* key) {
-    if (!object.is_object()) return nullptr;
-    auto it = object.find(key);
-    return it == object.end() ? nullptr : &*it;
-}
-
-std::optional<std::string> string_member(const Json& object, const char* key) {
-    const Json* v = member(object, key);
-    if (!v || !v->is_string()) return std::nullopt;
-    return v->get<std::string>();
-}
-
-// One figure of a reply's usage, as the API sent it. Missing, not an integer, or negative counts as 0;
-// a figure beyond INT64_MAX is held there.
-std::int64_t usage_figure(const Json* usage, const char* key) {
-    const Json* v = usage ? member(*usage, key) : nullptr;
-    if (!v || !v->is_number_integer()) return 0;
-    if (v->is_number_unsigned()) {
-        const std::uint64_t n = v->get<std::uint64_t>();
-        return n > static_cast<std::uint64_t>(INT64_MAX) ? INT64_MAX : static_cast<std::int64_t>(n);
-    }
-    const std::int64_t n = v->get<std::int64_t>();
-    return n < 0 ? 0 : n;
 }
 
 // a + b, where b is never negative, held at INT64_MAX instead of overflowing.
@@ -201,7 +177,7 @@ std::string engine_tool_name(std::string_view anthropic_name) {
     return out;
 }
 
-std::string anthropic_request_json(const Request& req, const AnthropicConfig& cfg) {
+std::string anthropic_request_json(const Request& req, const AnthropicConfig& cfg, bool stream) {
     Json body = Json::object();
     body["model"] = cfg.model;
     body["max_tokens"] = req.max_tokens;
@@ -233,6 +209,7 @@ std::string anthropic_request_json(const Request& req, const AnthropicConfig& cf
         if (req.system.empty()) mark_cacheable(tools.back());
         body["tools"] = std::move(tools);
     }
+    if (stream) body["stream"] = true;  // last, so the rest of the body is byte for byte the same
     return dump(body);
 }
 
@@ -240,58 +217,92 @@ Response anthropic_parse_response(std::string_view body, AnthropicUsage* usage) 
     const Json j = Json::parse(body, nullptr, false);
     if (j.is_discarded()) throw ModelError("the Anthropic reply is not JSON");
     if (!j.is_object()) throw ModelError("the Anthropic reply is not a JSON object");
-    if (const std::optional<std::string> type = string_member(j, "type"); type && *type == "error") {
-        const std::string message = error_message_of(j);
-        throw ModelError(message.empty() ? std::string("Anthropic API error")
-                                         : "Anthropic API error: " + message);
-    }
+    if (const std::optional<std::string> type = string_member(j, "type"); type && *type == "error")
+        throw ModelError(anthropic_detail::api_error(j));
 
     const Json* content = member(j, "content");
     if (!content || !content->is_array()) throw ModelError("the Anthropic reply has no content");
 
-    Response r;
-    for (const Json& el : *content) {
-        const std::optional<std::string> type = string_member(el, "type");
-        if (!type) throw ModelError("the Anthropic reply has a content block with no type");
-        if (*type == "text") {
-            r.content.push_back(TextBlock{string_member(el, "text").value_or(std::string())});
-        } else if (*type == "tool_use") {
-            const std::optional<std::string> id = string_member(el, "id");
-            const std::optional<std::string> name = string_member(el, "name");
-            if (!id || !name) throw ModelError("the Anthropic reply has a tool call with no id or name");
-            const Json* input = member(el, "input");
-            r.content.push_back(ToolCall{*id, engine_tool_name(*name),
-                                         input ? dump(*input) : std::string("{}")});
-        } else {
-            r.content.push_back(OpaqueBlock{"anthropic", dump(el)});
-        }
-    }
+    std::vector<Block> blocks;
+    for (const Json& el : *content) blocks.push_back(anthropic_detail::content_block(el));
+    return anthropic_detail::reply_response(std::move(blocks), string_member(j, "stop_reason"),
+                                            anthropic_detail::reply_figures(member(j, "usage")), usage);
+}
 
-    const std::optional<std::string> stop = string_member(j, "stop_reason");
+namespace anthropic_detail {
+
+const Json* member(const Json& object, const char* key) {
+    if (!object.is_object()) return nullptr;
+    auto it = object.find(key);
+    return it == object.end() ? nullptr : &*it;
+}
+
+std::optional<std::string> string_member(const Json& object, const char* key) {
+    const Json* v = member(object, key);
+    if (!v || !v->is_string()) return std::nullopt;
+    return v->get<std::string>();
+}
+
+std::int64_t usage_figure(const Json* usage, const char* key) {
+    const Json* v = usage ? member(*usage, key) : nullptr;
+    if (!v || !v->is_number_integer()) return 0;
+    if (v->is_number_unsigned()) {
+        const std::uint64_t n = v->get<std::uint64_t>();
+        return n > static_cast<std::uint64_t>(INT64_MAX) ? INT64_MAX : static_cast<std::int64_t>(n);
+    }
+    const std::int64_t n = v->get<std::int64_t>();
+    return n < 0 ? 0 : n;
+}
+
+ReplyFigures reply_figures(const Json* usage) {
+    ReplyFigures f;
+    f.input = usage_figure(usage, "input_tokens");
+    f.cache_write = usage_figure(usage, "cache_creation_input_tokens");
+    f.cache_read = usage_figure(usage, "cache_read_input_tokens");
+    f.output = usage_figure(usage, "output_tokens");
+    return f;
+}
+
+Block content_block(const Json& el) {
+    const std::optional<std::string> type = string_member(el, "type");
+    if (!type) throw ModelError("the Anthropic reply has a content block with no type");
+    if (*type == "text") return TextBlock{string_member(el, "text").value_or(std::string())};
+    if (*type == "tool_use") {
+        const std::optional<std::string> id = string_member(el, "id");
+        const std::optional<std::string> name = string_member(el, "name");
+        if (!id || !name) throw ModelError("the Anthropic reply has a tool call with no id or name");
+        const Json* input = member(el, "input");
+        return ToolCall{*id, engine_tool_name(*name), input ? dump(*input) : std::string("{}")};
+    }
+    return OpaqueBlock{"anthropic", dump(el)};
+}
+
+std::string api_error(const Json& body) {
+    const std::string message = error_message_of(body);
+    return message.empty() ? std::string("Anthropic API error") : "Anthropic API error: " + message;
+}
+
+Response reply_response(std::vector<Block> content, const std::optional<std::string>& stop,
+                        const ReplyFigures& figures, AnthropicUsage* usage) {
     if (!stop) throw ModelError("the Anthropic reply has no stop reason");
+    Response r;
+    r.content = std::move(content);
     r.stop = stop_reason(*stop);
 
     // usage.input_tokens leaves out what was read from or written to the cache; the whole prompt, which
     // the engine measures its context by, is the sum of all three.
-    const Json* figures = member(j, "usage");
-    const std::int64_t input = usage_figure(figures, "input_tokens");
-    const std::int64_t cache_write = usage_figure(figures, "cache_creation_input_tokens");
-    const std::int64_t cache_read = usage_figure(figures, "cache_read_input_tokens");
-    const std::int64_t output = usage_figure(figures, "output_tokens");
-    r.input_tokens = clamp_to_int(add_figure(add_figure(input, cache_write), cache_read));
-    r.output_tokens = clamp_to_int(output);
+    r.input_tokens = clamp_to_int(add_figure(add_figure(figures.input, figures.cache_write), figures.cache_read));
+    r.output_tokens = clamp_to_int(figures.output);
 
     if (usage) {
         if (usage->calls < INT_MAX) ++usage->calls;
-        usage->input_tokens = add_figure(usage->input_tokens, input);
-        usage->cache_write_tokens = add_figure(usage->cache_write_tokens, cache_write);
-        usage->cache_read_tokens = add_figure(usage->cache_read_tokens, cache_read);
-        usage->output_tokens = add_figure(usage->output_tokens, output);
+        usage->input_tokens = add_figure(usage->input_tokens, figures.input);
+        usage->cache_write_tokens = add_figure(usage->cache_write_tokens, figures.cache_write);
+        usage->cache_read_tokens = add_figure(usage->cache_read_tokens, figures.cache_read);
+        usage->output_tokens = add_figure(usage->output_tokens, figures.output);
     }
     return r;
 }
-
-namespace anthropic_detail {
 
 std::string error_message(std::string_view body) {
     const Json j = Json::parse(body, nullptr, false);
