@@ -1,0 +1,3 @@
+# No Willpower left, so resisting fails the whole action.
+name = "Thrall"
+willpower = 0

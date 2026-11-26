@@ -220,10 +220,15 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
                                                      " tokens, more than the test's context_at_most of " +
                                                      std::to_string(*test.context_at_most)});
         }
-        if (turn.notices && *turn.notices != result.notices) {
-            failures.push_back(Problem{turn.notices_pos, turn_prefix(k) + "expected the notices " +
-                                                             json_array(*turn.notices) + ", got " +
-                                                             json_array(result.notices)});
+        if (turn.notices) {
+            // A test case lists the notices' texts only.
+            std::vector<std::string> texts;
+            for (const Notice& notice : result.notices) texts.push_back(notice.text);
+            if (*turn.notices != texts) {
+                failures.push_back(Problem{turn.notices_pos, turn_prefix(k) + "expected the notices " +
+                                                                 json_array(*turn.notices) + ", got " +
+                                                                 json_array(texts)});
+            }
         }
         for (std::size_t i = 0; i < turn.results.size(); ++i) {
             const std::string* actual = i < result.call_results.size() ? &result.call_results[i] : nullptr;

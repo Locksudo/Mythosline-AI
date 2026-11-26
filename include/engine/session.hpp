@@ -2,8 +2,10 @@
 #pragma once
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include "engine/dice.hpp"
@@ -25,9 +27,57 @@ struct SessionOptions {
     int summary_max_tokens = 1024;               // the limit on a summary call's reply
 };
 
+// What a notice is about (design section 15). A front-end decides what to do by the kind; the
+// text is for showing and may be reworded.
+enum class NoticeKind {
+    Refused,           // the model refused; its reply is dropped
+    CutShort,          // a reply hit the length limit; its text is kept
+    ModelUnreachable,  // a model call failed
+    TooManyRejected,   // more of the model's calls were rejected than the retry limit allows
+    TooManyCalls,      // the turn reached its limit of model calls
+    SummaryFailed,     // the summary call failed, was refused or gave no text
+    BudgetSpent,       // the session's ceiling stopped a call
+};
+
+struct Notice {
+    NoticeKind kind = NoticeKind::Refused;
+    std::string text;  // for the player
+    friend bool operator==(const Notice&, const Notice&) = default;
+};
+
+// An applied call to an action, as a listener is told of it.
+struct AppliedAction {
+    std::string name;               // the action's ID, such as "action.check"
+    std::string args_json;          // the arguments exactly as the model gave them: a JSON object
+    std::string result_json;        // exactly what the script returned, as JSON; "null" if nothing
+    std::vector<RollRecord> rolls;  // every roll the call made, in the order rolled
+};
+
+// Told of a turn as it is played (design section 15). Any member may be left empty, and an empty
+// one is never called. The session calls them on the thread that called play_turn, in the order
+// things happen, before play_turn returns. None may throw: an exception from one passes out of
+// play_turn and leaves the session unfit to play on.
+struct TurnListener {
+    // A summary call is about to be made, folding `turns` earlier turns into the summary.
+    std::function<void(int turns)> on_summarising;
+    // A piece of the text of reply number `reply` (the model calls that play the turn, from 1).
+    // Never empty and always valid UTF-8; a reply's pieces, joined in order, are its text.
+    std::function<void(int reply, std::string_view piece)> on_text;
+    // Reply number `reply`, some of whose text was passed to on_text, has been dropped.
+    std::function<void(int reply)> on_discard;
+    // A call to an action was applied; each operation it applied follows through on_operation.
+    std::function<void(const AppliedAction& action)> on_action;
+    // An operation was applied to the store, and `now` is the value's contents after it. Feeds the
+    // provisional state feed (design section 15), which is unfiltered and unstable: it stands only
+    // until stage four, when it is replaced or filtered (D-014, D-043).
+    std::function<void(const Op& op, const Value& now)> on_operation;
+    // A notice, at the moment it is added to TurnResult::notices.
+    std::function<void(const Notice& notice)> on_notice;
+};
+
 struct TurnResult {
     std::string narration;                  // for the player
-    std::vector<std::string> notices;       // engine messages for the player
+    std::vector<Notice> notices;            // engine messages for the player, in the order given
     std::vector<std::string> call_results;  // the content of every ToolResult this turn, in order
     int applied_calls = 0;
     int rejected_calls = 0;
@@ -55,7 +105,12 @@ public:
     static Session resume(const Game& game, ModelBackend& model,
                           const std::filesystem::path& save_dir, SessionOptions opts = {});
 
-    TurnResult play_turn(const std::string& player_input);
+    // Plays one turn. `listener` is told of the turn as it is played; the session streams the
+    // model's text only when `listener.on_text` is not empty.
+    TurnResult play_turn(const std::string& player_input, const TurnListener& listener = {});
+
+    // The ceiling on tokens per session in force: the option, else the experience's, else none.
+    std::optional<std::int64_t> ceiling() const;
 
     const Store& store() const;
     const std::string& scene() const;

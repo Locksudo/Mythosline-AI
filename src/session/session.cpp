@@ -1,6 +1,7 @@
 // The session and turn loop (BRIEF-S1-08): starting and resuming a session, and playing a turn.
 // The context's layout, folding old turns into the summary, and counting tokens against the
-// session's ceiling are BRIEF-S2-05's.
+// session's ceiling are BRIEF-S2-05's. Telling a listener of the turn as it is played, and the
+// notices' kinds, are BRIEF-S3-04's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -216,6 +217,12 @@ std::vector<Message> turn_messages(const Transcript& transcript, std::size_t fro
     return messages;
 }
 
+// Adds a notice to the turn and tells the listener of it, so that the two never differ.
+void add_notice(TurnResult& turn, const TurnListener& listener, NoticeKind kind, std::string text) {
+    turn.notices.push_back(Notice{kind, std::move(text)});
+    if (listener.on_notice) listener.on_notice(turn.notices.back());
+}
+
 // Adds what a call used to the session's total and the turn's, and logs it at once.
 void count_tokens(const Response& reply, bool summary_call, std::int64_t& total, TurnResult& turn, SaveWriter* save) {
     total = plus(total, tokens_of(reply));
@@ -274,6 +281,7 @@ struct CallContext {
     ScriptHost& scripts;
     SaveWriter* save;        // null when not saving
     bool set_value_offered;  // engine.set_value is among the tools
+    const TurnListener& listener;
 };
 
 // The first operation that holds text that is not valid UTF-8, or null.
@@ -284,7 +292,34 @@ const Op* first_invalid_text(const std::vector<Op>& ops) {
     return nullptr;
 }
 
-// Handles one tool call, logging what it did, and counts it in `turn`.
+// The contents of the value `op` changed, as `store` holds them now that `op` has applied.
+const Value& value_after(const Store& store, const Op& op) {
+    const Value* now = store.get(op.entity, op.value);
+    if (now == nullptr) throw std::logic_error("the value " + op.entity + "." + op.value + " applied to is not there");
+    return *now;
+}
+
+// Tells the listener of an applied call to an action, then of each operation it applied, in order.
+// `before` is the store as it was before the script ran: each operation is applied to it again, so
+// that two operations on one value report the value after each. They applied once already to that
+// same state, so one that does not apply again is a bug.
+void tell_applied(const TurnListener& listener, const ToolCall& call, const ActionOutcome& outcome, Store& before) {
+    if (listener.on_action) {
+        const std::string result = outcome.result_json.empty() ? std::string("null") : outcome.result_json;
+        listener.on_action(AppliedAction{call.name, call.args_json, result, outcome.rolls});
+    }
+    if (!listener.on_operation) return;
+    for (const Op& op : outcome.ops) {
+        const std::string reason = before.apply(op);
+        if (!reason.empty()) {
+            throw std::logic_error("an operation of " + in_quotes(call.name) + " does not apply again: " + reason);
+        }
+        listener.on_operation(op, value_after(before, op));
+    }
+}
+
+// Handles one tool call, logging what it did, and counts it in `turn`. The listener is told of an
+// applied call after it is logged, so that the save holds what the listener was told.
 ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
     ToolResult result;
     result.call_id = call.id;
@@ -301,6 +336,7 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
         if (reason.empty()) reason = c.store.apply(op);
         if (!reason.empty()) return reject(reason);
         if (c.save != nullptr) c.save->append(op_record(op));
+        if (c.listener.on_operation) c.listener.on_operation(op, value_after(c.store, op));
         result.content = set_value_json();
         ++turn.applied_calls;
         return result;
@@ -335,6 +371,7 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
             for (const Op& op : outcome.ops) c.save->append(op_record(op));
         }
     }
+    if (outcome.ok) tell_applied(c.listener, call, outcome, before);
     result.content = outcome_json(outcome);
     if (outcome.ok) {
         ++turn.applied_calls;
@@ -534,7 +571,7 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     return session;
 }
 
-TurnResult Session::play_turn(const std::string& player_input) {
+TurnResult Session::play_turn(const std::string& player_input, const TurnListener& listener) {
     // Refused before anything is logged or sent: a save cannot hold it, and a session that is not
     // saved behaves the same, so a test case shows what play would do.
     const std::size_t bad = invalid_utf8_at(player_input);
@@ -589,6 +626,7 @@ TurnResult Session::play_turn(const std::string& player_input) {
         fold.tools = request.tools;
         fold.messages.push_back(text_message(Role::User, fold_prompt(summary_, transcript_, folded_, chosen)));
         fold.max_tokens = opts_.summary_max_tokens;
+        if (listener.on_summarising) listener.on_summarising(static_cast<int>(chosen));
         std::optional<std::string> story = summarise(*model_, fold, tokens_total_, turn, save);
         if (story) {
             estimated = plus(without, estimate(*story) - estimate(summary_));
@@ -599,7 +637,7 @@ TurnResult Session::play_turn(const std::string& player_input) {
             opening = opening_block(*game_, store_, scene_, summary_);
             request.messages = turn_messages(transcript_, folded_, opening, player_input);
         } else {
-            turn.notices.push_back(kNotSummarised);
+            add_notice(turn, listener, NoticeKind::SummaryFailed, kNotSummarised);
         }
     }
     turn.context_estimate = estimated;
@@ -607,26 +645,47 @@ TurnResult Session::play_turn(const std::string& player_input) {
 
     bool set_value_offered = false;
     for (const ToolDef& tool : request.tools) set_value_offered = set_value_offered || tool.name == kSetValue;
-    CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered};
+    CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener};
 
     std::vector<std::string> kept;  // the text of each reply kept as narration
     for (;;) {
         if (turn.model_calls >= opts_.max_model_calls) {
-            turn.notices.push_back(kTooManyCalls);
+            add_notice(turn, listener, NoticeKind::TooManyCalls, kTooManyCalls);
             break;
         }
         if (spent()) {
-            turn.notices.push_back(kBudgetSpent);
+            add_notice(turn, listener, NoticeKind::BudgetSpent, kBudgetSpent);
             turn.budget_spent = true;
             break;
         }
         ++turn.model_calls;
+        const int number = turn.model_calls;  // this reply's number, from 1
+        bool streamed = false;                // some of this reply's text reached on_text
+        bool listener_threw = false;          // on_text threw, so its exception passes on, whatever it is
+        // Each piece is made valid as the narration is, so the pieces of a reply, joined, are its
+        // text as the narration holds it. With no on_text the backend is given no function and
+        // does not stream.
+        TextFunction on_text;
+        if (listener.on_text) {
+            on_text = [&listener, number, &streamed, &listener_threw](std::string_view piece) {
+                const std::string valid = to_valid_utf8(piece);
+                if (valid.empty()) return;
+                streamed = true;
+                try {
+                    listener.on_text(number, valid);
+                } catch (...) {
+                    listener_threw = true;
+                    throw;
+                }
+            };
+        }
         Response reply;
         try {
-            // BRIEF-S3-04 passes a function when a front-end is listening.
-            reply = model_->complete(request, TextFunction{});
+            reply = model_->complete(request, on_text);
         } catch (const ModelError& e) {
-            turn.notices.push_back(kUnreachable + std::string(e.what()));
+            if (listener_threw) throw;
+            if (streamed && listener.on_discard) listener.on_discard(number);
+            add_notice(turn, listener, NoticeKind::ModelUnreachable, kUnreachable + std::string(e.what()));
             break;
         }
         // Logged before the Roll and Op records of the reply's tool calls.
@@ -635,7 +694,9 @@ TurnResult Session::play_turn(const std::string& player_input) {
         bool call_again = false;
         switch (reply.stop) {
             case StopReason::Refused:
-                turn.notices.push_back(kRefused);
+                // The reply is dropped, so a front-end that was shown some of it removes it.
+                if (streamed && listener.on_discard) listener.on_discard(number);
+                add_notice(turn, listener, NoticeKind::Refused, kRefused);
                 break;
             case StopReason::Paused:
                 // Kept as narration too (Kale, 2026-11-24): the provider resumes a paused turn
@@ -646,7 +707,7 @@ TurnResult Session::play_turn(const std::string& player_input) {
                 break;
             case StopReason::MaxTokens:
                 kept.push_back(text_of(reply));
-                turn.notices.push_back(kCutShort);
+                add_notice(turn, listener, NoticeKind::CutShort, kCutShort);
                 break;
             case StopReason::ToolUse: {
                 kept.push_back(text_of(reply));
@@ -662,7 +723,7 @@ TurnResult Session::play_turn(const std::string& player_input) {
                 request.messages.push_back(Message{Role::Assistant, std::move(reply.content)});
                 request.messages.push_back(std::move(results));
                 if (turn.rejected_calls > opts_.retry_limit) {
-                    turn.notices.push_back(kTooManyRefused);
+                    add_notice(turn, listener, NoticeKind::TooManyRejected, kTooManyRefused);
                 } else {
                     call_again = true;
                 }
@@ -704,6 +765,10 @@ const std::string& Session::summary() const {
 
 std::int64_t Session::tokens_used() const {
     return tokens_total_;
+}
+
+std::optional<std::int64_t> Session::ceiling() const {
+    return session_ceiling(opts_, *game_);
 }
 
 Session::Session(Session&&) noexcept = default;

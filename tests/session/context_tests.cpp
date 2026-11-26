@@ -88,7 +88,7 @@ std::string tools_text(const Request& r) {
 // What a turn did, as one line, so that two runs' turns can be compared.
 std::string summary_of(const TurnResult& turn) {
     std::string out = "narration=" + turn.narration + " notices=";
-    for (const std::string& n : turn.notices) out += "[" + n + "]";
+    for (const Notice& n : turn.notices) out += "[" + n.text + "]";
     out += " calls=" + std::to_string(turn.model_calls) + " applied=" + std::to_string(turn.applied_calls) +
            " rejected=" + std::to_string(turn.rejected_calls) + " summary_call=" + (turn.summary_call ? "1" : "0") +
            " folded=" + std::to_string(turn.folded_turns) + " estimate=" + std::to_string(turn.context_estimate) +
@@ -384,7 +384,7 @@ void a_failed_summary() {
         t.model.push(counted(say("The gate creaks."), 700, 30));
         const TurnResult turn = t.s().play_turn("I knock.");
         expect_not_folded(t, turn);
-        CHECK(turn.notices == std::vector<std::string>{kNotSummarised});
+        CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised}}));
         CHECK_EQ(turn.narration, std::string("The gate creaks."));
         CHECK_EQ(turn.model_calls, 1);
         CHECK_EQ(turn.tokens_used, std::int64_t{305 + 730});  // the refused reply is counted
@@ -398,7 +398,7 @@ void a_failed_summary() {
         t.model.push(counted(say("The gate creaks."), 700, 30));
         const TurnResult turn = t.s().play_turn("I knock.");
         expect_not_folded(t, turn);
-        CHECK(turn.notices == std::vector<std::string>{kNotSummarised});
+        CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised}}));
         CHECK_EQ(turn.narration, std::string("The gate creaks."));
         CHECK(turn.call_results.empty());
         CHECK_EQ(t.store().digest(), before);
@@ -409,8 +409,10 @@ void a_failed_summary() {
         play_three_turns(t.s());
         const TurnResult turn = t.s().play_turn("I knock.");  // no replies left: both calls throw
         expect_not_folded(t, turn);
-        CHECK(turn.notices == (std::vector<std::string>{
-                                  kNotSummarised, "The Storyteller could not be reached: scripted replies exhausted"}));
+        CHECK(turn.notices ==
+              (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised},
+                                   {NoticeKind::ModelUnreachable,
+                                    "The Storyteller could not be reached: scripted replies exhausted"}}));
         CHECK_EQ(turn.model_calls, 1);
         CHECK_EQ(turn.tokens_used, std::int64_t{0});
         CHECK_EQ(t.model.requests().size(), std::size_t{5});
@@ -573,7 +575,7 @@ void the_ceiling() {
     for (const char* input : {"I wait.", "I wait again."}) {
         const TurnResult turn = t.s().play_turn(input);
         CHECK(turn.budget_spent);
-        CHECK(turn.notices == std::vector<std::string>{kBudgetSpent});
+        CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
         CHECK_EQ(turn.model_calls, 0);
         CHECK_EQ(turn.narration, std::string());
         CHECK_EQ(turn.tokens_used, std::int64_t{0});
@@ -592,7 +594,7 @@ void the_ceiling_in_the_middle_of_a_turn() {
     const TurnResult turn = t.s().play_turn("I steady myself.");
     // Reaching the ceiling exactly is enough: the call that answers the tool call is not made.
     CHECK(turn.budget_spent);
-    CHECK(turn.notices == std::vector<std::string>{kBudgetSpent});
+    CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
     CHECK_EQ(turn.narration, std::string("Marcus strains."));
     CHECK_EQ(turn.model_calls, 1);
     CHECK_EQ(turn.applied_calls, 1);
@@ -613,7 +615,7 @@ void the_ceiling_counts_and_stops_summary_calls() {
     CHECK_EQ(fourth.folded_turns, 1);
     CHECK_EQ(fourth.tokens_used, std::int64_t{305});
     CHECK(fourth.budget_spent);
-    CHECK(fourth.notices == std::vector<std::string>{kBudgetSpent});
+    CHECK(fourth.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
     CHECK_EQ(fourth.model_calls, 0);
     CHECK_EQ(fourth.narration, std::string());
     CHECK_EQ(t.s().tokens_used(), std::int64_t{2305});
@@ -626,7 +628,7 @@ void the_ceiling_counts_and_stops_summary_calls() {
     CHECK_EQ(fifth.folded_turns, 0);
     CHECK(fifth.context_estimate > 1000);
     CHECK(fifth.budget_spent);
-    CHECK(fifth.notices == std::vector<std::string>{kBudgetSpent});
+    CHECK(fifth.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
     CHECK_EQ(t.model.requests().size(), sent);
 }
 

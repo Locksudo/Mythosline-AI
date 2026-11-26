@@ -1,0 +1,5 @@
+# A V5 haven for the listener tests (BRIEF-S3-04): an action whose one run rolls two pools with
+# different tags and changes two values, one of them twice, and a value the Storyteller may set.
+name = "The Haven"
+start = "scene.haven"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."

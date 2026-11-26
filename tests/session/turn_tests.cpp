@@ -425,7 +425,8 @@ void retry_limit() {
     t.model.push(say("Never sent."));
     const TurnResult turn = t.s().play_turn("I fly.");
     CHECK(turn.notices ==
-          std::vector<std::string>{"Too many of the Storyteller's requests were refused; the turn has ended."});
+          (std::vector<Notice>{{NoticeKind::TooManyRejected,
+                               "Too many of the Storyteller's requests were refused; the turn has ended."}}));
     CHECK_EQ(turn.rejected_calls, 4);
     CHECK_EQ(turn.model_calls, 3);
     CHECK_EQ(turn.call_results.size(), std::size_t{4});
@@ -441,7 +442,8 @@ void retry_limit_counts_failed_scripts() {
     t.model.push(say("Never sent."));
     const TurnResult turn = t.s().play_turn("I begin the ritual.");
     CHECK(turn.notices ==
-          std::vector<std::string>{"Too many of the Storyteller's requests were refused; the turn has ended."});
+          (std::vector<Notice>{{NoticeKind::TooManyRejected,
+                               "Too many of the Storyteller's requests were refused; the turn has ended."}}));
     CHECK_EQ(turn.rejected_calls, 1);
     CHECK_EQ(turn.model_calls, 1);
 }
@@ -455,7 +457,8 @@ void model_call_limit() {
     t.model.push(say("Never sent."));
     const TurnResult turn = t.s().play_turn("I steady myself.");
     CHECK(turn.notices ==
-          std::vector<std::string>{"The Storyteller made too many requests in one turn; the turn has ended."});
+          (std::vector<Notice>{{NoticeKind::TooManyCalls,
+                               "The Storyteller made too many requests in one turn; the turn has ended."}}));
     CHECK_EQ(turn.model_calls, 2);
     CHECK_EQ(turn.applied_calls, 2);
     CHECK_EQ(turn.narration, std::string("One.\n\nTwo."));
@@ -482,7 +485,8 @@ void refused() {
     t.model.push(say("I will not.", StopReason::Refused));
     const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn("I bite the guard.");
-    CHECK(turn.notices == std::vector<std::string>{"The Storyteller could not continue this turn."});
+    CHECK(turn.notices ==
+          (std::vector<Notice>{{NoticeKind::Refused, "The Storyteller could not continue this turn."}}));
     CHECK_EQ(turn.narration, std::string());
     CHECK_EQ(turn.model_calls, 1);
     CHECK_EQ(t.store().digest(), before);
@@ -493,7 +497,8 @@ void refused_after_a_call() {
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."));
     t.model.push(say("No more.", StopReason::Refused));
     const TurnResult turn = t.s().play_turn("I steady myself.");
-    CHECK(turn.notices == std::vector<std::string>{"The Storyteller could not continue this turn."});
+    CHECK(turn.notices ==
+          (std::vector<Notice>{{NoticeKind::Refused, "The Storyteller could not continue this turn."}}));
     CHECK_EQ(turn.narration, std::string("Marcus strains."));  // the refused reply is discarded
     CHECK_EQ(turn.applied_calls, 1);
     CHECK_EQ(integer_of(t.store(), "character.marcus", "hunger"), 3);
@@ -566,7 +571,8 @@ void max_tokens() {
     t.model.push(std::move(cut));
     const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn("I wait.");
-    CHECK(turn.notices == std::vector<std::string>{"The Storyteller's reply was cut short."});
+    CHECK(turn.notices ==
+          (std::vector<Notice>{{NoticeKind::CutShort, "The Storyteller's reply was cut short."}}));
     CHECK_EQ(turn.narration, std::string("The guard begins to"));
     CHECK(turn.call_results.empty());
     CHECK_EQ(turn.applied_calls, 0);
@@ -578,7 +584,9 @@ void max_tokens() {
 void model_error() {
     Table t("gate", Dice::from_list({}));  // no replies: the scripted backend throws ModelError
     const TurnResult turn = t.s().play_turn("Hello?");
-    CHECK(turn.notices == std::vector<std::string>{"The Storyteller could not be reached: scripted replies exhausted"});
+    CHECK(turn.notices ==
+          (std::vector<Notice>{
+              {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
     CHECK_EQ(turn.narration, std::string());
     CHECK_EQ(turn.model_calls, 1);
 }
@@ -587,7 +595,9 @@ void model_error_after_a_call() {
     Table t("gate", Dice::from_list({3}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."));
     const TurnResult turn = t.s().play_turn("I steady myself.");
-    CHECK(turn.notices == std::vector<std::string>{"The Storyteller could not be reached: scripted replies exhausted"});
+    CHECK(turn.notices ==
+          (std::vector<Notice>{
+              {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
     CHECK_EQ(turn.narration, std::string("Marcus strains."));
     CHECK_EQ(turn.applied_calls, 1);
     CHECK_EQ(turn.model_calls, 2);

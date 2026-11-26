@@ -45,7 +45,7 @@ std::string_view trimmed(std::string_view s) {
 }
 
 void print_turn(const TurnResult& turn, Output& out) {
-    for (const std::string& notice : turn.notices) out.line("[" + notice + "]");
+    for (const Notice& notice : turn.notices) out.line("[" + notice.text + "]");
     if (!turn.narration.empty()) out.line(turn.narration);
     out.line("");
 }

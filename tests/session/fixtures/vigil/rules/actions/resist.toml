@@ -1,0 +1,10 @@
+description = "The character resists frenzy: a V5 check of Composure against a difficulty."
+script = "resist.lua"
+
+[params.character]
+kind = "reference"
+
+[params.difficulty]
+kind = "integer"
+min = 1
+max = 10
