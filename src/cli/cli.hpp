@@ -145,7 +145,8 @@ struct ServeOptions {
 
 // engine serve: starts the session (live against the Anthropic backend, or scripted on a test
 // case), then runs serve_session. Messages go to `out`; text for people (problems, the reason a
-// session could not start, --stats) to `err`. Never throws. Returns the exit code.
+// session could not start, a live session's usage_line once it has made a call, --stats) to `err`.
+// Never throws. Returns the exit code.
 int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err);
 
 // A serve session that cannot start for `reason`, found before run_serve is called (main.cpp's

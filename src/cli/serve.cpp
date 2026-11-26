@@ -395,6 +395,14 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
     } catch (...) {
         quietly([&] { send(out, error_message("failed", kUnexpected)); });
     }
+    // A live session that made a call: its model use, the line play prints, whatever the exit code, so
+    // the live check can compare a streamed session's figures with its save. --scripted has no tally.
+    if (live && live->usage().calls > 0) {
+        quietly([&] {
+            err.line(usage_line(live->usage()));
+            err.flush();
+        });
+    }
     // Once ready has been sent, the last thing written to standard error, whatever the exit code.
     if (opts.stats) {
         quietly([&] {
