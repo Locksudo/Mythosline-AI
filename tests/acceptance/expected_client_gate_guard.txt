@@ -1,0 +1,7 @@
+Playing V5 Sample: The Elysium Gate (scene.elysium_gate).
+> 
+[action.check: normal 7 2 9; hunger 6 4]
+Marcus turns the letter over, studies the seal, and steps aside. "Go on in. Mind the stairs."
+
+> 
+State digest: bcf28254bd24a009
