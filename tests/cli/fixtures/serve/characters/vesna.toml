@@ -1,0 +1,5 @@
+# The player's character.
+name = "Vesna"
+hunger = 3
+haven = "scene.crypt"
+disciplines = ["Auspex", "Fortitude"]

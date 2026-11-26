@@ -1,0 +1,386 @@
+// serve's message loop (BRIEF-S3-05) with the scripted backend: each message written as one line and
+// flushed before the next, in every served case too, input lines ending in \r\n, a turn's text as
+// sent, escaping and UTF-8, a reply and a reason that are not valid UTF-8, a session that fails
+// part-way, a live-style session continued from its save, and the ceiling in force. Runs from
+// tests/cli, so the experiences are fixtures/serve and fixtures/good, and the lines in are input/.
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "check.hpp"
+#include "cli.hpp"
+#include "engine/dice.hpp"
+#include "engine/scripted_backend.hpp"
+#include "engine/session.hpp"
+
+namespace fs = std::filesystem;
+using namespace engine;
+using namespace engine::cli;
+using Clock = std::chrono::steady_clock;
+
+namespace {
+
+// Records each write and each flush, in the order they happen.
+class RecordingOutput : public Output {
+public:
+    struct Event {
+        bool flush = false;
+        std::string text;  // a write's text
+    };
+    std::vector<Event> events;
+
+    void write(std::string_view s) override { events.push_back(Event{false, std::string(s)}); }
+    void flush() override { events.push_back(Event{true, std::string()}); }
+
+    // Every write, joined.
+    std::string text() const {
+        std::string all;
+        for (const Event& e : events) all += e.text;
+        return all;
+    }
+    // The lines written, each without its '\n'.
+    std::vector<std::string> lines() const {
+        std::vector<std::string> out;
+        std::istringstream in(text());
+        std::string line;
+        while (std::getline(in, line)) out.push_back(line);
+        return out;
+    }
+};
+
+// An empty path under this test's own folder of the build tree, which main() removes at the end.
+fs::path fresh_dir(const std::string& name) {
+    const fs::path dir = fs::path(CLI_TEST_TMP) / name;
+    fs::remove_all(dir);
+    fs::create_directories(dir.parent_path());
+    return dir;
+}
+
+Response text_reply(std::string text, StopReason stop = StopReason::Finished) {
+    Response r;
+    r.content.emplace_back(TextBlock{std::move(text)});
+    r.stop = stop;
+    return r;
+}
+
+Response call_reply(std::string name, std::string args_json) {
+    Response r;
+    r.content.emplace_back(ToolCall{"call_1", std::move(name), std::move(args_json)});
+    r.stop = StopReason::ToolUse;
+    return r;
+}
+
+Response counted_reply(std::string text, int input_tokens, int output_tokens) {
+    Response r = text_reply(std::move(text));
+    r.input_tokens = input_tokens;
+    r.output_tokens = output_tokens;
+    return r;
+}
+
+const CheckedExperience& serve_fixture() {
+    static const CheckedExperience c = check_experience("fixtures/serve");
+    return c;
+}
+
+// Plays `input` through serve_session, with a new session of `game` on `backend` and `dice`, unsaved.
+int serve(const Game& game, ScriptedBackend& backend, Dice dice, const std::string& input, RecordingOutput& out,
+          Clock::duration* slowest = nullptr) {
+    Session session(game, backend, std::move(dice));
+    std::istringstream in(input);
+    StreamInput lines(in);
+    return serve_session(game, session, false, lines, out, slowest);
+}
+
+bool contains(std::string_view text, std::string_view part) {
+    return text.find(part) != std::string_view::npos;
+}
+
+bool starts_with(std::string_view text, std::string_view start) {
+    return text.substr(0, start.size()) == start;
+}
+
+// Every message is one write of one whole line, a JSON object with its type first, and a flush
+// follows it before the next is written. Returns the messages' types, in order.
+std::vector<std::string> checked_messages(const RecordingOutput& out) {
+    const std::string_view start = "{\"type\":\"";
+    std::vector<std::string> types;
+    CHECK_EQ(out.events.size() % 2, 0u);
+    for (std::size_t i = 0; i + 1 < out.events.size(); i += 2) {
+        const RecordingOutput::Event& w = out.events[i];
+        CHECK(!w.flush);
+        CHECK(starts_with(w.text, start));
+        CHECK(w.text.size() >= 3 && w.text.compare(w.text.size() - 2, 2, "}\n") == 0);
+        CHECK_EQ(w.text.find('\n'), w.text.size() - 1);  // the line feed that ends it, and no other
+        CHECK(out.events[i + 1].flush);
+        const std::size_t end = w.text.find('"', start.size());
+        if (end != std::string::npos) types.push_back(w.text.substr(start.size(), end - start.size()));
+    }
+    return types;
+}
+
+const char* const kTurn = "{\"type\":\"turn\",\"text\":\"I wait.\"}\n";
+
+// The action case's replies, a refused line, and a second turn: every message is one write of one
+// whole line, a JSON object with its type first, and a flush follows it before the next is written.
+// The slowest turn is raised from nothing, and a longer one already given is kept.
+void one_line_each() {
+    const CheckedExperience& c = serve_fixture();
+    CHECK(c.runnable);
+    const auto push_all = [](ScriptedBackend& backend) {
+        backend.push(call_reply("action.hunt", R"({"prey":"a rat","character":"character.vesna"})"));
+        backend.push(call_reply("engine.set_value", R"({"entity":"scene.crypt","value":"mood","to":"uneasy"})"));
+        backend.push(text_reply("The rat is enough for now."));
+        backend.push(text_reply("Darkness."));
+    };
+    const std::string input = std::string(kTurn) + "not json\n" + kTurn;
+
+    ScriptedBackend backend;
+    push_all(backend);
+    RecordingOutput out;
+    Clock::duration slowest = Clock::duration::zero();
+    CHECK_EQ(serve(c.game, backend, Dice::from_list({7, 3, 9}), input, out, &slowest), 0);
+    CHECK(slowest > Clock::duration::zero());
+
+    CHECK(out.events.size() >= 2 * 15);  // ready, state, an action, four changes, a change, pieces, ...
+    checked_messages(out);
+    const std::vector<std::string> lines = out.lines();
+    CHECK(lines.size() > 2 && starts_with(lines[0], "{\"type\":\"ready\",") &&
+          starts_with(lines[1], "{\"type\":\"state\","));
+    CHECK(!lines.empty() && starts_with(lines.back(), "{\"type\":\"turn_end\",\"narration\":\"Darkness.\","));
+
+    ScriptedBackend again;
+    push_all(again);
+    RecordingOutput same;
+    Clock::duration longest = std::chrono::hours(1);
+    CHECK_EQ(serve(c.game, again, Dice::from_list({7, 3, 9}), input, same, &longest), 0);
+    CHECK(longest == std::chrono::hours(1));
+    CHECK_EQ(same.text(), out.text());
+}
+
+// Every served case of the message files, played through run_serve on its lines in: each message,
+// of all ten types between them, is one line, written at once and flushed before the next. Nothing
+// goes to standard error.
+void every_case_flushed() {
+    const char* const cases[][2] = {
+        {"scenes", "pieces"},  {"scenes", "action"},  {"scenes", "refused"},   {"scenes", "fold"},
+        {"scenes", "notices"}, {"scenes", "ceiling"}, {"scenes", "bad_lines"}, {"failing", "dice_run_out"},
+    };
+    std::set<std::string> seen;
+    for (const auto& [dir, name] : cases) {
+        ServeOptions opts;
+        opts.play.experience = "fixtures/serve";
+        opts.scripted_text = std::string("fixtures/serve/") + dir + "/tests/" + name + ".toml";
+        opts.scripted = opts.scripted_text;
+        std::ifstream file(std::string("input/serve_") + name + ".jsonl", std::ios::binary);
+        CHECK(file.good());
+        StreamInput in(file);
+        RecordingOutput out;
+        RecordingOutput err;
+        CHECK_EQ(run_serve(opts, in, out, err), std::string_view(dir) == "failing" ? 1 : 0);
+        CHECK(err.events.empty());
+        for (std::string& type : checked_messages(out)) seen.insert(std::move(type));
+    }
+    const std::set<std::string> all = {"ready",  "state",  "summarising", "text",     "discard",
+                                       "action", "change", "notice",      "turn_end", "error"};
+    CHECK(seen == all);
+}
+
+// Lines ending in \r\n are read as if they ended in \n: an empty line is refused the same way, and
+// the turns are played the same.
+void crlf_input() {
+    const CheckedExperience& c = serve_fixture();
+    const auto run = [&](const std::string& input) {
+        ScriptedBackend backend;
+        backend.push(text_reply("Time passes."));
+        backend.push(text_reply("More time passes."));
+        RecordingOutput out;
+        CHECK_EQ(serve(c.game, backend, Dice::seeded(1), input, out), 0);
+        return out.text();
+    };
+    const std::string lf = run("{\"type\":\"turn\",\"text\":\"I wait.\"}\n\n{\"type\":\"turn\",\"text\":\"Again.\"}\n");
+    const std::string crlf =
+        run("{\"type\":\"turn\",\"text\":\"I wait.\"}\r\n\r\n{\"type\":\"turn\",\"text\":\"Again.\"}\r\n");
+    CHECK_EQ(crlf, lf);
+    CHECK(contains(lf, "{\"type\":\"error\",\"kind\":\"bad_message\",\"text\":\"the line is not a JSON object\"}\n"));
+    CHECK(contains(lf, "\"narration\":\"Time passes.\""));
+    CHECK(contains(lf, "\"narration\":\"More time passes.\""));
+    CHECK(lf.find('\r') == std::string::npos);
+}
+
+// A turn's text reaches the model exactly as sent: only the check for an empty turn trims it.
+void text_as_sent() {
+    const CheckedExperience& c = serve_fixture();
+    ScriptedBackend backend;
+    backend.push(text_reply("Time passes."));
+    RecordingOutput out;
+    CHECK_EQ(serve(c.game, backend, Dice::seeded(1), "{\"type\":\"turn\",\"text\":\"  I wait.\\t \"}\n", out), 0);
+    CHECK_EQ(backend.requests().size(), 1u);
+    const std::vector<Message> none;
+    const std::vector<Message>& messages = backend.requests().empty() ? none : backend.requests()[0].messages;
+    const bool text_last = !messages.empty() && !messages.back().blocks.empty() &&
+                           std::holds_alternative<TextBlock>(messages.back().blocks.back());
+    CHECK(text_last);
+    if (text_last) CHECK_EQ(std::get<TextBlock>(messages.back().blocks.back()).text, "  I wait.\t ");
+}
+
+// A quote, a backslash and a tab in a piece are escaped; a narration holding a blank line is one
+// line, its line feeds escaped; é and an emoji are written as UTF-8, never as \u escapes.
+void escaping_and_utf8() {
+    const CheckedExperience& c = serve_fixture();
+    ScriptedBackend backend;
+    backend.push(text_reply("He said \"no\", \\ then\ttabbed. \xC3\xA9 \xF0\x9F\x98\x80", StopReason::Paused));
+    backend.push(text_reply("Done."));
+    RecordingOutput out;
+    CHECK_EQ(serve(c.game, backend, Dice::seeded(1), kTurn, out), 0);
+    const std::vector<std::string> lines = out.lines();
+    CHECK_EQ(lines.size(), 2u + 8u + 1u);  // ready, state, seven pieces and one, turn_end
+    if (lines.size() == 11) {
+        CHECK_EQ(lines[2], "{\"type\":\"text\",\"reply\":1,\"text\":\"He \"}");
+        CHECK_EQ(lines[3], "{\"type\":\"text\",\"reply\":1,\"text\":\"said \"}");
+        CHECK_EQ(lines[4], "{\"type\":\"text\",\"reply\":1,\"text\":\"\\\"no\\\", \"}");
+        CHECK_EQ(lines[5], "{\"type\":\"text\",\"reply\":1,\"text\":\"\\\\ \"}");
+        CHECK_EQ(lines[6], "{\"type\":\"text\",\"reply\":1,\"text\":\"then\\ttabbed. \"}");
+        CHECK_EQ(lines[7], "{\"type\":\"text\",\"reply\":1,\"text\":\"\xC3\xA9 \"}");
+        CHECK_EQ(lines[8], "{\"type\":\"text\",\"reply\":1,\"text\":\"\xF0\x9F\x98\x80\"}");
+        CHECK_EQ(lines[9], "{\"type\":\"text\",\"reply\":2,\"text\":\"Done.\"}");
+        CHECK(starts_with(lines[10], "{\"type\":\"turn_end\",\"narration\":\"He said \\\"no\\\", \\\\ then\\ttabbed. "
+                                     "\xC3\xA9 \xF0\x9F\x98\x80\\n\\nDone.\",\"budget\":"));
+    }
+    CHECK(!contains(out.text(), "\\u"));
+}
+
+// A canned reply whose text is not valid UTF-8: the pieces and the narration hold U+FFFD in its place.
+void invalid_utf8_reply() {
+    const CheckedExperience& c = serve_fixture();
+    ScriptedBackend backend;
+    backend.push(text_reply("Bad \xFF byte."));
+    RecordingOutput out;
+    CHECK_EQ(serve(c.game, backend, Dice::seeded(1), kTurn, out), 0);
+    const std::vector<std::string> lines = out.lines();
+    CHECK_EQ(lines.size(), 2u + 3u + 1u);
+    if (lines.size() == 6) {
+        CHECK_EQ(lines[2], "{\"type\":\"text\",\"reply\":1,\"text\":\"Bad \"}");
+        CHECK_EQ(lines[3], "{\"type\":\"text\",\"reply\":1,\"text\":\"\xEF\xBF\xBD \"}");
+        CHECK_EQ(lines[4], "{\"type\":\"text\",\"reply\":1,\"text\":\"byte.\"}");
+        CHECK(starts_with(lines[5], "{\"type\":\"turn_end\",\"narration\":\"Bad \xEF\xBF\xBD byte.\","));
+    }
+}
+
+// A reason that is not valid UTF-8 (on Linux, a --scripted path given with a 0xFF byte puts one in
+// a reason): standard error gets it as it is, and the failed error, written with the replace error
+// handler, holds U+FFFD in its place, as one line, flushed.
+void reason_not_utf8() {
+    RecordingOutput out;
+    RecordingOutput err;
+    CHECK_EQ(serve_not_started(out, err, "bad \xFF byte"), 1);
+    CHECK_EQ(checked_messages(out).size(), 1u);
+    CHECK_EQ(out.text(), "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"bad \xEF\xBF\xBD byte\"}\n");
+    CHECK_EQ(err.text(), "bad \xFF byte\n");
+}
+
+// A session that fails part-way: its dice list is empty, so the Rouse check throws a DiceError.
+// The error of kind failed is the last message, the code is 1, and the next line is never read.
+void fails_part_way() {
+    const CheckedExperience& c = serve_fixture();
+    ScriptedBackend backend;
+    backend.push(call_reply("action.rouse", R"({"character":"character.vesna"})"));
+    backend.push(text_reply("Never sent."));
+    backend.push(text_reply("Never sent either."));
+    RecordingOutput out;
+    CHECK_EQ(serve(c.game, backend, Dice::from_list({}), std::string(kTurn) + kTurn, out), 1);
+    const std::vector<std::string> lines = out.lines();
+    CHECK_EQ(lines.size(), 3u);
+    if (lines.size() == 3) {
+        CHECK_EQ(lines[2],
+                 "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"the dice list ran out: 1 dice wanted, 0 left\"}");
+    }
+    CHECK_EQ(backend.remaining(), 2u);
+}
+
+// A live-style session saved in a directory, then the same session continued from its save:
+// "continued" is false, then true, and the tokens used are carried over.
+void continued_from_save() {
+    const CheckedExperience& c = serve_fixture();
+    PlayOptions opts;
+    opts.experience = "fixtures/serve";
+    opts.save = fresh_dir("continued");
+    opts.save_text = "the save";
+    opts.seed = 1;
+
+    {
+        ScriptedBackend backend;
+        backend.push(counted_reply("Time passes.", 100, 20));
+        bool continued = true;
+        Session session = open_session(c.game, backend, opts, continued);
+        CHECK(!continued);
+        std::istringstream in(kTurn);
+        StreamInput lines(in);
+        RecordingOutput out;
+        CHECK_EQ(serve_session(c.game, session, continued, lines, out), 0);
+        const std::vector<std::string> sent = out.lines();
+        CHECK(!sent.empty() &&
+              starts_with(sent[0], "{\"type\":\"ready\",\"protocol\":1,\"experience\":\"Serve Crypt\",\"scene\":"
+                                   "\"scene.crypt\",\"continued\":false,\"budget\":{\"used\":0,\"ceiling\":500000,"));
+        CHECK(!sent.empty() && contains(sent.back(), "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false}"));
+    }
+    CHECK(fs::exists(opts.save / "header.json"));
+
+    ScriptedBackend backend;
+    bool continued = false;
+    Session session = open_session(c.game, backend, opts, continued);
+    CHECK(continued);
+    std::istringstream in("");
+    StreamInput lines(in);
+    RecordingOutput out;
+    CHECK_EQ(serve_session(c.game, session, continued, lines, out), 0);
+    const std::vector<std::string> sent = out.lines();
+    CHECK_EQ(sent.size(), 2u);  // ready and state; the end of input ends the session
+    CHECK(!sent.empty() && starts_with(sent[0], "{\"type\":\"ready\",\"protocol\":1,\"experience\":\"Serve Crypt\","
+                                                "\"scene\":\"scene.crypt\",\"continued\":true,\"budget\":{\"used\":120,"
+                                                "\"ceiling\":500000,\"spent\":false},\"digest\":\""));
+    CHECK(backend.requests().empty());
+}
+
+// The ceiling in force: an experience whose session_tokens is set gives that ceiling, one with none
+// gives null; spent is false either way before any call.
+void ceiling_in_force() {
+    const auto ready_of = [](const Game& game) {
+        ScriptedBackend backend;
+        RecordingOutput out;
+        CHECK_EQ(serve(game, backend, Dice::seeded(1), "", out), 0);
+        const std::vector<std::string> lines = out.lines();
+        return lines.empty() ? std::string() : lines[0];
+    };
+    CHECK(contains(ready_of(serve_fixture().game), ",\"budget\":{\"used\":0,\"ceiling\":500000,\"spent\":false},"));
+    const CheckedExperience good = check_experience("fixtures/good");
+    CHECK(good.runnable);
+    CHECK(!good.game.budget.session_tokens.has_value());
+    CHECK(contains(ready_of(good.game), ",\"budget\":{\"used\":0,\"ceiling\":null,\"spent\":false},"));
+}
+
+}  // namespace
+
+int main() {
+    one_line_each();
+    every_case_flushed();
+    crlf_input();
+    text_as_sent();
+    escaping_and_utf8();
+    invalid_utf8_reply();
+    reason_not_utf8();
+    fails_part_way();
+    continued_from_save();
+    ceiling_in_force();
+    std::error_code ignored;
+    fs::remove_all(CLI_TEST_TMP, ignored);  // every save the checks made
+    return test_result();
+}

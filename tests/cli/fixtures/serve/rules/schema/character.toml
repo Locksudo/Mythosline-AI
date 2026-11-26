@@ -1,0 +1,26 @@
+# A vampire, with a value of every kind: text, integer, boolean, reference and lists.
+[values.name]
+kind = "text"
+
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+default = 1
+
+[values.fed]
+kind = "boolean"
+default = false
+
+[values.haven]
+kind = "reference"
+
+[values.disciplines]
+kind = "list"
+items = "text"
+default = []
+
+[values.victims]
+kind = "list"
+items = "text"
+default = []

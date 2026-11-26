@@ -1,0 +1,8 @@
+PASS scenes/tests/action.toml (state 55641c12c8b58235)
+PASS scenes/tests/bad_lines.toml (state 2ea1fc5317065527)
+PASS scenes/tests/ceiling.toml (state 139b12181d0be822)
+PASS scenes/tests/fold.toml (state 2ea1fc5317065527)
+PASS scenes/tests/notices.toml (state 2ea1fc5317065527)
+PASS scenes/tests/pieces.toml (state 2ea1fc5317065527)
+PASS scenes/tests/refused.toml (state 34b8a2755212b9a0)
+7 tests: 7 passed, 0 failed

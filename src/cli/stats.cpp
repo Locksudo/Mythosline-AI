@@ -1,7 +1,7 @@
 // What differs between Windows and Linux (platform.hpp): the peak memory that `test --stats`
-// prints, and, on Windows, the console. This is the one file of the program that includes
-// <windows.h> (BRIEF-S1-09), so the console's wide-character reading and writing live here too,
-// next to the memory figure, rather than in console.cpp.
+// prints, on Windows the console, and elsewhere the signal of a broken pipe. This is the one file
+// of the program that includes <windows.h> (BRIEF-S1-09), so the console's wide-character reading
+// and writing live here too, next to the memory figure, rather than in console.cpp.
 #include "platform.hpp"
 
 #include <cstddef>
@@ -19,6 +19,7 @@
 #include <fcntl.h>
 #include <io.h>
 #else
+#include <csignal>
 #include <sys/resource.h>
 #endif
 
@@ -126,6 +127,12 @@ bool is_console([[maybe_unused]] int stream) {
 void set_binary([[maybe_unused]] int stream) {
 #ifdef _WIN32
     _setmode(_fileno(stream_file(stream)), _O_BINARY);
+#endif
+}
+
+void ignore_broken_pipe() {
+#ifndef _WIN32
+    std::signal(SIGPIPE, SIG_IGN);
 #endif
 }
 

@@ -1,0 +1,8 @@
+description = "The character hunts the prey: Hunger falls by one for each success."
+script = "hunt.lua"
+
+[params.character]
+kind = "reference"
+
+[params.prey]
+kind = "text"

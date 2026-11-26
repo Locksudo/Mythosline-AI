@@ -1,0 +1,38 @@
+# A notice of each kind no other test case shows, one turn each: a reply cut short at the length
+# limit, whose text is kept; four rejected calls, one more than the retry limit of 3; and eight
+# paused replies, the limit of model calls in one turn. Served with one more turn line than this,
+# that turn's call finds no canned reply left, as an unreachable model fails.
+seed = 1
+
+[[turn]]
+player = "I speak the old words."
+model = [ { text = "The words go on and on", stop = "max_tokens" } ]
+notices = ["The Storyteller's reply was cut short."]
+
+[[turn]]
+player = "I try the sealed door."
+model = [
+  { call = "action.open", args = { door = "the sealed door" } },
+  { call = "action.open", args = { door = "the sealed door" } },
+  { call = "action.open", args = { door = "the sealed door" } },
+  { call = "action.open", args = { door = "the sealed door" } },
+]
+results = [ { ok = false }, { ok = false }, { ok = false }, { ok = false } ]
+notices = ["Too many of the Storyteller's requests were refused; the turn has ended."]
+
+[[turn]]
+player = "I wait for the dawn."
+model = [
+  { text = "One.", stop = "paused" },
+  { text = "Two.", stop = "paused" },
+  { text = "Three.", stop = "paused" },
+  { text = "Four.", stop = "paused" },
+  { text = "Five.", stop = "paused" },
+  { text = "Six.", stop = "paused" },
+  { text = "Seven.", stop = "paused" },
+  { text = "Eight.", stop = "paused" },
+]
+notices = ["The Storyteller made too many requests in one turn; the turn has ended."]
+
+[expect]
+"character.vesna.hunger" = 3

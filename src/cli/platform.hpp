@@ -26,6 +26,11 @@ bool is_console(int stream);
 // Nothing to do elsewhere.
 void set_binary(int stream);
 
+// Makes a write to a pipe whose reader has gone fail, as it does on Windows, instead of ending the
+// process with SIGPIPE, so that serve plays the turns already sent to their end when its front-end
+// has gone (BRIEF-S3-05). Nothing to do on Windows, which has no such signal.
+void ignore_broken_pipe();
+
 // Reads one line from the Windows console with ReadConsoleW and turns it into UTF-8, without its
 // line ending. False at the end of input: a line that starts with Ctrl+Z, or a failed read. Call
 // only when is_console(0).

@@ -1,0 +1,28 @@
+# The test case's ceiling of 1000 tokens per session, in place of the experience's. The first turn
+# uses 700. The second turn's first reply sets the mood and takes the total to exactly 1000, which
+# reaches the ceiling, so it stops the call that would follow. The third turn, sent anyway, makes no
+# call.
+seed = 1
+session_tokens = 1000
+
+[[turn]]
+player = "I wait."
+model = [ { text = "Time passes.", input_tokens = 600, output_tokens = 100 } ]
+notices = []
+
+[[turn]]
+player = "I ring the bell."
+budget_spent = true
+model = [
+  { text = "You reach for the bell.", call = "engine.set_value", args = { entity = "scene.crypt", value = "mood", to = "tense" }, input_tokens = 200, output_tokens = 100 },
+]
+results = [ { ok = true } ]
+notices = ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
+
+[[turn]]
+player = "I ring it again."
+budget_spent = true
+notices = ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
+
+[expect]
+"scene.crypt.mood" = "tense"

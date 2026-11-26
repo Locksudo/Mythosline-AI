@@ -1,0 +1,22 @@
+{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"error","kind":"bad_message","text":"the line is not a JSON object"}
+{"type":"error","kind":"bad_message","text":"the line is not a JSON object"}
+{"type":"error","kind":"bad_message","text":"the line is not a JSON object"}
+{"type":"error","kind":"bad_message","text":"the message has no type"}
+{"type":"error","kind":"bad_message","text":"the message has no type"}
+{"type":"error","kind":"bad_message","text":"unknown message type 'say'"}
+{"type":"error","kind":"bad_message","text":"a turn needs 'text', a string"}
+{"type":"error","kind":"bad_message","text":"a turn needs 'text', a string"}
+{"type":"error","kind":"bad_message","text":"a turn's text is empty"}
+{"type":"text","reply":1,"text":"Stone, "}
+{"type":"text","reply":1,"text":"dust "}
+{"type":"text","reply":1,"text":"and "}
+{"type":"text","reply":1,"text":"a "}
+{"type":"text","reply":1,"text":"candle."}
+{"type":"turn_end","narration":"Stone, dust and a candle.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"error","kind":"bad_message","text":"a turn's text is empty"}
+{"type":"error","kind":"bad_message","text":"the line is not a JSON object"}
+{"type":"text","reply":1,"text":"Darkness."}
+{"type":"turn_end","narration":"Darkness.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"error","kind":"bad_message","text":"unknown message type 'TURN'"}

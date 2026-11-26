@@ -1,8 +1,10 @@
 # The command-line program (BRIEF-S1-09). Everything but main() is the static library engine_cli,
-# so the tests can run the console with the scripted backend. nlohmann/json is private: only .cpp
-# files include it. Only stats.cpp includes <windows.h>, so psapi is linked on Windows.
+# so the tests can run the console and serve (BRIEF-S3-05) with the scripted backend.
+# nlohmann/json is private: only .cpp files include it. Only stats.cpp includes <windows.h>, so
+# psapi is linked on Windows.
 add_library(engine_cli STATIC
     console.cpp
+    serve.cpp
     stats.cpp
     test_case.cpp
     test_runner.cpp

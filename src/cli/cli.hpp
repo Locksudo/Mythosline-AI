@@ -1,8 +1,10 @@
 // Private to the command-line program (BRIEF-S1-09): what main.cpp calls, and what the tests reach.
 //
 // Everything the program prints goes to standard output, except a usage error, which goes to
-// standard error. Text is UTF-8 and every line ends in '\n'.
+// standard error, and what serve writes for people (BRIEF-S3-05), since its standard output
+// carries messages only. Text is UTF-8 and every line ends in '\n'.
 #pragma once
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +19,7 @@
 #include "engine/game.hpp"
 #include "engine/model.hpp"
 #include "engine/problem.hpp"
+#include "engine/session.hpp"
 
 namespace engine::cli {
 
@@ -94,6 +97,10 @@ std::string problem_count(std::size_t n);
 int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out);
 int run_tests(const std::filesystem::path& experience, const std::string& only, bool stats, Output& out);
 
+// The two lines of --stats, for test and serve alike: "peak memory: <n> MB", the process's peak
+// resident memory so far, and "slowest turn: <ms> ms", `slowest` with one decimal place.
+void print_stats(std::chrono::steady_clock::duration slowest, Output& out);
+
 struct PlayOptions {
     std::filesystem::path experience;
     std::filesystem::path save;
@@ -107,6 +114,12 @@ struct PlayOptions {
 };
 // Checks the experience, makes the Anthropic backend, and runs play_and_report with its tally.
 int run_play(const PlayOptions& opts, Input& in, Output& out);
+
+// The session play and a live serve run: the one saved in opts.save, continued if
+// <save>/header.json exists (`continued` is then set true), else a new one saved there with
+// opts.seed or a random seed (`continued` set false). The budget numbers of `opts` hold for both.
+// Throws what Session's constructor and Session::resume throw, SaveError above all.
+Session open_session(const Game& game, ModelBackend& model, const PlayOptions& opts, bool& continued);
 
 // The console itself, once the experience is checked and the backend made: opens or continues the
 // save, then plays a turn for each line the player types. Tests run it with the scripted backend.
@@ -122,5 +135,28 @@ int play_and_report(const Game& game, ModelBackend& model, const AnthropicUsage&
 // <output> output tokens." on one line, with "1 call" for one; <input> is the whole prompt, so the sum
 // of the tally's input_tokens, cache_write_tokens and cache_read_tokens.
 std::string usage_line(const AnthropicUsage& usage);
+
+struct ServeOptions {
+    PlayOptions play;                  // the experience, and for a live session its save and options
+    std::filesystem::path scripted;    // --scripted: the test case; empty for a live session
+    std::string scripted_text;         // the test case as given, for messages
+    bool stats = false;                // --stats
+};
+
+// engine serve: starts the session (live against the Anthropic backend, or scripted on a test
+// case), then runs serve_session. Messages go to `out`; text for people (problems, the reason a
+// session could not start, --stats) to `err`. Never throws. Returns the exit code.
+int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err);
+
+// A serve session that cannot start for `reason`, found before run_serve is called (main.cpp's
+// paths from the command line): the reason on `err` and one error of kind failed on `out`, as
+// run_serve answers a start failure of its own. Never throws. Returns 1.
+int serve_not_started(Output& out, Output& err, const std::string& reason) noexcept;
+
+// The message loop once the session is made: sends ready and state, then plays a turn for each
+// turn message, until the input ends (returns 0) or the session fails (returns 1). If `slowest`
+// is not null, raises it to the longest turn. Tests run it with the scripted backend.
+int serve_session(const Game& game, Session& session, bool continued, Input& in, Output& out,
+                  std::chrono::steady_clock::duration* slowest = nullptr);
 
 }  // namespace engine::cli

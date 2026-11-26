@@ -1,0 +1,28 @@
+# A call to an unknown action and a call with a missing argument are rejected, and send nothing.
+# Then the hunt is applied: its normal dice 7 and 3 give one success and its Hunger die 9 one more,
+# so Hunger falls twice, from 3 to 2 and then to 1; Vesna is fed, and the rat joins her victims.
+# The model gives the hunt's arguments prey first. Last, the Storyteller sets the crypt's mood
+# directly with engine.set_value, which is not an action.
+dice = [7, 3, 9]
+
+[[turn]]
+player = "I hunt in the tunnels."
+model = [
+  { call = "action.fly", args = { character = "character.vesna" } },
+  { call = "action.hunt", args = { character = "character.vesna" } },
+  { text = "You stalk the tunnels.", call = "action.hunt", args = { prey = "a rat", character = "character.vesna" } },
+  { call = "engine.set_value", args = { entity = "scene.crypt", value = "mood", to = "uneasy" } },
+  { text = "The rat is enough for now." },
+]
+results = [
+  { ok = false, error = "unknown action 'action.fly'" },
+  { ok = false, error = "missing parameter 'prey'" },
+  { ok = true, result = { hunger = 1, successes = 2 }, rolls = [ { sides = 10, tag = "normal", dice = [7, 3] }, { sides = 10, tag = "hunger", dice = [9] } ] },
+  { ok = true },
+]
+
+[expect]
+"character.vesna.hunger" = 1
+"character.vesna.fed" = true
+"character.vesna.victims" = ["a rat"]
+"scene.crypt.mood" = "uneasy"

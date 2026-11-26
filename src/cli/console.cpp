@@ -111,23 +111,29 @@ bool StdInput::read_line(std::string& line) {
     return bytes.read_line(line);
 }
 
-int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out) {
+Session open_session(const Game& game, ModelBackend& model, const PlayOptions& opts, bool& continued) {
     // The budget numbers given at launch hold for a continued session too, so a session stopped by
     // its ceiling plays on when started again with a higher one.
     SessionOptions session_opts;
     session_opts.context_tokens = opts.context_tokens;
     session_opts.session_tokens = opts.session_tokens;
+    std::error_code ec;
+    if (std::filesystem::exists(opts.save / "header.json", ec)) {
+        continued = true;
+        return Session::resume(game, model, opts.save, session_opts);
+    }
+    continued = false;
+    const std::uint64_t seed = opts.seed ? *opts.seed : random_seed();
+    return Session(game, model, Dice::seeded(seed), session_opts, opts.save);
+}
+
+int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out) {
     std::optional<Session> session;
     try {
-        std::error_code ec;
-        if (std::filesystem::exists(opts.save / "header.json", ec)) {
-            session.emplace(Session::resume(game, model, opts.save, session_opts));
-            out.line("Continuing the saved session.");
-        } else {
-            const std::uint64_t seed = opts.seed ? *opts.seed : random_seed();
-            session.emplace(game, model, Dice::seeded(seed), session_opts, opts.save);
-            out.line("New session saved in " + opts.save_text + ".");
-        }
+        bool continued = false;
+        session.emplace(open_session(game, model, opts, continued));
+        out.line(continued ? std::string("Continuing the saved session.")
+                           : "New session saved in " + opts.save_text + ".");
     } catch (const std::exception& e) {  // SaveError above all: a save made from other files, or damaged
         out.line(e.what());
         return 1;

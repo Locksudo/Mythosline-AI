@@ -10,6 +10,10 @@
 #   -DSTDIN=<file>     standard input; without it, input/empty.txt
 #   -DSTATS=ON         standard output must end in the two --stats lines, checked by their form
 #                      and then left out of the comparison, as their numbers vary
+#   -DSTATS_STDERR=ON  the same for standard error, where serve writes them (BRIEF-S3-05)
+#   -DSTART_FAILURE=ON serve could not start, for a reason whose text differs between platforms:
+#                      standard error must be one line, and standard output one error of kind
+#                      failed holding it (BRIEF-S3-05); STDOUT and STDERR are not given with it
 #   -DABSENT=<path>    removed before the run, and must not exist after it
 #   -DAPI_KEY=<text>   ANTHROPIC_API_KEY for the run; only for a build without the Anthropic backend
 #
@@ -72,12 +76,21 @@ if(NOT "${code}" STREQUAL "${EXIT}")
     string(APPEND failed "exit code ${code}, expected ${EXIT}\n")
 endif()
 
+# The two --stats lines at the end of a stream: at least 1 MB, as it is rounded up, and under the
+# design's budget of 100 MB.
+set(stats_lines "peak memory: [1-9][0-9]? MB\nslowest turn: [0-9]+\\.[0-9] ms\n$")
 if(STATS)
-    # At least 1 MB, as it is rounded up, and under the design's budget of 100 MB.
-    if(out MATCHES "^(.*\n)?peak memory: [1-9][0-9]? MB\nslowest turn: [0-9]+\\.[0-9] ms\n$")
+    if(out MATCHES "^(.*\n)?${stats_lines}")
         set(out "${CMAKE_MATCH_1}")
     else()
         string(APPEND failed "standard output does not end in the two --stats lines\n")
+    endif()
+endif()
+if(STATS_STDERR)
+    if(err MATCHES "^(.*\n)?${stats_lines}")
+        set(err "${CMAKE_MATCH_1}")
+    else()
+        string(APPEND failed "standard error does not end in the two --stats lines\n")
     endif()
 endif()
 
@@ -100,8 +113,21 @@ endif()
 if(NOT DEFINED STDERR)
     set(STDERR "")
 endif()
-compare_output("standard output" "${out}" "${STDOUT}")
-compare_output("standard error" "${err}" "${STDERR}")
+if(START_FAILURE)
+    # The reason holds no quote and no backslash, so the JSON string is the line itself.
+    if(err MATCHES "^([^\n\"\\]+)\n$")
+        set(wanted "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"${CMAKE_MATCH_1}\"}\n")
+        if(NOT out STREQUAL wanted)
+            string(APPEND failed "standard output is not one error of kind failed holding standard error's line\n"
+                   "--- actual ---\n${out}--- end ---\n")
+        endif()
+    else()
+        string(APPEND failed "standard error is not one line\n--- actual ---\n${err}--- end ---\n")
+    endif()
+else()
+    compare_output("standard output" "${out}" "${STDOUT}")
+    compare_output("standard error" "${err}" "${STDERR}")
+endif()
 
 if(DEFINED ABSENT AND EXISTS "${ABSENT}")
     string(APPEND failed "${ABSENT} exists after the run\n")

@@ -1,0 +1,26 @@
+{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"text","reply":1,"text":"The "}
+{"type":"text","reply":1,"text":"flame "}
+{"type":"text","reply":1,"text":"is "}
+{"type":"text","reply":1,"text":"small."}
+{"type":"turn_end","narration":"The flame is small.","budget":{"used":360,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"text","reply":1,"text":"The "}
+{"type":"text","reply":1,"text":"names "}
+{"type":"text","reply":1,"text":"are "}
+{"type":"text","reply":1,"text":"worn "}
+{"type":"text","reply":1,"text":"away."}
+{"type":"turn_end","narration":"The names are worn away.","budget":{"used":940,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"text","reply":1,"text":"Something "}
+{"type":"text","reply":1,"text":"scratches."}
+{"type":"turn_end","narration":"Something scratches.","budget":{"used":1990,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"summarising","turns":1}
+{"type":"text","reply":1,"text":"The "}
+{"type":"text","reply":1,"text":"scratching "}
+{"type":"text","reply":1,"text":"stops."}
+{"type":"turn_end","narration":"The scratching stops.","budget":{"used":3500,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"summarising","turns":1}
+{"type":"notice","kind":"summary_failed","text":"The story so far could not be summarised; earlier turns are sent in full this turn."}
+{"type":"text","reply":1,"text":"Nothing "}
+{"type":"text","reply":1,"text":"happens."}
+{"type":"turn_end","narration":"Nothing happens.","budget":{"used":3950,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}

@@ -1,0 +1,14 @@
+# Two plain turns. Served, refused lines come before, between and after them, and the session plays
+# both turns and carries on to the end of its input.
+seed = 1
+
+[[turn]]
+player = "I look around."
+model = [ { text = "Stone, dust and a candle." } ]
+
+[[turn]]
+player = "I blow out the candle."
+model = [ { text = "Darkness." } ]
+
+[expect]
+"scene.crypt.mood" = "still"

@@ -1,0 +1,31 @@
+# Folding under a context budget of 1000 tokens. The third reply reports 1050 tokens, so the fourth
+# turn's estimate passes the budget and its oldest turn is folded into the summary first. The
+# fourth turn's reply reports 1050 tokens too, so the fifth turn folds again, but its summary reply
+# is refused: the summary is not changed, and earlier turns are sent in full.
+seed = 1
+context_tokens = 1000
+
+[[turn]]
+player = "I light a candle."
+model = [ { text = "The flame is small.", input_tokens = 300, output_tokens = 60 } ]
+
+[[turn]]
+player = "I read the inscriptions."
+model = [ { text = "The names are worn away.", input_tokens = 520, output_tokens = 60 } ]
+
+[[turn]]
+player = "I listen at the wall."
+model = [ { text = "Something scratches.", input_tokens = 900, output_tokens = 150 } ]
+
+[[turn]]
+player = "I knock on the wall."
+summary = { text = "You lit a candle in the crypt.", input_tokens = 420, output_tokens = 40 }
+folded = 1
+model = [ { text = "The scratching stops.", input_tokens = 900, output_tokens = 150 } ]
+
+[[turn]]
+player = "I wait."
+summary = { stop = "refused" }
+folded = 0
+notices = ["The story so far could not be summarised; earlier turns are sent in full this turn."]
+model = [ { text = "Nothing happens.", input_tokens = 400, output_tokens = 50 } ]

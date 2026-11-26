@@ -1,0 +1,18 @@
+# The dice list holds one die, which the first turn's Rouse check uses (2, so Hunger rises to 4).
+# The second turn's Rouse check finds the list empty, and the session cannot go on: engine test
+# fails the turn, and served, the session ends with an error of kind failed.
+dice = [2]
+
+[[turn]]
+player = "I call on the blood."
+model = [
+  { call = "action.rouse", args = { character = "character.vesna" } },
+  { text = "The blood stirs." },
+]
+
+[[turn]]
+player = "I call on it again."
+model = [
+  { call = "action.rouse", args = { character = "character.vesna" } },
+  { text = "Never sent." },
+]

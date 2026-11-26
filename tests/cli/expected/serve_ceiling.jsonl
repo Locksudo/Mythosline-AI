@@ -1,0 +1,15 @@
+{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":1000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"text","reply":1,"text":"Time "}
+{"type":"text","reply":1,"text":"passes."}
+{"type":"turn_end","narration":"Time passes.","budget":{"used":700,"ceiling":1000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"text","reply":1,"text":"You "}
+{"type":"text","reply":1,"text":"reach "}
+{"type":"text","reply":1,"text":"for "}
+{"type":"text","reply":1,"text":"the "}
+{"type":"text","reply":1,"text":"bell."}
+{"type":"change","entity":"scene.crypt","value":"mood","to":"tense"}
+{"type":"notice","kind":"budget_spent","text":"The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."}
+{"type":"turn_end","narration":"You reach for the bell.","budget":{"used":1000,"ceiling":1000,"spent":true},"digest":"139b12181d0be822"}
+{"type":"notice","kind":"budget_spent","text":"The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."}
+{"type":"turn_end","narration":"","budget":{"used":1000,"ceiling":1000,"spent":true},"digest":"139b12181d0be822"}

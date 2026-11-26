@@ -1,0 +1,14 @@
+not json
+["turn","I look around."]
+
+{"text":"I look around."}
+{"type":7,"text":"I look around."}
+{"type":"say","text":"I look around."}
+{"type":"turn"}
+{"type":"turn","text":7}
+{"type":"turn","text":" \t "}
+{"type":"turn","text":"I look around."}
+{"type":"turn","text":""}
+{"type":"turn","text":"I blow out the candle."} {}
+{"type":"turn","mood":"bold","text":"I blow out the candle."}
+{"type":"TURN","text":"Again."}

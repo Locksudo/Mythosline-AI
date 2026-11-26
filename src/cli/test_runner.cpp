@@ -290,11 +290,13 @@ int run_tests(const std::filesystem::path& experience, const std::string& only, 
     }
 
     out.line(summary(passed, failed));
-    if (stats) {
-        out.line("peak memory: " + std::to_string(platform::peak_memory_mb()) + " MB");
-        out.line("slowest turn: " + milliseconds(slowest) + " ms");
-    }
+    if (stats) print_stats(slowest, out);
     return failed == 0 && passed > 0 ? 0 : 1;
+}
+
+void print_stats(Clock::duration slowest, Output& out) {
+    out.line("peak memory: " + std::to_string(platform::peak_memory_mb()) + " MB");
+    out.line("slowest turn: " + milliseconds(slowest) + " ms");
 }
 
 }  // namespace engine::cli

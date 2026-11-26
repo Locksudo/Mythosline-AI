@@ -4,10 +4,15 @@
 //   engine test <experience> [--only <directory>] [--stats]
 //   engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>]
 //               [--session-tokens <n>]
+//   engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>]
+//                [--session-tokens <n>] [--stats]
+//   engine serve <experience> --scripted <test case> [--stats]
 //   engine --help
 //
-// Exit codes: 0 no problems, 1 problems (or a failed test), 2 a usage error. A usage error is one
-// line on standard error; everything else goes to standard output.
+// Exit codes: 0 no problems, 1 problems (or a failed test or session), 2 a usage error. A usage
+// error is one line on standard error, and nothing goes to standard output. Otherwise everything
+// goes to standard output, except that serve writes only its messages there and its text for
+// people to standard error (BRIEF-S3-05).
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -17,11 +22,13 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "cli.hpp"
 #include "engine/anthropic_backend.hpp"
 #include "engine/game.hpp"
+#include "platform.hpp"
 
 namespace {
 
@@ -32,9 +39,22 @@ const char* const kTestUsage = "engine test <experience> [--only <directory>] [-
 const char* const kPlayUsage =
     "engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] "
     "[--session-tokens <n>]";
-const char* const kAnyUsage = "engine validate|test|play <experience> [options], or engine --help";
+const char* const kServeLiveUsage =
+    "engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] "
+    "[--session-tokens <n>] [--stats]";
+const char* const kServeScriptedUsage = "engine serve <experience> --scripted <test case> [--stats]";
+const char* const kAnyUsage = "engine validate|test|play|serve <experience> [options], or engine --help";
 
-int usage_error(Output& err, const std::string& reason, const char* usage) {
+// The usage of a subcommand, or "" if there is no such subcommand.
+std::string usage_of(const std::string& command) {
+    if (command == "validate") return kValidateUsage;
+    if (command == "test") return kTestUsage;
+    if (command == "play") return kPlayUsage;
+    if (command == "serve") return std::string(kServeLiveUsage) + ", or " + kServeScriptedUsage;
+    return "";
+}
+
+int usage_error(Output& err, const std::string& reason, const std::string& usage) {
     err.line("engine: " + reason + "; usage: " + usage);
     return 2;
 }
@@ -43,6 +63,8 @@ void print_help(Output& out) {
     out.line(std::string("usage: ") + kValidateUsage);
     out.line(std::string("       ") + kTestUsage);
     out.line(std::string("       ") + kPlayUsage);
+    out.line(std::string("       ") + kServeLiveUsage);
+    out.line(std::string("       ") + kServeScriptedUsage);
     out.line("       engine --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
@@ -51,18 +73,24 @@ void print_help(Output& out) {
     out.line("          with fixed dice and canned model replies, without a network");
     out.line("play      play the experience at this console against the Anthropic backend, with");
     out.line("          the API key in ANTHROPIC_API_KEY; type /quit to stop");
+    out.line("serve     run one session for a front-end, which sends and receives JSON messages, one");
+    out.line("          per line, on standard input and output; against the Anthropic backend, or with");
+    out.line("          --scripted on a test case's dice and canned replies, without a network");
     out.line("");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
-    out.line("--stats               after the summary, print the peak memory and the slowest turn");
+    out.line("--stats               test: after the summary, print the peak memory and the slowest turn;");
+    out.line("                      serve: write them to standard error when the session ends");
     out.line("--save <directory>    where the session is saved; a save already there is continued");
     out.line("--seed <n>            the dice seed of a new session (default: a random one)");
     out.line("--model <id>          the Anthropic model (default: " + engine::AnthropicConfig().model + ")");
     out.line("--context-tokens <n>  the context budget per model call, in tokens (default: the experience's, else " +
              std::to_string(engine::kDefaultContextTokens) + ")");
     out.line("--session-tokens <n>  the most tokens a session may use (default: the experience's, else no limit)");
+    out.line("--scripted <test case>");
+    out.line("                      serve: play the session on this test case's dice and canned replies");
     out.line("");
-    out.line("Exit codes: 0 no problems, 1 problems or a failed test, 2 a usage error.");
+    out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, 2 a usage error.");
 }
 
 // A whole number from 0 to 2^64 - 1, digits only.
@@ -109,13 +137,15 @@ struct Arguments {
     std::optional<std::string> model;
     std::optional<std::string> context_tokens;
     std::optional<std::string> session_tokens;
+    std::optional<std::string> scripted;
     bool stats = false;
 };
 
 // Fills `args` from argv; returns "" or the reason for a usage error.
 std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     args.command = argv[0];
-    const bool play = args.command == "play";
+    const bool serve = args.command == "serve";
+    const bool play = args.command == "play" || serve;  // serve takes play's options
     for (std::size_t i = 1; i < argv.size(); ++i) {
         const std::string& a = argv[i];
         std::optional<std::string>* slot = nullptr;
@@ -131,7 +161,9 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
             slot = &args.context_tokens;
         } else if (a == "--session-tokens" && play) {
             slot = &args.session_tokens;
-        } else if (a == "--stats" && args.command == "test") {
+        } else if (a == "--scripted" && serve) {
+            slot = &args.scripted;
+        } else if (a == "--stats" && (args.command == "test" || serve)) {
             if (args.stats) return "'--stats' is given twice";
             args.stats = true;
             continue;
@@ -152,6 +184,24 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
         while (!args.only->empty() && args.only->back() == '/') args.only->pop_back();  // a trailing '/' is ignored
         if (args.only->empty()) return "'--only' needs a directory of the experience";
     }
+    if (serve) {
+        if (!args.save && !args.scripted) return "serve needs '--save <directory>' or '--scripted <test case>'";
+        if (args.scripted) {
+            // The test case decides each of these (D-042).
+            const std::pair<const char*, const std::optional<std::string>*> decided[] = {
+                {"--save", &args.save},
+                {"--seed", &args.seed},
+                {"--model", &args.model},
+                {"--context-tokens", &args.context_tokens},
+                {"--session-tokens", &args.session_tokens},
+            };
+            for (const auto& [option, given] : decided) {
+                if (*given) return std::string("'--scripted' cannot be given with '") + option + "'";
+            }
+            if (args.scripted->empty()) return "'--scripted' needs a test case";
+            return "";
+        }
+    }
     if (play) {
         if (!args.save) return "play needs '--save <directory>'";
         if (args.save->empty()) return "'--save' needs a directory";
@@ -169,22 +219,52 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     return "";
 }
 
-int run(const Arguments& args, Output& out) {
+// The experience and play's options, as parse has checked them; the save is empty if none is given.
+PlayOptions play_options(const Arguments& args) {
+    PlayOptions opts;
+    opts.experience = std::filesystem::path(*args.experience);
+    if (args.save) {
+        opts.save = std::filesystem::path(*args.save);
+        opts.save_text = *args.save;
+    }
+    if (args.seed) opts.seed = read_seed(*args.seed);
+    opts.model = args.model;
+    if (args.context_tokens) opts.context_tokens = read_tokens(*args.context_tokens, kLeastContextTokens);
+    if (args.session_tokens) opts.session_tokens = read_tokens(*args.session_tokens, kLeastSessionTokens);
+    return opts;
+}
+
+// serve keeps every failure inside its messages, since its standard output carries messages only:
+// an argument that cannot be made a path (on Windows, one whose bytes are not UTF-8) is a session
+// that cannot start, answered as run_serve answers its own.
+int serve_command(const Arguments& args, Output& out, Output& err) {
+    platform::ignore_broken_pipe();  // a front-end that has gone does not stop the turns already sent
+    ServeOptions opts;
+    try {
+        opts.play = play_options(args);
+        if (args.scripted) {
+            opts.scripted = std::filesystem::path(*args.scripted);
+            opts.scripted_text = *args.scripted;
+        }
+    } catch (const std::exception& e) {
+        return serve_not_started(out, err, e.what());
+    } catch (...) {
+        return serve_not_started(out, err, "the session stopped on an unexpected error");
+    }
+    opts.stats = args.stats;
+    StdInput in;
+    return run_serve(opts, in, out, err);  // catches everything itself
+}
+
+int run(const Arguments& args, Output& out, Output& err) {
+    if (args.command == "serve") return serve_command(args, out, err);  // before any path is made
     const std::filesystem::path experience(*args.experience);
     const std::string only = args.only ? *args.only : std::string();
     if (args.command == "validate") return run_validate(experience, only, out);
     if (args.command == "test") return run_tests(experience, only, args.stats, out);
 
-    PlayOptions opts;
-    opts.experience = experience;
-    opts.save = std::filesystem::path(*args.save);
-    opts.save_text = *args.save;
-    if (args.seed) opts.seed = read_seed(*args.seed);
-    opts.model = args.model;
-    if (args.context_tokens) opts.context_tokens = read_tokens(*args.context_tokens, kLeastContextTokens);
-    if (args.session_tokens) opts.session_tokens = read_tokens(*args.session_tokens, kLeastSessionTokens);
     StdInput in;
-    return run_play(opts, in, out);
+    return run_play(play_options(args), in, out);
 }
 
 }  // namespace
@@ -202,18 +282,15 @@ int main(int argc, char** argv) {
     if (argv_list.empty()) return usage_error(err, "no subcommand", kAnyUsage);
 
     const std::string& command = argv_list[0];
-    const char* usage = command == "validate" ? kValidateUsage
-                        : command == "test"   ? kTestUsage
-                        : command == "play"   ? kPlayUsage
-                                              : nullptr;
-    if (usage == nullptr) return usage_error(err, "unknown subcommand '" + command + "'", kAnyUsage);
+    const std::string usage = usage_of(command);
+    if (usage.empty()) return usage_error(err, "unknown subcommand '" + command + "'", kAnyUsage);
 
     Arguments args;
     const std::string reason = parse(argv_list, args);
     if (!reason.empty()) return usage_error(err, reason, usage);
 
     try {
-        const int code = run(args, out);
+        const int code = run(args, out, err);
         out.flush();
         return code;
     } catch (const std::exception& e) {  // the experience is not a readable directory, above all

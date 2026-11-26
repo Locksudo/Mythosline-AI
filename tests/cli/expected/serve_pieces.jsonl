@@ -1,0 +1,12 @@
+{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"text","reply":1,"text":"The "}
+{"type":"text","reply":1,"text":"crypt "}
+{"type":"text","reply":1,"text":"is "}
+{"type":"text","reply":1,"text":"cold "}
+{"type":"text","reply":1,"text":"and "}
+{"type":"text","reply":1,"text":"still."}
+{"type":"text","reply":2,"text":"A "}
+{"type":"text","reply":2,"text":"candle "}
+{"type":"text","reply":2,"text":"gutters."}
+{"type":"turn_end","narration":"The crypt is cold and still.\n\nA candle gutters.","budget":{"used":310,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}

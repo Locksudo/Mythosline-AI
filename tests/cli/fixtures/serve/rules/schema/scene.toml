@@ -1,0 +1,13 @@
+# A scene: its title, who is in it, and a mood the Storyteller judges.
+[values.title]
+kind = "text"
+
+[values.cast]
+kind = "list"
+items = "reference"
+default = []
+
+[values.mood]
+kind = "text"
+default = "still"
+storyteller = true

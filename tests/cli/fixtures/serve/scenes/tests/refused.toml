@@ -1,0 +1,16 @@
+# A Rouse check is applied (the die is 2, so Hunger rises from 3 to 4), then the model refuses part
+# way through its next reply. The refused reply's text is dropped from the narration, and served,
+# it is withdrawn with a discard; the Rouse check and its change stand (D-029).
+dice = [2]
+
+[[turn]]
+player = "I call on the blood and speak to the dark."
+model = [
+  { text = "The blood stirs.", call = "action.rouse", args = { character = "character.vesna" } },
+  { text = "Something answers from the dark", stop = "refused" },
+]
+results = [ { ok = true, result = { die = 2, hunger = 4 } } ]
+notices = ["The Storyteller could not continue this turn."]
+
+[expect]
+"character.vesna.hunger" = 4

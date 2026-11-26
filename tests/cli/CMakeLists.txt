@@ -4,9 +4,10 @@
 set(cli_tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp)
 
 # cli_test(<name> <exit code> ARGS <arguments>... [STDOUT <file>] [STDERR <file>] [STDIN <file>]
-#          [ABSENT <path>] [API_KEY <text>] [STATS])
+#          [ABSENT <path>] [API_KEY <text>] [STATS] [STATS_STDERR] [START_FAILURE])
 function(cli_test name exit_code)
-    cmake_parse_arguments(PARSE_ARGV 2 arg "STATS" "STDOUT;STDERR;STDIN;ABSENT;API_KEY" "ARGS")
+    cmake_parse_arguments(PARSE_ARGV 2 arg "STATS;STATS_STDERR;START_FAILURE" "STDOUT;STDERR;STDIN;ABSENT;API_KEY"
+                          "ARGS")
     string(REPLACE ";" "|" args "${arg_ARGS}")
     set(command ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DARGS=${args}" -DEXIT=${exit_code}
                 "-DSCRATCH=${cli_tmp}/output/${name}")
@@ -27,6 +28,12 @@ function(cli_test name exit_code)
     endif()
     if(arg_STATS)
         list(APPEND command -DSTATS=ON)
+    endif()
+    if(arg_STATS_STDERR)
+        list(APPEND command -DSTATS_STDERR=ON)
+    endif()
+    if(arg_START_FAILURE)
+        list(APPEND command -DSTART_FAILURE=ON)
     endif()
     list(APPEND command -P ${CMAKE_CURRENT_SOURCE_DIR}/run_engine.cmake)
     add_test(NAME cli_${name} COMMAND ${command} WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -112,6 +119,96 @@ if(NOT ENGINE_ANTHROPIC)
     cli_test(play_no_backend 1 ARGS play fixtures/good --save ${cli_tmp}/play_no_backend STDIN play.txt
              API_KEY not-a-real-key STDOUT play_no_backend.txt ABSENT ${cli_tmp}/play_no_backend)
 endif()
+
+# serve (BRIEF-S3-05). The fixture's test cases pass under engine test, and each ends on the digest
+# of the last turn_end of its served run below.
+cli_test(serve_fixture_tests 0 ARGS test fixtures/serve --only scenes STDOUT serve_fixture_tests.txt)
+
+# Served runs: files of message lines in (input/) and the lines expected out (expected/), the API's
+# contract. Each sends its test case's player lines, and some send more.
+foreach(case pieces action refused fold notices ceiling bad_lines)
+    cli_test(serve_${case} 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/${case}.toml
+             STDIN serve_${case}.jsonl STDOUT serve_${case}.jsonl)
+endforeach()
+cli_test(serve_dice_run_out 1 ARGS serve fixtures/serve --scripted fixtures/serve/failing/tests/dice_run_out.toml
+         STDIN serve_dice_run_out.jsonl STDOUT serve_dice_run_out.jsonl)
+# --stats: the figures go to standard error, after everything else, so standard output is unchanged,
+# whether the session ends with code 0 or 1.
+cli_test(serve_stats 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/pieces.toml --stats
+         STDIN serve_pieces.jsonl STDOUT serve_pieces.jsonl STATS_STDERR)
+cli_test(serve_dice_run_out_stats 1
+         ARGS serve fixtures/serve --scripted fixtures/serve/failing/tests/dice_run_out.toml --stats
+         STDIN serve_dice_run_out.jsonl STDOUT serve_dice_run_out.jsonl STATS_STDERR)
+
+# A session that cannot start: the problems and the reason on standard error, one error of kind
+# failed on standard output, no ready, and no save made.
+cli_test(serve_broken_ref 1 ARGS serve fixtures/broken_ref --save ${cli_tmp}/serve_broken_ref
+         STDOUT serve_broken_ref.jsonl STDERR serve_broken_ref.txt ABSENT ${cli_tmp}/serve_broken_ref)
+cli_test(serve_no_key 1 ARGS serve fixtures/good --save ${cli_tmp}/serve_no_key
+         STDOUT serve_no_key.jsonl STDERR play_no_key.txt ABSENT ${cli_tmp}/serve_no_key)
+if(NOT ENGINE_ANTHROPIC)
+    # A key, but no backend to use it with: safe only because this build has no HTTP call at all.
+    cli_test(serve_no_backend 1 ARGS serve fixtures/good --save ${cli_tmp}/serve_no_backend API_KEY not-a-real-key
+             STDOUT serve_no_backend.jsonl STDERR play_no_backend.txt ABSENT ${cli_tmp}/serve_no_backend)
+endif()
+cli_test(serve_not_a_test_case 1 ARGS serve fixtures/good --scripted fixtures/good/scenes/gate.toml
+         STDOUT serve_not_a_test_case.jsonl STDERR serve_not_a_test_case.txt)
+cli_test(serve_outside 1 ARGS serve fixtures/good --scripted fixtures/budget/scenes/tests/fold.toml
+         STDOUT serve_outside.jsonl STDERR serve_outside.txt)
+cli_test(serve_test_case_problems 1 ARGS serve fixtures/budget --scripted fixtures/budget/problems/tests/types.toml
+         STDOUT serve_test_case_problems.jsonl STDERR serve_test_case_problems.txt)
+cli_test(serve_resume 1 ARGS serve fixtures/budget --scripted fixtures/budget/scenes/tests/resume.toml
+         STDOUT serve_resume.jsonl STDERR serve_resume.txt)
+# A path with a non-ASCII letter: on Windows, where the command line arrives in the ANSI code page,
+# it cannot be made a path at all; elsewhere it names no file. Either way serve cannot start, and
+# says why in its one failed error, which START_FAILURE checks by its form.
+cli_test(serve_non_ascii_experience 1 ARGS serve fixtures/café --scripted fixtures/good/x.toml START_FAILURE)
+cli_test(serve_non_ascii_test_case 1 ARGS serve fixtures/good --scripted fixtures/good/café.toml START_FAILURE)
+
+# serve's usage errors. --scripted "" is not here: run_engine.cmake cannot pass an empty argument.
+set(pieces_case fixtures/serve/scenes/tests/pieces.toml)
+cli_test(usage_serve_no_save 2 ARGS serve fixtures/good STDERR usage_serve_no_save.txt)
+cli_test(usage_serve_scripted_save 2
+         ARGS serve fixtures/serve --scripted ${pieces_case} --save ${cli_tmp}/scripted_save
+         STDERR usage_serve_scripted_save.txt ABSENT ${cli_tmp}/scripted_save)
+cli_test(usage_serve_scripted_seed 2 ARGS serve fixtures/serve --scripted ${pieces_case} --seed 1
+         STDERR usage_serve_scripted_seed.txt)
+cli_test(usage_serve_scripted_model 2 ARGS serve fixtures/serve --model claude-opus-5-5 --scripted ${pieces_case}
+         STDERR usage_serve_scripted_model.txt)
+cli_test(usage_serve_scripted_context_tokens 2
+         ARGS serve fixtures/serve --scripted ${pieces_case} --context-tokens 1000
+         STDERR usage_serve_scripted_context_tokens.txt)
+cli_test(usage_serve_scripted_session_tokens 2
+         ARGS serve fixtures/serve --scripted ${pieces_case} --session-tokens 5
+         STDERR usage_serve_scripted_session_tokens.txt)
+# The first of the five in their fixed order is named, not the first given, and before any check of
+# their values.
+cli_test(usage_serve_scripted_first 2
+         ARGS serve fixtures/serve --session-tokens 0 --model x --scripted ${pieces_case}
+         STDERR usage_serve_scripted_model.txt)
+cli_test(usage_serve_scripted_twice 2 ARGS serve fixtures/serve --scripted ${pieces_case} --scripted ${pieces_case}
+         STDERR usage_serve_scripted_twice.txt)
+cli_test(usage_serve_scripted_no_value 2 ARGS serve fixtures/serve --scripted STDERR usage_serve_scripted_no_value.txt)
+cli_test(usage_serve_stats_twice 2 ARGS serve fixtures/serve --stats --scripted ${pieces_case} --stats
+         STDERR usage_serve_stats_twice.txt)
+cli_test(usage_serve_option 2 ARGS serve fixtures/serve --scripted ${pieces_case} --only scenes
+         STDERR usage_serve_option.txt)
+cli_test(usage_serve_two_experiences 2 ARGS serve fixtures/serve fixtures/good --scripted ${pieces_case}
+         STDERR usage_serve_two_experiences.txt)
+cli_test(usage_serve_bad_seed 2 ARGS serve fixtures/good --save ${cli_tmp}/serve_bad_seed --seed 12abc
+         STDERR usage_serve_bad_seed.txt ABSENT ${cli_tmp}/serve_bad_seed)
+cli_test(usage_serve_session_tokens_zero 2
+         ARGS serve fixtures/good --save ${cli_tmp}/serve_tokens_zero --session-tokens 0
+         STDERR usage_serve_session_tokens_zero.txt ABSENT ${cli_tmp}/serve_tokens_zero)
+cli_test(usage_play_scripted 2 ARGS play fixtures/good --save ${cli_tmp}/play_scripted --scripted ${pieces_case}
+         STDERR usage_play_scripted.txt ABSENT ${cli_tmp}/play_scripted)
+
+# The message loop itself with the scripted backend: each message one line and flushed, \r\n input,
+# escaping and UTF-8, a reply that is not valid UTF-8, a session continued from its save, and the
+# ceiling in force.
+engine_add_test(cli_serve cli serve_tests.cpp LIBS engine_cli)
+target_include_directories(cli_serve PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_serve PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_serve")
 
 # The console loop, new and continued sessions, refused input, and the budget options, with the
 # scripted backend; and the line of model use printed at the end of play.
