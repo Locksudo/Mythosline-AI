@@ -3,10 +3,13 @@
 // Problems the loader already reported are copied first and are not reported again in another
 // form. Four rules keep a loader problem from turning into many derived ones:
 // - A file the loader may have left keys out of gets no "missing value" or "missing key" problems,
-//   since what looks missing may only be unreadable: a syntax error leaves the file empty, and a
-//   date is left out. Every loader problem in a file counts as one of these except the two that
-//   leave all its keys in place: one directory per kind (reported on a file read in full) and a
-//   value that is not flat (kept under its own key). They are told apart by the loader's messages.
+//   nor any other that something left out could cause (an empty `players`, an action's missing
+//   `owner`, an `owner` naming no parameter or given with no audience), since what looks missing
+//   may only be unreadable: a syntax error leaves the file empty, and a date is left out, from an
+//   array as from a table. Every loader problem in a file counts as one of these except the two
+//   that leave all its keys in place: one directory per kind (reported on a file read in full)
+//   and a value that is not flat (kept under its own key). They are told apart by the loader's
+//   messages.
 // - A value the loader reported as not flat gets no further problem, and a declared value it may
 //   have been meant to hold (a key inside it, alone or dotted from the top, as the unquoted
 //   `attribute.charisma = 3` makes the table 'attribute') is not reported missing.
@@ -172,6 +175,18 @@ struct KindInfo {
     std::map<std::string, Declared> values;
 };
 
+// What an action file's `params` declared, usable or not, for checking its `owner` against:
+// ActionDecl::params holds only the usable ones.
+struct ParamNames {
+    bool refused = false;           // `params` is not a table
+    std::set<std::string> declared;  // every parameter's name
+};
+
+// "a <kind>", or "an integer", as src/store/store.cpp words a kind.
+std::string a_kind(ValueKind kind) {
+    return std::string(kind == ValueKind::Integer ? "an " : "a ") + kind_name(kind);
+}
+
 class Builder {
 public:
     Builder(const Experience& exp, std::vector<Problem>& problems) : exp_(exp), problems_(problems) {}
@@ -291,6 +306,8 @@ private:
                 read_text(node, game_.storyteller);
             } else if (key == "start") {
                 read_start(node);
+            } else if (key == "players") {
+                read_players(doc, node);
             } else if (key == "owners") {
                 read_owners(node);
             } else if (key == "budget") {
@@ -299,7 +316,43 @@ private:
                 add(node.key_pos, "unknown key " + in_quotes(key));
             }
         }
-        require(doc, {"name", "start", "storyteller"});
+        require(doc, {"name", "players", "start", "storyteller"});
+    }
+
+    // `players`: the player characters' IDs, in order (design section 16). An element may name an
+    // entity of any kind but a schema or an action, which are not part of the game's state. Each
+    // element gets at most one problem, and each that gets none goes into Game::players.
+    void read_players(const Document& doc, const Node& node) {
+        const auto* players = std::get_if<NodeArray>(&node.data);
+        if (players == nullptr) {
+            add(node.pos, expected(kind_name(ValueKind::List), node));
+            return;
+        }
+        if (players->items.empty()) {
+            // The loader leaves a date out of an array, so a lossy file's list may only look empty.
+            if (!lossy(doc.path)) add(node.pos, "'players' must name at least one player character");
+            return;
+        }
+        std::set<std::string> listed;
+        for (const Node& element : players->items) {
+            const auto* id = std::get_if<std::string>(&element.data);
+            if (id == nullptr) {
+                add(element.pos, expected(kind_name(ValueKind::Reference), element));
+                continue;
+            }
+            const auto kind = kind_of_.find(*id);
+            if (kind == kind_of_.end()) {
+                add(element.pos, "unknown reference " + in_quotes(*id));
+            } else if (kind->second == schema_kind) {
+                add(element.pos, in_quotes(*id) + " is a schema, which no player can play");
+            } else if (kind->second == action_kind) {
+                add(element.pos, in_quotes(*id) + " is an action, which no player can play");
+            } else if (!listed.insert(*id).second) {
+                add(element.pos, in_quotes(*id) + " is listed twice");
+            } else {
+                game_.players.push_back(*id);
+            }
+        }
     }
 
     void read_start(const Node& node) {
@@ -371,7 +424,8 @@ private:
         return n;
     }
 
-    // rules/schema/<kind>.toml declares <kind>; its only top-level key is `values`.
+    // rules/schema/<kind>.toml declares <kind>. Its top-level keys are `values` and `audience`, the
+    // audience of every value it declares that names none (design section 17).
     void read_schema(const Document& doc) {
         // The loader always gives "schema.<kind>"; a Document built by hand without the dot is skipped.
         const std::size_t dot = doc.id.find('.');
@@ -383,9 +437,16 @@ private:
         }
         KindInfo& info = kinds_[kind];
         info.readable = !(doc.root.keys.empty() && lossy(doc.path));
+        // The file's default first, wherever it stands, since every declaration resolves against it.
+        // One that is refused resolves as if it were not there.
+        std::optional<Audience> file_audience;
+        if (const Node* audience = doc.root.find("audience")) {
+            file_audience = game_detail::read_audience(*audience, problems_);
+        }
         for (std::size_t i = 0; i < doc.root.keys.size() && i < doc.root.values.size(); ++i) {
             const std::string& key = doc.root.keys[i];
             const Node& node = doc.root.values[i];
+            if (key == "audience") continue;  // read above
             if (key != "values") {
                 add(node.key_pos, "unknown key " + in_quotes(key));
                 continue;
@@ -400,8 +461,10 @@ private:
                 const std::string& name = values->keys[j];
                 const Node& decl = values->values[j];
                 check_value_name(name, decl);
-                info.values.emplace(name, game_detail::read_decl(name, decl, DeclRole::Value, !lossy(doc.path),
-                                                                 ids_, problems_));
+                Declared declared =
+                    game_detail::read_decl(name, decl, DeclRole::Value, !lossy(doc.path), ids_, problems_);
+                declared.decl.audience = declared.audience.value_or(file_audience.value_or(Audience::Everyone));
+                info.values.emplace(name, std::move(declared));
             }
         }
 
@@ -428,6 +491,9 @@ private:
         ActionDecl action;
         action.id = doc.id;
         action.pos = at_file(doc.path);
+        const Node* audience = nullptr;
+        const Node* owner = nullptr;
+        ParamNames params;
         for (std::size_t i = 0; i < doc.root.keys.size() && i < doc.root.values.size(); ++i) {
             const std::string& key = doc.root.keys[i];
             const Node& node = doc.root.values[i];
@@ -437,13 +503,69 @@ private:
                 action.pos = node.key_pos;
                 read_script(doc, node, action);
             } else if (key == "params") {
-                read_params(doc, node, action);
+                read_params(doc, node, action, params);
+            } else if (key == "audience") {
+                audience = &node;
+            } else if (key == "owner") {
+                owner = &node;
             } else {
                 add(node.key_pos, "unknown key " + in_quotes(key));
             }
         }
         require(doc, {"description", "script"});
+        read_visibility(doc, audience, owner, params, action);  // after `params`, wherever it stands
         game_.actions.emplace(action.id, std::move(action));
+    }
+
+    // An action's `audience` and `owner` (design section 17). `owner` names the reference
+    // parameter whose character's player sees the action; it is required with audience "owner"
+    // and allowed only then. It gets at most one problem, the first that applies, and none at all
+    // when `params` was refused or the parameter it names could not be used (that problem is
+    // already reported); and none about the audience when the audience is not known: refused, or
+    // absent from a file the loader may have left it out of. action.owner is set only when the
+    // audience is Owner and `owner` passed every check.
+    void read_visibility(const Document& doc, const Node* audience_node, const Node* owner_node,
+                         const ParamNames& params, ActionDecl& action) {
+        bool audience_unknown = audience_node == nullptr && lossy(doc.path);
+        if (audience_node != nullptr) {
+            const std::optional<Audience> audience = game_detail::read_audience(*audience_node, problems_);
+            if (audience) {
+                action.audience = *audience;
+            } else {
+                audience_unknown = true;
+            }
+        }
+        const bool seen_by_owner = action.audience == Audience::Owner;
+        if (params.refused) return;
+
+        if (owner_node == nullptr) {
+            if (seen_by_owner && !lossy(doc.path)) {
+                add(audience_node->key_pos, "an action seen by its owner must name its owner parameter with 'owner'");
+            }
+            return;
+        }
+        const auto* name = std::get_if<std::string>(&owner_node->data);
+        if (name == nullptr) {
+            add(owner_node->pos, expected(kind_name(ValueKind::Text), *owner_node));
+            return;
+        }
+        const auto param = action.params.find(*name);
+        if (param == action.params.end() && params.declared.count(*name) != 0) return;  // not usable
+        if (!seen_by_owner && !audience_unknown) {
+            add(owner_node->key_pos, "'owner' is allowed only with audience = \"owner\"");
+            return;
+        }
+        if (param == action.params.end()) {
+            // One the loader left out of a lossy file (a date) may only look missing.
+            if (!lossy(doc.path)) add(owner_node->pos, "'owner' names no parameter " + in_quotes(*name));
+            return;
+        }
+        if (param->second.kind != ValueKind::Reference) {
+            add(owner_node->pos, "'owner' must name a reference parameter, and " + in_quotes(*name) + " is " +
+                                     a_kind(param->second.kind));
+            return;
+        }
+        if (seen_by_owner) action.owner = *name;
     }
 
     // `script` is relative to the action file's own directory and must be one of the scripts read.
@@ -460,14 +582,16 @@ private:
         }
     }
 
-    void read_params(const Document& doc, const Node& node, ActionDecl& action) {
+    void read_params(const Document& doc, const Node& node, ActionDecl& action, ParamNames& names) {
         const auto* params = std::get_if<NodeTable>(&node.data);
         if (params == nullptr) {
             add(node.key_pos, "'params' must be a table");
+            names.refused = true;
             return;
         }
         for (std::size_t i = 0; i < params->keys.size() && i < params->values.size(); ++i) {
             const std::string& name = params->keys[i];
+            names.declared.insert(name);
             Declared declared = game_detail::read_decl(name, params->values[i], DeclRole::Param, !lossy(doc.path),
                                                        ids_, problems_);
             if (declared.usable) action.params.emplace(name, std::move(declared.decl));

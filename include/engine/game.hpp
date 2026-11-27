@@ -4,6 +4,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "engine/doc.hpp"
 #include "engine/problem.hpp"
@@ -34,10 +35,18 @@ struct Game {
     std::vector<Entity> entities;                  // initial state, sorted by ID, defaults filled in
     std::map<std::string, std::string> scripts;    // relative path -> Lua source
     Budget budget;                                  // from experience.toml's [budget]
+    std::vector<std::string> players;               // the player characters' IDs, in experience.toml's order
 };
 
 // Checks everything about an experience except its scripts and test cases, and builds a Game.
 // Appends every problem found to `problems`. The Game may be used only if none were appended.
 Game build_game(const Experience& exp, std::vector<Problem>& problems);
+
+// The player characters whose players may see something whose audience is `audience` (design
+// section 17), in the order of game.players. `holder` is the entity it belongs to: for a value,
+// the entity that holds it; for an applied call to an action seen by its owner, the entity its
+// owner parameter named. Everyone gives all of game.players; Storyteller gives none; Owner gives
+// `holder` alone if it is one of game.players, else none.
+std::vector<std::string> viewers_of(const Game& game, Audience audience, std::string_view holder);
 
 }  // namespace engine

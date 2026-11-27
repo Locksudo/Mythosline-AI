@@ -4,3 +4,4 @@
 name = "Mismatch"
 start = "scene.hall"
 storyteller = "You are the Storyteller."
+players = ["scene.hall"]

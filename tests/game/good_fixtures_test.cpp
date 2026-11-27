@@ -47,6 +47,22 @@ const Entity* find_entity(const Game& game, const std::string& id) {
     return nullptr;
 }
 
+// Neither fixture names an audience, so every value and every action is seen by everyone, and no
+// action names an owner.
+void expect_all_seen_by_everyone(const Game& game) {
+    for (const auto& [kind, schema] : game.schema.kinds) {
+        for (const auto& [name, decl] : schema.values) {
+            CHECK(decl.audience == Audience::Everyone);
+            if (decl.audience != Audience::Everyone) std::cerr << "    " << kind << "." << name << '\n';
+        }
+    }
+    for (const auto& [id, action] : game.actions) {
+        CHECK(action.audience == Audience::Everyone);
+        CHECK_EQ(action.owner, "");
+        for (const auto& [name, param] : action.params) CHECK(param.audience == Audience::Everyone);
+    }
+}
+
 // Every entity is accepted by a Store built from the game's schema, as a session will build it.
 void expect_store_accepts(const Game& game) {
     Store store(game.schema);
@@ -94,6 +110,8 @@ void test_v5_good() {
     CHECK(game.owners == owners);
     CHECK(!game.budget.context_tokens);  // no [budget]
     CHECK(!game.budget.session_tokens);
+    CHECK(game.players == (std::vector<std::string>{"character.marcus"}));
+    expect_all_seen_by_everyone(game);
 
     // One KindSchema per schema file.
     std::vector<std::string> kinds;
@@ -228,6 +246,8 @@ void test_d20_good() {
     CHECK(!game.budget.context_tokens);  // no [budget]
     CHECK(!game.budget.session_tokens);
     CHECK(game.scripts == exp.scripts);
+    CHECK(game.players == (std::vector<std::string>{"character.aria"}));
+    expect_all_seen_by_everyone(game);
 
     CHECK_EQ(game.schema.kinds.size(), std::size_t{2});
     CHECK_EQ(game.schema.kinds.at("character").values.size(), std::size_t{11});

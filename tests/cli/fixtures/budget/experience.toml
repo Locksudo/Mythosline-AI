@@ -6,6 +6,7 @@
 name = "Budget Hall"
 start = "scene.hall"
 storyteller = "You are the Storyteller."
+players = ["scene.hall"]
 
 [budget]
 context_tokens = 20000

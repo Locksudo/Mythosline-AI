@@ -1,3 +1,4 @@
 name = "Not flat"
 start = "scene.gate"
 storyteller = "You are the Storyteller."
+players = ["character.marcus"]

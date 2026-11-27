@@ -39,6 +39,7 @@ How Marcus feels about the player's character is your judgement, from -3 (hostil
 the engine.set_value tool: entity = "character.marcus", value = "attitude", and to = the new \
 number written as text, such as "1".
 """
+players = ["character.player"]
 
 # Stage two: the context budget per model call (past it, the oldest turns are folded into the
 # summary) and the ceiling on tokens per session (past it, the engine stops calling the model).

@@ -6,6 +6,7 @@
 name = "Serve Crypt"
 start = "scene.crypt"
 storyteller = "You are the Storyteller."
+players = ["character.vesna"]
 
 [budget]
 session_tokens = 500000

@@ -4,6 +4,7 @@
 // parse_toml; columns count Unicode code points.
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,7 +26,8 @@ Files base() {
     f["experience.toml"] =
         "name = \"Base\"\n"
         "start = \"scene.gate\"\n"
-        "storyteller = \"You are the Storyteller.\"\n";
+        "storyteller = \"You are the Storyteller.\"\n"
+        "players = [\"character.marcus\"]\n";
     f["rules/schema/character.toml"] =
         "[values.name]\n"                 // 1
         "kind = \"text\"\n"               // 2
@@ -113,14 +115,15 @@ void test_base_is_good() {
     CHECK_EQ(game.entities.size(), std::size_t{4});
     CHECK(!game.budget.context_tokens);
     CHECK(!game.budget.session_tokens);
+    CHECK(game.players == (std::vector<std::string>{"character.marcus"}));
 }
 
 // --- experience.toml ------------------------------------------------------------------------
 
 void test_experience_missing_keys() {
     expect(with(base(), "experience.toml", "[owners]\nrules = \"rules-agent\"\n"),
-           {"experience.toml:1:1: missing key 'name'", "experience.toml:1:1: missing key 'start'",
-            "experience.toml:1:1: missing key 'storyteller'"},
+           {"experience.toml:1:1: missing key 'name'", "experience.toml:1:1: missing key 'players'",
+            "experience.toml:1:1: missing key 'start'", "experience.toml:1:1: missing key 'storyteller'"},
            "experience_missing_keys");
 }
 
@@ -129,15 +132,17 @@ void test_experience_unknown_key() {
                 "name = \"Base\"\n"
                 "start = \"scene.gate\"\n"
                 "storyteller = \"You are the Storyteller.\"\n"
+                "players = [\"character.marcus\"]\n"
                 "version = 2\n"),
-           {"experience.toml:4:1: unknown key 'version'"}, "experience_unknown_key");
+           {"experience.toml:5:1: unknown key 'version'"}, "experience_unknown_key");
 }
 
 void test_experience_wrong_types() {
     expect(with(base(), "experience.toml",
                 "name = 3\n"
                 "start = 5\n"
-                "storyteller = [\"a\"]\n"),
+                "storyteller = [\"a\"]\n"
+                "players = [\"character.marcus\"]\n"),
            {"experience.toml:1:8: expected text, got integer", "experience.toml:2:9: expected reference, got integer",
             "experience.toml:3:15: expected text, got array"},
            "experience_wrong_types");
@@ -147,7 +152,8 @@ void test_start_unknown_reference() {
     expect(with(base(), "experience.toml",
                 "name = \"Base\"\n"
                 "start = \"scene.gat\"\n"
-                "storyteller = \"You are the Storyteller.\"\n"),
+                "storyteller = \"You are the Storyteller.\"\n"
+                "players = [\"character.marcus\"]\n"),
            {"experience.toml:2:9: unknown reference 'scene.gat'"}, "start_unknown_reference");
 }
 
@@ -155,7 +161,8 @@ void test_start_not_a_scene() {
     expect(with(base(), "experience.toml",
                 "name = \"Base\"\n"
                 "start = \"character.marcus\"\n"
-                "storyteller = \"You are the Storyteller.\"\n"),
+                "storyteller = \"You are the Storyteller.\"\n"
+                "players = [\"character.marcus\"]\n"),
            {"experience.toml:2:9: 'character.marcus' is not a scene"}, "start_not_a_scene");
 }
 
@@ -165,6 +172,7 @@ void test_owners() {
                        "name = \"Base\"\n"
                        "start = \"scene.gate\"\n"
                        "storyteller = \"You are the Storyteller.\"\n"
+                       "players = [\"character.marcus\"]\n"
                        "\n"
                        "[owners]\n"
                        "rules = \"rules-agent\"\n"
@@ -174,8 +182,8 @@ void test_owners() {
                        "\"rules/actions\" = \"actions-agent\"\n");
     files["tools/util.lua"] = "return {}\n";
     expect(files,
-           {"experience.toml:7:1: no directory 'lore' to own", "experience.toml:8:10: expected text, got integer",
-            "experience.toml:10:1: no directory 'rules/actions' to own"},
+           {"experience.toml:8:1: no directory 'lore' to own", "experience.toml:9:10: expected text, got integer",
+            "experience.toml:11:1: no directory 'rules/actions' to own"},
            "owners");
 }
 
@@ -184,18 +192,115 @@ void test_owners_not_a_table() {
                 "name = \"Base\"\n"
                 "start = \"scene.gate\"\n"
                 "storyteller = \"You are the Storyteller.\"\n"
+                "players = [\"character.marcus\"]\n"
                 "owners = \"everyone\"\n"),
-           {"experience.toml:4:1: 'owners' must be a table"}, "owners_not_a_table");
+           {"experience.toml:5:1: 'owners' must be a table"}, "owners_not_a_table");
+}
+
+// --- experience.toml's players --------------------------------------------------------------
+
+// base()'s experience.toml with `players` written as given on line 4, where every value starts at
+// column 11 and its first element at column 12.
+Files with_players(const std::string& players) {
+    return with(base(), "experience.toml",
+                "name = \"Base\"\n"
+                "start = \"scene.gate\"\n"
+                "storyteller = \"You are the Storyteller.\"\n"
+                "players = " + players + "\n");
+}
+
+// Test 1: left out, it is missing like the other keys (with them in test_experience_missing_keys);
+// in a file with a syntax error nothing is reported missing.
+void test_players_missing() {
+    expect(with(base(), "experience.toml",
+                "name = \"Base\"\n"
+                "start = \"scene.gate\"\n"
+                "storyteller = \"You are the Storyteller.\"\n"),
+           {"experience.toml:1:1: missing key 'players'"}, "players_missing");
+
+    const Experience exp = make_experience(with(base(), "experience.toml", "name = \"Base\n"));
+    CHECK_EQ(exp.problems.size(), std::size_t{1});  // the syntax error
+    std::vector<Problem> problems;
+    build_game(exp, problems);
+    expect_problems(problems, game_test::formatted(exp.problems), "players_syntax_error");
+}
+
+void test_players_not_a_list() {
+    const Game game = expect(with_players("\"character.marcus\""),
+                             {"experience.toml:4:11: expected list, got string"}, "players_not_a_list");
+    CHECK(game.players.empty());
+    expect(with_players("{ id = \"character.marcus\" }"), {"experience.toml:4:11: expected list, got table"},
+           "players_table");
+}
+
+void test_players_empty() {
+    expect(with_players("[]"), {"experience.toml:4:11: 'players' must name at least one player character"},
+           "players_empty");
+}
+
+void test_players_not_a_reference() {
+    expect(with_players("[3]"), {"experience.toml:4:12: expected reference, got integer"},
+           "players_not_a_reference");
+}
+
+void test_players_unknown_reference() {
+    expect(with_players("[\"character.marcuss\"]"),
+           {"experience.toml:4:12: unknown reference 'character.marcuss'"}, "players_unknown_reference");
+}
+
+void test_players_schema_or_action() {
+    const Game game = expect(with_players("[\"schema.character\", \"action.check\"]"),
+                             {"experience.toml:4:12: 'schema.character' is a schema, which no player can play",
+                              "experience.toml:4:32: 'action.check' is an action, which no player can play"},
+                             "players_schema_or_action");
+    CHECK(game.players.empty());
+}
+
+void test_players_listed_twice() {
+    const Game game = expect(with_players("[\"character.marcus\", \"character.marcus\"]"),
+                             {"experience.toml:4:32: 'character.marcus' is listed twice"}, "players_listed_twice");
+    CHECK(game.players == (std::vector<std::string>{"character.marcus"}));
+    // A repeat is the last row checked: an element refused for anything else is not called a repeat.
+    const Game refused = expect(with_players("[\"character.nobody\", \"character.nobody\", \"schema.scene\", "
+                                             "\"schema.scene\"]"),
+                                {"experience.toml:4:12: unknown reference 'character.nobody'",
+                                 "experience.toml:4:32: unknown reference 'character.nobody'",
+                                 "experience.toml:4:52: 'schema.scene' is a schema, which no player can play",
+                                 "experience.toml:4:68: 'schema.scene' is a schema, which no player can play"},
+                                "players_refused_twice");
+    CHECK(refused.players.empty());
+}
+
+// Test 2: each element is checked on its own, and one that passes after one that fails is kept.
+void test_players_each_element() {
+    const Game game = expect(with_players("[\"character.nobody\", 7, \"character.marcus\"]"),
+                             {"experience.toml:4:12: unknown reference 'character.nobody'",
+                              "experience.toml:4:32: expected reference, got integer"},
+                             "players_each_element");
+    CHECK(game.players == (std::vector<std::string>{"character.marcus"}));
+}
+
+// Test 3: an entry may be of any kind but a schema or an action.
+void test_players_any_kind() {
+    const Game scene = expect(with_players("[\"scene.gate\"]"), {}, "players_scene");
+    CHECK(scene.players == (std::vector<std::string>{"scene.gate"}));
+    const Game fact = expect(with_players("[\"fact.prince\"]"), {}, "players_fact");
+    CHECK(fact.players == (std::vector<std::string>{"fact.prince"}));
+    // Several, in the file's order.
+    const Game several = expect(with_players("[\"fact.prince\", \"character.marcus\", \"scene.gate\"]"), {},
+                                "players_several");
+    CHECK(several.players == (std::vector<std::string>{"fact.prince", "character.marcus", "scene.gate"}));
 }
 
 // --- experience.toml's [budget] -------------------------------------------------------------
 
-// base()'s experience.toml with `budget` after its three lines, so the [budget] table starts at line 4.
+// base()'s experience.toml with `budget` after its four lines, so the [budget] table starts at line 5.
 Files with_budget(const std::string& budget) {
     return with(base(), "experience.toml",
                 "name = \"Base\"\n"
                 "start = \"scene.gate\"\n"
-                "storyteller = \"You are the Storyteller.\"\n" +
+                "storyteller = \"You are the Storyteller.\"\n"
+                "players = [\"character.marcus\"]\n" +
                     budget);
 }
 
@@ -230,17 +335,17 @@ void test_budget_boundaries() {
 
 void test_budget_not_a_table() {
     const Game game = expect(with_budget("budget = 60000\n"),
-                             {"experience.toml:4:1: 'budget' must be a table"}, "budget_not_a_table");
+                             {"experience.toml:5:1: 'budget' must be a table"}, "budget_not_a_table");
     CHECK(!game.budget.context_tokens);
     CHECK(!game.budget.session_tokens);
 }
 
 void test_budget_unknown_key() {
     // The key beside it is still read.
-    const Game game = expect(with_budget("[budget]\n"                // 4
-                                         "context_tokens = 80000\n"  // 5
-                                         "max_tokens = 4096\n"),     // 6
-                             {"experience.toml:6:1: unknown key 'max_tokens'"}, "budget_unknown_key");
+    const Game game = expect(with_budget("[budget]\n"                // 5
+                                         "context_tokens = 80000\n"  // 6
+                                         "max_tokens = 4096\n"),     // 7
+                             {"experience.toml:7:1: unknown key 'max_tokens'"}, "budget_unknown_key");
     CHECK(game.budget.context_tokens == std::optional<std::int64_t>(80000));
     CHECK(!game.budget.session_tokens);
 }
@@ -249,8 +354,8 @@ void test_budget_string() {
     const Game game = expect(with_budget("[budget]\n"
                                          "context_tokens = \"60000\"\n"
                                          "session_tokens = \"2000000\"\n"),
-                             {"experience.toml:5:18: expected integer, got string",
-                              "experience.toml:6:18: expected integer, got string"},
+                             {"experience.toml:6:18: expected integer, got string",
+                              "experience.toml:7:18: expected integer, got string"},
                              "budget_string");
     CHECK(!game.budget.context_tokens);
     CHECK(!game.budget.session_tokens);
@@ -260,8 +365,8 @@ void test_budget_float() {
     const Game game = expect(with_budget("[budget]\n"
                                          "context_tokens = 60000.0\n"
                                          "session_tokens = 1.5\n"),
-                             {"experience.toml:5:18: expected a whole number",
-                              "experience.toml:6:18: expected a whole number"},
+                             {"experience.toml:6:18: expected a whole number",
+                              "experience.toml:7:18: expected a whole number"},
                              "budget_float");
     CHECK(!game.budget.context_tokens);
     CHECK(!game.budget.session_tokens);
@@ -271,7 +376,7 @@ void test_context_tokens_too_small() {
     const Game game = expect(with_budget("[budget]\n"
                                          "context_tokens = 999\n"
                                          "session_tokens = 2000000\n"),
-                             {"experience.toml:5:18: 'context_tokens' must be at least 1000, not 999"},
+                             {"experience.toml:6:18: 'context_tokens' must be at least 1000, not 999"},
                              "context_tokens_too_small");
     CHECK(!game.budget.context_tokens);
     CHECK(game.budget.session_tokens == std::optional<std::int64_t>(2000000));
@@ -281,7 +386,7 @@ void test_session_tokens_too_small() {
     const Game game = expect(with_budget("[budget]\n"
                                          "context_tokens = 80000\n"
                                          "session_tokens = 0\n"),
-                             {"experience.toml:6:18: 'session_tokens' must be at least 1, not 0"},
+                             {"experience.toml:7:18: 'session_tokens' must be at least 1, not 0"},
                              "session_tokens_too_small");
     CHECK(game.budget.context_tokens == std::optional<std::int64_t>(80000));
     CHECK(!game.budget.session_tokens);
@@ -292,10 +397,11 @@ void test_budget_problems_sorted() {
     expect(with(base(), "experience.toml",
                 "start = \"scene.gate\"\n"
                 "storyteller = \"You are the Storyteller.\"\n"
+                "players = [\"character.marcus\"]\n"
                 "budget = { context_tokens = -5, session_tokens = 0 }\n"),
            {"experience.toml:1:1: missing key 'name'",
-            "experience.toml:3:29: 'context_tokens' must be at least 1000, not -5",
-            "experience.toml:3:50: 'session_tokens' must be at least 1, not 0"},
+            "experience.toml:4:29: 'context_tokens' must be at least 1000, not -5",
+            "experience.toml:4:50: 'session_tokens' must be at least 1, not 0"},
            "budget_problems_sorted");
 }
 
@@ -564,6 +670,102 @@ void test_unusable_declaration_reported_once() {
     expect(files, {"rules/schema/character.toml:5:8: unknown kind 'number'"}, "unusable_declaration_reported_once");
 }
 
+// --- audiences in schema files --------------------------------------------------------------
+
+// The resolved audience of a declared value, or nullopt if it is not declared.
+std::optional<Audience> audience_of(const Game& game, const char* kind, const char* value) {
+    const ValueDecl* decl = game.schema.find(kind, value);
+    if (decl == nullptr) return std::nullopt;
+    return decl->audience;
+}
+
+void test_value_audience_not_text() {
+    const Game game = expect(with(base(), "rules/schema/fact.toml",
+                                  "[values.text]\n"
+                                  "kind = \"text\"\n"
+                                  "audience = 3\n"),
+                             {"rules/schema/fact.toml:3:12: expected text, got integer"}, "value_audience_not_text");
+    CHECK(audience_of(game, "fact", "text") == std::optional<Audience>(Audience::Everyone));
+}
+
+// A refused audience resolves as if it were not there: here to the file's default.
+void test_value_audience_unknown() {
+    const Game game = expect(with(base(), "rules/schema/fact.toml",
+                                  "audience = \"storyteller\"\n"
+                                  "\n"
+                                  "[values.text]\n"
+                                  "kind = \"text\"\n"
+                                  "audience = \"players\"\n"),
+                             {"rules/schema/fact.toml:5:12: unknown audience 'players': it must be everyone, owner "
+                              "or storyteller"},
+                             "value_audience_unknown");
+    CHECK(audience_of(game, "fact", "text") == std::optional<Audience>(Audience::Storyteller));
+}
+
+void test_schema_audience_not_text() {
+    const Game game = expect(with(base(), "rules/schema/fact.toml",
+                                  "audience = true\n"
+                                  "\n"
+                                  "[values.text]\n"
+                                  "kind = \"text\"\n"),
+                             {"rules/schema/fact.toml:1:12: expected text, got boolean"}, "schema_audience_not_text");
+    CHECK(audience_of(game, "fact", "text") == std::optional<Audience>(Audience::Everyone));
+}
+
+// The words are exact: "Owner" is not "owner". A refused default resolves as if it were not there.
+void test_schema_audience_unknown() {
+    const Game game = expect(with(base(), "rules/schema/fact.toml",
+                                  "audience = \"Owner\"\n"
+                                  "\n"
+                                  "[values.text]\n"
+                                  "kind = \"text\"\n"),
+                             {"rules/schema/fact.toml:1:12: unknown audience 'Owner': it must be everyone, owner or "
+                              "storyteller"},
+                             "schema_audience_unknown");
+    CHECK(audience_of(game, "fact", "text") == std::optional<Audience>(Audience::Everyone));
+}
+
+// Test 4: a value's own audience, else its file's, else Everyone; on a list as on any kind, and
+// independent of `storyteller`.
+void test_value_audiences_resolve() {
+    Files files = base();
+    std::string& schema = files["rules/schema/character.toml"];
+    schema = "audience = \"owner\"\n\n" + schema;
+    schema.replace(schema.find("default = 1"), 11, "default = 1\naudience = \"storyteller\"\nstoryteller = true");
+    schema.replace(schema.find("default = []"), 12, "default = []\naudience = \"everyone\"");
+    const Game game = expect(files, {}, "value_audiences_resolve");
+    CHECK(audience_of(game, "character", "hunger") == std::optional<Audience>(Audience::Storyteller));
+    CHECK(audience_of(game, "character", "name") == std::optional<Audience>(Audience::Owner));
+    CHECK(audience_of(game, "character", "attribute.charisma") == std::optional<Audience>(Audience::Owner));
+    CHECK(audience_of(game, "character", "knows") == std::optional<Audience>(Audience::Everyone));
+    const ValueDecl* hunger = game.schema.find("character", "hunger");
+    CHECK(hunger != nullptr && hunger->storyteller);
+    // No file default: a value naming none is seen by everyone.
+    CHECK(audience_of(game, "scene", "title") == std::optional<Audience>(Audience::Everyone));
+    CHECK(audience_of(game, "scene", "cast") == std::optional<Audience>(Audience::Everyone));
+
+    // Each word, on a value of a file with no default.
+    const Game words = expect(with(base(), "rules/schema/scene.toml",
+                                   "[values.title]\n"
+                                   "kind = \"text\"\n"
+                                   "audience = \"owner\"\n"
+                                   "\n"
+                                   "[values.cast]\n"
+                                   "kind = \"list\"\n"
+                                   "items = \"reference\"\n"
+                                   "default = []\n"
+                                   "audience = \"storyteller\"\n"
+                                   "\n"
+                                   "[values.leader]\n"
+                                   "kind = \"reference\"\n"
+                                   "default = \"character.marcus\"\n"
+                                   "audience = \"everyone\"\n"),
+                              {}, "value_audience_words");
+    CHECK(audience_of(words, "scene", "title") == std::optional<Audience>(Audience::Owner));
+    CHECK(audience_of(words, "scene", "cast") == std::optional<Audience>(Audience::Storyteller));
+    CHECK(audience_of(words, "scene", "leader") == std::optional<Audience>(Audience::Everyone));
+}
+
 // --- action files ---------------------------------------------------------------------------
 
 void test_no_such_script() {
@@ -643,6 +845,244 @@ void test_param_declarations() {
             "rules/actions/check.toml:6:33: unknown key 'mni'",
             "rules/actions/check.toml:7:27: 'min' is only allowed for integers"},
            "param_declarations");
+}
+
+// Test 5: a parameter has no audience; the parameter is still usable, and seen by everyone.
+void test_param_audience() {
+    const Game game = expect(with(base(), "rules/actions/check.toml",
+                                  "description = \"Roll a pool against a difficulty.\"\n"
+                                  "script = \"check.lua\"\n"
+                                  "\n"
+                                  "[params.difficulty]\n"
+                                  "kind = \"integer\"\n"
+                                  "audience = \"owner\"\n"),
+                             {"rules/actions/check.toml:6:1: 'audience' is not allowed for parameters"},
+                             "param_audience");
+    const auto check = game.actions.find("action.check");
+    CHECK(check != game.actions.end());
+    if (check != game.actions.end()) {
+        const auto difficulty = check->second.params.find("difficulty");
+        CHECK(difficulty != check->second.params.end());
+        if (difficulty != check->second.params.end()) CHECK(difficulty->second.audience == Audience::Everyone);
+    }
+}
+
+// --- audiences on actions -------------------------------------------------------------------
+
+// One parameter of each kind; `character` is the one an owner names.
+const std::string sense_params =
+    "[params.character]\n"
+    "kind = \"reference\"\n"
+    "\n"
+    "[params.pool]\n"
+    "kind = \"list\"\n"
+    "items = \"reference\"\n"
+    "\n"
+    "[params.difficulty]\n"
+    "kind = \"integer\"\n"
+    "min = 1\n"
+    "\n"
+    "[params.loud]\n"
+    "kind = \"boolean\"\n"
+    "\n"
+    "[params.note]\n"
+    "kind = \"text\"\n";
+
+// base() with rules/actions/check.toml holding its description and script on lines 1 and 2, `head`
+// from line 3, a blank line, and `params`.
+Files with_check(const std::string& head, const std::string& params = sense_params) {
+    return with(base(), "rules/actions/check.toml",
+                "description = \"Roll a pool against a difficulty.\"\n"
+                "script = \"check.lua\"\n" +
+                    head + "\n" + params);
+}
+
+// action.check's audience and owner are `audience` and `owner`.
+void expect_visibility(const Game& game, Audience audience, const std::string& owner, const char* test) {
+    const auto check = game.actions.find("action.check");
+    CHECK(check != game.actions.end());
+    if (check == game.actions.end()) return;
+    const bool same = check->second.audience == audience && check->second.owner == owner;
+    CHECK(same);
+    if (!same) std::cerr << "  in " << test << ": owner '" << check->second.owner << "'\n";
+}
+
+void test_action_audience_not_text() {
+    const Game game = expect(with_check("audience = 3\n"),
+                             {"rules/actions/check.toml:3:12: expected text, got integer"}, "action_audience_not_text");
+    expect_visibility(game, Audience::Everyone, "", "action_audience_not_text");
+}
+
+void test_action_audience_unknown() {
+    const Game game = expect(with_check("audience = \"players\"\n"),
+                             {"rules/actions/check.toml:3:12: unknown audience 'players': it must be everyone, "
+                              "owner or storyteller"},
+                             "action_audience_unknown");
+    expect_visibility(game, Audience::Everyone, "", "action_audience_unknown");
+}
+
+void test_action_storyteller_audience() {
+    const Game game = expect(with_check("audience = \"storyteller\"\n"), {}, "action_storyteller_audience");
+    expect_visibility(game, Audience::Storyteller, "", "action_storyteller_audience");
+}
+
+void test_owner_not_text() {
+    const Game game = expect(with_check("audience = \"owner\"\n"
+                                        "owner = 3\n"),
+                             {"rules/actions/check.toml:4:9: expected text, got integer"}, "owner_not_text");
+    expect_visibility(game, Audience::Owner, "", "owner_not_text");
+    // The first row that applies, before 'allowed only with'.
+    const Game everyone = expect(with_check("audience = \"everyone\"\n"
+                                            "owner = 3\n"),
+                                 {"rules/actions/check.toml:4:9: expected text, got integer"},
+                                 "owner_not_text_with_everyone");
+    expect_visibility(everyone, Audience::Everyone, "", "owner_not_text_with_everyone");
+}
+
+// Named otherwise or left out; the first problem that applies is the only one, so an owner that
+// also names no parameter gets just this.
+void test_owner_without_owner_audience() {
+    const Game everyone = expect(with_check("audience = \"everyone\"\n"
+                                            "owner = \"character\"\n"),
+                                 {"rules/actions/check.toml:4:1: 'owner' is allowed only with audience = \"owner\""},
+                                 "owner_with_everyone");
+    expect_visibility(everyone, Audience::Everyone, "", "owner_with_everyone");
+    const Game storyteller = expect(with_check("audience = \"storyteller\"\n"
+                                               "owner = \"charcter\"\n"),
+                                    {"rules/actions/check.toml:4:1: 'owner' is allowed only with audience = \"owner\""},
+                                    "owner_with_storyteller");
+    expect_visibility(storyteller, Audience::Storyteller, "", "owner_with_storyteller");
+    const Game none = expect(with_check("owner = \"character\"\n"),
+                             {"rules/actions/check.toml:3:1: 'owner' is allowed only with audience = \"owner\""},
+                             "owner_without_audience");
+    expect_visibility(none, Audience::Everyone, "", "owner_without_audience");
+}
+
+void test_owner_missing() {
+    const Game game = expect(with_check("audience = \"owner\"\n"),
+                             {"rules/actions/check.toml:3:1: an action seen by its owner must name its owner parameter "
+                              "with 'owner'"},
+                             "owner_missing");
+    expect_visibility(game, Audience::Owner, "", "owner_missing");
+}
+
+void test_owner_names_no_parameter() {
+    const Game game = expect(with_check("audience = \"owner\"\n"
+                                        "owner = \"charcter\"\n"),
+                             {"rules/actions/check.toml:4:9: 'owner' names no parameter 'charcter'"},
+                             "owner_names_no_parameter");
+    expect_visibility(game, Audience::Owner, "", "owner_names_no_parameter");
+    // An action with no `params` at all.
+    expect(with_check("audience = \"owner\"\n"
+                      "owner = \"character\"\n",
+                      ""),
+           {"rules/actions/check.toml:4:9: 'owner' names no parameter 'character'"}, "owner_with_no_params");
+}
+
+// The kind as kind_name gives it, with "an" before integer.
+void test_owner_not_a_reference() {
+    const std::string head = "audience = \"owner\"\n";
+    const std::string rule = "rules/actions/check.toml:4:9: 'owner' must name a reference parameter, and ";
+    expect(with_check(head + "owner = \"difficulty\"\n"), {rule + "'difficulty' is an integer"}, "owner_integer");
+    expect(with_check(head + "owner = \"pool\"\n"), {rule + "'pool' is a list"}, "owner_list");
+    expect(with_check(head + "owner = \"loud\"\n"), {rule + "'loud' is a boolean"}, "owner_boolean");
+    const Game game = expect(with_check(head + "owner = \"note\"\n"), {rule + "'note' is a text"}, "owner_text");
+    expect_visibility(game, Audience::Owner, "", "owner_text");
+}
+
+// Test 6.
+void test_action_audiences_build() {
+    const Game owner = expect(with_check("audience = \"owner\"\n"
+                                         "owner = \"character\"\n"),
+                              {}, "action_seen_by_owner");
+    expect_visibility(owner, Audience::Owner, "character", "action_seen_by_owner");
+    const Game everyone = expect(with_check("audience = \"everyone\"\n"), {}, "action_seen_by_everyone");
+    expect_visibility(everyone, Audience::Everyone, "", "action_seen_by_everyone");
+    const Game none = expect(base(), {}, "action_naming_no_audience");
+    expect_visibility(none, Audience::Everyone, "", "action_naming_no_audience");
+}
+
+// Test 7: a parameter that could not be used, and `params` refused, are each reported once.
+void test_owner_problems_not_repeated() {
+    const std::string head = "audience = \"owner\"\n"   // 3
+                             "owner = \"character\"\n";  // 4
+    const Game unknown_kind = expect(with_check(head,
+                                                "[params.character]\n"  // 6
+                                                "kind = \"person\"\n"),  // 7
+                                     {"rules/actions/check.toml:7:8: unknown kind 'person'"}, "owner_unknown_kind");
+    expect_visibility(unknown_kind, Audience::Owner, "", "owner_unknown_kind");
+    expect(with_check(head,
+                      "[params]\n"                     // 6
+                      "character = \"reference\"\n"),  // 7
+           {"rules/actions/check.toml:7:1: 'character' must be a table"}, "owner_param_not_a_table");
+    const Game refused = expect(with_check(head + "params = [\"character\"]\n", ""),
+                                {"rules/actions/check.toml:5:1: 'params' must be a table"}, "owner_params_refused");
+    expect_visibility(refused, Audience::Owner, "", "owner_params_refused");
+
+    // None at all in these two cases, whichever row of the owner table would apply.
+    const std::string params_refused = "params = [\"character\"]\n";
+    expect(with_check("audience = \"owner\"\n"
+                      "owner = 5\n" +
+                          params_refused,
+                      ""),
+           {"rules/actions/check.toml:5:1: 'params' must be a table"}, "owner_not_text_params_refused");
+    const Game everyone = expect(with_check("audience = \"everyone\"\n"
+                                            "owner = \"character\"\n" +
+                                                params_refused,
+                                            ""),
+                                 {"rules/actions/check.toml:5:1: 'params' must be a table"},
+                                 "owner_with_everyone_params_refused");
+    expect_visibility(everyone, Audience::Everyone, "", "owner_with_everyone_params_refused");
+    expect(with_check("owner = \"character\"\n" + params_refused, ""),
+           {"rules/actions/check.toml:4:1: 'params' must be a table"}, "owner_without_audience_params_refused");
+    const Game missing = expect(with_check("audience = \"owner\"\n" + params_refused, ""),
+                                {"rules/actions/check.toml:4:1: 'params' must be a table"},
+                                "owner_missing_params_refused");
+    expect_visibility(missing, Audience::Owner, "", "owner_missing_params_refused");
+    const Game unusable_everyone = expect(with_check("audience = \"everyone\"\n"
+                                                     "owner = \"character\"\n",
+                                                     "[params.character]\n"  // 6
+                                                     "kind = \"person\"\n"),  // 7
+                                          {"rules/actions/check.toml:7:8: unknown kind 'person'"},
+                                          "owner_with_everyone_unknown_kind");
+    expect_visibility(unusable_everyone, Audience::Everyone, "", "owner_with_everyone_unknown_kind");
+}
+
+// Test 8: what the audience should have been is not known, so `owner` is not reported against it.
+void test_owner_with_audience_refused() {
+    const Game game = expect(with_check("audience = \"onwer\"\n"
+                                        "owner = \"character\"\n"),
+                             {"rules/actions/check.toml:3:12: unknown audience 'onwer': it must be everyone, owner or "
+                              "storyteller"},
+                             "owner_with_audience_refused");
+    expect_visibility(game, Audience::Everyone, "", "owner_with_audience_refused");
+    // Only the 'allowed only with' row is held back: an owner naming no parameter is still reported.
+    expect(with_check("audience = \"onwer\"\n"
+                      "owner = \"nosuch\"\n"),
+           {"rules/actions/check.toml:3:12: unknown audience 'onwer': it must be everyone, owner or storyteller",
+            "rules/actions/check.toml:4:9: 'owner' names no parameter 'nosuch'"},
+           "owner_nosuch_with_audience_refused");
+}
+
+// A file the loader left a date out of reports nothing missing that the date may have held: an
+// action's `owner`, its audience or the parameter it names, or the elements of `players`.
+void test_lossy_files_report_nothing_missing() {
+    expect(with_check("audience = \"owner\"\n"
+                      "owner = 1979-05-27\n"),
+           {"rules/actions/check.toml:4:9: dates and times are not supported"}, "lossy_owner");
+    const Game audience = expect(with_check("audience = 1979-05-27\n"
+                                            "owner = \"character\"\n"),
+                                 {"rules/actions/check.toml:3:12: dates and times are not supported"},
+                                 "lossy_audience");
+    expect_visibility(audience, Audience::Everyone, "", "lossy_audience");
+    expect(with_check("audience = \"owner\"\n"
+                      "owner = \"character\"\n",
+                      "[params]\n"
+                      "character = 1979-05-27\n"),
+           {"rules/actions/check.toml:7:13: dates and times are not supported"}, "lossy_owner_parameter");
+    const Game game = expect(with_players("[1979-05-27]"),
+                             {"experience.toml:4:12: dates and times are not supported"}, "lossy_players");
+    CHECK(game.players.empty());
 }
 
 // --- other entities -------------------------------------------------------------------------
@@ -783,6 +1223,16 @@ int main() {
     test_owners();
     test_owners_not_a_table();
 
+    test_players_missing();
+    test_players_not_a_list();
+    test_players_empty();
+    test_players_not_a_reference();
+    test_players_unknown_reference();
+    test_players_schema_or_action();
+    test_players_listed_twice();
+    test_players_each_element();
+    test_players_any_kind();
+
     test_default_context_tokens();
     test_budget_both_keys();
     test_budget_one_key();
@@ -817,12 +1267,32 @@ int main() {
     test_schema_id_without_dot();
     test_unusable_declaration_reported_once();
 
+    test_value_audience_not_text();
+    test_value_audience_unknown();
+    test_schema_audience_not_text();
+    test_schema_audience_unknown();
+    test_value_audiences_resolve();
+
     test_no_such_script();
     test_action_missing_keys();
     test_action_unknown_key_and_types();
     test_params_not_a_table();
     test_param_default_and_storyteller();
     test_param_declarations();
+    test_param_audience();
+
+    test_action_audience_not_text();
+    test_action_audience_unknown();
+    test_action_storyteller_audience();
+    test_owner_not_text();
+    test_owner_without_owner_audience();
+    test_owner_missing();
+    test_owner_names_no_parameter();
+    test_owner_not_a_reference();
+    test_action_audiences_build();
+    test_owner_problems_not_repeated();
+    test_owner_with_audience_refused();
+    test_lossy_files_report_nothing_missing();
 
     test_no_schema_for_kind();
     test_undeclared_value();

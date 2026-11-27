@@ -2,3 +2,4 @@
 name = "The Sunken Crypt"
 start = "scene.crypt"
 storyteller = "You are the game master of a d20 dungeon crawl."
+players = ["character.aria"]

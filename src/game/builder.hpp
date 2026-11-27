@@ -28,6 +28,11 @@ std::string expected(std::string_view what, const Node& node);
 // integer, got <TOML type>" for anything else, at the node, and returns nullopt for either.
 std::optional<std::int64_t> read_integer(const Node& node, std::vector<Problem>& problems);
 
+// Reads `node` as an audience: everyone, owner or storyteller (design section 17). Appends
+// "expected text, got <TOML type>" for anything but a string, or "unknown audience '<text>': ..."
+// for any other word, at the node, and returns nullopt for either.
+std::optional<Audience> read_audience(const Node& node, std::vector<Problem>& problems);
+
 // Reads `node` as a value of the usable declaration `decl`: converts it by the declared kind
 // (check 4), resolves every reference against `ids` (check 5) and runs check_value for the range
 // (check 6), whose reason is prefixed with `prefix`. Appends a problem for each failure, at the
@@ -50,13 +55,17 @@ struct Declared {
     // The declaration writes a default, whether or not the default fits. An entity that leaves the
     // value out is then not reported missing: a default that does not fit is the one problem.
     bool default_given = false;
+    // A value's own `audience`, if it names one that is accepted; never set for a parameter. The
+    // schema file resolves decl.audience from it and the file's own default.
+    std::optional<Audience> audience;
 };
 
 // Reads the declaration `node`, named `name`, and appends a problem for everything wrong with it.
 // A default is checked like an entity's value (references included), with check_value's reason
-// unprefixed. `report_missing` is false in a file the loader may have left keys out of (a syntax
-// error or a date): a missing `kind` or `items` is then not reported, though the declaration is
-// still not usable.
+// unprefixed. A value's own `audience` goes into Declared::audience, and decl.audience is left
+// Everyone for the caller to resolve. `report_missing` is false in a file the loader may have left
+// keys out of (a syntax error or a date): a missing `kind` or `items` is then not reported, though
+// the declaration is still not usable.
 Declared read_decl(const std::string& name, const Node& node, DeclRole role, bool report_missing,
                    const IdSet& ids, std::vector<Problem>& problems);
 

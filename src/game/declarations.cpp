@@ -103,6 +103,19 @@ std::optional<std::int64_t> read_integer(const Node& node, std::vector<Problem>&
     return std::get<std::int64_t>(v->data);
 }
 
+std::optional<Audience> read_audience(const Node& node, std::vector<Problem>& problems) {
+    const auto* word = std::get_if<std::string>(&node.data);
+    if (word == nullptr) {
+        add(problems, node.pos, expected(kind_name(ValueKind::Text), node));
+        return std::nullopt;
+    }
+    if (*word == "everyone") return Audience::Everyone;
+    if (*word == "owner") return Audience::Owner;
+    if (*word == "storyteller") return Audience::Storyteller;
+    add(problems, node.pos, "unknown audience " + in_quotes(*word) + ": it must be everyone, owner or storyteller");
+    return std::nullopt;
+}
+
 std::optional<Value> read_value(const Node& node, const ValueDecl& decl, const IdSet& ids,
                                 std::string_view prefix, std::vector<Problem>& problems) {
     // Checks 4 and 5 together, element by element, so that a list reports every wrong element and
@@ -205,8 +218,10 @@ Declared read_decl(const std::string& name, const Node& node, DeclRole role, boo
             } else {
                 out.decl.items = *items;
             }
-        } else if ((key == "default" || key == "storyteller") && role == DeclRole::Param) {
+        } else if ((key == "default" || key == "storyteller" || key == "audience") && role == DeclRole::Param) {
             add(problems, value.key_pos, in_quotes(key) + " is not allowed for parameters");
+        } else if (key == "audience") {
+            out.audience = read_audience(value, problems);  // any kind, and independent of `storyteller`
         } else if (key == "storyteller") {
             if (is_list) {
                 add(problems, value.key_pos, "'storyteller' is not allowed for lists");

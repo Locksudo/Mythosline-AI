@@ -4,6 +4,7 @@ start = "scene.elysium_gate"
 storyteller = """
 You are the Storyteller of a Vampire: The Masquerade chronicle.
 """
+players = ["character.marcus"]
 
 [owners]
 characters = "characters-agent"
