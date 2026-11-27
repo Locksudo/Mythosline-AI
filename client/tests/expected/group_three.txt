@@ -1,0 +1,18 @@
+Playing Client Test (scene.start).
+Players: ana, ben, cora. Begin each line with a name and a colon, such as "ana: I look around."
+> 
+[Begin the line with the name of the character who speaks it and a colon: ana, ben or cora.]
+> 
+[action.sense: normal 7 4] (for ana and cora)
+[action.check: normal 9 2]
+The hall is quiet.
+
+> 
+[action.rouse: 3] (for ben)
+[action.rouse: 3] (for ana)
+[The Storyteller could not continue this turn.]
+[action.rouse: 8] (for ana)
+[action.rouse: 8] (for ana)
+
+> 
+State digest: 0000000000000003

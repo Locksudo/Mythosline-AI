@@ -1,0 +1,41 @@
+# Three player characters (BRIEF-S4-03, test 5): character.ana, character.ben and character.cora,
+# every copy in that order. The hint reads "ana, ben or cora". In ben's turn: an action with copies
+# for ana and cora only, marked for both, its run ending at cora's copy; then an action with a copy
+# for all three, not marked. In cora's turn: two copies of the same action, for ben then ana, so
+# ana's copy, an earlier player's, breaks the run before it reaches cora, and it is two actions,
+# for ben and for ana, the second shown when the notice comes; then two copies of another action,
+# both for ana, so the viewer repeats, and it is two actions, each for ana, the second shown when
+# the turn_end comes.
+< {"type":"ready","viewer":"character.ana","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.ana","character.ben","character.cora"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+< {"type":"ready","viewer":"character.ben","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.ana","character.ben","character.cora"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+< {"type":"ready","viewer":"character.cora","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.ana","character.ben","character.cora"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","player":"character.ben","text":"I look around."}
+< {"type":"turn_start","viewer":"character.ana","player":"character.ben","text":"I look around."}
+< {"type":"turn_start","viewer":"character.ben","player":"character.ben","text":"I look around."}
+< {"type":"turn_start","viewer":"character.cora","player":"character.ben","text":"I look around."}
+< {"type":"action","viewer":"character.ana","name":"action.sense","args":{"character":"character.ana","difficulty":2},"result":{"passed":true},"rolls":[{"sides":10,"tag":"normal","dice":[7,4]}]}
+< {"type":"action","viewer":"character.cora","name":"action.sense","args":{"character":"character.ana","difficulty":2},"result":{"passed":true},"rolls":[{"sides":10,"tag":"normal","dice":[7,4]}]}
+< {"type":"action","viewer":"character.ana","name":"action.check","args":{"character":"character.ben","pool":["attribute.wits","skill.awareness"],"difficulty":2},"result":{"passed":false},"rolls":[{"sides":10,"tag":"normal","dice":[9,2]}]}
+< {"type":"action","viewer":"character.ben","name":"action.check","args":{"character":"character.ben","pool":["attribute.wits","skill.awareness"],"difficulty":2},"result":{"passed":false},"rolls":[{"sides":10,"tag":"normal","dice":[9,2]}]}
+< {"type":"action","viewer":"character.cora","name":"action.check","args":{"character":"character.ben","pool":["attribute.wits","skill.awareness"],"difficulty":2},"result":{"passed":false},"rolls":[{"sides":10,"tag":"normal","dice":[9,2]}]}
+< {"type":"text","viewer":"character.ana","reply":1,"text":"The hall is quiet."}
+< {"type":"text","viewer":"character.ben","reply":1,"text":"The hall is quiet."}
+< {"type":"text","viewer":"character.cora","reply":1,"text":"The hall is quiet."}
+< {"type":"turn_end","viewer":"character.ana","narration":"The hall is quiet.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+< {"type":"turn_end","viewer":"character.ben","narration":"The hall is quiet.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+< {"type":"turn_end","viewer":"character.cora","narration":"The hall is quiet.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","player":"character.cora","text":"I wait."}
+< {"type":"turn_start","viewer":"character.ana","player":"character.cora","text":"I wait."}
+< {"type":"turn_start","viewer":"character.ben","player":"character.cora","text":"I wait."}
+< {"type":"turn_start","viewer":"character.cora","player":"character.cora","text":"I wait."}
+< {"type":"action","viewer":"character.ben","name":"action.rouse","args":{"character":"character.ben"},"result":{"passed":false},"rolls":[{"sides":10,"tag":"","dice":[3]}]}
+< {"type":"action","viewer":"character.ana","name":"action.rouse","args":{"character":"character.ben"},"result":{"passed":false},"rolls":[{"sides":10,"tag":"","dice":[3]}]}
+< {"type":"notice","viewer":"character.ana","kind":"refused","text":"The Storyteller could not continue this turn."}
+< {"type":"notice","viewer":"character.ben","kind":"refused","text":"The Storyteller could not continue this turn."}
+< {"type":"notice","viewer":"character.cora","kind":"refused","text":"The Storyteller could not continue this turn."}
+< {"type":"action","viewer":"character.ana","name":"action.rouse","args":{"character":"character.ana"},"result":{"passed":true},"rolls":[{"sides":10,"tag":"","dice":[8]}]}
+< {"type":"action","viewer":"character.ana","name":"action.rouse","args":{"character":"character.ana"},"result":{"passed":true},"rolls":[{"sides":10,"tag":"","dice":[8]}]}
+< {"type":"turn_end","viewer":"character.ana","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+< {"type":"turn_end","viewer":"character.ben","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+< {"type":"turn_end","viewer":"character.cora","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+eof

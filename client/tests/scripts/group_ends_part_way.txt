@@ -1,0 +1,11 @@
+# The engine stops part-way through a group turn (BRIEF-S4-03, test 6), for character.wren and
+# character.ash: after the first player's copy of turn_end, whose narration is shown, it exits with
+# 1 before the second player's copy, so the turn is not over and the client reads no more of the
+# player's lines.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","player":"character.wren","text":"I open the door."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I open the door."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I open the door."}
+< {"type":"turn_end","viewer":"character.wren","narration":"The door opens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+exit 1

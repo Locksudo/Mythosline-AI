@@ -1,0 +1,5 @@
+Continuing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+> 
+[After the end.]
+State digest: 4d5e6f708192a3b4

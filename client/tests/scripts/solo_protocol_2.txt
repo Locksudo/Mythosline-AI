@@ -1,0 +1,20 @@
+# Solo at protocol 2 (BRIEF-S4-03, test 1): scripts/scene.txt as protocol 2 sends it. Every message
+# is for character.player, ready is at protocol 2 and lists that one player character, and a
+# turn_start comes before the action. The session is solo: the client prints exactly
+# expected/scene.txt and sends the turn as it does today, naming no player.
+arg 1 serve
+arg 2 scripts/solo_protocol_2.txt
+< {"type":"ready","viewer":"character.player","protocol":2,"experience":"V5 Sample: The Elysium Gate","scene":"scene.elysium_gate","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"5d0c3a9e12b4f871"}
+< {"type":"state","viewer":"character.player","entities":{"character.marcus":{"attitude":0,"hunger":1},"character.player":{"hunger":2}}}
+> {"type":"turn","text":"I show Marcus the Prince's seal on my letter and ask him, politely, to let me through."}
+< {"type":"turn_start","viewer":"character.player","player":"character.player","text":"I show Marcus the Prince's seal on my letter and ask him, politely, to let me through."}
+< {"type":"action","viewer":"character.player","name":"action.check","args":{"character":"character.player","pool":["attribute.charisma","skill.persuasion"],"difficulty":2},"result":{"successes":3,"difficulty":2,"passed":true,"normal":[7,2,9],"hunger":[6,4]},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6,4]}]}
+< {"type":"change","viewer":"character.player","entity":"character.marcus","value":"attitude","to":1}
+< {"type":"change","viewer":"character.player","entity":"character.player","value":"hunger","to":2}
+< {"type":"text","viewer":"character.player","reply":3,"text":"Marcus "}
+< {"type":"text","viewer":"character.player","reply":3,"text":"turns "}
+< {"type":"text","viewer":"character.player","reply":3,"text":"the "}
+< {"type":"text","viewer":"character.player","reply":3,"text":"letter "}
+< {"type":"text","viewer":"character.player","reply":3,"text":"over."}
+< {"type":"turn_end","viewer":"character.player","narration":"Marcus turns the letter over.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bcf28254bd24a009"}
+eof

@@ -1,0 +1,12 @@
+Playing Client Test (scene.start).
+Players: character.ash, npc.ash. Begin each line with a name and a colon, such as "character.ash: I look around."
+> 
+[Begin the line with the name of the character who speaks it and a colon: character.ash or npc.ash.]
+> 
+[action.sense: normal 5 1] (for character.ash)
+[action.sense: normal 8] (for npc.ash)
+[Whisper for npc.ash: Someone in the crowd knows your name.]
+The two of them nod.
+
+> 
+State digest: 0000000000000002

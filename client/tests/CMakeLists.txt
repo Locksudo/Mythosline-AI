@@ -148,3 +148,26 @@ if(NOT WIN32)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(client_terminal PROPERTIES LABELS client TIMEOUT 60)
 endif()
+
+# A group session at one terminal (BRIEF-S4-03): the first ready lists two or more player
+# characters, each typed line begins with the name of the character who speaks it and a colon,
+# and each message, sent once to each player who may see it, is shown once. Every copy is in the
+# order of the player characters, as protocol 2 sends it. client_protocol also plays two group
+# sessions over its stand-in channel, with echoed lines.
+# 1. A solo session at protocol 2: scripts/scene.txt as protocol 2 sends it, printed exactly as
+#    test 1 prints it, and its turn sent naming no player.
+client_test(solo_protocol_2 0 ARGS <fake> scripts/solo_protocol_2.txt STDIN scene.txt STDOUT scene.txt)
+# 2. A group scene, with its --log file, which holds every copy.
+client_test(group_scene 0 ARGS --log <log> <fake> scripts/group_scene.txt STDIN group_scene.txt
+            STDOUT group_scene.txt LOG group_scene.log)
+# 3. The lines typed in a group session: those refused, and how those sent are read.
+client_test(group_lines 0 ARGS <fake> scripts/group_lines.txt STDIN group_lines.txt STDOUT group_lines.txt)
+# 4. Two player characters whose names clash, each named by its whole ID.
+client_test(group_names 0 ARGS <fake> scripts/group_names.txt STDIN group_names.txt STDOUT group_names.txt)
+# 5. Three player characters: the marks, the hint, and the runs of copies that make two actions.
+client_test(group_three 0 ARGS <fake> scripts/group_three.txt STDIN group_three.txt STDOUT group_three.txt)
+# 6. The engine stops between the first player's copy of turn_end and the last one's.
+client_test(group_ends_part_way 1 ARGS <fake> scripts/group_ends_part_way.txt STDIN group_ends_part_way.txt
+            STDOUT group_ends_part_way.txt)
+# 7. A continued group session.
+client_test(group_continued 0 ARGS <fake> scripts/group_continued.txt STDOUT group_continued.txt)

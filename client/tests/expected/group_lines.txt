@@ -1,0 +1,22 @@
+Playing Client Test (scene.start).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+> 
+[Begin the line with the name of the character who speaks it and a colon: wren or ash.]
+> 
+[Begin the line with the name of the character who speaks it and a colon: wren or ash.]
+> 
+[Begin the line with the name of the character who speaks it and a colon: wren or ash.]
+> 
+Ash waits.
+
+> 
+Wren waits.
+
+> 
+Wren says it.
+
+> 
+Ash listens.
+
+> > 
+State digest: 0000000000000005

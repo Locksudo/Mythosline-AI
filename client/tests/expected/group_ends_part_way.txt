@@ -1,0 +1,8 @@
+Playing Client Test (scene.start).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+> 
+The door opens.
+
+[The engine stopped in the middle of a turn.]
+[The engine stopped with exit code 1.]
+State digest: 0000000000000002

@@ -1,0 +1,17 @@
+# Names that clash (BRIEF-S4-03, test 4): the player characters character.ash and npc.ash both
+# give the name ash, so each is named by its whole ID, in the Players line, in the hint, in the
+# marks and in the whisper line, and "ash: Hello." is refused; "npc.ash: Hello." is sent. The two
+# actions differ in their arguments, so they are two actions, each for one player.
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.ash","npc.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+< {"type":"ready","viewer":"npc.ash","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.ash","npc.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","player":"npc.ash","text":"Hello."}
+< {"type":"turn_start","viewer":"character.ash","player":"npc.ash","text":"Hello."}
+< {"type":"turn_start","viewer":"npc.ash","player":"npc.ash","text":"Hello."}
+< {"type":"action","viewer":"character.ash","name":"action.sense","args":{"character":"character.ash","difficulty":2},"result":{"passed":false},"rolls":[{"sides":10,"tag":"normal","dice":[5,1]}]}
+< {"type":"action","viewer":"npc.ash","name":"action.sense","args":{"character":"npc.ash","difficulty":2},"result":{"passed":true},"rolls":[{"sides":10,"tag":"normal","dice":[8]}]}
+< {"type":"whisper","viewer":"npc.ash","text":"Someone in the crowd knows your name."}
+< {"type":"text","viewer":"character.ash","reply":1,"text":"The two of them nod."}
+< {"type":"text","viewer":"npc.ash","reply":1,"text":"The two of them nod."}
+< {"type":"turn_end","viewer":"character.ash","narration":"The two of them nod.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+< {"type":"turn_end","viewer":"npc.ash","narration":"The two of them nod.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+eof

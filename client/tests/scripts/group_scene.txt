@@ -1,0 +1,35 @@
+# A group scene (BRIEF-S4-03, test 2), with player characters character.wren and character.ash
+# and every copy in that order. Two copies each of ready and of the state. A turn for wren, typed
+# "wren: I knock at the stage door.", with two copies each of its turn_start, of an action both
+# players see, of the two pieces of reply 1 and of its turn_end. Then a turn for ash, typed
+# "ash:I watch the alley.", with two copies of its turn_start; an action whose only copy is for
+# ash, which ends its run at once, being the last player character's; a whisper for ash; an
+# action whose only copy is for wren, whose run ends on the change it makes for wren, a message of
+# another type; two copies of a notice; and two copies of its turn_end, with no narration.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"1a2b3c4d5e6f7081"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"1a2b3c4d5e6f7081"}
+< {"type":"state","viewer":"character.wren","entities":{"character.ash":{"health":5},"character.wren":{"health":5,"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"health":5,"hunger":2},"character.wren":{"health":5}}}
+> {"type":"turn","player":"character.wren","text":"I knock at the stage door."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I knock at the stage door."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I knock at the stage door."}
+< {"type":"action","viewer":"character.wren","name":"action.check","args":{"character":"character.wren","pool":["attribute.strength","skill.athletics"],"difficulty":2},"result":{"successes":3,"difficulty":2,"passed":true,"normal":[8,6,3],"hunger":[7]},"rolls":[{"sides":10,"tag":"normal","dice":[8,6,3]},{"sides":10,"tag":"hunger","dice":[7]}]}
+< {"type":"action","viewer":"character.ash","name":"action.check","args":{"character":"character.wren","pool":["attribute.strength","skill.athletics"],"difficulty":2},"result":{"successes":3,"difficulty":2,"passed":true,"normal":[8,6,3],"hunger":[7]},"rolls":[{"sides":10,"tag":"normal","dice":[8,6,3]},{"sides":10,"tag":"hunger","dice":[7]}]}
+< {"type":"text","viewer":"character.wren","reply":1,"text":"The door "}
+< {"type":"text","viewer":"character.ash","reply":1,"text":"The door "}
+< {"type":"text","viewer":"character.wren","reply":1,"text":"creaks open."}
+< {"type":"text","viewer":"character.ash","reply":1,"text":"creaks open."}
+< {"type":"turn_end","viewer":"character.wren","narration":"The door creaks open.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2b3c4d5e6f708192"}
+< {"type":"turn_end","viewer":"character.ash","narration":"The door creaks open.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2b3c4d5e6f708192"}
+> {"type":"turn","player":"character.ash","text":"I watch the alley."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"I watch the alley."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"I watch the alley."}
+< {"type":"action","viewer":"character.ash","name":"action.sense","args":{"character":"character.ash","difficulty":3},"result":{"successes":3,"difficulty":3,"passed":true,"normal":[6,8,9],"hunger":[2]},"rolls":[{"sides":10,"tag":"normal","dice":[6,8,9]},{"sides":10,"tag":"hunger","dice":[2]}]}
+< {"type":"whisper","viewer":"character.ash","text":"A figure waits in the alley's shadow, watching the door."}
+< {"type":"action","viewer":"character.wren","name":"action.rouse","args":{"character":"character.wren"},"result":{"passed":false},"rolls":[{"sides":10,"tag":"","dice":[4]}]}
+< {"type":"change","viewer":"character.wren","entity":"character.wren","value":"hunger","to":2}
+< {"type":"notice","viewer":"character.wren","kind":"too_many_calls","text":"The Storyteller made too many requests in one turn; the turn has ended."}
+< {"type":"notice","viewer":"character.ash","kind":"too_many_calls","text":"The Storyteller made too many requests in one turn; the turn has ended."}
+< {"type":"turn_end","viewer":"character.wren","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3c4d5e6f708192a3"}
+< {"type":"turn_end","viewer":"character.ash","narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3c4d5e6f708192a3"}
+eof

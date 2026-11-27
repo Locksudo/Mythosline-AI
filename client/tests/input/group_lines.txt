@@ -1,0 +1,10 @@
+I knock at the stage door.
+marcus: Hello.
+ash:   
+  ash :  I wait.
+character.wren: I wait.
+wren: I say: wait.
+	ash	:	I listen. 
+
+/quit
+wren: I am never sent.

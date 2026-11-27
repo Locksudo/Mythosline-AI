@@ -1,0 +1,30 @@
+# A group session's typed lines (BRIEF-S4-03, test 3), for character.wren and character.ash.
+# Refused, each with the hint once and nothing sent: a line with no colon, one whose name is no
+# player's ("marcus: Hello."), and one with nothing after its colon but spaces ("ash:   "). Sent:
+# "  ash :  I wait." as ash's "I wait."; a whole ID, "character.wren: I wait."; a colon in the
+# text, "wren: I say: wait.", sent as "I say: wait."; and a tab before and after the name and after
+# the colon, with a space at the end of the text, which is sent with it. Then a blank line is
+# skipped, /quit ends the session, and the line after it is never sent.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001"}
+> {"type":"turn","player":"character.ash","text":"I wait."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"I wait."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"I wait."}
+< {"type":"turn_end","viewer":"character.wren","narration":"Ash waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+< {"type":"turn_end","viewer":"character.ash","narration":"Ash waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002"}
+> {"type":"turn","player":"character.wren","text":"I wait."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I wait."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I wait."}
+< {"type":"turn_end","viewer":"character.wren","narration":"Wren waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+< {"type":"turn_end","viewer":"character.ash","narration":"Wren waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003"}
+> {"type":"turn","player":"character.wren","text":"I say: wait."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I say: wait."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I say: wait."}
+< {"type":"turn_end","viewer":"character.wren","narration":"Wren says it.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004"}
+< {"type":"turn_end","viewer":"character.ash","narration":"Wren says it.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004"}
+> {"type":"turn","player":"character.ash","text":"I listen. "}
+< {"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"I listen. "}
+< {"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"I listen. "}
+< {"type":"turn_end","viewer":"character.wren","narration":"Ash listens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000005"}
+< {"type":"turn_end","viewer":"character.ash","narration":"Ash listens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000005"}
+eof

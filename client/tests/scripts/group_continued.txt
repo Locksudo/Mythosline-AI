@@ -1,0 +1,11 @@
+# A continued group session (BRIEF-S4-03, test 7), for character.wren and character.ash: ready
+# with continued true, so the Continuing line and then the Players line, and the end of input at the
+# first prompt. The copies of a notice sent once the client has closed the engine's input are
+# shown once, before the digest, which is the first player's ready's.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","character.ash"],"budget":{"used":70412,"ceiling":140000,"spent":false},"digest":"4d5e6f708192a3b4"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","character.ash"],"budget":{"used":70412,"ceiling":140000,"spent":false},"digest":"4d5e6f708192a3b4"}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":2}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":3}}}
+eof
+< {"type":"notice","viewer":"character.wren","kind":"later","text":"After the end."}
+< {"type":"notice","viewer":"character.ash","kind":"later","text":"After the end."}

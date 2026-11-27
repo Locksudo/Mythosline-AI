@@ -1,0 +1,14 @@
+Playing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+> 
+[action.check: normal 8 6 3; hunger 7]
+The door creaks open.
+
+> 
+[action.sense: normal 6 8 9; hunger 2] (for ash)
+[Whisper for ash: A figure waits in the alley's shadow, watching the door.]
+[action.rouse: 4] (for wren)
+[The Storyteller made too many requests in one turn; the turn has ended.]
+
+> 
+State digest: 3c4d5e6f708192a3
