@@ -1,6 +1,7 @@
 // What a save's three files hold, byte for byte, and how load_save reads them back.
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <string>
 #include <vector>
@@ -48,8 +49,14 @@ void test_round_trip() {
         op(OpType::Set, "character.marcus", "disciplines", list({})),
         roll(3, 10, "hunger", {8, 3, 1}),
         roll(0, 10, "", {}),
-        player("I try to talk my way past the guard."),
+        player("I try to talk my way past the guard.", "character.wren"),
+        player("I wait."),
+        whisper("Marcus is afraid.", "character.ash"),
+        whisper("", ""),
         narration("The guard hesitates, then steps aside."),
+        summary(2, "Wren talked her way past the guard."),
+        usage(false, 5120, 312),
+        usage(true, 4800, 140),
     };
     {
         SaveWriter w = SaveWriter::create(dir, h, s);
@@ -68,9 +75,41 @@ void test_header_bytes() {
     TempDir t("header_bytes");
     make_empty_save(t / "save");
     CHECK_EQ(read_bytes(t / "save" / kHeaderFile),
-             std::string(R"({"format":1,"experience":"V5 Sample","content_hash":"0123456789abcdef",)"
+             std::string(R"({"format":2,"experience":"V5 Sample","content_hash":"0123456789abcdef",)"
                          R"("start_scene":"scene.elysium_gate"})"
                          "\n"));
+    const LoadedSave loaded = load_save(t / "save");
+    CHECK(loaded.header == sample_header());
+    CHECK_EQ(loaded.header.format, 2);
+}
+
+// A player's line and a whisper, each with the player character it belongs to, byte for byte.
+void test_player_whisper_bytes() {
+    TempDir t("player_whisper_bytes");
+    const fs::path dir = t / "save";
+    const std::vector<LogRecord> records = {
+        player("I knock.", "character.wren"),
+        whisper("Marcus is afraid.", "character.ash"),
+        player("I wait."),
+    };
+    {
+        SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+        for (const auto& r : records) w.append(r);
+    }
+    const std::string expected =
+        R"({"t":"player","player":"character.wren","text":"I knock."})" "\n"
+        R"({"t":"whisper","player":"character.ash","text":"Marcus is afraid."})" "\n"
+        R"({"t":"player","player":"","text":"I wait."})" "\n";
+    CHECK_EQ(read_bytes(dir / kLogFile), expected);
+    const LoadedSave loaded = load_save(dir);
+    CHECK_EQ(loaded.records.size(), records.size());
+    for (std::size_t i = 0; i < records.size() && i < loaded.records.size(); ++i) {
+        CHECK(loaded.records[i] == records[i]);
+    }
+    CHECK_EQ(loaded.records.at(0).player, std::string("character.wren"));
+    CHECK(loaded.records.at(1).type == RecordType::Whisper);
+    CHECK_EQ(loaded.records.at(1).player, std::string("character.ash"));
+    CHECK_EQ(loaded.records.at(2).player, std::string());
 }
 
 void test_log_bytes() {
@@ -99,7 +138,7 @@ void test_log_bytes() {
         R"({"t":"op","op":"set","entity":"character.marcus","value":"awake","arg":false})" "\n"
         R"({"t":"roll","count":3,"sides":10,"tag":"hunger","dice":[8,3,1]})" "\n"
         R"({"t":"roll","count":2,"sides":10,"tag":"","dice":[10,1]})" "\n"
-        R"({"t":"player","text":"I try to talk my way past the guard."})" "\n"
+        R"({"t":"player","player":"","text":"I try to talk my way past the guard."})" "\n"
         R"({"t":"narration","text":"The guard hesitates, then steps aside."})" "\n"
         R"({"t":"narration","text":"She says \"no\".\nThen: C:\\x\t\u0001 )" "\xC3\xA9" R"("})" "\n";
     CHECK_EQ(read_bytes(dir / kLogFile), expected);
@@ -218,14 +257,14 @@ void test_crlf_accepted() {
     const fs::path dir = t / "save";
     make_empty_save(dir);
     write_bytes(dir / kHeaderFile,
-                "{\r\n  \"format\": 1,\r\n  \"experience\": \"V5 Sample\",\r\n"
+                "{\r\n  \"format\": 2,\r\n  \"experience\": \"V5 Sample\",\r\n"
                 "  \"content_hash\": \"0123456789abcdef\",\r\n"
                 "  \"start_scene\": \"scene.elysium_gate\"\r\n}\r\n");
     write_bytes(dir / kSnapshotFile,
                 "{\"log_position\": 1,\r\n \"rng\": {\"state\": \"0000000000000001\", "
                 "\"inc\": \"0000000000000003\"},\r\n \"entities\": {}}\r\n");
     write_bytes(dir / kLogFile,
-                "{\"t\":\"player\",\"text\":\"I knock.\"}\r\n"
+                "{\"t\":\"player\",\"player\":\"\",\"text\":\"I knock.\"}\r\n"
                 "{\"t\":\"narration\",\"text\":\"Nobody answers.\"}\r\n");
     const LoadedSave loaded = load_save(dir);
     CHECK(loaded.header == sample_header());
@@ -233,23 +272,48 @@ void test_crlf_accepted() {
     CHECK(loaded.records == (std::vector<LogRecord>{player("I knock."), narration("Nobody answers.")}));
 }
 
+// A save made before stage four is refused by its format, whatever else its header holds.
+void test_format_one() {
+    TempDir t("format_one");
+    const fs::path dir = t / "save";
+    {
+        SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
+        w.append(player("I knock.", "character.wren"));
+        w.append(narration("Nobody answers."));
+    }
+    const std::string refused =
+        "header.json: save format 1 was made before stage four; this engine reads only format 2";
+    write_bytes(dir / kHeaderFile,
+                R"({"format":1,"experience":"V5 Sample","content_hash":"0123456789abcdef",)"
+                R"("start_scene":"scene.elysium_gate"})"
+                "\n");
+    CHECK_EQ(SAVE_ERROR(load_save(dir)), refused);
+    write_bytes(dir / kHeaderFile, R"({"format":1})" "\n");
+    CHECK_EQ(SAVE_ERROR(load_save(dir)), refused);
+    // Nothing after the format is read.
+    write_bytes(dir / kHeaderFile, R"({"format":1,"experience":3,"layout":"old"})" "\n");
+    CHECK_EQ(SAVE_ERROR(load_save(dir)), refused);
+}
+
 void test_wrong_format() {
     TempDir t("wrong_format");
     const fs::path dir = t / "save";
     make_empty_save(dir);
-    write_bytes(dir / kHeaderFile, R"({"format":2,"experience":"V5 Sample","layout":"new"})" "\n");
-    CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: unsupported save format 2"));
+    write_bytes(dir / kHeaderFile, R"({"format":3,"experience":"V5 Sample","layout":"new"})" "\n");
+    CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: unsupported save format 3"));
     write_bytes(dir / kHeaderFile, R"({"format":-1})" "\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: unsupported save format -1"));
-    write_bytes(dir / kHeaderFile, R"({"format":"1"})" "\n");
+    write_bytes(dir / kHeaderFile, R"({"format":"2"})" "\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: field 'format' must be an integer"));
 
-    // Nor is another format written.
-    SaveHeader h = sample_header();
-    h.format = 2;
-    const std::string message = SAVE_ERROR(SaveWriter::create(t / "other", h, Snapshot{}));
-    CHECK_EQ(message, std::string("header.json: cannot write: unsupported save format 2"));
-    CHECK(!fs::exists(t / "other"));
+    // Nor is another format written, the one before this engine's included.
+    for (const int format : {1, 3}) {
+        SaveHeader h = sample_header();
+        h.format = format;
+        const std::string message = SAVE_ERROR(SaveWriter::create(t / "other", h, Snapshot{}));
+        CHECK_EQ(message, "header.json: cannot write: unsupported save format " + std::to_string(format));
+        CHECK(!fs::exists(t / "other"));
+    }
 }
 
 void test_malformed_json() {
@@ -259,7 +323,7 @@ void test_malformed_json() {
     const std::string header = read_bytes(dir / kHeaderFile);
     const std::string snapshot = read_bytes(dir / kSnapshotFile);
 
-    write_bytes(dir / kHeaderFile, "{\"format\":1,\n");
+    write_bytes(dir / kHeaderFile, "{\"format\":2,\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "header.json: malformed JSON: ");
     write_bytes(dir / kHeaderFile, "[1]\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: expected a JSON object"));
@@ -272,12 +336,13 @@ void test_malformed_json() {
     write_bytes(dir / kSnapshotFile, snapshot);
 
     write_bytes(dir / kLogFile,
-                R"({"t":"player","text":"I knock."})" "\n"
-                R"({"t":"player","text":"unterminated})" "\n");
+                R"({"t":"player","player":"","text":"I knock."})" "\n"
+                R"({"t":"player","player":"","text":"unterminated})" "\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "log.jsonl line 2: malformed JSON: ");
     write_bytes(dir / kLogFile, "\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "log.jsonl line 1: malformed JSON: ");
-    write_bytes(dir / kLogFile, R"({"t":"player","text":"a"} {"t":"player","text":"b"})" "\n");
+    write_bytes(dir / kLogFile,
+                R"({"t":"player","player":"","text":"a"} {"t":"player","player":"","text":"b"})" "\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "log.jsonl line 1: malformed JSON: ");
     write_bytes(dir / kLogFile, "");
 
@@ -304,7 +369,7 @@ void test_malformed_json() {
     CHECK_CONTAINS(message, "1e400");
     const std::string digits(400, '9');
     write_bytes(dir / kLogFile,
-                R"({"t":"player","text":"I knock."})" "\n"
+                R"({"t":"player","player":"","text":"I knock."})" "\n"
                 R"({"t":"roll","count":)" + digits + R"(,"sides":10,"tag":"","dice":[]})" "\n");
     message = SAVE_ERROR(load_save(dir));
     CHECK_STARTS(message, "log.jsonl line 2: malformed JSON: ");
@@ -316,7 +381,7 @@ void test_unknown_record_type() {
     const fs::path dir = t / "save";
     make_empty_save(dir);
     write_bytes(dir / kLogFile,
-                R"({"t":"player","text":"I knock."})" "\n"
+                R"({"t":"player","player":"","text":"I knock."})" "\n"
                 R"({"t":"foo","text":"?"})" "\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("log.jsonl line 2: unknown record type 'foo'"));
 }
@@ -335,11 +400,11 @@ void test_wrongly_typed_fields() {
     };
     const Case cases[] = {
         // header.json
-        {"header.json", R"({"format":1,"experience":3,"content_hash":"h","start_scene":"s"})",
+        {"header.json", R"({"format":2,"experience":3,"content_hash":"h","start_scene":"s"})",
          "header.json: field 'experience' must be a string"},
-        {"header.json", R"({"format":1,"experience":"e","content_hash":"h"})",
+        {"header.json", R"({"format":2,"experience":"e","content_hash":"h"})",
          "header.json: field 'start_scene' is missing"},
-        {"header.json", R"({"format":1,"experience":"e","content_hash":"h","start_scene":"s","x":0})",
+        {"header.json", R"({"format":2,"experience":"e","content_hash":"h","start_scene":"s","x":0})",
          "header.json: unknown field 'x'"},
         // snapshot.json
         {"snapshot.json", R"({"log_position":-1,"rng":{"state":"0000000000000000","inc":"0000000000000000"},"entities":{}})",
@@ -367,8 +432,8 @@ void test_wrongly_typed_fields() {
          "log.jsonl line 1: field 'dice' must be an array of integers"},
         {"log.jsonl", R"({"t":"roll","count":3,"sides":10,"dice":[1,2,3]})",
          "log.jsonl line 1: field 'tag' is missing"},
-        {"log.jsonl", R"({"t":"player","text":7})", "log.jsonl line 1: field 'text' must be a string"},
-        {"log.jsonl", R"({"t":"player","text":"hi","mood":"glum"})", "log.jsonl line 1: unknown field 'mood'"},
+        {"log.jsonl", R"({"t":"player","player":"","text":7})", "log.jsonl line 1: field 'text' must be a string"},
+        {"log.jsonl", R"({"t":"player","player":"","text":"hi","mood":"glum"})", "log.jsonl line 1: unknown field 'mood'"},
         {"log.jsonl", R"({"t":5})", "log.jsonl line 1: field 't' must be a string"},
         {"log.jsonl", R"({"text":"hi"})", "log.jsonl line 1: field 't' is missing"},
         {"log.jsonl", R"(["t","op"])", "log.jsonl line 1: expected a JSON object"},
@@ -418,7 +483,7 @@ void test_log_position_past_end() {
     write_bytes(dir / kSnapshotFile,
                 R"({"log_position":3,"rng":{"state":"0000000000000000","inc":"0000000000000000"},"entities":{}})"
                 "\n");
-    write_bytes(dir / kLogFile, R"({"t":"player","text":"I knock."})" "\n" R"({"t":"player")");
+    write_bytes(dir / kLogFile, R"({"t":"player","player":"","text":"I knock."})" "\n" R"({"t":"player")");
     CHECK_EQ(SAVE_ERROR(load_save(dir)),
              std::string("snapshot.json: log_position 3 is past the end of log.jsonl, which has 1 "
                          "complete lines"));
@@ -485,10 +550,12 @@ void test_other_types_fields_not_written() {
     s.summary_call = true;
     s.input_tokens = 5120;
     s.output_tokens = 312;
+    s.player = "character.wren";
     LogRecord u = usage(true, 4800, 140);
     u.text = "The summary.";
     u.folded = 3;
     u.count = 1;
+    u.player = "character.wren";
     LogRecord p = player("I wait.");
     p.folded = 4;
     p.summary_call = true;
@@ -498,22 +565,35 @@ void test_other_types_fields_not_written() {
     o.text = "not written";
     o.folded = 1;
     o.input_tokens = 7;
+    o.player = "character.wren";
+    LogRecord n = narration("Rain.");
+    n.player = "character.wren";
+    LogRecord told = whisper("Marcus is afraid.", "character.ash");
+    told.op = Op{OpType::Set, "character.marcus", "attitude", integer(1)};
+    told.tag = "hunger";
+    told.folded = 2;
+    told.input_tokens = 9;
     {
         SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
         w.append(s);
         w.append(u);
         w.append(p);
         w.append(o);
+        w.append(n);
+        w.append(told);
     }
     const std::string expected =
         R"({"t":"summary","folded":2,"text":"Wren waits."})" "\n"
         R"({"t":"usage","call":"summary","input":4800,"output":140})" "\n"
-        R"({"t":"player","text":"I wait."})" "\n"
-        R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})" "\n";
+        R"({"t":"player","player":"","text":"I wait."})" "\n"
+        R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})" "\n"
+        R"({"t":"narration","text":"Rain."})" "\n"
+        R"({"t":"whisper","player":"character.ash","text":"Marcus is afraid."})" "\n";
     CHECK_EQ(read_bytes(dir / kLogFile), expected);
     CHECK(load_save(dir).records ==
           (std::vector<LogRecord>{summary(2, "Wren waits."), usage(true, 4800, 140), player("I wait."),
-                                  op(OpType::Set, "character.marcus", "attitude", integer(1))}));
+                                  op(OpType::Set, "character.marcus", "attitude", integer(1)), narration("Rain."),
+                                  whisper("Marcus is afraid.", "character.ash")}));
 }
 
 // Reading a summary or usage line is as strict as reading any other record.
@@ -577,16 +657,54 @@ void test_summary_usage_refusals() {
     CHECK(load_save(dir).records == std::vector<LogRecord>{usage(true, 4800, 140)});
 }
 
+// A player's line and a whisper each hold exactly a player and a text, both strings.
+void test_player_whisper_refusals() {
+    TempDir t("player_whisper_refusals");
+    const fs::path dir = t / "save";
+    make_empty_save(dir);
+    // A good line comes first, so each message names line 2; a whisper to no named player is read.
+    const std::string good = R"({"t":"whisper","player":"","text":"Marcus is afraid."})" "\n";
+
+    struct Case {
+        std::string rest;  // the line after its "t"
+        const char* message;
+    };
+    const Case cases[] = {
+        {R"(,"text":"I knock."})", "field 'player' is missing"},
+        {R"(,"player":7,"text":"I knock."})", "field 'player' must be a string"},
+        {R"(,"player":null,"text":"I knock."})", "field 'player' must be a string"},
+        {R"(,"player":"character.wren"})", "field 'text' is missing"},
+        {R"(,"player":"character.wren","text":7})", "field 'text' must be a string"},
+        {R"(,"player":"character.wren","text":"I knock.","x":0})", "unknown field 'x'"},
+        {R"(,"player":"character.wren","text":"I knock.","folded":1})", "unknown field 'folded'"},
+    };
+    for (const char* type : {"player", "whisper"}) {
+        for (const Case& c : cases) {
+            write_bytes(dir / kLogFile, good + R"({"t":")" + type + "\"" + c.rest + "\n");
+            CHECK_EQ(SAVE_ERROR(load_save(dir)), "log.jsonl line 2: " + std::string(c.message));
+        }
+    }
+    // A narration names no player.
+    write_bytes(dir / kLogFile, good + R"({"t":"narration","player":"","text":"Rain."})" "\n");
+    CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("log.jsonl line 2: unknown field 'player'"));
+
+    // The good line alone loads, its empty player as it is.
+    write_bytes(dir / kLogFile, good);
+    CHECK(load_save(dir).records == std::vector<LogRecord>{whisper("Marcus is afraid.", "")});
+}
+
 }  // namespace
 
 int main() {
     run("round_trip", test_round_trip);
     run("header_bytes", test_header_bytes);
+    run("player_whisper_bytes", test_player_whisper_bytes);
     run("log_bytes", test_log_bytes);
     run("snapshot_bytes", test_snapshot_bytes);
     run("64bit_words", test_64bit_words);
     run("text_round_trip", test_text_round_trip);
     run("crlf_accepted", test_crlf_accepted);
+    run("format_one", test_format_one);
     run("wrong_format", test_wrong_format);
     run("malformed_json", test_malformed_json);
     run("unknown_record_type", test_unknown_record_type);
@@ -597,5 +715,6 @@ int main() {
     run("large_token_counts", test_large_token_counts);
     run("other_types_fields_not_written", test_other_types_fields_not_written);
     run("summary_usage_refusals", test_summary_usage_refusals);
+    run("player_whisper_refusals", test_player_whisper_refusals);
     return test_result();
 }

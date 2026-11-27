@@ -13,8 +13,11 @@
 
 namespace engine {
 
+// The format this engine writes, and the only one it reads (design section 9).
+inline constexpr int kSaveFormat = 2;
+
 struct SaveHeader {
-    int format = 1;
+    int format = kSaveFormat;
     std::string experience;    // the experience's name
     std::string content_hash;  // Experience::content_hash when the save was made
     std::string start_scene;   // scene ID the session plays in
@@ -28,7 +31,7 @@ struct Snapshot {
     friend bool operator==(const Snapshot&, const Snapshot&) = default;
 };
 
-enum class RecordType { Op, Roll, Player, Narration, Summary, Usage };
+enum class RecordType { Op, Roll, Player, Narration, Summary, Usage, Whisper };
 
 // One line of the operation log.
 struct LogRecord {
@@ -39,11 +42,14 @@ struct LogRecord {
     std::string tag;             // Roll: label the script gave, may be empty
     std::vector<int> dice;       // Roll: the results
     std::string text;            // Player: what the player typed; Narration: what the Storyteller said;
-                                 // Summary: the whole summary as it now stands
+                                 // Summary: the whole summary as it now stands; Whisper: what the
+                                 // Storyteller told that player
     int folded = 0;              // Summary: how many turns, from the session's first, the summary now covers
     bool summary_call = false;   // Usage: the call made the summary, rather than playing a turn
     std::int64_t input_tokens = 0;   // Usage: the whole prompt, cached tokens included
     std::int64_t output_tokens = 0;  // Usage
+    std::string player;          // Player: the player character whose line `text` is; Whisper: the
+                                 // player character whose player heard it
     friend bool operator==(const LogRecord&, const LogRecord&) = default;
 };
 

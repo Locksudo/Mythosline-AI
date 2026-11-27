@@ -447,7 +447,7 @@ Session::Session(const Game& game, ModelBackend& model, Dice dice, SessionOption
         if (dice_.is_list()) {
             throw std::invalid_argument("a session can be saved only with seeded dice, not a dice list");
         }
-        const SaveHeader header{1, game.name, game.content_hash, scene_};
+        const SaveHeader header{kSaveFormat, game.name, game.content_hash, scene_};
         save_.emplace(SaveWriter::create(save_dir, header, snapshot_of(store_, dice_, 0)));
     }
 }

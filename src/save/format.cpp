@@ -257,10 +257,10 @@ Value decode_value(const json& j, bool element) {
 }  // namespace
 
 std::string encode_header(const SaveHeader& h) {
-    if (h.format != 1) throw FormatError("unsupported save format " + std::to_string(h.format));
+    if (h.format != kSaveFormat) throw FormatError("unsupported save format " + std::to_string(h.format));
     return guarded([&] {
         ojson j = ojson::object();
-        j["format"] = 1;
+        j["format"] = kSaveFormat;
         j["experience"] = h.experience;
         j["content_hash"] = h.content_hash;
         j["start_scene"] = h.start_scene;
@@ -343,6 +343,12 @@ std::string encode_record(const LogRecord& r) {
             break;
         case RecordType::Player:
             j["t"] = "player";
+            j["player"] = r.player;
+            j["text"] = r.text;
+            break;
+        case RecordType::Whisper:
+            j["t"] = "whisper";
+            j["player"] = r.player;
             j["text"] = r.text;
             break;
         case RecordType::Narration:
@@ -372,15 +378,22 @@ std::string encode_record(const LogRecord& r) {
 
 SaveHeader decode_header(std::string_view text) {
     const json j = parse_object(text);
-    // The format comes first: a later format may lay out the other fields differently.
+    // The format comes first: another format may lay out the other fields differently, so nothing
+    // after it is read unless it is this engine's.
     const json& format = field(j, "format");
     if (!format.is_number_integer()) throw FormatError(field_name("format") + " must be an integer");
-    const bool one = format.is_number_unsigned() ? format.get<std::uint64_t>() == 1
-                                                 : format.get<std::int64_t>() == 1;
-    if (!one) throw FormatError("unsupported save format " + format.dump());
+    const auto is_format = [&](int n) {
+        return format.is_number_unsigned() ? format.get<std::uint64_t>() == static_cast<std::uint64_t>(n)
+                                           : format.get<std::int64_t>() == n;
+    };
+    if (is_format(1)) {
+        throw FormatError("save format 1 was made before stage four; this engine reads only format " +
+                          std::to_string(kSaveFormat));
+    }
+    if (!is_format(kSaveFormat)) throw FormatError("unsupported save format " + format.dump());
 
     SaveHeader h;
-    h.format = 1;
+    h.format = kSaveFormat;
     h.experience = string_field(j, "experience");
     h.content_hash = string_field(j, "content_hash");
     h.start_scene = string_field(j, "start_scene");
@@ -470,8 +483,15 @@ LogRecord decode_record(std::string_view line) {
             r.dice.push_back(die);
         }
         only_fields(j, {"t", "count", "sides", "tag", "dice"});
-    } else if (t == "player" || t == "narration") {
-        r.type = t == "player" ? RecordType::Player : RecordType::Narration;
+    } else if (t == "player" || t == "whisper") {
+        // The player is stored as it was written, an empty one included: the session decides
+        // whether it names a player character.
+        r.type = t == "player" ? RecordType::Player : RecordType::Whisper;
+        r.player = string_field(j, "player");
+        r.text = string_field(j, "text");
+        only_fields(j, {"t", "player", "text"});
+    } else if (t == "narration") {
+        r.type = RecordType::Narration;
         r.text = string_field(j, "text");
         only_fields(j, {"t", "text"});
     } else if (t == "summary") {

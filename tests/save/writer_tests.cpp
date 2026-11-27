@@ -109,7 +109,7 @@ void test_open_after_crash() {
         for (const auto& r : records) w.append(r);
     }
     const std::string clean = read_bytes(log);
-    append_bytes(log, R"({"t":"player","text":"I kno)");  // the process died mid-append
+    append_bytes(log, R"({"t":"player","player":"","text":"I kno)");  // the process died mid-append
 
     CHECK(load_save(dir).records == records);  // the partial line is ignored
     {
@@ -122,7 +122,7 @@ void test_open_after_crash() {
     records.push_back(player("I knock again."));
     CHECK(load_save(dir).records == records);
     const std::string bytes = read_bytes(log);
-    CHECK_EQ(bytes, clean + R"({"t":"player","text":"I knock again."})" "\n");
+    CHECK_EQ(bytes, clean + R"({"t":"player","player":"","text":"I knock again."})" "\n");
     CHECK_EQ(newlines(bytes), std::ptrdiff_t{3});
 }
 
@@ -148,7 +148,7 @@ void test_open_counts_lines() {
     { SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{}); }
     // Lines written elsewhere with "\r\n" endings count the same.
     write_bytes(dir / kLogFile,
-                "{\"t\":\"player\",\"text\":\"I knock.\"}\r\n"
+                "{\"t\":\"player\",\"player\":\"\",\"text\":\"I knock.\"}\r\n"
                 "{\"t\":\"narration\",\"text\":\"Nobody answers.\"}\r\n");
     {
         SaveWriter w = SaveWriter::open(dir);
@@ -273,15 +273,16 @@ void test_refused_writes_change_nothing() {
     CHECK(!fs::exists(t / "other"));
 }
 
-// Summary and usage records are appended among the others and read back in order, also after the
-// save is opened again to go on, as a resumed session does.
+// Summary, usage and whisper records are appended among the others and read back in order, also
+// after the save is opened again to go on, as a resumed session does.
 void test_summary_and_usage_in_order() {
     TempDir t("summary_usage_order");
     const fs::path dir = t / "save";
     std::vector<LogRecord> records = {
-        player("I show Marcus the seal."),
+        player("I show Marcus the seal.", "character.wren"),
         roll(3, 10, "hunger", {8, 3, 1}),
         op(OpType::Adjust, "character.marcus", "attitude", integer(1)),
+        whisper("Marcus's hands shake as he takes the seal.", "character.wren"),
         narration("Marcus bows and opens the gate."),
         usage(false, 5120, 312),
         usage(true, 4800, 140),
@@ -295,7 +296,8 @@ void test_summary_and_usage_in_order() {
     CHECK(load_save(dir).records == records);
 
     const std::vector<LogRecord> later = {
-        player("I walk on."),
+        player("I walk on.", "character.wren"),
+        whisper("Someone follows you in.", "character.wren"),
         narration("The hall is quiet."),
         usage(false, 5400, 96),
         usage(true, 5000, 150),
@@ -311,6 +313,14 @@ void test_summary_and_usage_in_order() {
     const LoadedSave loaded = load_save(dir);
     CHECK_EQ(loaded.records.size(), records.size());
     CHECK(loaded.records == records);
+    // Both whispers, each where it was appended: the fourth line, and the second after reopening.
+    const std::size_t first = 3;
+    const std::size_t second = 9;
+    CHECK(loaded.records.size() > second && loaded.records[first].type == RecordType::Whisper &&
+          loaded.records[second].type == RecordType::Whisper);
+    const std::string bytes = read_bytes(dir / kLogFile);
+    CHECK_EQ(newlines(bytes), static_cast<std::ptrdiff_t>(records.size()));
+    CHECK_CONTAINS(bytes, R"({"t":"whisper","player":"character.wren","text":"Someone follows you in."})" "\n");
 }
 
 // A summary that covers no turn, a negative token count and summary text that is not UTF-8 are

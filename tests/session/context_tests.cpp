@@ -841,7 +841,7 @@ void save_and_resume() {
     // turn's calls, each Usage before its records; Narration.
     const std::vector<std::string> lines = lines_of(read_bytes(a / "log.jsonl"));
     std::size_t at = 0;
-    while (at < lines.size() && lines[at] != R"({"t":"player","text":"I smile."})") ++at;
+    while (at < lines.size() && lines[at] != R"({"t":"player","player":"","text":"I smile."})") ++at;
     CHECK(at + 6 < lines.size());
     if (at + 6 >= lines.size()) return;
     CHECK_EQ(lines[at + 1], std::string(R"({"t":"usage","call":"summary","input":500,"output":20})"));
@@ -907,10 +907,10 @@ void resume_with_a_higher_ceiling() {
     // The stopped turn is written as a turn whose model loop ended: its Player record, an empty
     // Narration, and the snapshot after them.
     CHECK(lines_of(read_bytes(dir / "log.jsonl")) == (std::vector<std::string>{
-                                                         R"({"t":"player","text":"I approach the gate."})",
+                                                         R"({"t":"player","player":"","text":"I approach the gate."})",
                                                          R"({"t":"usage","call":"turn","input":450,"output":50})",
                                                          R"({"t":"narration","text":"The guard watches."})",
-                                                         R"({"t":"player","text":"I wait."})",
+                                                         R"({"t":"player","player":"","text":"I wait."})",
                                                          R"({"t":"narration","text":""})",
                                                      }));
     CHECK_EQ(load_save(dir).snapshot.log_position, std::size_t{5});
@@ -992,7 +992,7 @@ void a_save_with_no_summary_or_usage() {
     for (const std::string& line : lines_of(read_bytes(dir / "log.jsonl"))) {
         if (line.compare(0, 12, R"({"t":"usage")") != 0) log += line + "\n";
     }
-    CHECK_EQ(log, std::string("{\"t\":\"player\",\"text\":\"I approach the gate.\"}\n"
+    CHECK_EQ(log, std::string("{\"t\":\"player\",\"player\":\"\",\"text\":\"I approach the gate.\"}\n"
                               "{\"t\":\"narration\",\"text\":\"The guard watches.\"}\n"));
     write_bytes(dir / "log.jsonl", log);
 

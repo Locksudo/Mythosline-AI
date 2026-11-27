@@ -168,10 +168,21 @@ inline engine::LogRecord roll(int count, int sides, std::string tag, std::vector
     return r;
 }
 
-inline engine::LogRecord player(std::string said) {
+// A player's line; `who` is the player character whose line it is, and may be empty.
+inline engine::LogRecord player(std::string said, std::string who = "") {
     engine::LogRecord r;
     r.type = engine::RecordType::Player;
     r.text = std::move(said);
+    r.player = std::move(who);
+    return r;
+}
+
+// What the Storyteller told one player privately; `who` is that player's character.
+inline engine::LogRecord whisper(std::string told, std::string who) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Whisper;
+    r.text = std::move(told);
+    r.player = std::move(who);
     return r;
 }
 
