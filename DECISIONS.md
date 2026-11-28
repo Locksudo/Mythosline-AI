@@ -1,4 +1,4 @@
-Revision: 29
+Revision: 30
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -605,4 +605,21 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Options rejected:** for change 2, moving the test's expected position from `6:1` to `7:1`.
 - **Depends on:** D-053, D-052
 - **To verify:** none
-- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
+- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055; the other six briefs stay at revision 2.
+
+## D-055: Does the user approve BRIEF-S4-04 reissued at revision 3, after the check of phase 2 before it was built?
+
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-11-27: asked "Reissue BRIEF-S4-04 at revision 3 with changes 1 to 9 (change 4 as chosen above), record it as D-055, commit both to main and push, then run phase 2 from that commit?", they answered "Yes, all nine"; asked how a secret scene value should be shown under `## Current scene`, they answered "Mark them too". The approval covers `BRIEF-S4-04-session-group-play.md` at revision 3, which quotes `DESIGN.md` revision 22. Revision 3 makes these nine changes to revision 2 and nothing else:
+  - **1, a whisper whose text is not valid UTF-8:** the JSON reader refuses such bytes, raw or as a lone surrogate escape, so the call is rejected as `the arguments are not a JSON object` and nothing is saved or heard. Test 4's last case now expects that. Section 3 no longer passes an accepted whisper's text through `to_valid_utf8`: it is already valid UTF-8.
+  - **2, test 3 in two replies:** the first, with no text, applies `action.sense` and whispers; the second narrates. A reply's text reaches the listener before its calls are handled (design section 15), so one reply cannot give the order the test expects.
+  - **3, the marked values of tests 1 and 2:** every character's `attitude` is marked; in test 2's solo copy, Ash's `clan` is too.
+  - **4, marks under `## Current scene`:** the value lines under `## Current scene` carry the same marks as the setting and the state now, the scene being the entity that holds them. The `coterie` fixture's scene gains a text value `rumour` seen by the Storyteller only, and tests 1 and 2 expect it marked.
+  - **5, the player records the session tests write:** every `Player` record that `save_tests.cpp` and `context_tests.cpp` write or expect holds its player, including the one `resume_after_a_turn_cut_off` writes by hand.
+  - **6, a whisper in its own turn:** within that turn the model sees it only as its own call to `engine.whisper` and the answer `{"ok":true}`, not in the opening block. Test 3 checks the next turn's request for the whisper's text in assistant messages.
+  - **7 to 9, wording:** the session tests call `play_turn` 114 times on 113 lines; a solo session's standing instructions gain a players section, not one line; the section 17 quote marks the design text it leaves out with `[…]`.
+- **Why:** Before phase 2 was built, BRIEF-S4-04 was checked against the repository at 9102446, which holds phase 1. A prototype made the change every existing experience sees and ran the whole suite; every factual claim and every test was checked against the code; the brief was compared with `DESIGN.md` revision 22 and with BRIEF-S4-05 to S4-07; two independent checks tried to refute each finding. Change 1 was needed for test 4 to be written at all; change 2 for test 3 to pass without the session breaking design section 15. Change 4 follows the design's rule that each value some player may not see is marked. The others close gaps or correct wording. No design text changes, and no decision but D-054.
+- **Options rejected:** for change 1, keeping `to_valid_utf8` as a guard that no test reaches; for change 4, leaving the scene's lines unmarked.
+- **Depends on:** D-054, D-053, D-052
+- **To verify:** none
+- **Notes:** The prototype found that the solo change leaves every cli, acceptance and client test passing and the sample's state digests unchanged; only three session tests, all S4-04's, fail as the brief expects. `PlayedTurn` is an aggregate, so it is built with braces: Clang 14 has no parenthesised aggregate initialisation. Everything else D-053 and D-054 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
