@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-S4-05: The command line: test cases, play and protocol 2
 
@@ -8,7 +8,7 @@ Bring the command line to group play. A test case's turn names its player with `
 
 ## Where this brief sits
 
-Phase 3 of stage four. It starts once BRIEF-S4-04 (the session) is merged, which itself followed BRIEF-S4-01 (`Game::players`, the audiences, `viewers_of`) and BRIEF-S4-02 (save format 2). BRIEF-S4-03 (the client) may still be running; it touches none of your files. BRIEF-S4-06 (the sample's secrets and a two-player example) starts once you are merged, and BRIEF-S4-07 then plays that example through `engine serve --scripted` and the client, so keep to the messages below exactly.
+Phase 3 of stage four. It starts once BRIEF-S4-04 (the session) is merged, which itself followed BRIEF-S4-01 (`Game::players`, the audiences, `viewers_of`) and BRIEF-S4-02 (save format 2). BRIEF-S4-03 (the client) is merged; it touches none of your files. BRIEF-S4-06 (the sample's secrets and a two-player example) starts once you are merged, and BRIEF-S4-07 then plays that example through `engine serve --scripted` and the client, so keep to the messages below exactly.
 
 ## Background you need
 
@@ -196,9 +196,13 @@ From the design's section 15 (the front-end API, at protocol 2), quoted:
 > - A whisper (section 17) is sent as one `whisper` message, its whole text at once, to the one player it names, when the call that makes it is handled: after the text of the reply that made it, as an `action` is. A rejected whisper sends nothing.
 > - When the session's ceiling stops a call, a `notice` of kind `budget_spent` is sent and `turn_end` reports `"spent": true`. A front-end should send no more turns until the session is continued with a higher ceiling, which means ending it and starting `engine serve` again on its save with a larger `--session-tokens`. A turn sent anyway is played as in stage two: the player's line is recorded and no model call is made.
 >
+> […]
+>
 > **The state feed.** `state` and `change` let a front-end show a live character sheet. Values are written as plain JSON: an integer as a number, a boolean as `true` or `false`, text and references as strings, and a list as an array. In stage three the feed was **provisional** (D-043): unfiltered, showing everything, including values the Storyteller keeps from the player. From stage four it is filtered (D-014): each viewer's `state` holds every value that viewer may see, leaving out any entity with none, and each `change` goes only to the players who may see its value (section 17). It is no longer provisional, and its shape is now covered by `protocol`. Nothing sends the whole state any more; a developer who wants it reads the save, which is plain text (section 9).
 >
 > **Errors.** An `error` of kind `bad_message` refuses one line, and the session carries on. An `error` of kind `failed` means the session cannot go on, because the save could not be written or a test case's dice list ran out; the engine then exits with code 1. If the session cannot start at all (the experience has problems, the save cannot be read, the API key is missing, or the test case given to `--scripted` has problems), the engine writes the problems to standard error, sends one `error` of kind `failed`, and exits with code 1 without sending `ready`. A mistake on the command line is reported on standard error with exit code 2, as for the other subcommands, and no message is sent.
+>
+> […]
 >
 > A turn in a two-player experience whose player characters are Wren and Ash, in that order. Ash uses a power of heightened senses, an action seen by its owner (section 17); the Storyteller's second reply whispers what Ash perceives, and its third narrates for both:
 >
@@ -223,6 +227,8 @@ From section 17 (visibility and secrets), quoted:
 >
 > **Actions.** Each action's file may name its audience, which covers the whole `action` message: its name, arguments, result and dice. An action that names none is seen by everyone. An action seen by its owner also says which of its reference parameters names the character whose player sees it:
 >
+> […]
+>
 > If that parameter names an entity that is not a player character, no player sees the action. `validate` reports an audience that is not one of the three words, an `owner` key on an action whose audience is not `owner`, and an action seen by its owner whose `owner` names no reference parameter. The operations an action applies are not part of its message: each `change` they cause goes by its own value's audience. So an action that no player sees can still change a value that everyone sees, and every player then sees the change but not the roll. An action's message is shown or hidden whole: a ruleset cannot show an action's result but hide its dice.
 >
 > **What each player is sent.**
@@ -238,7 +244,9 @@ From section 17 (visibility and secrets), quoted:
 >
 > Narration, notices and the budget belong to the session and are the same for everyone. Filtering happens in `engine serve`, between the session and each viewer: the session reports everything, as in stage three, and filters nothing. No viewer sees everything; a developer who wants the whole state reads the save, which is plain text (section 9).
 >
-> **Known gap.** A call that fails part-way returns no `Response`, so whatever the provider charges for it is not added to the session's total of tokens. This was already true of a call that failed without streaming, and it is accepted as part of D-031's small margin.
+> […]
+>
+> **Known gap.** `ready` and `turn_end` carry the state digest of the whole store (section 15), so that a served session can be compared with `engine test`. A player who held the experience's files and the engine could test guesses at a hidden value that changed during play against it. Such a player already knows every starting secret from the files.
 
 From section 16 (players and turns), quoted:
 
@@ -253,6 +261,8 @@ From section 16 (players and turns), quoted:
 > ```
 >
 > A turn may leave out its player only when the experience has one player character, and its player is then that one. A turn that names anything other than one of the player characters is refused.
+>
+> […]
 >
 > **Lines are spoken at the table.** A player's line is heard by every player: each turn begins with a `turn_start` message to every player, naming whose line it is and what it says (section 15), so a front-end that relays for several players need not echo lines itself. A line that only the Storyteller hears is not in stage four.
 >
@@ -340,7 +350,7 @@ play      play an experience with one player character at this console, against 
 
 - "Every player" is `Game::players`, in its order. A message for several players is sent as one copy per player, one straight after another, in that order; the copies are identical but for `viewer`. A message for no player is not sent. `ready`'s `players` is `Game::players`, as an array.
 - **`state`**: one copy per player, all straight after the `ready` copies. Each holds, by entity ID in the store's order and by value name in the entity's order, every value whose `viewers_of(game, decl.audience, <entity ID>)` holds the copy's viewer, `decl` being `game.schema.find(<entity's kind>, <value name>)`; an entity with no such value is left out. Values are written as today. Every value in the store is declared, so `decl` is never null; if it were, the value is left out.
-- **`turn_start`**: sent by `serve_session` once `read_turn` has accepted a line and before `play_turn` is called, with the player and the text exactly as the line gave them. So it comes before `summarising` when a turn folds. `play_turn` cannot then refuse the line: `read_turn` has checked the player, and the JSON reader refuses text that is not valid UTF-8.
+- **`turn_start`**: sent by `serve_session` once `read_turn` has accepted a line and before `play_turn` is called, with the player `read_turn` gave back (the one player character when the line leaves `player` out) and the text exactly as the line gave it. So it comes before `summarising` when a turn folds. `play_turn` cannot then refuse the line: `read_turn` has checked the player, and the JSON reader refuses text that is not valid UTF-8.
 - **`action`**: the `ActionDecl` is `game.actions.at(action.name)`. An action seen by its owner whose owner parameter names an entity that is not a player character goes to no one.
 - **`change`**: the entity's kind is `session.store().find(op.entity)->kind`. The changes an action causes go by their own values' audiences, not the action's.
 - **`whisper`**: one message, to the one player, when `on_whisper` is called.
@@ -361,9 +371,9 @@ Fields the engine does not know are still ignored. Nothing else about `serve` ch
 ## What to build
 
 1. **Test cases.** `by` and its three problems in `test_case.cpp`; `run_test_case` plays each turn as its `by`. Remove the comment `// BRIEF-S4-05 names the player.` in `test_runner.cpp`.
-2. **`play`.** The refusal in `run_play`; in `play_session`, replace the comment `// BRIEF-S4-05 names the player.` with one saying that `play` plays only an experience with one player character, which `run_play` has checked. The new `--help` lines in `main.cpp`, and the same two lines in `tests/cli/expected/help.txt`.
-3. **`serve`.** Protocol 2 as above, in `serve.cpp`. Set `on_whisper` in `message_listener`. Replace the comment `// BRIEF-S4-05 names the player.` with nothing: the call now passes the player `read_turn` gave.
-4. **The existing served runs.** Every file `tests/cli/expected/serve_<case>.jsonl` for `fixtures/serve` (one player character, `character.vesna`) changes in exactly three ways and no other: every line but an `error` gains `"viewer":"character.vesna"` straight after its `type`; `ready` holds `"protocol":2` and gains `"players":["character.vesna"]` straight after `continued`; and each turn played begins with `{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"<the turn's text as sent>"}`. The fixture names no audience, so every `state`, `action` and `change` is sent as today. The files that hold only an `error` do not change. Regenerate the files by running the engine, then check, with a diff against `main`, that each differs only in those three ways; say so in your report. Update `serve_tests.cpp`'s expected lines in the same three ways, and nothing else in its existing cases.
+2. **`play`.** The refusal in `run_play`; in `play_session`, replace the comment `// BRIEF-S4-05 names the player.` with one saying that `play` plays only an experience with one player character, which `run_play` has checked; and reword the comment in its `catch (const std::invalid_argument&)` to say that `play_turn` refuses, before it logs or sends anything, a player who is not a player character and text that is not valid UTF-8, and that `play` passes its one player character, so here it is only the text, as a terminal not set to UTF-8 sends it. The new `--help` lines in `main.cpp`, and the same two lines in `tests/cli/expected/help.txt`.
+3. **`serve`.** Protocol 2 as above, in `serve.cpp`. Set `on_whisper` in `message_listener`. Replace the comment `// BRIEF-S4-05 names the player.` with nothing: the call now passes the player `read_turn` gave. Reword the comment in `serve_session`'s `catch (const std::invalid_argument&)`, keeping the branch as a guard: `play_turn` refuses a player who is not a player character and text that is not valid UTF-8, but `read_turn` has checked the player and the JSON reader refuses such text, so neither reaches it; if it were reached, its `bad_message` would follow the turn's `turn_start` with no `turn_end`.
+4. **The existing served runs.** Every file `tests/cli/expected/serve_<case>.jsonl` for `fixtures/serve` (one player character, `character.vesna`) changes in exactly three ways and no other: every line but an `error` gains `"viewer":"character.vesna"` straight after its `type`; `ready` holds `"protocol":2` and gains `"players":["character.vesna"]` straight after `continued`; and each turn played begins with `{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"<the turn's text as sent>"}`. The fixture names no audience, so every `state`, `action` and `change` is sent as today. The files that hold only an `error` do not change. Regenerate the files by running the engine, then check, with a diff against `main`, that each differs only in those three ways; say so in your report. Update `serve_tests.cpp`'s existing cases in the same three ways: their expected lines; the line counts, indexes and comments that each turn's new `turn_start` line shifts (`escaping_and_utf8`, `invalid_utf8_reply` and `fails_part_way`); and `"turn_start"` in the set of types `every_case_flushed` expects, its comment saying eleven. Nothing else in its existing cases.
 
 ### The fixture `tests/cli/fixtures/table`
 
@@ -388,7 +398,7 @@ A small two-player experience, written for these tests and naming no rules syste
     Each turn's `results` checks every call's result, the whispers' `{ ok = true }` and the rejection included; `notices` checks turns 3 and 4; `[expect]` checks Wren's Hunger 2, Ash's Hunger 3 and `sensed` true, the mood `"watched"`, and Marcus's `attitude` -1, Hunger 2 and `sensed` true. Narration texts name no secret: no clan, no fact's text, no whisper's text and no word of the attitude.
   - `scenes/tests/table_resume.toml`: `seed = 1`, three turns, with no dice rolled: by Wren, narration only; by Ash, `engine.whisper` to Ash with `"A shape moves on the roof."` (`results` `{ ok = true }`), then narration; then, with `resume = true`, by Wren, `engine.set_value` of Marcus's `attitude` to `"1"`, then narration; `[expect]` Marcus's `attitude` 1. It passes under `engine test`, so a named turn and a whisper survive a save and a resume.
   - `scenes/tests/bad_lines.toml`: `seed = 1`, one turn by Wren, `"I look around."`, narration only (`"Rain on the cobbles."`), served below with refused lines before it.
-  - `problems/tests/by.toml`: four turns, the first with `by = 7`, the second with `by = "character.marcus"`, the third with no `by`, the fourth with `by = "character.ash"`, each with one reply of narration: the reader reports the first three, and only those.
+  - `problems/tests/by.toml`: `seed = 1`, four turns, the first with `by = 7`, the second with `by = "character.marcus"`, the third with no `by`, the fourth with `by = "character.ash"`, each with a line and one reply of narration: the reader reports the first three, and only those.
 
 ## Tests
 
@@ -411,14 +421,14 @@ Keep every existing test, changed only as sections 2 and 4 of "What to build" sa
 In the existing C++ tests:
 
 - `serve_tests.cpp`: the existing cases updated as section 4 says, and one new case, `no_secret_leaks`, that serves `table.toml`'s four lines through `serve_session` and checks every line written: each but `error` names a viewer, `character.wren` or `character.ash`; no line for Wren holds `Nosferatu`, and none for Ash `Toreador`; no line at all holds `Ventrue`, `owes the Prince`, `"attitude"`, `action.spot` or `This is never sent.`; `Someone is watching from the roof.` is in exactly one line, Ash's, and `A figure in a long coat` in exactly one, Wren's; and no line for Wren holds `action.sense`.
-- `test_case_tests.cpp`: one new case, `turn_player`, reading test cases written inline: on `fixtures/good` (one player character, `character.guard`), a turn with no `by` and one with `by = "character.guard"` both give `by` `character.guard`, and `by = "character.marcus"` gives its problem; on `fixtures/table`, `by` is read as given and a turn without it gives its problem; and a run of a two-turn test case on `fixtures/table`, one turn by each player, sends a second request whose last user message's text begins `character.ash: ` (BRIEF-S4-04's prefix for group play).
+- `test_case_tests.cpp`: one new case, `turn_player`, reading test cases written inline: on `fixtures/good` (one player character, `character.guard`), a turn with no `by` and one with `by = "character.guard"` both give `by` `character.guard`, and `by = "character.marcus"` gives its problem; on `fixtures/table`, `by` is read as given and a turn without it gives its problem; and a run of a two-turn test case on `fixtures/table`, the first turn by Wren and the second by Ash, each with one reply of narration only, sends a second request whose last user message's text begins `character.ash: ` (BRIEF-S4-04's prefix for group play).
 - `console_tests.cpp`: unchanged but for anything the change of comments needs; the refusal is shown by `cli_play_table`.
 
 That is seven new CTest tests. No test reaches the network or sets a real API key.
 
 ## Files you may create or change
 
-Everything under `src/cli/` and `tests/cli/`. Nothing else: not `include/engine/`, `src/session/` or the other engine parts, not `client/` (which BRIEF-S4-03 may still be changing), not `examples/` (BRIEF-S4-06) and not `tests/acceptance/` (BRIEF-S4-06 and S4-07).
+Everything under `src/cli/` and `tests/cli/`. Nothing else: not `include/engine/`, `src/session/` or the other engine parts, not `client/` (BRIEF-S4-03's, merged), not `examples/` (BRIEF-S4-06) and not `tests/acceptance/` (BRIEF-S4-06 and S4-07).
 
 ## Commands that prove the work is done
 
@@ -448,7 +458,7 @@ PASS scenes/tests/social_conflict.toml (state b752d12e5403cde6)
 8 tests: 8 passed, 0 failed
 ```
 
-Every test under `tests/acceptance/` must pass unchanged: the stage-three client ignores `viewer`, `players` and `turn_start`, and plays a solo session at protocol 2 as it did at protocol 1. If one does not pass, stop and report which and why, rather than change it.
+Every test under `tests/acceptance/` must pass unchanged: the client (BRIEF-S4-03's, merged) takes a `ready` whose `players` lists one player character as a solo session, which it plays as stage three's client did, ignoring `viewer` and `turn_start`. If one does not pass, stop and report which and why, rather than change it.
 
 ## Out of scope
 

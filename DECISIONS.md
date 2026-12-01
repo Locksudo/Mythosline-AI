@@ -1,4 +1,4 @@
-Revision: 30
+Revision: 31
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -605,7 +605,7 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Options rejected:** for change 2, moving the test's expected position from `6:1` to `7:1`.
 - **Depends on:** D-053, D-052
 - **To verify:** none
-- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055; the other six briefs stay at revision 2.
+- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055. Before phase 3 was built, `BRIEF-S4-05-command-line.md` was reissued at revision 3 with eight changes, approved in D-056; the other five briefs stay at revision 2.
 
 ## D-055: Does the user approve BRIEF-S4-04 reissued at revision 3, after the check of phase 2 before it was built?
 
@@ -623,3 +623,21 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Depends on:** D-054, D-053, D-052
 - **To verify:** none
 - **Notes:** The prototype found that the solo change leaves every cli, acceptance and client test passing and the sample's state digests unchanged; only three session tests, all S4-04's, fail as the brief expects. `PlayedTurn` is an aggregate, so it is built with braces: Clang 14 has no parenthesised aggregate initialisation. Everything else D-053 and D-054 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
+
+## D-056: Does the user approve BRIEF-S4-05 reissued at revision 3, after the check of phase 3 before it was built?
+
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-11-30: asked "Reissue BRIEF-S4-05 at revision 3 with all eight, record it as D-056, commit both to main and push, then run phase 3 from that commit?", they answered "Yes, all eight". The approval covers `BRIEF-S4-05-command-line.md` at revision 3, which quotes `DESIGN.md` revision 22. Revision 3 makes these eight changes to revision 2 and nothing else:
+  - **1, the existing serve tests:** `turn_start` adds a line to every turn served, so besides their expected lines, `serve_tests.cpp`'s existing cases change in the line counts, indexes and comments that line shifts (`escaping_and_utf8`, `invalid_utf8_reply`, `fails_part_way`), and `every_case_flushed` expects `"turn_start"` among the types it sees, eleven in all.
+  - **2, `by.toml`'s seed:** the fixture's `problems/tests/by.toml` has `seed = 1` and a line on each turn, since a test case with neither a seed nor a dice list gets a fourth problem.
+  - **3, the client:** BRIEF-S4-03 is merged; its client takes a `ready` that lists one player character as a solo session and ignores `viewer` and `turn_start`, which is why every acceptance test passes unchanged.
+  - **4, `turn_start`'s player:** the player `read_turn` gave back, the one player character when the line leaves `player` out.
+  - **5, section 17's known gap:** the quote ends with section 17's own known gap (the state digest), not section 11's (a failed call's tokens).
+  - **6, marking the quotes:** `[…]` marks the design text left out of the quotes of sections 15, 16 and 17, as D-055 did for BRIEF-S4-04.
+  - **7, `turn_player`:** its two-turn test case is Wren's turn then Ash's, each one reply of narration, so the second request is the second turn's.
+  - **8, the two catch comments:** in `play_session` and `serve_session`, the comments on `catch (const std::invalid_argument&)` say what `play_turn` refuses since BRIEF-S4-04 and why neither refusal reaches it there; `serve` keeps the branch as a guard.
+- **Why:** Before phase 3 was built, BRIEF-S4-05 was checked against the repository at 0441306, which holds phases 1 and 2. A prototype gave `engine serve` protocol 2 as a solo session sees it and ran the whole suite on Windows and on Linux; the brief's fixture was built and played, and a full protocol-2 `serve` was built to serve it; every factual claim and test was checked against the code; the brief was compared with `DESIGN.md` revision 22 and with BRIEF-S4-03, S4-04, S4-06 and S4-07; a sweep looked for what those missed; two independent checks tried to refute each finding. Change 1 was needed for `cli_serve` to pass without breaking the brief's "nothing else"; the others close gaps or correct wording. No design text changes, and no decision but D-054.
+- **Options rejected:** building revision 2 as it is, with the eight changes as notes to the implementer; reissuing with change 1 alone.
+- **Depends on:** D-055, D-054, D-053, D-052
+- **To verify:** none
+- **Notes:** The prototype found that protocol 2 leaves every acceptance and client test passing on Windows and Linux, `client_terminal` included; only tests under `tests/cli/`, all S4-05's, fail, as the brief expects. The fixture, built as the brief describes, validates with no problems and its three scene test cases pass; served at protocol 2, every viewer is sent what test 4 lists, and the last digest equals `engine test`'s. Everything else D-053, D-054 and D-055 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
