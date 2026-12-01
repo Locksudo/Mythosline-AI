@@ -1,0 +1,222 @@
+{"type":"ready","viewer":"character.wren","protocol":2,"experience":"V5 Coterie: Two at the Gate","scene":"scene.elysium_gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"c00a476466d1cbfc"}
+{"type":"ready","viewer":"character.ash","protocol":2,"experience":"V5 Coterie: Two at the Gate","scene":"scene.elysium_gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"c00a476466d1cbfc"}
+{"type":"state","viewer":"character.wren","entities":{"attribute.charisma":{"description":"How readily others warm to the character, believe them and follow their lead.","label":"Charisma"},"attribute.resolve":{"description":"How well the character keeps their focus and sees a long or tedious task through.","label":"Resolve"},"attribute.wits":{"description":"How quickly the character thinks and reacts when something takes them by surprise.","label":"Wits"},"character.ash":{"attribute.charisma":2,"attribute.resolve":2,"attribute.wits":3,"concept":"An informant who knows the city's back ways","health_aggravated":0,"health_max":7,"health_superficial":0,"hunger":1,"name":"Ash Mercer","skill.awareness":3,"skill.intimidation":2,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":4,"willpower_superficial":0},"character.marcus":{"attribute.charisma":2,"attribute.resolve":3,"attribute.wits":3,"concept":"An old, patient vampire who keeps Elysium's gate for the Prince","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":1,"name":"Marcus","skill.awareness":3,"skill.intimidation":3,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":2},"character.wren":{"attribute.charisma":3,"attribute.resolve":2,"attribute.wits":2,"clan":"Toreador","concept":"A neonate courier carrying a sealed letter that must reach the Prince tonight","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":2,"knows":["fact.prince"],"name":"Wren Castell","skill.awareness":1,"skill.intimidation":1,"skill.persuasion":2,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":0},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"},"skill.awareness":{"description":"Noticing what goes on nearby, from a hidden blade to a sudden change of mood.","label":"Awareness"},"skill.intimidation":{"description":"Getting one's way by making someone afraid of what happens if they refuse.","label":"Intimidation"},"skill.persuasion":{"description":"Bringing someone round to a point of view by argument, flattery or appeal.","label":"Persuasion"}}}
+{"type":"state","viewer":"character.ash","entities":{"attribute.charisma":{"description":"How readily others warm to the character, believe them and follow their lead.","label":"Charisma"},"attribute.resolve":{"description":"How well the character keeps their focus and sees a long or tedious task through.","label":"Resolve"},"attribute.wits":{"description":"How quickly the character thinks and reacts when something takes them by surprise.","label":"Wits"},"character.ash":{"attribute.charisma":2,"attribute.resolve":2,"attribute.wits":3,"clan":"Nosferatu","concept":"An informant who knows the city's back ways","health_aggravated":0,"health_max":7,"health_superficial":0,"hunger":1,"knows":["fact.prince"],"name":"Ash Mercer","skill.awareness":3,"skill.intimidation":2,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":4,"willpower_superficial":0},"character.marcus":{"attribute.charisma":2,"attribute.resolve":3,"attribute.wits":3,"concept":"An old, patient vampire who keeps Elysium's gate for the Prince","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":1,"name":"Marcus","skill.awareness":3,"skill.intimidation":3,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":2},"character.wren":{"attribute.charisma":3,"attribute.resolve":2,"attribute.wits":2,"concept":"A neonate courier carrying a sealed letter that must reach the Prince tonight","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":2,"name":"Wren Castell","skill.awareness":1,"skill.intimidation":1,"skill.persuasion":2,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":0},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"},"skill.awareness":{"description":"Noticing what goes on nearby, from a hidden blade to a sudden change of mood.","label":"Awareness"},"skill.intimidation":{"description":"Getting one's way by making someone afraid of what happens if they refuse.","label":"Intimidation"},"skill.persuasion":{"description":"Bringing someone round to a point of view by argument, flattery or appeal.","label":"Persuasion"}}}
+{"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I walk up to the gatekeeper and show him the Prince's seal on my letter."}
+{"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I walk up to the gatekeeper and show him the Prince's seal on my letter."}
+{"type":"action","viewer":"character.wren","name":"action.check","args":{"character":"character.wren","pool":["attribute.charisma","skill.persuasion"],"difficulty":2},"result":{"bestial":false,"critical":false,"difficulty":2,"hunger":[6,4],"messy":false,"normal":[7,2,9],"passed":true,"successes":3,"total_failure":false},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6,4]}]}
+{"type":"action","viewer":"character.ash","name":"action.check","args":{"character":"character.wren","pool":["attribute.charisma","skill.persuasion"],"difficulty":2},"result":{"bestial":false,"critical":false,"difficulty":2,"hunger":[6,4],"messy":false,"normal":[7,2,9],"passed":true,"successes":3,"total_failure":false},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6,4]}]}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"turns "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"turns "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"letter "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"letter "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"over "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"over "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"studies "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"studies "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"seal "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"seal "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"under "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"under "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"lamp. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"lamp. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Then "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Then "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"he "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"he "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"looks "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"looks "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"past "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"past "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Wren, "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Wren, "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"to "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"to "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"shadows "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"shadows "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"by "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"by "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"bins. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"bins. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"Your "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"Your "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"friend "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"friend "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"may "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"may "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"come "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"come "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"out "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"out "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"too,\" "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"too,\" "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"he "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"he "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"says. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"says. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"see "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"see "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"well "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"well "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"enough "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"enough "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"in "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"in "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"dark.\""}
+{"type":"text","viewer":"character.ash","reply":3,"text":"dark.\""}
+{"type":"turn_end","viewer":"character.wren","narration":"Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. \"Your friend may come out too,\" he says. \"I see well enough in the dark.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"bcf4c50bd76eb09d"}
+{"type":"turn_end","viewer":"character.ash","narration":"Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. \"Your friend may come out too,\" he says. \"I see well enough in the dark.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"bcf4c50bd76eb09d"}
+{"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"I stay in the shadows by the bins and let my senses open, watching Marcus."}
+{"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"I stay in the shadows by the bins and let my senses open, watching Marcus."}
+{"type":"action","viewer":"character.ash","name":"action.sense","args":{"character":"character.ash","pool":["attribute.wits","skill.awareness"],"difficulty":3},"result":{"bestial":false,"critical":false,"difficulty":3,"hunger":[5],"messy":false,"normal":[9,6,3,8,2],"passed":true,"successes":3,"total_failure":false},"rolls":[{"sides":10,"tag":"normal","dice":[9,6,3,8,2]},{"sides":10,"tag":"hunger","dice":[5]}]}
+{"type":"whisper","viewer":"character.ash","text":"Under his calm, Marcus is afraid, and not of you: his eyes keep going to the door behind him."}
+{"type":"text","viewer":"character.wren","reply":4,"text":"Ash "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"Ash "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"studies "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"studies "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"gatekeeper "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"gatekeeper "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"for "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"for "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"a "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"a "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"long "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"long "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"moment, "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"moment, "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"says "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"says "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"nothing."}
+{"type":"text","viewer":"character.ash","reply":4,"text":"nothing."}
+{"type":"turn_end","viewer":"character.wren","narration":"Ash studies the gatekeeper for a long moment, and says nothing.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"bcf4c50bd76eb09d"}
+{"type":"turn_end","viewer":"character.ash","narration":"Ash studies the gatekeeper for a long moment, and says nothing.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"bcf4c50bd76eb09d"}
+{"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I ask Marcus, quietly, who he is really waiting for tonight."}
+{"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I ask Marcus, quietly, who he is really waiting for tonight."}
+{"type":"change","viewer":"character.wren","entity":"character.wren","value":"knows","to":["fact.prince","fact.marcus_debt"]}
+{"type":"whisper","viewer":"character.wren","text":"A man in a long coat across the street has been watching you since you arrived."}
+{"type":"text","viewer":"character.wren","reply":4,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"is "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"is "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"quiet "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"quiet "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"for "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"for "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"a "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"a "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"moment "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"moment "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"too "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"too "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"long. "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"long. "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"\"I "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"\"I "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"wait "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"wait "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"for "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"for "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"whoever "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"whoever "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"Prince"}
+{"type":"text","viewer":"character.ash","reply":4,"text":"Prince"}
+{"type":"notice","viewer":"character.wren","kind":"cut_short","text":"The Storyteller's reply was cut short."}
+{"type":"notice","viewer":"character.ash","kind":"cut_short","text":"The Storyteller's reply was cut short."}
+{"type":"turn_end","viewer":"character.wren","narration":"Marcus is quiet for a moment too long. \"I wait for whoever the Prince","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"a45e3b67bfa4a7d2"}
+{"type":"turn_end","viewer":"character.ash","narration":"Marcus is quiet for a moment too long. \"I wait for whoever the Prince","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"a45e3b67bfa4a7d2"}
+{"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"I step out of the shadows and tell Wren, loudly, that we are leaving."}
+{"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"I step out of the shadows and tell Wren, loudly, that we are leaving."}
+{"type":"action","viewer":"character.wren","name":"action.contest","args":{"actor":"character.ash","actor_pool":["attribute.charisma","skill.intimidation"],"target":"character.wren","target_pool":["attribute.resolve","skill.awareness"]},"result":{"actor_successes":2,"loser":"character.wren","margin":1,"target_successes":1,"willpower_aggravated":0,"willpower_superficial":1},"rolls":[{"sides":10,"tag":"actor_normal","dice":[8,3,6]},{"sides":10,"tag":"actor_hunger","dice":[4]},{"sides":10,"tag":"target_normal","dice":[2]},{"sides":10,"tag":"target_hunger","dice":[7,3]}]}
+{"type":"action","viewer":"character.ash","name":"action.contest","args":{"actor":"character.ash","actor_pool":["attribute.charisma","skill.intimidation"],"target":"character.wren","target_pool":["attribute.resolve","skill.awareness"]},"result":{"actor_successes":2,"loser":"character.wren","margin":1,"target_successes":1,"willpower_aggravated":0,"willpower_superficial":1},"rolls":[{"sides":10,"tag":"actor_normal","dice":[8,3,6]},{"sides":10,"tag":"actor_hunger","dice":[4]},{"sides":10,"tag":"target_normal","dice":[2]},{"sides":10,"tag":"target_hunger","dice":[7,3]}]}
+{"type":"change","viewer":"character.wren","entity":"character.wren","value":"willpower_superficial","to":1}
+{"type":"change","viewer":"character.ash","entity":"character.wren","value":"willpower_superficial","to":1}
+{"type":"text","viewer":"character.wren","reply":2,"text":"Wren "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"Wren "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"starts "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"starts "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"to "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"to "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"argue, "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"argue, "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"but "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"but "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"long "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"long "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"night "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"night "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"is "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"is "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"in "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"in "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"her, "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"her, "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"she "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"she "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"gives "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"gives "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"way. "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"way. "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"watches "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"watches "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"two "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"two "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"of "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"of "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"you "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"you "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"go "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"go "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"back "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"back "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"up "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"up "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"alley, "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"alley, "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"does "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"does "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"not "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"not "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"call "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"call "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"after "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"after "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"you."}
+{"type":"text","viewer":"character.ash","reply":2,"text":"you."}
+{"type":"turn_end","viewer":"character.wren","narration":"Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"b9a48922b76b1a43"}
+{"type":"turn_end","viewer":"character.ash","narration":"Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"b9a48922b76b1a43"}

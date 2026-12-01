@@ -1,17 +1,28 @@
-// acceptance_player_lines (BRIEF-S3-06): writes the player's lines of one of an experience's test
-// cases, one a line, so that a front-end can send them to `engine serve --scripted` and play the
-// session `engine test` plays. The lines count towards the context estimate, so they decide when a
-// fold happens: copying them by hand could change the session.
+// acceptance_player_lines (BRIEF-S3-06, BRIEF-S4-07): writes the player's lines of one of an
+// experience's test cases, one a line, so that a front-end can send them to
+// `engine serve --scripted` and play the session `engine test` plays. The lines count towards the
+// context estimate, so they decide when a fold happens: copying them by hand could change the
+// session.
 //
-//   acceptance_player_lines <experience> <test case> <output file>
+//   acceptance_player_lines <experience> <test case> <output file> [--turns]
+//
+// Without --turns it writes what a person would type into the client: each turn's line as it is
+// in an experience with one player character, and `<by>: <line>` (the whole ID of the turn's
+// player, a colon, a space, the line) in one with two or more, the group form the client reads
+// (BRIEF-S4-03). With --turns it writes one API `turn` message a line,
+// {"type":"turn","player":"<by>","text":"<line>"}, keys in that order, compact, with `player`
+// always given, for sending to `engine serve` without the client; the player and the line are
+// written as JSON strings, escaped as the client escapes them.
 //
 // The test case is found as `engine serve --scripted` finds it, and read as `engine test` reads it.
 // Exit codes: 0 the lines are written, each followed by '\n'; 3 the test case has a turn with
-// `resume`, so serve cannot play it, and nothing is written; 1 anything else wrong, with one line
-// on standard error saying which, and nothing written.
+// `resume`, so serve cannot play it, and nothing is written; 1 anything else wrong, a line that
+// could not be sent as it is included, with one line on standard error saying which, and nothing
+// written.
 //
 // A test helper, not part of the engine or the client: it reaches the command-line program's code
-// through engine_cli, as tests/cli does. The client itself still links nothing of the engine.
+// through engine_cli, as tests/cli does, and links nlohmann/json itself, which engine_cli keeps
+// private. The client itself still links nothing of the engine.
 #include <cstddef>
 #include <exception>
 #include <filesystem>
@@ -20,6 +31,8 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+#include <json.hpp>
 
 #include "cli.hpp"
 #include "engine/doc.hpp"
@@ -31,6 +44,8 @@ using namespace engine;
 using namespace engine::cli;
 
 namespace {
+
+const char* const kUsage = "usage: acceptance_player_lines <experience> <test case> <output file> [--turns]";
 
 int fail(Output& err, const std::string& reason) {
     err.line("acceptance_player_lines: " + reason);
@@ -52,6 +67,10 @@ const Document* find_test_case(const CheckedExperience& checked, const fs::path&
     return nullptr;
 }
 
+bool is_blank(char c) {
+    return c == ' ' || c == '\t';
+}
+
 std::string_view trimmed(std::string_view text) {
     const std::size_t begin = text.find_first_not_of(" \t");
     if (begin == std::string_view::npos) return std::string_view();
@@ -61,18 +80,45 @@ std::string_view trimmed(std::string_view text) {
 
 // Why the client could not send `line` as it is, as engine-client reads a line of its standard
 // input: one ends at a line feed, a carriage return before it is dropped, a line that is blank
-// once spaces and tabs are trimmed is skipped, and "/quit" ends the session. "" if it can.
-std::string unsendable(const std::string& line) {
+// once spaces and tabs are trimmed is skipped, and "/quit" ends the session. In a group session
+// (`group`), where the line is typed after its player's ID and a colon, the client takes the text
+// from the first character after the colon that is not a space or a tab, so a line that begins
+// with one would lose it, and one that is blank is refused; "/quit" after the colon is sent as a
+// line. "" if it can.
+std::string unsendable(const std::string& line, bool group) {
     if (line.find('\n') != std::string::npos) return "holds a line feed";
     if (line.find('\r') != std::string::npos) return "holds a carriage return";
     const std::string_view command = trimmed(line);
     if (command.empty()) return "is blank";
-    if (command == "/quit") return "is /quit";
+    if (group) {
+        if (is_blank(line.front())) return "begins with a space or a tab";
+    } else if (command == "/quit") {
+        return "is /quit";
+    }
     return "";
 }
 
+// Why `engine serve` would refuse `line` sent in a turn message, as it reads one: text that is
+// empty or only spaces and tabs. A line feed or a carriage return is escaped in the JSON string,
+// so it reaches serve as it is. "" if it would not.
+std::string unservable(const std::string& line) {
+    if (trimmed(line).empty()) return "is blank";
+    return "";
+}
+
+// {"type":"turn","player":"<by>","text":"<line>"}, in that order, as the client writes a group
+// session's turn: compact, with non-ASCII text as UTF-8 and any bytes that are not valid UTF-8 as
+// U+FFFD.
+std::string turn_message(const std::string& by, const std::string& line) {
+    nlohmann::ordered_json turn;
+    turn["type"] = "turn";
+    turn["player"] = by;
+    turn["text"] = line;
+    return turn.dump(-1, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+}
+
 int run(const std::string& experience_text, const std::string& test_text, const std::string& output_text,
-        Output& err) {
+        bool turns, Output& err) {
     const fs::path experience(experience_text);
     const CheckedExperience checked = check_experience(experience);
     if (!checked.runnable) {
@@ -100,13 +146,30 @@ int run(const std::string& experience_text, const std::string& test_text, const 
             return 3;
         }
     }
+    // Two or more player characters: the client plays a group session, and each line names its
+    // player.
+    const bool group = checked.game.players.size() >= 2;
     for (std::size_t k = 0; k < test.turns.size(); ++k) {
-        const std::string reason = unsendable(test.turns[k].player);
-        if (!reason.empty()) {
-            return fail(err, doc->path + ": turn " + std::to_string(k + 1) + "'s player line " + reason +
-                                 ", so the client could not send it as it is");
+        const TestTurn& turn = test.turns[k];
+        if (turns) {
+            const std::string reason = unservable(turn.player);
+            if (!reason.empty()) {
+                return fail(err, doc->path + ": turn " + std::to_string(k + 1) + "'s player line " + reason +
+                                     ", so serve would refuse it");
+            }
+            lines += turn_message(turn.by, turn.player);
+        } else {
+            const std::string reason = unsendable(turn.player, group);
+            if (!reason.empty()) {
+                return fail(err, doc->path + ": turn " + std::to_string(k + 1) + "'s player line " + reason +
+                                     ", so the client could not send it as it is");
+            }
+            if (group) {
+                lines += turn.by;
+                lines += ": ";
+            }
+            lines += turn.player;
         }
-        lines += test.turns[k].player;
         lines += '\n';
     }
 
@@ -123,9 +186,14 @@ int run(const std::string& experience_text, const std::string& test_text, const 
 
 int main(int argc, char** argv) {
     StdOutput err(2);
-    if (argc != 4) return fail(err, "usage: acceptance_player_lines <experience> <test case> <output file>");
+    bool turns = false;
+    if (argc == 5 && std::string_view(argv[4]) == "--turns") {
+        turns = true;
+    } else if (argc != 4) {
+        return fail(err, kUsage);
+    }
     try {
-        return run(argv[1], argv[2], argv[3], err);
+        return run(argv[1], argv[2], argv[3], turns, err);
     } catch (const std::exception& e) {  // the experience is not a readable directory, above all
         return fail(err, e.what());
     } catch (...) {

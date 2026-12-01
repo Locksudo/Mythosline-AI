@@ -1,7 +1,9 @@
-# Included by each stage-three acceptance script (BRIEF-S3-06): runs the client against the built
-# engine's `serve --scripted` on one of the sample's test cases, runs the helper that writes a test
-# case's player lines, and reads the digests `engine test` prints. Includes run_engine.cmake, so
-# ENGINE, SAMPLE, engine_run and engine_expect are there too.
+# Included by each stage-three and stage-four acceptance script (BRIEF-S3-06, BRIEF-S4-07): runs
+# the client, or the engine alone, against the built engine's `serve --scripted` on one of an
+# experience's test cases, runs the helper that writes a test case's player lines, and reads the
+# digests `engine test` prints. Each takes the experience with EXPERIENCE <dir>, and uses the sample
+# without it. Includes run_engine.cmake, so ENGINE, SAMPLE, engine_run and engine_expect are there
+# too.
 #   -DENGINE=<path>  the engine executable
 #   -DSAMPLE=<dir>   examples/v5_sample
 #   -DCLIENT=<path>  engine-client
@@ -18,12 +20,19 @@ endforeach()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
-# engine_test_digests(): runs `engine test <sample>` once through engine_run, which must exit 0,
-# and reads its `PASS <path> (state <digest>)` lines: sets engine_test_cases to the paths in the
-# order printed, and engine_test_digest_<path> to each one's digest. These are the digests "that
-# engine test prints".
+# engine_test_digests([EXPERIENCE <dir>]): runs `engine test <experience>` once through
+# engine_run, which must exit 0, and reads its `PASS <path> (state <digest>)` lines: sets
+# engine_test_cases to the paths in the order printed, and engine_test_digest_<path> to each one's
+# digest. These are the digests "that engine test prints". The experience is the sample unless
+# EXPERIENCE gives another.
 macro(engine_test_digests)
-    engine_run(engine_test_out engine_test_code test "${SAMPLE}")
+    cmake_parse_arguments(engine_test_arg "" "EXPERIENCE" "" ${ARGN})
+    if(DEFINED engine_test_arg_EXPERIENCE)
+        set(engine_test_experience "${engine_test_arg_EXPERIENCE}")
+    else()
+        set(engine_test_experience "${SAMPLE}")
+    endif()
+    engine_run(engine_test_out engine_test_code test "${engine_test_experience}")
     if(NOT engine_test_code STREQUAL "0")
         message(FATAL_ERROR "test exited with ${engine_test_code}, expected 0:\n${engine_test_out}")
     endif()
@@ -41,13 +50,24 @@ macro(engine_test_digests)
     endif()
 endmacro()
 
-# player_lines(<code variable> <error variable> <test case> <output file>): runs the helper on the
-# sample and the test case, which writes the test case's player lines to the output file. Sets the
-# two variables to its exit code (0 written, 3 it continues from its save, 1 anything else) and to
-# what it wrote on standard error.
+# player_lines(<code variable> <error variable> <test case> <output file> [EXPERIENCE <dir>]
+#              [TURNS]): runs the helper on the experience, the sample unless EXPERIENCE gives
+# another, and the test case, which writes the test case's player lines to the output file: as a
+# person types them into the client, or with TURNS as API `turn` messages for `engine serve`. Sets
+# the two variables to its exit code (0 written, 3 it continues from its save, 1 anything else) and
+# to what it wrote on standard error.
 function(player_lines code_var err_var test_case output)
+    cmake_parse_arguments(PARSE_ARGV 4 arg "TURNS" "EXPERIENCE" "")
+    set(experience "${SAMPLE}")
+    if(DEFINED arg_EXPERIENCE)
+        set(experience "${arg_EXPERIENCE}")
+    endif()
+    set(turns "")
+    if(arg_TURNS)
+        set(turns --turns)
+    endif()
     execute_process(
-        COMMAND "${LINES}" "${SAMPLE}" "${test_case}" "${output}"
+        COMMAND "${LINES}" "${experience}" "${test_case}" "${output}" ${turns}
         RESULT_VARIABLE code
         OUTPUT_VARIABLE out
         ERROR_VARIABLE err
@@ -76,26 +96,16 @@ function(read_caught file variable cr_variable)
     set(${variable} "${text}" PARENT_SCOPE)
 endfunction()
 
-# client_run(<prefix> <test case> <input file> [LOG <file>] [STATS])
-# Runs `<client> [--log <file>] <engine> <sample> --scripted <test case> [--stats]` once, with the
-# input file as its standard input and no ANTHROPIC_API_KEY in the environment the client passes on
-# to the engine, so no run can reach the network. Standard output and standard error are caught in
-# files, as execute_process's OUTPUT_VARIABLE drops the \r of every \r\n and would hide one. A
-# carriage return in either fails the script; otherwise sets <prefix>_out and <prefix>_err to them,
-# with \r\n turned into \n, and <prefix>_code to the exit code.
-function(client_run prefix test_case input)
-    cmake_parse_arguments(PARSE_ARGV 3 arg "STATS" "LOG" "")
+# caught_run(<prefix> <program name> <input file> <command>...): runs the command once, with the
+# input file as its standard input and no ANTHROPIC_API_KEY in its environment, so no run can reach
+# the network. Standard output and standard error are caught in files, as execute_process's
+# OUTPUT_VARIABLE drops the \r of every \r\n and would hide one. A carriage return in either fails
+# the script; otherwise sets <prefix>_out and <prefix>_err to them, with \r\n turned into \n, and
+# <prefix>_code to the exit code.
+function(caught_run prefix name input)
     unset(ENV{ANTHROPIC_API_KEY})
-    set(args "")
-    if(DEFINED arg_LOG)
-        list(APPEND args --log "${arg_LOG}")
-    endif()
-    list(APPEND args "${ENGINE}" "${SAMPLE}" --scripted "${test_case}")
-    if(arg_STATS)
-        list(APPEND args --stats)
-    endif()
     execute_process(
-        COMMAND "${CLIENT}" ${args}
+        COMMAND ${ARGN}
         INPUT_FILE "${input}"
         RESULT_VARIABLE code
         OUTPUT_FILE "${WORK}/stdout"
@@ -103,16 +113,60 @@ function(client_run prefix test_case input)
     )
     read_caught("${WORK}/stdout" out out_cr)
     read_caught("${WORK}/stderr" err err_cr)
+    set(args "${ARGN}")
+    list(REMOVE_AT args 0)
     string(REPLACE ";" " " shown "${args}")
     if(out_cr)
-        message(FATAL_ERROR "engine-client ${shown}: standard output has a carriage return")
+        message(FATAL_ERROR "${name} ${shown}: standard output has a carriage return")
     endif()
     if(err_cr)
-        message(FATAL_ERROR "engine-client ${shown}: standard error has a carriage return")
+        message(FATAL_ERROR "${name} ${shown}: standard error has a carriage return")
     endif()
     set(${prefix}_out "${out}" PARENT_SCOPE)
     set(${prefix}_err "${err}" PARENT_SCOPE)
     set(${prefix}_code "${code}" PARENT_SCOPE)
+endfunction()
+
+# client_run(<prefix> <test case> <input file> [LOG <file>] [STATS] [EXPERIENCE <dir>])
+# Runs `<client> [--log <file>] <engine> <experience> --scripted <test case> [--stats]` once through
+# caught_run, the experience the sample unless EXPERIENCE gives another, with the input file as its
+# standard input and no ANTHROPIC_API_KEY in the environment the client passes on to the engine.
+# Sets <prefix>_out, <prefix>_err and <prefix>_code as caught_run does.
+function(client_run prefix test_case input)
+    cmake_parse_arguments(PARSE_ARGV 3 arg "STATS" "LOG;EXPERIENCE" "")
+    set(experience "${SAMPLE}")
+    if(DEFINED arg_EXPERIENCE)
+        set(experience "${arg_EXPERIENCE}")
+    endif()
+    set(args "")
+    if(DEFINED arg_LOG)
+        list(APPEND args --log "${arg_LOG}")
+    endif()
+    list(APPEND args "${ENGINE}" "${experience}" --scripted "${test_case}")
+    if(arg_STATS)
+        list(APPEND args --stats)
+    endif()
+    caught_run(run engine-client "${input}" "${CLIENT}" ${args})
+    set(${prefix}_out "${run_out}" PARENT_SCOPE)
+    set(${prefix}_err "${run_err}" PARENT_SCOPE)
+    set(${prefix}_code "${run_code}" PARENT_SCOPE)
+endfunction()
+
+# serve_run(<prefix> <test case> <input file> [EXPERIENCE <dir>])
+# Runs `<engine> serve <experience> --scripted <test case>` once through caught_run, the
+# experience the sample unless EXPERIENCE gives another, with the input file, the test case's turns
+# as player_lines writes them with TURNS, as its standard input: the engine alone, with no client
+# between it and the script. Sets <prefix>_out, <prefix>_err and <prefix>_code as caught_run does.
+function(serve_run prefix test_case input)
+    cmake_parse_arguments(PARSE_ARGV 3 arg "" "EXPERIENCE" "")
+    set(experience "${SAMPLE}")
+    if(DEFINED arg_EXPERIENCE)
+        set(experience "${arg_EXPERIENCE}")
+    endif()
+    caught_run(run engine "${input}" "${ENGINE}" serve "${experience}" --scripted "${test_case}")
+    set(${prefix}_out "${run_out}" PARENT_SCOPE)
+    set(${prefix}_err "${run_err}" PARENT_SCOPE)
+    set(${prefix}_code "${run_code}" PARENT_SCOPE)
 endfunction()
 
 # last_line(<variable> <text>): the last line of `text`, without its \n.

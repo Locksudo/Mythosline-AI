@@ -32,12 +32,14 @@ acceptance_test(within_budget)
 # run_client.cmake. None sets an API key: run_client.cmake removes ANTHROPIC_API_KEY from what the
 # client and the engine inherit, so nothing can reach the network.
 #
-# acceptance_player_lines <experience> <test case> <output file> writes a test case's player
-# lines. It is a test helper, not part of the engine or the client: it reaches the command-line
-# program's code (cli.hpp, test_case.hpp) through engine_cli, as tests/cli does.
+# acceptance_player_lines <experience> <test case> <output file> [--turns] writes a test case's
+# player lines, as a person types them into the client or, with --turns, as API turn messages. It
+# is a test helper, not part of the engine or the client: it reaches the command-line program's
+# code (cli.hpp, test_case.hpp) through engine_cli, as tests/cli does, and links nlohmann/json
+# itself, which engine_cli keeps private, to write the turn messages.
 add_executable(acceptance_player_lines player_lines.cpp)
 target_include_directories(acceptance_player_lines PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
-target_link_libraries(acceptance_player_lines PRIVATE engine_cli engine_warnings)
+target_link_libraries(acceptance_player_lines PRIVATE engine_cli engine_warnings nlohmann_json)
 
 # client_acceptance_test(<name> [-D<variable>=<value>]...): acceptance_test with the client, the
 # helper and a scratch directory of its own in the build tree, replaced on every run. A client or
@@ -61,3 +63,38 @@ client_acceptance_test(serve_digests_match)
 # serve --stats, through the client, on the longest sample session stays within the design's
 # hardware budget (section 3).
 client_acceptance_test(serve_within_budget)
+
+# Stage-four acceptance (BRIEF-S4-07): the two-player example, examples/v5_coterie, and the
+# sample's secrets, through the built engine and the built client. None sets an API key.
+set(acceptance_coterie ${PROJECT_SOURCE_DIR}/examples/v5_coterie)
+
+# validate passes on the two-player example.
+acceptance_test(coterie_validates -DCOTERIE=${acceptance_coterie})
+
+# The two-player example's rules/ is an exact copy of the sample's, but for rules/tests/.
+acceptance_test(coterie_rules_match -DCOTERIE=${acceptance_coterie})
+
+# test passes on the two-player example, resume included, and prints exactly
+# expected_coterie_test_output.txt.
+acceptance_test(coterie_tests_pass -DCOTERIE=${acceptance_coterie}
+                -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_coterie_test_output.txt)
+
+# serve --scripted, with no client, plays scenes/tests/coterie.toml's turns: it prints exactly
+# expected_coterie_served.jsonl, ends on the digest engine test prints, and sends no player a
+# secret that is not theirs. It runs no client, but needs the helper and a scratch directory.
+client_acceptance_test(coterie_served -DCOTERIE=${acceptance_coterie}
+                       -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_coterie_served.jsonl)
+
+# The client plays scenes/tests/coterie.toml at one terminal, both players' lines typed in turn: it
+# prints exactly expected_client_coterie.txt, each message once.
+client_acceptance_test(client_plays_coterie -DCOTERIE=${acceptance_coterie}
+                       -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_client_coterie.txt)
+
+# serve --stats, through the client, on scenes/tests/coterie.toml stays within the design's
+# hardware budget (section 3).
+client_acceptance_test(coterie_serve_within_budget -DCOTERIE=${acceptance_coterie})
+
+# serve --scripted, with no client, keeps the sample's secrets from its one player on
+# scenes/tests/gate_guard.toml and scenes/tests/secrets.toml. It runs no client, but needs the
+# helper and a scratch directory.
+client_acceptance_test(sample_served_secrets)

@@ -1,0 +1,22 @@
+Playing V5 Coterie: Two at the Gate (scene.elysium_gate).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+> 
+[action.check: normal 7 2 9; hunger 6 4]
+Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. "Your friend may come out too," he says. "I see well enough in the dark."
+
+> 
+[action.sense: normal 9 6 3 8 2; hunger 5] (for ash)
+[Whisper for ash: Under his calm, Marcus is afraid, and not of you: his eyes keep going to the door behind him.]
+Ash studies the gatekeeper for a long moment, and says nothing.
+
+> 
+[Whisper for wren: A man in a long coat across the street has been watching you since you arrived.]
+Marcus is quiet for a moment too long. "I wait for whoever the Prince
+[The Storyteller's reply was cut short.]
+
+> 
+[action.contest: actor_normal 8 3 6; actor_hunger 4; target_normal 2; target_hunger 7 3]
+Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you.
+
+> 
+State digest: b9a48922b76b1a43

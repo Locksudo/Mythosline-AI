@@ -2,10 +2,12 @@
 
 The automated acceptance tests (`ctest -L acceptance`) never reach the network. These checks are
 the ones that do: a person with an Anthropic API key plays the sample experience, with
-`engine play` in parts 1 and 2 and through `engine-client` in part 3, on each platform. Part 1 is
-stage one's check, of saving, stopping and continuing a session; part 2 is stage two's, of
-caching, the ceiling on tokens and folding; part 3 is stage three's, of playing through the client
-and the front-end API.
+`engine play` in parts 1 and 2 and through `engine-client` in part 3, and the two-player example,
+`examples/v5_coterie`, through `engine-client` in part 4, on each platform. Part 1 is stage one's
+check, of saving, stopping and continuing a session; part 2 is stage two's, of caching, the
+ceiling on tokens and folding; part 3 is stage three's, of playing through the client and the
+front-end API; part 4 is stage four's, of two players at one terminal, whispers, and saving,
+stopping and continuing a group session.
 
 ## Part 1: stage one
 
@@ -23,6 +25,12 @@ model call (and a `"t":"summary"` line whenever earlier turns are folded into th
 sample's budget of 60000 tokens makes unlikely in so few turns). And a run that called the model
 ends by printing a `Model use: ...` line, after `/quit` or the end of input. Neither is a failure;
 part 2 checks both.
+
+On a stage-four engine: `header.json` also holds `"format":2`, the save format of stage four, and
+a save made by an earlier engine is refused (part 4's step 4 shows it); each `"t":"player"` line in
+`log.jsonl` also names its player, `"player":"character.player"`; and the sample now has secrets,
+so the Storyteller may also call `action.sense`, `action.spot` or `action.learn`, whose rolls and
+changes reach `log.jsonl` as any other action's do. None is a failure.
 
 ### Before you start
 
@@ -158,6 +166,10 @@ sample's scripted test cases cannot: the token counts the provider reports, the 
 stopping a live session, and a fold whose summary the model writes. It makes a handful more model
 calls than part 1, charged to the key in the same way.
 
+On a stage-four engine: part 2's saves are in format 2, as part 1's note says, and the sample now
+has secrets, so the Storyteller may also call `action.sense`, `action.spot` or `action.learn`.
+Each is a tool call like `action.check`, so nothing below changes. None is a failure.
+
 ### Before you start
 
 - As for part 1: build in Release with the Anthropic backend, check `ctest --test-dir build`
@@ -288,6 +300,15 @@ through the API". It plays the sample through `engine-client`, which starts `eng
 child process and talks to it in the API's messages; the narration comes from the provider's
 stream, a few words at a time. It makes about as many model calls as part 1, charged to the key in
 the same way.
+
+On a stage-four engine: the save is in format 2 and its `"t":"player"` lines name
+`"player":"character.player"`, as part 1's note says. At the API every message but `error` names
+`"viewer":"character.player"`, `ready` holds `"protocol":2` and `"players":["character.player"]`,
+and each turn begins with a `turn_start`, so the log holds a `< {"type":"turn_start"` line before
+each turn's other messages. And the sample now has secrets, so the Storyteller may call
+`action.sense`, which the client shows as any other action, or `action.spot` or `action.learn`,
+which no player sees, so the client shows them not at all. None is a failure, and step 2's counts
+are unchanged, since a solo session sends one copy of each message.
 
 ### Before you start
 
@@ -472,3 +493,187 @@ figure (`<calls>` − 1) times `<written>`; step 2's figures from the save besid
 and the last `turn_end`'s `used` beside `<input>` plus `<output>`; whether step 3's `ready` said
 `"continued":true` with step 1's `used`; whether step 4 showed no `Model use:` line and its two
 counts were the same; and on Windows the results of steps 5, 6 and 7. Leave the key out.
+
+## Part 4: stage four
+
+Part 4 proves the stage-four condition "a session played through the client against the Anthropic
+backend with two players at one terminal can be saved, stopped and continued, and shows each
+whisper marked with its player". It plays the two-player example, `examples/v5_coterie` (Wren and
+Ash at the gate of Elysium; see its `README.md`), through `engine-client`, one person typing for
+both players: each line begins with the name of the character who speaks it. The engine sends each
+player their own copy of every message that player may see, and the client shows each message
+once, marking an action sent to one player only and each whisper with the player it was for. It
+makes about as many model calls as part 3, charged to the key in the same way.
+
+### Before you start
+
+- As for part 3: build in Release with the Anthropic backend, check `ctest --test-dir build`
+  passes, run every command from the repository root, and put the key only into the environment
+  variable (part 1's step 1); the client passes it on to the engine.
+- Part 4 makes the save `/tmp/v5_coterie`, a copy of it, `/tmp/v5_coterie_format1`, and the log
+  `/tmp/v5_coterie.log` on Linux, and `C:/Temp/v5_coterie`, `C:/Temp/v5_coterie_format1` and
+  `C:/Temp/v5_coterie.log` on Windows, where `C:/Temp` must exist, as part 3 says.
+
+### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
+
+On Windows, use the "MSYS2 UCRT64" shell and the paths under `C:/Temp` wherever `/tmp/v5_coterie`,
+`/tmp/v5_coterie_format1` and `/tmp/v5_coterie.log` appear.
+
+As in part 3, the UCRT64 shell's own window gives the client a pipe, not a Windows console, so in
+that window an empty line shows after the line you typed when what follows it is a line in
+`[brackets]` (here the refusal, a whisper or an action), and after `/quit`. That is not a failure.
+
+1. **Play a new two-player session.**
+
+   ```
+   rm -rf /tmp/v5_coterie
+   ./build/engine-client --log /tmp/v5_coterie.log ./build/engine examples/v5_coterie --save /tmp/v5_coterie
+   ```
+
+   It prints `Playing V5 Coterie: Two at the Gate (scene.elysium_gate).`, then
+
+   ```
+   Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+   ```
+
+   and the prompt `> `. A name is typed as that line shows it, `wren` or `ash`, or as the whole ID,
+   `character.wren` or `character.ash`. First type `I wait.`: the client refuses it with
+
+   ```
+   [Begin the line with the name of the character who speaks it and a colon: wren or ash.]
+   ```
+
+   sends nothing, and prompts again. Then play, in turn, lines that invite each kind of secret,
+   for example:
+
+   - `wren: I walk up to the gatekeeper and show him the Prince's seal.`
+   - `ash: I stay in the shadows and use my Auspex to read Marcus.`
+   - `wren: I ask Marcus, quietly, who he is really waiting for tonight.`
+
+   If no whisper has shown after these three turns, add
+   `ash: I watch Marcus's eyes. What is he looking at?`. Part 4 needs at least one
+   `[Whisper for …]` line before `/quit`: if none has shown after that line, play up to two more
+   lines that invite one, such as
+   `ash: I use my Auspex again and listen to what Marcus mutters under his breath.` or
+   `wren: I lean close to Ash and tell him, quietly, that we are being watched.`; if there is still
+   none, carry on with steps 2 to 4 and say so in step 5.
+
+   What to watch for:
+
+   - the narration arriving a few words at a time, as in part 3, and each turn ending with an
+     empty line and the prompt;
+   - each action the Storyteller calls shown once, as a line of its own, such as
+     `[action.check: normal 7 2 9; hunger 6 4]`. An action seen by one player only ends
+     ` (for ash)` or ` (for wren)`, such as `[action.sense: normal 9 6 3 8 2; hunger 5] (for ash)`,
+     and an action no player sees, `action.spot` or `action.learn`, shows not at all. An action for
+     Wren alone may appear only when the next message starts, such as the next whisper or the
+     narration, since until then the client cannot tell that Ash has no copy;
+   - each whisper as `[Whisper for ash: …]` or `[Whisper for wren: …]`, once.
+
+   Any other line in `[brackets]` is a notice from the engine, as in part 3; a line starting
+   `[The engine` or `[The session failed` means the session went wrong. Type `/quit`. The engine's
+   `Model use:` line shows, in part 2's form, and then the client's last line, `State digest: ` and
+   16 hexadecimal digits; note the digest. The client ends with exit code 0 (`echo $?`).
+
+2. **Look at the log and the save.** The log holds every line the client sent, after `> `, and
+   every line it received, after `< `; a message the engine sent to both players is there twice,
+   once for each `viewer`.
+
+   ```
+   grep -c '^> {"type":"turn"' /tmp/v5_coterie.log
+   grep -c '^< {"type":"turn_end"' /tmp/v5_coterie.log
+   grep '^< {"type":"whisper"' /tmp/v5_coterie.log
+   ```
+
+   The first counts the turns played; `I wait.` was never sent, so it is not among them. The
+   second is twice the first, since each turn's `turn_end` went to both players. The third shows
+   one line for each `[Whisper for …]` line the client showed, at least one, each with one
+   `viewer`, the player the client named, as in
+   `< {"type":"whisper","viewer":"character.ash","text":"…"}`.
+
+   Then the state each player was sent at the start, which holds their own character's clan and
+   not the other's (Wren is Toreador and Ash Nosferatu, in `characters/wren.toml` and
+   `characters/ash.toml`):
+
+   ```
+   grep '^< {"type":"state","viewer":"character.wren"' /tmp/v5_coterie.log | grep -c Nosferatu
+   grep '^< {"type":"state","viewer":"character.ash"' /tmp/v5_coterie.log | grep -c Toreador
+   grep '^< {"type":"state","viewer":"character.wren"' /tmp/v5_coterie.log | grep -c Toreador
+   grep '^< {"type":"state","viewer":"character.ash"' /tmp/v5_coterie.log | grep -c Nosferatu
+   ```
+
+   The first two print `0`: no `state` line for `character.wren` holds Ash's clan, and none for
+   `character.ash` holds Wren's. The last two print `1`: each player's holds their own. Then the
+   save:
+
+   ```
+   grep -c '"t":"whisper"' /tmp/v5_coterie/log.jsonl
+   grep '"t":"player"' /tmp/v5_coterie/log.jsonl
+   cat /tmp/v5_coterie/header.json
+   ```
+
+   The first counts the save's whispers: one for each whisper shown, at least one. The second
+   shows one line for each turn played, such as
+   `{"t":"player","player":"character.wren","text":"…"}`, each naming the player whose name began
+   the line you typed, with the rest of that line as its text. The third shows
+   `{"format":2,"experience":"V5 Coterie: Two at the Gate",…}`: the save is in format 2.
+
+3. **Continue it.** Run step 1's client command again, on the same save (the log starts afresh).
+   It prints `Continuing V5 Coterie: Two at the Gate (scene.elysium_gate).` and the `Players:`
+   line. Play one more turn by each player that leans on what came before, such as
+   `wren: I ask Marcus again whether he will let us in.` and
+   `ash: I keep my eyes on the door behind Marcus.`: the reply should follow on from the earlier
+   turns, and a whisper's content should not come back in the narration unless its player's
+   character said it aloud. On Linux, end with the end of input: press **Ctrl+D** at an empty
+   prompt. On Windows, type `/quit`. The `Model use:` line counts this run's calls; then the client
+   prints the digest and ends with exit code 0. In the new log,
+
+   ```
+   grep '^< {"type":"ready"' /tmp/v5_coterie.log
+   ```
+
+   shows two lines, for `character.wren` and then `character.ash`, each with `"continued":true`.
+
+4. **A save from before stage four.** No model call is made, though the key stays set, since
+   `serve` checks for the key before it reads the save. Copy the save, change its `header.json`'s
+   `"format":2` to `"format":1`, and run the client on the copy:
+
+   ```
+   rm -rf /tmp/v5_coterie_format1
+   cp -r /tmp/v5_coterie /tmp/v5_coterie_format1
+   sed -i 's/"format":2/"format":1/' /tmp/v5_coterie_format1/header.json
+   ./build/engine-client ./build/engine examples/v5_coterie --save /tmp/v5_coterie_format1
+   echo $?
+   ```
+
+   It ends at once, before any model call. It prints the engine's own line, on standard error,
+   then the client's two:
+
+   ```
+   header.json: save format 1 was made before stage four; this engine reads only format 2
+   [The session failed: header.json: save format 1 was made before stage four; this engine reads only format 2]
+   [The engine stopped with exit code 1.]
+   ```
+
+   with no `Playing`, `Players:` or `State digest:` line, and `echo $?` prints `1`.
+
+5. **What to report**, for each platform, and say which:
+
+   - a short transcript of steps 1 and 3: the lines typed, the client's bracketed lines (the
+     refusal, every action line, with its ` (for …)` where it has one, and every
+     `[Whisper for …]` line) and the gist of the narration;
+   - how many whispers showed, and after how many turns. A run with none does not prove the
+     whisper part of stage four's seventh "done when" item: report part 4 as not passed for
+     whispers;
+   - step 2's counts (the turns sent, the `turn_end` lines, the whisper lines in the log and in the
+     save, and the four clan counts), the players the `"t":"player"` lines name beside the names
+     you typed, and whether they agree with what the client showed;
+   - whether step 3's `ready` lines said `"continued":true`, whether the reply followed on, and
+     whether any whisper's content came back in the narration;
+   - step 4's lines and exit code.
+
+   Leave the key out.
+
+Afterwards close the shell (or `unset ANTHROPIC_API_KEY`) and delete the saves and the log:
+`rm -rf /tmp/v5_coterie /tmp/v5_coterie_format1 /tmp/v5_coterie.log` (the paths under `C:/Temp` on
+Windows).

@@ -75,6 +75,31 @@ no engine header and links no engine library, and it is built with everything el
 ./build/engine-client ./build/engine examples/v5_sample --save /tmp/v5_serve
 ```
 
-The `state` and `change` messages are provisional, unfiltered and unstable: they show every value,
-secrets included, and stage four replaces or filters them, so a front-end must not rely on their
-shape.
+The messages are those of protocol 2, which `ready` names in its `protocol`. Every message but
+`error` names its `viewer`, the player character it is for, and a message several players may see
+comes once to each of them, in the order of the experience's players. `ready` lists the player
+characters in `players`, each turn begins with a `turn_start` naming its player, and a `turn` sent
+to the engine names its `player` when the experience has more than one. `state`, `change` and
+`action` are filtered by audience: each player is sent only the values and actions they may see.
+
+## Group play
+
+An experience lists its player characters in `players` in `experience.toml`, and each player is
+named by the ID of their character. Every value and every action has an audience: `everyone` (the
+default), `owner` (only the player whose character holds the value, or whose character the action's
+`owner` parameter names) or `storyteller` (no player). The Storyteller sees everything, and tells
+one player something privately with the built-in tool `engine.whisper`. `engine play` is for an
+experience with one player character; `engine serve` plays any, sending each player only what they
+may see ([DESIGN.md](DESIGN.md) sections 16 and 17).
+
+[examples/v5_coterie](examples/v5_coterie/) is a two-player example, Wren and Ash at the gate, on
+a copy of the sample's rules. The client plays both players at one terminal:
+
+```
+./build/engine-client ./build/engine examples/v5_coterie --save /tmp/v5_coterie
+```
+
+Begin each line with the name of the character who speaks it, `wren:` or `ash:`, as in
+`ash: I stay in the shadows and watch Marcus.` The client shows each message once, marks an action
+that went to one player only with that player's name, and shows a whisper as
+`[Whisper for <name>: ...]`.
