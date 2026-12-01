@@ -1,0 +1,72 @@
+# Four turns at a table of two, each naming its player with `by`; served, each player is sent only
+# what they may see. 1: Wren's Rouse check (die 3) raises her Hunger from 1 to 2, seen by both.
+# 2: Ash's senses (dice 7 and 2, one success), seen only by him, raise his Hunger from 2 to 3 and
+# set his `sensed`; the Storyteller whispers to him alone. 3: Wren's spot (die 8), seen by no one,
+# makes the alley's mood "watched", which both see; the Storyteller sets Marcus's attitude to -1
+# and senses for him (dice 9 and 9), all seen by no one; a whisper to Marcus, who is no player
+# character, is rejected; one to Wren reaches her alone; the reply is cut short. 4: a reply that
+# whispers to Ash is refused and dropped whole, so nothing is whispered. No narration names a clan,
+# the fact, a whisper's text or the attitude.
+dice = [3, 7, 2, 8, 9, 9]
+
+[[turn]]
+by = "character.wren"
+player = "I knock at the stage door."
+model = [
+  { call = "action.rouse", args = { character = "character.wren" } },
+  { text = "The stage door stays shut, and somewhere inside a piano stops." },
+]
+results = [
+  { ok = true, result = { die = 3, hunger = 2 }, rolls = [ { sides = 10, tag = "rouse", dice = [3] } ] },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I let my senses open and watch the door."
+model = [
+  { call = "action.sense", args = { character = "character.ash" } },
+  { call = "engine.whisper", args = { player = "character.ash", text = "Someone is watching from the roof." } },
+  { text = "Ash goes very still, and the alley seems to hold its breath." },
+]
+results = [
+  { ok = true, result = { successes = 1, hunger = 3 }, rolls = [ { sides = 10, tag = "senses", dice = [7, 2] } ] },
+  { ok = true },
+]
+
+[[turn]]
+by = "character.wren"
+player = "I look up at the roof."
+model = [
+  { call = "action.spot", args = { character = "character.wren" } },
+  { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "-1" } },
+  { call = "action.sense", args = { character = "character.marcus" } },
+  { call = "engine.whisper", args = { player = "character.marcus", text = "You are seen." } },
+  { call = "engine.whisper", args = { player = "character.wren", text = "A figure in a long coat steps back from the edge." } },
+  { text = "Rain runs from the gutters, and Wren keeps looking up as the", stop = "max_tokens" },
+]
+results = [
+  { ok = true, result = { die = 8, spotted = true }, rolls = [ { sides = 10, tag = "spot", dice = [8] } ] },
+  { ok = true },
+  { ok = true, result = { successes = 2, hunger = 2 }, rolls = [ { sides = 10, tag = "senses", dice = [9, 9] } ] },
+  { ok = false, error = "parameter 'player': 'character.marcus' is not a player character" },
+  { ok = true },
+]
+notices = ["The Storyteller's reply was cut short."]
+
+[[turn]]
+by = "character.ash"
+player = "I follow Wren's gaze."
+model = [
+  { text = "Ash sees", call = "engine.whisper", args = { player = "character.ash", text = "This is never sent." }, stop = "refused" },
+]
+results = []  # the refused reply is dropped whole: its call is never handled
+notices = ["The Storyteller could not continue this turn."]
+
+[expect]
+"character.wren.hunger" = 2
+"character.ash.hunger" = 3
+"character.ash.sensed" = true
+"scene.alley.mood" = "watched"
+"character.marcus.attitude" = -1
+"character.marcus.hunger" = 2
+"character.marcus.sensed" = true

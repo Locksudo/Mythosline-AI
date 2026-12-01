@@ -1,19 +1,20 @@
-{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
-{"type":"text","reply":3,"text":"You "}
-{"type":"text","reply":3,"text":"stalk "}
-{"type":"text","reply":3,"text":"the "}
-{"type":"text","reply":3,"text":"tunnels."}
-{"type":"action","name":"action.hunt","args":{"prey":"a rat","character":"character.vesna"},"result":{"hunger":1,"successes":2},"rolls":[{"sides":10,"tag":"normal","dice":[7,3]},{"sides":10,"tag":"hunger","dice":[9]}]}
-{"type":"change","entity":"character.vesna","value":"hunger","to":2}
-{"type":"change","entity":"character.vesna","value":"hunger","to":1}
-{"type":"change","entity":"character.vesna","value":"fed","to":true}
-{"type":"change","entity":"character.vesna","value":"victims","to":["a rat"]}
-{"type":"change","entity":"scene.crypt","value":"mood","to":"uneasy"}
-{"type":"text","reply":5,"text":"The "}
-{"type":"text","reply":5,"text":"rat "}
-{"type":"text","reply":5,"text":"is "}
-{"type":"text","reply":5,"text":"enough "}
-{"type":"text","reply":5,"text":"for "}
-{"type":"text","reply":5,"text":"now."}
-{"type":"turn_end","narration":"You stalk the tunnels.\n\nThe rat is enough for now.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"55641c12c8b58235"}
+{"type":"ready","viewer":"character.vesna","protocol":2,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I hunt in the tunnels."}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"You "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"stalk "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"the "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"tunnels."}
+{"type":"action","viewer":"character.vesna","name":"action.hunt","args":{"prey":"a rat","character":"character.vesna"},"result":{"hunger":1,"successes":2},"rolls":[{"sides":10,"tag":"normal","dice":[7,3]},{"sides":10,"tag":"hunger","dice":[9]}]}
+{"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"hunger","to":2}
+{"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"hunger","to":1}
+{"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"fed","to":true}
+{"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"victims","to":["a rat"]}
+{"type":"change","viewer":"character.vesna","entity":"scene.crypt","value":"mood","to":"uneasy"}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"rat "}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"is "}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"enough "}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"for "}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"now."}
+{"type":"turn_end","viewer":"character.vesna","narration":"You stalk the tunnels.\n\nThe rat is enough for now.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"55641c12c8b58235"}

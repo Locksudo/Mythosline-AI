@@ -1,6 +1,7 @@
 // Private to the command-line program: a test case (BRIEF-S1-09's format, with BRIEF-S2-06's
-// budget keys) read from the loader's Node tree, the check of one tool result against what a test
-// case expects, and the run of one test case. nlohmann/json stays in test_case.cpp.
+// budget keys and BRIEF-S4-05's `by`) read from the loader's Node tree, the check of one tool
+// result against what a test case expects, and the run of one test case. nlohmann/json stays in
+// test_case.cpp.
 #pragma once
 #include <chrono>
 #include <cstdint>
@@ -53,6 +54,10 @@ struct TestTurn {
     // budget, any number given here replacing the test case's own. A failure to continue it is
     // reported at the turn.
     std::optional<TestBudget> resume;
+    // The player whose line `player` is (design section 16): the turn's `by`, or, when the
+    // experience has one player character and the turn names none, that one.
+    std::string by;
+    SourcePos by_pos;  // its key; the turn's table if it is left out
 };
 
 struct TestCase {

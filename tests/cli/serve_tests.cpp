@@ -1,12 +1,16 @@
 // serve's message loop (BRIEF-S3-05) with the scripted backend: each message written as one line and
 // flushed before the next, in every served case too, input lines ending in \r\n, a turn's text as
 // sent, escaping and UTF-8, a reply and a reason that are not valid UTF-8, a session that fails
-// part-way, a live-style session continued from its save, and the ceiling in force. Runs from
-// tests/cli, so the experiences are fixtures/serve and fixtures/good, and the lines in are input/.
+// part-way, a live-style session continued from its save, the ceiling in force, and, at protocol 2
+// (BRIEF-S4-05), no secret sent to a player at a table of two who may not see it. Runs from
+// tests/cli, so the experiences are fixtures/serve, fixtures/good and fixtures/table, and the lines
+// in are input/.
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <set>
 #include <sstream>
 #include <string>
@@ -21,6 +25,7 @@
 #include "engine/dice.hpp"
 #include "engine/scripted_backend.hpp"
 #include "engine/session.hpp"
+#include "test_case.hpp"
 
 namespace fs = std::filesystem;
 using namespace engine;
@@ -155,7 +160,8 @@ void one_line_each() {
     const std::vector<std::string> lines = out.lines();
     CHECK(lines.size() > 2 && starts_with(lines[0], "{\"type\":\"ready\",") &&
           starts_with(lines[1], "{\"type\":\"state\","));
-    CHECK(!lines.empty() && starts_with(lines.back(), "{\"type\":\"turn_end\",\"narration\":\"Darkness.\","));
+    CHECK(!lines.empty() && starts_with(lines.back(), "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\","
+                                                      "\"narration\":\"Darkness.\","));
 
     ScriptedBackend again;
     push_all(again);
@@ -167,7 +173,7 @@ void one_line_each() {
 }
 
 // Every served case of the message files, played through run_serve on its lines in: each message,
-// of all ten types between them, is one line, written at once and flushed before the next. Nothing
+// of all eleven types between them, is one line, written at once and flushed before the next. Nothing
 // goes to standard error.
 void every_case_flushed() {
     const char* const cases[][2] = {
@@ -189,8 +195,8 @@ void every_case_flushed() {
         CHECK(err.events.empty());
         for (std::string& type : checked_messages(out)) seen.insert(std::move(type));
     }
-    const std::set<std::string> all = {"ready",  "state",  "summarising", "text",     "discard",
-                                       "action", "change", "notice",      "turn_end", "error"};
+    const std::set<std::string> all = {"ready",  "state",  "turn_start", "summarising", "text",  "discard",
+                                       "action", "change", "notice",     "turn_end",    "error"};
     CHECK(seen == all);
 }
 
@@ -242,18 +248,23 @@ void escaping_and_utf8() {
     RecordingOutput out;
     CHECK_EQ(serve(c.game, backend, Dice::seeded(1), kTurn, out), 0);
     const std::vector<std::string> lines = out.lines();
-    CHECK_EQ(lines.size(), 2u + 8u + 1u);  // ready, state, seven pieces and one, turn_end
-    if (lines.size() == 11) {
-        CHECK_EQ(lines[2], "{\"type\":\"text\",\"reply\":1,\"text\":\"He \"}");
-        CHECK_EQ(lines[3], "{\"type\":\"text\",\"reply\":1,\"text\":\"said \"}");
-        CHECK_EQ(lines[4], "{\"type\":\"text\",\"reply\":1,\"text\":\"\\\"no\\\", \"}");
-        CHECK_EQ(lines[5], "{\"type\":\"text\",\"reply\":1,\"text\":\"\\\\ \"}");
-        CHECK_EQ(lines[6], "{\"type\":\"text\",\"reply\":1,\"text\":\"then\\ttabbed. \"}");
-        CHECK_EQ(lines[7], "{\"type\":\"text\",\"reply\":1,\"text\":\"\xC3\xA9 \"}");
-        CHECK_EQ(lines[8], "{\"type\":\"text\",\"reply\":1,\"text\":\"\xF0\x9F\x98\x80\"}");
-        CHECK_EQ(lines[9], "{\"type\":\"text\",\"reply\":2,\"text\":\"Done.\"}");
-        CHECK(starts_with(lines[10], "{\"type\":\"turn_end\",\"narration\":\"He said \\\"no\\\", \\\\ then\\ttabbed. "
-                                     "\xC3\xA9 \xF0\x9F\x98\x80\\n\\nDone.\",\"budget\":"));
+    CHECK_EQ(lines.size(), 2u + 1u + 8u + 1u);  // ready, state, turn_start, seven pieces and one, turn_end
+    if (lines.size() == 12) {
+        CHECK_EQ(lines[2], "{\"type\":\"turn_start\",\"viewer\":\"character.vesna\",\"player\":\"character.vesna\","
+                           "\"text\":\"I wait.\"}");
+        CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"He \"}");
+        CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"said \"}");
+        CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\\\"no\\\", \"}");
+        CHECK_EQ(lines[6], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\\\\ \"}");
+        CHECK_EQ(lines[7],
+                 "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"then\\ttabbed. \"}");
+        CHECK_EQ(lines[8], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xC3\xA9 \"}");
+        CHECK_EQ(lines[9],
+                 "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xF0\x9F\x98\x80\"}");
+        CHECK_EQ(lines[10], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":2,\"text\":\"Done.\"}");
+        CHECK(starts_with(lines[11], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"narration\":\"He said "
+                                     "\\\"no\\\", \\\\ then\\ttabbed. \xC3\xA9 \xF0\x9F\x98\x80\\n\\nDone.\","
+                                     "\"budget\":"));
     }
     CHECK(!contains(out.text(), "\\u"));
 }
@@ -266,12 +277,13 @@ void invalid_utf8_reply() {
     RecordingOutput out;
     CHECK_EQ(serve(c.game, backend, Dice::seeded(1), kTurn, out), 0);
     const std::vector<std::string> lines = out.lines();
-    CHECK_EQ(lines.size(), 2u + 3u + 1u);
-    if (lines.size() == 6) {
-        CHECK_EQ(lines[2], "{\"type\":\"text\",\"reply\":1,\"text\":\"Bad \"}");
-        CHECK_EQ(lines[3], "{\"type\":\"text\",\"reply\":1,\"text\":\"\xEF\xBF\xBD \"}");
-        CHECK_EQ(lines[4], "{\"type\":\"text\",\"reply\":1,\"text\":\"byte.\"}");
-        CHECK(starts_with(lines[5], "{\"type\":\"turn_end\",\"narration\":\"Bad \xEF\xBF\xBD byte.\","));
+    CHECK_EQ(lines.size(), 2u + 1u + 3u + 1u);  // ready, state, turn_start, three pieces, turn_end
+    if (lines.size() == 7) {
+        CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"Bad \"}");
+        CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xEF\xBF\xBD \"}");
+        CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"byte.\"}");
+        CHECK(starts_with(lines[6], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\","
+                                    "\"narration\":\"Bad \xEF\xBF\xBD byte.\","));
     }
 }
 
@@ -298,9 +310,9 @@ void fails_part_way() {
     RecordingOutput out;
     CHECK_EQ(serve(c.game, backend, Dice::from_list({}), std::string(kTurn) + kTurn, out), 1);
     const std::vector<std::string> lines = out.lines();
-    CHECK_EQ(lines.size(), 3u);
-    if (lines.size() == 3) {
-        CHECK_EQ(lines[2],
+    CHECK_EQ(lines.size(), 4u);  // ready, state, the turn's turn_start, the error
+    if (lines.size() == 4) {
+        CHECK_EQ(lines[3],
                  "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"the dice list ran out: 1 dice wanted, 0 left\"}");
     }
     CHECK_EQ(backend.remaining(), 2u);
@@ -328,8 +340,9 @@ void continued_from_save() {
         CHECK_EQ(serve_session(c.game, session, continued, lines, out), 0);
         const std::vector<std::string> sent = out.lines();
         CHECK(!sent.empty() &&
-              starts_with(sent[0], "{\"type\":\"ready\",\"protocol\":1,\"experience\":\"Serve Crypt\",\"scene\":"
-                                   "\"scene.crypt\",\"continued\":false,\"budget\":{\"used\":0,\"ceiling\":500000,"));
+              starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":2,\"experience\":"
+                                   "\"Serve Crypt\",\"scene\":\"scene.crypt\",\"continued\":false,\"players\":"
+                                   "[\"character.vesna\"],\"budget\":{\"used\":0,\"ceiling\":500000,"));
         CHECK(!sent.empty() && contains(sent.back(), "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false}"));
     }
     CHECK(fs::exists(opts.save / "header.json"));
@@ -344,9 +357,11 @@ void continued_from_save() {
     CHECK_EQ(serve_session(c.game, session, continued, lines, out), 0);
     const std::vector<std::string> sent = out.lines();
     CHECK_EQ(sent.size(), 2u);  // ready and state; the end of input ends the session
-    CHECK(!sent.empty() && starts_with(sent[0], "{\"type\":\"ready\",\"protocol\":1,\"experience\":\"Serve Crypt\","
-                                                "\"scene\":\"scene.crypt\",\"continued\":true,\"budget\":{\"used\":120,"
-                                                "\"ceiling\":500000,\"spent\":false},\"digest\":\""));
+    CHECK(!sent.empty() && starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":2,"
+                                                "\"experience\":\"Serve Crypt\",\"scene\":\"scene.crypt\","
+                                                "\"continued\":true,\"players\":[\"character.vesna\"],"
+                                                "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false},"
+                                                "\"digest\":\""));
     CHECK(backend.requests().empty());
 }
 
@@ -367,6 +382,87 @@ void ceiling_in_force() {
     CHECK(contains(ready_of(good.game), ",\"budget\":{\"used\":0,\"ceiling\":null,\"spent\":false},"));
 }
 
+// The viewer a message names straight after its type, or "" if it names none, as an error does.
+std::string viewer_of(const std::string& line) {
+    const std::string_view start = "{\"type\":\"";
+    const std::string_view key = "\",\"viewer\":\"";
+    if (!starts_with(line, start)) return "";
+    const std::size_t type_end = line.find('"', start.size());
+    if (type_end == std::string::npos || line.compare(type_end, key.size(), key) != 0) return "";
+    const std::size_t from = type_end + key.size();
+    const std::size_t end = line.find('"', from);
+    return end == std::string::npos ? "" : line.substr(from, end - from);
+}
+
+// fixtures/table's table.toml, its four lines served through serve_session on its dice and canned
+// replies (BRIEF-S4-05): every copy of every message is one line flushed before the next, every line
+// but an error names a viewer, Wren or Ash, and no player is sent what they may not see. Each clan
+// reaches only its own player, and Marcus's no one; neither the fact, the attitude, the spot nor the
+// whisper of the refused reply reaches anyone; each whisper reaches its own player once; and Ash's
+// senses never reach Wren.
+void no_secret_leaks() {
+    const CheckedExperience c = check_experience("fixtures/table");
+    CHECK(c.runnable);
+    const Document* doc = nullptr;
+    for (const Document& d : c.exp.documents) {
+        if (d.path == "scenes/tests/table.toml") doc = &d;
+    }
+    CHECK(doc != nullptr);
+    if (doc == nullptr) return;
+    std::vector<Problem> problems;
+    const TestCase test = read_test_case(*doc, c, problems);
+    CHECK(problems.empty());
+    ScriptedBackend backend;
+    for (const TestTurn& turn : test.turns) {
+        if (turn.summary) backend.push(*turn.summary);
+        for (const Response& reply : turn.replies) backend.push(reply);
+    }
+    std::ifstream file("input/serve_table.jsonl", std::ios::binary);
+    CHECK(file.good());
+    std::stringstream input;
+    input << file.rdbuf();
+
+    RecordingOutput out;
+    CHECK_EQ(serve(c.game, backend, Dice::from_list(test.dice), input.str(), out), 0);
+    CHECK_EQ(backend.remaining(), 0u);  // every turn played, so every reply was asked for
+    // Every copy of every message, the whispers included, is one line flushed before the next.
+    const std::vector<std::string> types = checked_messages(out);
+    CHECK(std::find(types.begin(), types.end(), "whisper") != types.end());
+    const std::vector<std::string> lines = out.lines();
+    CHECK(!lines.empty());
+    std::size_t roof = 0;
+    std::size_t coat = 0;
+    for (const std::string& line : lines) {
+        const auto expect = [&line](bool ok, const char* what) {
+            if (!ok) std::cerr << "    " << what << ": " << line << '\n';
+            CHECK(ok);
+        };
+        const std::string viewer = viewer_of(line);
+        const bool wren = viewer == "character.wren";
+        const bool ash = viewer == "character.ash";
+        if (!starts_with(line, "{\"type\":\"error\",")) expect(wren || ash, "no viewer at the table");
+        if (wren) {
+            expect(!contains(line, "Nosferatu"), "Ash's clan sent to Wren");
+            expect(!contains(line, "action.sense"), "a sense action sent to Wren");
+        }
+        if (ash) expect(!contains(line, "Toreador"), "Wren's clan sent to Ash");
+        for (const char* secret :
+             {"Ventrue", "owes the Prince", "\"attitude\"", "action.spot", "This is never sent."}) {
+            expect(!contains(line, secret), secret);
+        }
+        if (contains(line, "Someone is watching from the roof.")) {
+            ++roof;
+            expect(ash, "Ash's whisper sent to another");
+        }
+        if (contains(line, "A figure in a long coat")) {
+            ++coat;
+            expect(wren, "Wren's whisper sent to another");
+        }
+    }
+    CHECK_EQ(roof, 1u);
+    CHECK_EQ(coat, 1u);
+}
+
 }  // namespace
 
 int main() {
@@ -380,6 +476,7 @@ int main() {
     fails_part_way();
     continued_from_save();
     ceiling_in_force();
+    no_secret_leaks();
     std::error_code ignored;
     fs::remove_all(CLI_TEST_TMP, ignored);  // every save the checks made
     return test_result();

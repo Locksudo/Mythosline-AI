@@ -4,8 +4,13 @@
 // output carries nothing else. A live session runs against the Anthropic backend with play's
 // options; with --scripted it runs on a test case's dice and canned replies, with no network and
 // no key (D-042). serve turns the session's listener into messages and changes nothing in the
-// session. It starts no thread: it handles one message at a time, so a line sent while a turn is
-// played waits in the pipe until the turn ends, and nothing cancels a turn.
+// session. From stage four it speaks protocol 2: every message but an error is addressed to one
+// player, its viewer, and a message several players may see is sent once to each, in the order of
+// the experience's players; serve filters what the session reports by audience (design section
+// 17), so each player is sent exactly what they may see. It starts no thread: it handles one
+// message at a time, so a line sent while a turn is played waits in the pipe until the turn ends,
+// and nothing cancels a turn.
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +31,8 @@
 #include "cli.hpp"
 #include "engine/anthropic_backend.hpp"
 #include "engine/dice.hpp"
+#include "engine/game.hpp"
+#include "engine/schema.hpp"
 #include "engine/scripted_backend.hpp"
 #include "engine/session.hpp"
 #include "engine/store.hpp"
@@ -38,9 +45,10 @@ namespace {
 using ojson = nlohmann::ordered_json;  // fields in the order they are set
 using Clock = std::chrono::steady_clock;
 
-// The version of the message set: it goes up when a change could break a front-end. Changes to
-// the provisional state feed do not count.
-constexpr int kProtocol = 1;
+// The version of the message set: it goes up when a change could break a front-end. It was 1 in
+// stage three, and is 2 from stage four, which addresses every message, names the player of every
+// turn and filters the state feed (design section 15).
+constexpr int kProtocol = 2;
 
 const char* const kUnexpected = "the session stopped on an unexpected error";
 
@@ -58,6 +66,35 @@ ojson message(const char* type) {
     ojson m = ojson::object();
     m["type"] = type;
     return m;
+}
+
+// A message for players: its type, then its viewer, which send_to sets for each copy.
+ojson addressed(const char* type) {
+    ojson m = message(type);
+    m["viewer"] = nullptr;
+    return m;
+}
+
+// One copy of the addressed message `m` to each of `viewers`, one straight after another in their
+// order, identical but for "viewer". A message for no player is not sent.
+void send_to(Output& out, ojson& m, const std::vector<std::string>& viewers) {
+    for (const std::string& viewer : viewers) {
+        m["viewer"] = viewer;
+        send(out, m);
+    }
+}
+
+// The players who may see the value `value` of the entity `entity` (design section 17), by the
+// audience its kind's schema declares, in the order of game.players. Every value in the store is
+// declared; one that were not would be seen by no one.
+std::vector<std::string> value_viewers(const Game& game, const Entity& entity, const std::string& value) {
+    const ValueDecl* decl = game.schema.find(entity.kind, value);
+    if (decl == nullptr) return {};
+    return viewers_of(game, decl->audience, entity.id);
+}
+
+bool among(const std::vector<std::string>& viewers, const std::string& viewer) {
+    return std::find(viewers.begin(), viewers.end(), viewer) != viewers.end();
 }
 
 // kind is "bad_message" (one line refused; the session carries on) or "failed" (the session ends).
@@ -134,62 +171,82 @@ ojson budget_json(const Session& session) {
 }
 
 ojson ready_message(const Game& game, const Session& session, bool continued) {
-    ojson m = message("ready");
+    ojson m = addressed("ready");
     m["protocol"] = kProtocol;
     m["experience"] = game.name;
     m["scene"] = session.scene();
     m["continued"] = continued;
+    m["players"] = game.players;
     m["budget"] = budget_json(session);
     m["digest"] = session.store().digest();
     return m;
 }
 
-// The provisional state feed (D-043): every value of every entity, by entity ID and value name, in
-// the store's order. It is unfiltered, showing secrets too, and stands only until stage four, when
-// D-014 replaces or filters it; build nothing else on its shape.
-ojson state_message(const Store& store) {
+// The state feed for `viewer`, filtered by audience (design section 17): every value that player
+// may see, by entity ID in the store's order and by value name in the entity's order, leaving out
+// any entity with none.
+ojson state_message(const Game& game, const Store& store, const std::string& viewer) {
     ojson entities = ojson::object();
     for (const std::string& id : store.ids()) {
         const Entity* entity = store.find(id);
         if (entity == nullptr) continue;
         ojson values = ojson::object();
-        for (const auto& [name, value] : entity->values) values[name] = value_json(value);
-        entities[id] = std::move(values);
+        for (const auto& [name, value] : entity->values) {
+            if (among(value_viewers(game, *entity, name), viewer)) values[name] = value_json(value);
+        }
+        if (!values.empty()) entities[id] = std::move(values);
     }
     ojson m = message("state");
+    m["viewer"] = viewer;
     m["entities"] = std::move(entities);
     return m;
 }
 
+ojson turn_start_message(const std::string& player, const std::string& text) {
+    ojson m = addressed("turn_start");
+    m["player"] = player;
+    m["text"] = text;
+    return m;
+}
+
 ojson turn_end_message(const std::string& narration, const Session& session) {
-    ojson m = message("turn_end");
+    ojson m = addressed("turn_end");
     m["narration"] = narration;
     m["budget"] = budget_json(session);
     m["digest"] = session.store().digest();
     return m;
 }
 
-// A listener whose members each write their message at once, so the front-end sees the turn as it
-// is played. None throws but what writing throws.
-TurnListener message_listener(Output& out) {
+// A listener whose members each write their message at once, one copy to each player who may see
+// it, so the front-end sees the turn as it is played. Narration, notices and the budget are every
+// player's; an action goes to its audience, a change to its value's, a whisper to its one player
+// (design section 17). None throws but what writing throws.
+TurnListener message_listener(const Game& game, const Session& session, Output& out) {
     TurnListener listener;
-    listener.on_summarising = [&out](int turns) {
-        ojson m = message("summarising");
+    listener.on_summarising = [&game, &out](int turns) {
+        ojson m = addressed("summarising");
         m["turns"] = turns;
-        send(out, m);
+        send_to(out, m, game.players);
     };
-    listener.on_text = [&out](int reply, std::string_view piece) {
-        ojson m = message("text");
+    listener.on_text = [&game, &out](int reply, std::string_view piece) {
+        ojson m = addressed("text");
         m["reply"] = reply;
         m["text"] = std::string(piece);
-        send(out, m);
+        send_to(out, m, game.players);
     };
-    listener.on_discard = [&out](int reply) {
-        ojson m = message("discard");
+    listener.on_discard = [&game, &out](int reply) {
+        ojson m = addressed("discard");
         m["reply"] = reply;
-        send(out, m);
+        send_to(out, m, game.players);
     };
-    listener.on_action = [&out](const AppliedAction& action) {
+    listener.on_action = [&game, &out](const AppliedAction& action) {
+        // The action's own audience, whatever the changes it caused, which go by their values'.
+        // An action seen by its owner whose owner parameter names no player character goes to no
+        // one. Every applied action is declared; one that were not would go to no one.
+        const auto decl = game.actions.find(action.name);
+        if (decl == game.actions.end()) return;
+        const std::vector<std::string> viewers = viewers_of(game, decl->second.audience, action.owner);
+        if (viewers.empty()) return;
         ojson rolls = ojson::array();
         for (const RollRecord& roll : action.rolls) {
             ojson r = ojson::object();
@@ -198,26 +255,36 @@ TurnListener message_listener(Output& out) {
             r["dice"] = roll.dice;
             rolls.push_back(std::move(r));
         }
-        ojson m = message("action");
+        ojson m = addressed("action");
         m["name"] = action.name;
         m["args"] = parsed(action.args_json);
         m["result"] = parsed(action.result_json);  // "null" is null
         m["rolls"] = std::move(rolls);
-        send(out, m);
+        send_to(out, m, viewers);
     };
-    listener.on_operation = [&out](const Op& op, const Value& now) {
-        // The provisional state feed (D-043), unfiltered and unstable, as state_message is.
-        ojson m = message("change");
+    listener.on_operation = [&game, &session, &out](const Op& op, const Value& now) {
+        // The state feed, filtered by audience (design section 17): to the players who may see the
+        // value, as state_message holds it.
+        const Entity* entity = session.store().find(op.entity);
+        if (entity == nullptr) return;  // not reached: an operation applies only to an entity there
+        const std::vector<std::string> viewers = value_viewers(game, *entity, op.value);
+        if (viewers.empty()) return;
+        ojson m = addressed("change");
         m["entity"] = op.entity;
         m["value"] = op.value;
         m["to"] = value_json(now);
-        send(out, m);
+        send_to(out, m, viewers);
     };
-    listener.on_notice = [&out](const Notice& notice) {
-        ojson m = message("notice");
+    listener.on_notice = [&game, &out](const Notice& notice) {
+        ojson m = addressed("notice");
         m["kind"] = notice_kind(notice.kind);
         m["text"] = notice.text;
-        send(out, m);
+        send_to(out, m, game.players);
+    };
+    listener.on_whisper = [&out](const std::string& player, const std::string& text) {
+        ojson m = addressed("whisper");
+        m["text"] = text;
+        send_to(out, m, {player});
     };
     return listener;
 }
@@ -228,9 +295,19 @@ bool is_blank(char c) {
     return c == ' ' || c == '\t';
 }
 
-// Reads `line` as a turn message. Returns "" with `text` set to the player's line exactly as sent,
-// or the reason the line is refused with a bad_message. Fields the engine does not know are ignored.
-std::string read_turn(const std::string& line, std::string& text) {
+bool is_empty_text(const std::string& text) {
+    for (char c : text) {
+        if (!is_blank(c)) return false;
+    }
+    return true;
+}
+
+// Reads `line` as a turn message from one of `players`. Returns "" with `player` set to the player
+// whose line it is and `text` to the line exactly as sent, or the reason the line is refused with
+// a bad_message. The text is checked first, then the player, who may be left out only when the
+// experience has one player character. Fields the engine does not know are ignored.
+std::string read_turn(const std::string& line, const std::vector<std::string>& players, std::string& player,
+                      std::string& text) {
     const ojson j = ojson::parse(line, nullptr, false);  // an empty line and ill-formed UTF-8 are not JSON
     if (j.is_discarded() || !j.is_object()) return "the line is not a JSON object";
     const auto type = j.find("type");
@@ -239,11 +316,22 @@ std::string read_turn(const std::string& line, std::string& text) {
     if (name != "turn") return "unknown message type '" + name + "'";
     const auto given = j.find("text");
     if (given == j.end() || !given->is_string()) return "a turn needs 'text', a string";
-    text = given->get<std::string>();
-    for (char c : text) {
-        if (!is_blank(c)) return "";
+    if (is_empty_text(given->get_ref<const std::string&>())) return "a turn's text is empty";
+
+    const auto named = j.find("player");
+    if (named == j.end()) {
+        if (players.size() != 1) {
+            return "a turn needs 'player', a string, when the experience has more than one player character";
+        }
+        player = players.front();
+    } else {
+        if (!named->is_string()) return "a turn's 'player' must be a string";
+        const std::string& id = named->get_ref<const std::string&>();
+        if (!among(players, id)) return "'" + id + "' is not a player character of this experience";
+        player = id;
     }
-    return "a turn's text is empty";
+    text = given->get<std::string>();
+    return "";
 }
 
 // ---- Starting ----
@@ -278,15 +366,18 @@ const Document* find_test_case(const CheckedExperience& checked, const std::file
 
 int serve_session(const Game& game, Session& session, bool continued, Input& in, Output& out,
                   Clock::duration* slowest) {
-    send(out, ready_message(game, session, continued));
-    send(out, state_message(session.store()));  // the provisional state feed (D-043)
+    ojson ready = ready_message(game, session, continued);
+    send_to(out, ready, game.players);
+    // Each player's own state feed, filtered by audience (design section 17), after every ready.
+    for (const std::string& viewer : game.players) send(out, state_message(game, session.store(), viewer));
 
-    const TurnListener listener = message_listener(out);
+    const TurnListener listener = message_listener(game, session, out);
     std::string line;
     while (in.read_line(line)) {  // the end of input ends the session, with nothing more written
         const Clock::time_point start = Clock::now();
+        std::string player;
         std::string text;
-        const std::string refused = read_turn(line, text);
+        const std::string refused = read_turn(line, game.players, player, text);
         if (!refused.empty()) {
             send(out, error_message("bad_message", refused));
             continue;
@@ -294,12 +385,17 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
 
         bool failed = false;
         try {
-            // BRIEF-S4-05 names the player.
-            const TurnResult turn = session.play_turn(game.players.front(), text, listener);
-            send(out, turn_end_message(turn.narration, session));
+            // Every player hears the line, before anything the turn does, a summary call included.
+            ojson turn_start = turn_start_message(player, text);
+            send_to(out, turn_start, game.players);
+            const TurnResult turn = session.play_turn(player, text, listener);
+            ojson turn_end = turn_end_message(turn.narration, session);
+            send_to(out, turn_end, game.players);
         } catch (const std::invalid_argument& e) {
-            // Text that is not valid UTF-8, which play_turn refuses before it logs or sends
-            // anything; the JSON reader has refused such a line already.
+            // A guard: play_turn refuses, before it logs or sends anything, a player who is not a
+            // player character and text that is not valid UTF-8, but read_turn has checked the
+            // player and the JSON reader refuses such text, so neither reaches it. If one did, this
+            // bad_message would follow the turn's turn_start with no turn_end.
             send(out, error_message("bad_message", e.what()));
         } catch (const std::exception& e) {
             // A DiceError when the test case's dice list runs out, a SaveError when the save

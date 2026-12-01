@@ -112,7 +112,8 @@ struct PlayOptions {
     std::optional<std::int64_t> context_tokens;  // at least 1000
     std::optional<std::int64_t> session_tokens;  // at least 1
 };
-// Checks the experience, makes the Anthropic backend, and runs play_and_report with its tally.
+// Checks the experience, refuses one with more than one player character (play is for one person at
+// a terminal), makes the Anthropic backend, and runs play_and_report with its tally.
 int run_play(const PlayOptions& opts, Input& in, Output& out);
 
 // The session play and a live serve run: the one saved in opts.save, continued if
@@ -122,7 +123,8 @@ int run_play(const PlayOptions& opts, Input& in, Output& out);
 Session open_session(const Game& game, ModelBackend& model, const PlayOptions& opts, bool& continued);
 
 // The console itself, once the experience is checked and the backend made: opens or continues the
-// save, then plays a turn for each line the player types. Tests run it with the scripted backend.
+// save, then plays a turn for each line the player types, as the one player character. It is only
+// ever given an experience with one. Tests run it with the scripted backend.
 int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out);
 
 // play_session, then, whatever came of it, usage_line(usage) on a line of its own if `usage`
@@ -154,9 +156,11 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err);
 // run_serve answers a start failure of its own. Never throws. Returns 1.
 int serve_not_started(Output& out, Output& err, const std::string& reason) noexcept;
 
-// The message loop once the session is made: sends ready and state, then plays a turn for each
-// turn message, until the input ends (returns 0) or the session fails (returns 1). If `slowest`
-// is not null, raises it to the longest turn. Tests run it with the scripted backend.
+// The message loop once the session is made, at protocol 2: sends ready and state, then plays a
+// turn for each turn message, until the input ends (returns 0) or the session fails (returns 1).
+// Every message but an error is sent once to each player who may see it (design section 17), in the
+// order of game.players, naming that player as its viewer. If `slowest` is not null, raises it to
+// the longest turn. Tests run it with the scripted backend.
 int serve_session(const Game& game, Session& session, bool continued, Input& in, Output& out,
                   std::chrono::steady_clock::duration* slowest = nullptr);
 

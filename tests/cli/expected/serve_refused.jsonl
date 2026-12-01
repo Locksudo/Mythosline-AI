@@ -1,15 +1,16 @@
-{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
-{"type":"text","reply":1,"text":"The "}
-{"type":"text","reply":1,"text":"blood "}
-{"type":"text","reply":1,"text":"stirs."}
-{"type":"action","name":"action.rouse","args":{"character":"character.vesna"},"result":{"die":2,"hunger":4},"rolls":[{"sides":10,"tag":"rouse","dice":[2]}]}
-{"type":"change","entity":"character.vesna","value":"hunger","to":4}
-{"type":"text","reply":2,"text":"Something "}
-{"type":"text","reply":2,"text":"answers "}
-{"type":"text","reply":2,"text":"from "}
-{"type":"text","reply":2,"text":"the "}
-{"type":"text","reply":2,"text":"dark"}
-{"type":"discard","reply":2}
-{"type":"notice","kind":"refused","text":"The Storyteller could not continue this turn."}
-{"type":"turn_end","narration":"The blood stirs.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}
+{"type":"ready","viewer":"character.vesna","protocol":2,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I call on the blood and speak to the dark."}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"blood "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"stirs."}
+{"type":"action","viewer":"character.vesna","name":"action.rouse","args":{"character":"character.vesna"},"result":{"die":2,"hunger":4},"rolls":[{"sides":10,"tag":"rouse","dice":[2]}]}
+{"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"hunger","to":4}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"Something "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"answers "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"from "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"the "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"dark"}
+{"type":"discard","viewer":"character.vesna","reply":2}
+{"type":"notice","viewer":"character.vesna","kind":"refused","text":"The Storyteller could not continue this turn."}
+{"type":"turn_end","viewer":"character.vesna","narration":"The blood stirs.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}

@@ -9,8 +9,8 @@ validate  check an experience without running it; each problem is printed as
           file:line:column: message, then a count
 test      run the experience's test cases (any .toml under a directory named tests)
           with fixed dice and canned model replies, without a network
-play      play the experience at this console against the Anthropic backend, with
-          the API key in ANTHROPIC_API_KEY; type /quit to stop
+play      play an experience with one player character at this console, against the
+          Anthropic backend, with the API key in ANTHROPIC_API_KEY; type /quit to stop
 serve     run one session for a front-end, which sends and receives JSON messages, one
           per line, on standard input and output; against the Anthropic backend, or with
           --scripted on a test case's dice and canned replies, without a network

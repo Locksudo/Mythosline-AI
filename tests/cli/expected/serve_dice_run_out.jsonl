@@ -1,9 +1,11 @@
-{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
-{"type":"action","name":"action.rouse","args":{"character":"character.vesna"},"result":{"die":2,"hunger":4},"rolls":[{"sides":10,"tag":"rouse","dice":[2]}]}
-{"type":"change","entity":"character.vesna","value":"hunger","to":4}
-{"type":"text","reply":2,"text":"The "}
-{"type":"text","reply":2,"text":"blood "}
-{"type":"text","reply":2,"text":"stirs."}
-{"type":"turn_end","narration":"The blood stirs.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}
+{"type":"ready","viewer":"character.vesna","protocol":2,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I call on the blood."}
+{"type":"action","viewer":"character.vesna","name":"action.rouse","args":{"character":"character.vesna"},"result":{"die":2,"hunger":4},"rolls":[{"sides":10,"tag":"rouse","dice":[2]}]}
+{"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"hunger","to":4}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"blood "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"stirs."}
+{"type":"turn_end","viewer":"character.vesna","narration":"The blood stirs.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I call on it again."}
 {"type":"error","kind":"failed","text":"the dice list ran out: 1 dice wanted, 0 left"}

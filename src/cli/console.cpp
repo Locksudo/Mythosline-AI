@@ -1,7 +1,9 @@
 // `engine play`: the stage-one text console, one player against the Anthropic backend, saving as
 // it goes. Everything the session does is written to the save as it happens, so stopping at any
 // point loses nothing but the turn in progress. At the end it shows what the provider reported
-// over the run (BRIEF-S2-06).
+// over the run (BRIEF-S2-06). It plays only an experience with one player character (design
+// section 16); serve plays any.
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
@@ -154,11 +156,13 @@ int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts,
 
         TurnResult turn;
         try {
-            // BRIEF-S4-05 names the player.
+            // play plays only an experience with one player character, which run_play has checked.
             turn = session->play_turn(game.players.front(), line);
         } catch (const std::invalid_argument& e) {
-            // The one thing play_turn refuses before it logs or sends anything: text that is not
-            // valid UTF-8, as a terminal that is not set to UTF-8 sends it. The player can type again.
+            // play_turn refuses, before it logs or sends anything, a player who is not a player
+            // character and text that is not valid UTF-8. play passes its one player character, so
+            // here it is only the text, as a terminal not set to UTF-8 sends it. The player can
+            // type again.
             out.line(std::string("[That line was not sent: ") + e.what() + ".]");
             out.line("");
             continue;
@@ -187,6 +191,13 @@ int run_play(const PlayOptions& opts, Input& in, Output& out) {
     const CheckedExperience checked = check_experience(opts.experience);
     if (!checked.runnable) {
         for (const Problem& p : checked.problems) out.line(format_problem(p));
+        return 1;
+    }
+    // play is for one person at a terminal (design section 16); serve plays any experience.
+    const std::size_t players = checked.game.players.size();
+    if (players >= 2) {
+        out.line("play is for one player, and this experience has " + std::to_string(players) +
+                 " player characters: play it through engine serve with a front-end, such as engine-client");
         return 1;
     }
 

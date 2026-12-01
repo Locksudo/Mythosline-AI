@@ -1,0 +1,4 @@
+{"type":"turn","player":"character.vesna","text":"I look around."}
+{"type":"turn","player":"character.ghost","text":"I blow out the candle."}
+{"type":"turn","player":"scene.crypt","text":"I blow out the candle."}
+{"type":"turn","text":"I blow out the candle."}

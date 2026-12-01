@@ -1,0 +1,7 @@
+# Seen by no player; the change of mood it may make goes by the mood's own audience, everyone's.
+description = "Whether the character spots a watcher: one ten-sided die, and on 6 or more the alley is watched."
+script = "spot.lua"
+audience = "storyteller"
+
+[params.character]
+kind = "reference"

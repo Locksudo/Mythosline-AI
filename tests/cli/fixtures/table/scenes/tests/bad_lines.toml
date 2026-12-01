@@ -1,0 +1,8 @@
+# One plain turn by Wren. Served, five lines are refused before it: four for their player and one
+# for its empty text.
+seed = 1
+
+[[turn]]
+by = "character.wren"
+player = "I look around."
+model = [ { text = "Rain on the cobbles." } ]

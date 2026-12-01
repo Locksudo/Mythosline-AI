@@ -1,0 +1,5 @@
+# A fact about the world that no player is told.
+audience = "storyteller"
+
+[values.text]
+kind = "text"

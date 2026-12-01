@@ -84,6 +84,8 @@ cli_test(validate_mixed 0 ARGS validate fixtures/mixed STDOUT no_problems.txt)
 cli_test(validate_missing 1 ARGS validate fixtures/missing STDOUT validate_missing.txt)
 # validate does not read a test case's keys, so problems in its budget keys are test's to report.
 cli_test(validate_budget 0 ARGS validate fixtures/budget STDOUT no_problems.txt)
+# The table (BRIEF-S4-05), two player characters; nor are problems in a turn's `by` validate's.
+cli_test(validate_table 0 ARGS validate fixtures/table STDOUT no_problems.txt)
 
 # test
 cli_test(test_good 0 ARGS test fixtures/good STDOUT test_good.txt)
@@ -100,6 +102,10 @@ cli_test(test_broken_test 1 ARGS test fixtures/broken_test STDOUT test_broken_te
 cli_test(test_budget_passes 0 ARGS test fixtures/budget --only scenes STDOUT test_budget_passes.txt)
 cli_test(test_budget_failing 1 ARGS test fixtures/budget --only failing STDOUT test_budget_failing.txt)
 cli_test(test_budget_problems 1 ARGS test fixtures/budget --only problems STDOUT test_budget_problems.txt)
+# Group play in test cases (BRIEF-S4-05): each turn played as the player its `by` names, and the
+# reader's three problems with `by`.
+cli_test(test_table 0 ARGS test fixtures/table --only scenes STDOUT test_table.txt)
+cli_test(test_table_problems 1 ARGS test fixtures/table --only problems STDOUT test_table_problems.txt)
 
 # play: no network here, so only what it does before it would call the model. The live check is
 # done by hand (BRIEF-S1-10); cli_console covers the console with the scripted backend.
@@ -114,6 +120,10 @@ cli_test(play_tokens_no_key 1
          ARGS play fixtures/good --save ${cli_tmp}/play_tokens_no_key --context-tokens 1000
               --session-tokens 9223372036854775807
          STDIN play.txt STDOUT play_no_key.txt ABSENT ${cli_tmp}/play_tokens_no_key)
+# play is for one player (BRIEF-S4-05): an experience with two player characters is refused before
+# the key is looked for, and no save is made.
+cli_test(play_table 1 ARGS play fixtures/table --save ${cli_tmp}/play_table STDIN play.txt
+         STDOUT play_table.txt ABSENT ${cli_tmp}/play_table)
 if(NOT ENGINE_ANTHROPIC)
     # A key, but no backend to use it with: safe only because this build has no HTTP call at all.
     cli_test(play_no_backend 1 ARGS play fixtures/good --save ${cli_tmp}/play_no_backend STDIN play.txt
@@ -132,6 +142,18 @@ foreach(case pieces action refused fold notices ceiling bad_lines)
 endforeach()
 cli_test(serve_dice_run_out 1 ARGS serve fixtures/serve --scripted fixtures/serve/failing/tests/dice_run_out.toml
          STDIN serve_dice_run_out.jsonl STDOUT serve_dice_run_out.jsonl)
+# Protocol 2 (BRIEF-S4-05). A turn naming its player in a solo session: the one player character
+# plays, named or not, and a turn naming anything else is refused.
+cli_test(serve_named 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/bad_lines.toml
+         STDIN serve_named.jsonl STDOUT serve_named.jsonl)
+# A table of two: each message sent once to each player who may see it, in the order of the
+# experience's players, and nothing else; the last turn_end's digest is engine test's for table.toml.
+cli_test(serve_table 0 ARGS serve fixtures/table --scripted fixtures/table/scenes/tests/table.toml
+         STDIN serve_table.jsonl STDOUT serve_table.jsonl)
+# Turns refused for their player (none named, not a string, not a player character) or their empty
+# text, then the test case's turn by Wren.
+cli_test(serve_table_bad_lines 0 ARGS serve fixtures/table --scripted fixtures/table/scenes/tests/bad_lines.toml
+         STDIN serve_table_bad_lines.jsonl STDOUT serve_table_bad_lines.jsonl)
 # --stats: the figures go to standard error, after everything else, so standard output is unchanged,
 # whether the session ends with code 0 or 1.
 cli_test(serve_stats 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/pieces.toml --stats
@@ -204,8 +226,8 @@ cli_test(usage_play_scripted 2 ARGS play fixtures/good --save ${cli_tmp}/play_sc
          STDERR usage_play_scripted.txt ABSENT ${cli_tmp}/play_scripted)
 
 # The message loop itself with the scripted backend: each message one line and flushed, \r\n input,
-# escaping and UTF-8, a reply that is not valid UTF-8, a session continued from its save, and the
-# ceiling in force.
+# escaping and UTF-8, a reply that is not valid UTF-8, a session continued from its save, the
+# ceiling in force, and no secret sent to a player who may not see it (BRIEF-S4-05).
 engine_add_test(cli_serve cli serve_tests.cpp LIBS engine_cli)
 target_include_directories(cli_serve PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_serve PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_serve")
@@ -218,7 +240,8 @@ target_compile_definitions(cli_console PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_cons
 
 # What a test case's replies become, and a run of one, seen from the scripted backend: the start
 # scene a test case names, the stop reasons, the IDs of its tool calls, the token counts, the
-# summary reply, and the save directory of a test case that resumes.
+# summary reply, the save directory of a test case that resumes, and the player of each turn
+# (BRIEF-S4-05).
 engine_add_test(cli_test_case cli test_case_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_case PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_test_case PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_test_case")

@@ -1,24 +1,28 @@
-{"type":"ready","protocol":1,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"state","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
-{"type":"text","reply":1,"text":"The "}
-{"type":"text","reply":1,"text":"words "}
-{"type":"text","reply":1,"text":"go "}
-{"type":"text","reply":1,"text":"on "}
-{"type":"text","reply":1,"text":"and "}
-{"type":"text","reply":1,"text":"on"}
-{"type":"notice","kind":"cut_short","text":"The Storyteller's reply was cut short."}
-{"type":"turn_end","narration":"The words go on and on","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"notice","kind":"too_many_rejected","text":"Too many of the Storyteller's requests were refused; the turn has ended."}
-{"type":"turn_end","narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"text","reply":1,"text":"One."}
-{"type":"text","reply":2,"text":"Two."}
-{"type":"text","reply":3,"text":"Three."}
-{"type":"text","reply":4,"text":"Four."}
-{"type":"text","reply":5,"text":"Five."}
-{"type":"text","reply":6,"text":"Six."}
-{"type":"text","reply":7,"text":"Seven."}
-{"type":"text","reply":8,"text":"Eight."}
-{"type":"notice","kind":"too_many_calls","text":"The Storyteller made too many requests in one turn; the turn has ended."}
-{"type":"turn_end","narration":"One.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\nSeven.\n\nEight.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
-{"type":"notice","kind":"model_unreachable","text":"The Storyteller could not be reached: scripted replies exhausted"}
-{"type":"turn_end","narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"ready","viewer":"character.vesna","protocol":2,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I speak the old words."}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"words "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"go "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"on "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"and "}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"on"}
+{"type":"notice","viewer":"character.vesna","kind":"cut_short","text":"The Storyteller's reply was cut short."}
+{"type":"turn_end","viewer":"character.vesna","narration":"The words go on and on","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I try the sealed door."}
+{"type":"notice","viewer":"character.vesna","kind":"too_many_rejected","text":"Too many of the Storyteller's requests were refused; the turn has ended."}
+{"type":"turn_end","viewer":"character.vesna","narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I wait for the dawn."}
+{"type":"text","viewer":"character.vesna","reply":1,"text":"One."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"Two."}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"Three."}
+{"type":"text","viewer":"character.vesna","reply":4,"text":"Four."}
+{"type":"text","viewer":"character.vesna","reply":5,"text":"Five."}
+{"type":"text","viewer":"character.vesna","reply":6,"text":"Six."}
+{"type":"text","viewer":"character.vesna","reply":7,"text":"Seven."}
+{"type":"text","viewer":"character.vesna","reply":8,"text":"Eight."}
+{"type":"notice","viewer":"character.vesna","kind":"too_many_calls","text":"The Storyteller made too many requests in one turn; the turn has ended."}
+{"type":"turn_end","viewer":"character.vesna","narration":"One.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\nSeven.\n\nEight.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
+{"type":"turn_start","viewer":"character.vesna","player":"character.vesna","text":"I call out."}
+{"type":"notice","viewer":"character.vesna","kind":"model_unreachable","text":"The Storyteller could not be reached: scripted replies exhausted"}
+{"type":"turn_end","viewer":"character.vesna","narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}

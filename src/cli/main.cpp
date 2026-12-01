@@ -71,8 +71,8 @@ void print_help(Output& out) {
     out.line("          file:line:column: message, then a count");
     out.line("test      run the experience's test cases (any .toml under a directory named tests)");
     out.line("          with fixed dice and canned model replies, without a network");
-    out.line("play      play the experience at this console against the Anthropic backend, with");
-    out.line("          the API key in ANTHROPIC_API_KEY; type /quit to stop");
+    out.line("play      play an experience with one player character at this console, against the");
+    out.line("          Anthropic backend, with the API key in ANTHROPIC_API_KEY; type /quit to stop");
     out.line("serve     run one session for a front-end, which sends and receives JSON messages, one");
     out.line("          per line, on standard input and output; against the Anthropic backend, or with");
     out.line("          --scripted on a test case's dice and canned replies, without a network");

@@ -1,0 +1,21 @@
+{"type":"ready","viewer":"character.wren","protocol":2,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}
+{"type":"ready","viewer":"character.ash","protocol":2,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}
+{"type":"state","viewer":"character.wren","entities":{"character.ash":{"hunger":2,"name":"Ash"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"clan":"Toreador","hunger":1,"name":"Wren","sensed":false},"scene.alley":{"mood":"quiet","title":"The Alley"}}}
+{"type":"state","viewer":"character.ash","entities":{"character.ash":{"clan":"Nosferatu","hunger":2,"name":"Ash","sensed":false},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"hunger":1,"name":"Wren"},"scene.alley":{"mood":"quiet","title":"The Alley"}}}
+{"type":"error","kind":"bad_message","text":"a turn needs 'player', a string, when the experience has more than one player character"}
+{"type":"error","kind":"bad_message","text":"a turn's 'player' must be a string"}
+{"type":"error","kind":"bad_message","text":"'character.marcus' is not a player character of this experience"}
+{"type":"error","kind":"bad_message","text":"'wren' is not a player character of this experience"}
+{"type":"error","kind":"bad_message","text":"a turn's text is empty"}
+{"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I look around."}
+{"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I look around."}
+{"type":"text","viewer":"character.wren","reply":1,"text":"Rain "}
+{"type":"text","viewer":"character.ash","reply":1,"text":"Rain "}
+{"type":"text","viewer":"character.wren","reply":1,"text":"on "}
+{"type":"text","viewer":"character.ash","reply":1,"text":"on "}
+{"type":"text","viewer":"character.wren","reply":1,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":1,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":1,"text":"cobbles."}
+{"type":"text","viewer":"character.ash","reply":1,"text":"cobbles."}
+{"type":"turn_end","viewer":"character.wren","narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}
+{"type":"turn_end","viewer":"character.ash","narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}

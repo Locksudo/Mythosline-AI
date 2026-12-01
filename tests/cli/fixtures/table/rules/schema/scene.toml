@@ -1,0 +1,9 @@
+# A scene: a title, and a mood the Storyteller judges, both seen by every player, as values that
+# name no audience are.
+[values.title]
+kind = "text"
+
+[values.mood]
+kind = "text"
+default = "quiet"
+storyteller = true

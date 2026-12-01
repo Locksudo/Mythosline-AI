@@ -1,0 +1,31 @@
+# Three turns by both players, with no dice rolled: the Storyteller whispers to Ash in the second,
+# and the third continues the session from its save before it is played, so a named turn and a
+# whisper survive a save and a resume. engine test plays it; engine serve refuses it, as it does
+# every test case that resumes.
+seed = 1
+
+[[turn]]
+by = "character.wren"
+player = "I wait by the stage door."
+model = [ { text = "Rain drips from the fire escape above you." } ]
+
+[[turn]]
+by = "character.ash"
+player = "I watch the rooftops."
+model = [
+  { call = "engine.whisper", args = { player = "character.ash", text = "A shape moves on the roof." } },
+  { text = "The rooftops are dark against the clouds." },
+]
+results = [ { ok = true } ]
+
+[[turn]]
+by = "character.wren"
+resume = true
+player = "I knock again."
+model = [
+  { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "1" } },
+  { text = "The door opens a crack, and a voice asks your business." },
+]
+
+[expect]
+"character.marcus.attitude" = 1

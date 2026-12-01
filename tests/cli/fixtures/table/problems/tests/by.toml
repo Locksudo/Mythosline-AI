@@ -1,0 +1,23 @@
+# A turn's `by`, wrong three ways in an experience with two player characters: not a string, not a
+# player character, and left out. The reader reports each of the three, and only those: the fourth
+# turn's is right. The test is not run.
+seed = 1
+
+[[turn]]
+by = 7
+player = "One."
+model = [ { text = "Rain." } ]
+
+[[turn]]
+by = "character.marcus"
+player = "Two."
+model = [ { text = "Rain." } ]
+
+[[turn]]
+player = "Three."
+model = [ { text = "Rain." } ]
+
+[[turn]]
+by = "character.ash"
+player = "Four."
+model = [ { text = "Rain." } ]

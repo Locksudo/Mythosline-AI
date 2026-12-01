@@ -1,11 +1,12 @@
-// Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys),
-// and checking a tool result against what it expects.
+// Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys and
+// BRIEF-S4-05's `by`), and checking a tool result against what it expects.
 //
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
 // public headers (Node, ValueDecl, check_value). Keep the two alike.
 #include "test_case.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -388,7 +389,9 @@ private:
         turn.folded_pos = node.pos;
         turn.notices_pos = node.pos;
         turn.budget_spent_pos = node.pos;
+        turn.by_pos = node.pos;
         bool player = false;
+        bool by = false;
         bool model = false;
         const Node* no_reply = nullptr;  // a `model` that is an empty array
         for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
@@ -397,6 +400,10 @@ private:
             if (key == "player") {
                 player = true;
                 read_text(value, turn.player);
+            } else if (key == "by") {
+                by = true;
+                turn.by_pos = value.key_pos;
+                read_by(value, turn);
             } else if (key == "model") {
                 model = true;
                 turn.model_pos = value.key_pos;
@@ -426,12 +433,39 @@ private:
             }
         }
         if (!player) add(problems_, node.pos, "missing key 'player'");
+        // A turn may leave out its player only when the experience has one (design section 16).
+        const std::vector<std::string>& players = checked_.game.players;
+        if (!by) {
+            if (players.size() == 1) {
+                turn.by = players.front();
+            } else {
+                add(problems_, node.pos,
+                    "missing key 'by': every turn of an experience with more than one player character names its "
+                    "player");
+            }
+        }
         // A turn that the session's ceiling stops makes no call, so it needs no reply.
         if (!turn.budget_spent) {
             if (!model) add(problems_, node.pos, "missing key 'model'");
             if (no_reply != nullptr) add(problems_, no_reply->key_pos, "'model' must hold at least one reply");
         }
         case_.turns.push_back(std::move(turn));
+    }
+
+    // A turn's `by`, read as the game builder reads experience.toml's `start`: a reference, here to
+    // one of the player characters.
+    void read_by(const Node& node, TestTurn& turn) {
+        const auto* id = std::get_if<std::string>(&node.data);
+        if (id == nullptr) {
+            add(problems_, node.pos, expected(kind_name(ValueKind::Reference), node));
+            return;
+        }
+        const std::vector<std::string>& players = checked_.game.players;
+        if (std::find(players.begin(), players.end(), *id) == players.end()) {
+            add(problems_, node.pos, in_quotes(*id) + " is not a player character of this experience");
+            return;
+        }
+        turn.by = *id;
     }
 
     // False if `model` is an empty array, which only a turn with budget_spent may have.

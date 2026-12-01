@@ -5,6 +5,9 @@
 // BRIEF-S2-06's keys, from fixtures/budget: the token counts of a reply, the summary reply pushed
 // first, and the save directory of a test case that resumes, made under the system's temporary
 // directory and removed whether the test passes or fails.
+//
+// BRIEF-S4-05's `by`, from fixtures/good (one player character) and fixtures/table (two): the
+// player of each turn as read, and as sent to the model.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -365,6 +368,143 @@ void save_directory() {
     set_temp_directory(temp);
 }
 
+// `text`, read into `doc` as the test case `path` of the checked experience `c`; its problems in
+// `problems`. The TestCase points into `doc`'s tree (its turns' `results`), so the caller keeps
+// `doc` for as long as it uses the TestCase.
+TestCase read_inline(const CheckedExperience& c, const std::string& path, const char* text, Document& doc,
+                     std::vector<Problem>& problems) {
+    doc.path = path;
+    doc.role = FileRole::TestCase;
+    doc.root = parse_toml(text, path, problems);
+    CHECK(problems.empty());
+    return read_test_case(doc, c, problems);
+}
+
+// The text of the last text block of the last user message of `r`, or "".
+std::string last_user_text(const Request& r) {
+    for (auto m = r.messages.rbegin(); m != r.messages.rend(); ++m) {
+        if (m->role != Role::User) continue;
+        for (auto b = m->blocks.rbegin(); b != m->blocks.rend(); ++b) {
+            if (const auto* text = std::get_if<TextBlock>(&*b)) return text->text;
+        }
+        return "";
+    }
+    return "";
+}
+
+// The player of each turn (BRIEF-S4-05): with one player character, a turn's `by` may be left out
+// and is then that one; with two, every turn names its player, and a turn by someone else, or by no
+// one, is a problem. A run plays each turn as its `by`, so a group's request sends the new line
+// after its player's ID.
+void turn_player() {
+    const CheckedExperience good = check_experience("fixtures/good");
+    CHECK(good.runnable);
+    CHECK(good.game.players == std::vector<std::string>{"character.guard"});
+    {
+        std::vector<Problem> problems;
+        Document doc;
+        const TestCase test = read_inline(good, "scenes/tests/by.toml", R"(seed = 0
+
+[[turn]]
+player = "One."
+model = [ { text = "A." } ]
+
+[[turn]]
+by = "character.guard"
+player = "Two."
+model = [ { text = "B." } ]
+)",
+                                          doc, problems);
+        CHECK(problems.empty());
+        CHECK_EQ(test.turns.size(), 2u);
+        if (test.turns.size() == 2) {
+            CHECK_EQ(test.turns[0].by, "character.guard");
+            // Left out: the turn's table.
+            CHECK_EQ(test.turns[0].by_pos.line, test.turns[0].pos.line);
+            CHECK_EQ(test.turns[0].by_pos.column, test.turns[0].pos.column);
+            CHECK_EQ(test.turns[1].by, "character.guard");
+            CHECK_EQ(test.turns[1].by_pos.line, 8);  // its key
+            CHECK_EQ(test.turns[1].by_pos.column, 1);
+        }
+    }
+    {
+        std::vector<Problem> problems;
+        Document doc;
+        read_inline(good, "scenes/tests/by.toml", R"(seed = 0
+
+[[turn]]
+by = "character.marcus"
+player = "One."
+model = [ { text = "A." } ]
+)",
+                    doc, problems);
+        CHECK_EQ(problems.size(), 1u);
+        if (problems.size() == 1) {
+            CHECK_EQ(format_problem(problems[0]),
+                     "scenes/tests/by.toml:4:6: 'character.marcus' is not a player character of this experience");
+        }
+    }
+
+    const CheckedExperience table = check_experience("fixtures/table");
+    CHECK(table.runnable);
+    CHECK(table.game.players == (std::vector<std::string>{"character.wren", "character.ash"}));
+    {
+        std::vector<Problem> problems;
+        Document doc;
+        const TestCase test = read_inline(table, "scenes/tests/by.toml", R"(seed = 0
+
+[[turn]]
+by = "character.ash"
+player = "One."
+model = [ { text = "A." } ]
+
+[[turn]]
+player = "Two."
+model = [ { text = "B." } ]
+)",
+                                          doc, problems);
+        CHECK_EQ(problems.size(), 1u);
+        if (problems.size() == 1) {
+            CHECK_EQ(format_problem(problems[0]),
+                     "scenes/tests/by.toml:8:1: missing key 'by': every turn of an experience with more than one "
+                     "player character names its player");
+        }
+        CHECK(!test.turns.empty() && test.turns[0].by == "character.ash");
+    }
+    {
+        std::vector<Problem> problems;
+        const std::string path = "scenes/tests/by.toml";
+        Document doc;
+        const TestCase test = read_inline(table, path, R"(seed = 0
+
+[[turn]]
+by = "character.wren"
+player = "I knock."
+model = [ { text = "Nothing stirs." } ]
+
+[[turn]]
+by = "character.ash"
+player = "I listen."
+model = [ { text = "Rain, and nothing else." } ]
+)",
+                                          doc, problems);
+        CHECK(problems.empty());
+        ScriptedBackend backend;
+        std::vector<Problem> failures;
+        std::string digest;
+        Clock::duration slowest = Clock::duration::zero();
+        run_test_case(table.game, test, path, backend, failures, digest, slowest);
+        CHECK(failures.empty());
+        for (const Problem& f : failures) std::cerr << "    " << format_problem(f) << '\n';
+        CHECK_EQ(backend.requests().size(), 2u);
+        if (backend.requests().size() == 2) {
+            CHECK_EQ(last_user_text(backend.requests()[0]), "character.wren: I knock.");
+            CHECK(starts_with(last_user_text(backend.requests()[1]), "character.ash: "));
+            CHECK_EQ(last_user_text(backend.requests()[1]), "character.ash: I listen.");
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -373,6 +513,7 @@ int main() {
     reply_tokens();
     summary_first();
     save_directory();
+    turn_player();
     std::error_code ignored;
     fs::remove_all(CLI_TEST_TMP, ignored);
     return test_result();
