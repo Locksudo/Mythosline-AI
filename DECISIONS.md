@@ -1,4 +1,4 @@
-Revision: 31
+Revision: 32
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -605,7 +605,7 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Options rejected:** for change 2, moving the test's expected position from `6:1` to `7:1`.
 - **Depends on:** D-053, D-052
 - **To verify:** none
-- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055. Before phase 3 was built, `BRIEF-S4-05-command-line.md` was reissued at revision 3 with eight changes, approved in D-056; the other five briefs stay at revision 2.
+- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055. Before phase 3 was built, `BRIEF-S4-05-command-line.md` was reissued at revision 3 with eight changes, approved in D-056. Before phase 4 was built, `BRIEF-S4-06-sample-secrets-and-coterie.md` was reissued at revision 3 with ten changes, approved in D-057; the other four briefs stay at revision 2.
 
 ## D-055: Does the user approve BRIEF-S4-04 reissued at revision 3, after the check of phase 2 before it was built?
 
@@ -641,3 +641,23 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Depends on:** D-055, D-054, D-053, D-052
 - **To verify:** none
 - **Notes:** The prototype found that protocol 2 leaves every acceptance and client test passing on Windows and Linux, `client_terminal` included; only tests under `tests/cli/`, all S4-05's, fail, as the brief expects. The fixture, built as the brief describes, validates with no problems and its three scene test cases pass; served at protocol 2, every viewer is sent what test 4 lists, and the last digest equals `engine test`'s. Everything else D-053, D-054 and D-055 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
+
+## D-057: Does the user approve BRIEF-S4-06 reissued at revision 3, after the check of phase 4 before it was built?
+
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-12-01: asked "Reissue BRIEF-S4-06 at revision 3 with all ten, record it as D-057, commit both to main and push, then run phase 4 from that commit?", they answered "Yes, all ten". The approval covers `BRIEF-S4-06-sample-secrets-and-coterie.md` at revision 3, which quotes `DESIGN.md` revision 22. Revision 3 makes these ten changes to revision 2 and nothing else:
+  - **1, nothing every player sees names a secret:** Ash's `name`, `concept` and `clan` are given outright, his concept naming no clan. No character's `name` or `concept` and no scene `title` or `description` names a clan, Marcus's allegiance, Lucien Grey, a blood debt, Cornelius Vey or a fact's text, since every player sees them and BRIEF-S4-07's `coterie_served` reads every line for those words. Hand check 4 adds that no line for Wren holds `Nosferatu` and none for Ash `Toreador`.
+  - **2, the two long test cases' comments:** `long_session.toml` gives the request sizes and `session_ceiling.toml` relies on it, so each file's added sentence has its own place. The sentence's reason is corrected: turn 1's estimate is measured from its request, so stage four's additions raise it, and those of turns 3 and 4 a little, while no fold or check changes.
+  - **3, the design's second example:** `gate_guard.toml` must bear out the first; the second shows the shape of a group turn, which `coterie.toml`'s turn 2 follows with a `pool` among `action.sense`'s arguments and a rejected whisper first, so its narration is reply 4.
+  - **4, marking the quotes:** `[…]` marks the design text left out of the quotes of sections 15, 16 and 17, as D-055 and D-056 did.
+  - **5, the copied characters:** Wren is the sample's `player.toml` as section 2 leaves it, and her and Marcus's opening comments are rewritten for the coterie.
+  - **6, what S4-07 plays:** `coterie.toml` through `engine serve --scripted` and the client, and both test cases under `engine test`.
+  - **7, the sample's README:** brought up to date, every line the change makes false corrected.
+  - **8, facts by ID:** the Storyteller's paragraph and `learn.toml`'s description name facts by ID, never by file path.
+  - **9, the notice's text:** `notices` lists `The Storyteller's reply was cut short.`, not the kind `cut_short`.
+  - **10, a learned fact is only recorded:** in the coterie's turn 3 and `secrets.toml`'s turn 2, no line tells the player the debt.
+- **Why:** Before phase 4 was built, BRIEF-S4-06 was checked against the repository at 1b06ffb, which holds phases 1 to 3. The sample's secrets were built as the brief describes and the whole suite run on Windows and on Linux; the coterie was built, played and served; every factual claim was checked against the code and data; the brief was compared with `DESIGN.md` revision 22 and with BRIEF-S4-01, S4-03, S4-04, S4-05 and S4-07; a sweep looked for what those missed; two independent checks tried to refute each finding. Change 1 keeps S4-07's leak check from failing on data S4-07 may not change; the others close gaps or correct wording. No design text changes, and no decision but D-054.
+- **Options rejected:** building revision 2 as it is, with the ten changes as notes to the implementer; reissuing with change 1 alone.
+- **Depends on:** D-056, D-055, D-054, D-053, D-052
+- **To verify:** none
+- **Notes:** Built as the brief describes, both experiences validate and pass, the sample 9 of 9 and the coterie 2 of 2, and the full suite passes on Windows and Linux with no CTest test added or removed; only the last line of the client's gate-guard transcript changes. The check also noted that in the solo sample a fact the player's character learns cannot be told to the player, since its text is the Storyteller's alone and a solo session offers no whisper; that follows from design section 17 and is not this brief's to change. Everything else D-053 to D-056 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
