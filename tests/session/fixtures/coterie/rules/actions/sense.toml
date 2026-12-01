@@ -1,0 +1,8 @@
+# Seen only by the player of the character it names.
+description = "The character reads the auras around them: two ten-sided dice, and their Hunger rises by 1."
+script = "sense.lua"
+audience = "owner"
+owner = "character"
+
+[params.character]
+kind = "reference"

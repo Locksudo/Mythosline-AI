@@ -13,6 +13,7 @@
 #include "engine/model.hpp"
 #include "engine/schema.hpp"
 #include "engine/script_host.hpp"
+#include "engine/session.hpp"
 #include "engine/store.hpp"
 #include "engine/value.hpp"
 
@@ -20,6 +21,29 @@ namespace engine::session_detail {
 
 // The tool the Storyteller uses to write a value marked `storyteller = true`.
 inline constexpr std::string_view kSetValue = "engine.set_value";
+
+// The tool the Storyteller uses to tell one player something privately, offered in group play
+// only (BRIEF-S4-04).
+inline constexpr std::string_view kWhisper = "engine.whisper";
+
+// Whispers as a turn keeps them: (player, text), in the order made.
+using Whispers = std::vector<std::pair<std::string, std::string>>;
+
+// ---- Players (prompt.cpp) ----
+
+// Group play: two or more player characters (design section 16).
+bool is_group(const Game& game);
+
+// Whether `id` is one of Game::players.
+bool is_player(const Game& game, std::string_view id);
+
+// A player's line as the model is sent it: "<player>: <line>" in group play, the line alone in a
+// solo session.
+std::string sent_line(const Game& game, const std::string& player, const std::string& line);
+
+// The whispers of the turns of `transcript` from index `from` up to, not including, `to`, in the
+// order made.
+Whispers whispers_of(const std::vector<PlayedTurn>& transcript, std::size_t from, std::size_t to);
 
 // ---- UTF-8 (utf8.cpp) ----
 //
@@ -49,21 +73,31 @@ bool is_writable(const ValueDecl& decl);
 inline constexpr const char* kNoNarration = "(no narration)";
 
 // The session's system text (BRIEF-S2-05), the same for every call of the session: the game's
-// instructions, every value of every entity as the session began (Game::entities), and how to act.
+// instructions, every value of every entity as the session began (Game::entities), how to act, and
+// the players (BRIEF-S4-04). Each value that some player may not see is marked with its audience.
 // Every line ends in '\n'.
 std::string system_text(const Game& game);
 
 // A turn's opening block, the first text block of its first user message: the scene's values now,
-// the story so far (`summary`, or a placeholder while it is empty), and every value in `store` that
-// differs from Game::entities, by ID then value name. Every line ends in '\n'.
-std::string opening_block(const Game& game, const Store& store, const std::string& scene, const std::string& summary);
+// the story so far (`summary`, or a placeholder while it is empty), every value in `store` that
+// differs from Game::entities, by ID then value name, and, when there are any, `whispers`: those of
+// the turns in the window (BRIEF-S4-04). Values are marked as in the system text. Every line ends
+// in '\n'.
+std::string opening_block(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
+                          const Whispers& whispers);
+
+// The end of an opening block that lists `whispers`: "\n## Whispers in the turns below\n", then
+// "To <player>: <text>" for each, every line ending in '\n'; empty when there are none.
+std::string whisper_section(const Whispers& whispers);
 
 // The text of a summary call: the instructions, the story so far, and the `count` turns of
-// `transcript` from index `from`, numbered from 1 at the session's start. Every line ends in '\n'.
-std::string fold_prompt(const std::string& summary, const std::vector<std::pair<std::string, std::string>>& transcript,
+// `transcript` from index `from`, numbered from 1 at the session's start; in group play, each
+// line's player and each turn's whispers as well. Every line ends in '\n'.
+std::string fold_prompt(const Game& game, const std::string& summary, const std::vector<PlayedTurn>& transcript,
                         std::size_t from, std::size_t count);
 
-// One tool per action in ID order, then engine.set_value if any value in the schema is writable.
+// One tool per action in ID order, then engine.set_value if any value in the schema is writable,
+// then, in group play, engine.whisper.
 std::vector<ToolDef> tool_defs(const Game& game);
 
 // ---- Measuring size (prompt.cpp) ----
@@ -91,10 +125,16 @@ std::string read_action_args(const ActionDecl& action, const std::string& args_j
 // apply. Returns "" and fills `op`, or returns the reason the call is rejected.
 std::string read_set_value(const std::string& args_json, const Store& store, Op& op);
 
+// Checks an engine.whisper call (BRIEF-S4-04): `player` must be one of Game::players and `text`
+// more than white space. Returns "" and fills `player` and `text`, or returns the reason the call
+// is rejected.
+std::string read_whisper(const std::string& args_json, const Game& game, std::string& player, std::string& text);
+
 // The content of a tool result. Each is a JSON object; text that is not valid UTF-8 (from the model
 // or a script error) has its ill-formed bytes replaced, since a result is sent but never saved.
 std::string rejection_json(const std::string& reason);  // {"ok":false,"error":...}
 std::string outcome_json(const ActionOutcome& outcome);  // {"ok":...,"result" or "error",...,"rolls":[...]}
 std::string set_value_json();                            // {"ok":true}
+std::string whisper_json();                              // {"ok":true}
 
 }  // namespace engine::session_detail

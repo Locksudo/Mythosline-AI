@@ -1,0 +1,7 @@
+# A scene: a title every player sees, and a rumour only the Storyteller knows.
+[values.title]
+kind = "text"
+
+[values.rumour]
+kind = "text"
+audience = "storyteller"

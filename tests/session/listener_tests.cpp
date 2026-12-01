@@ -31,6 +31,7 @@ using Lines = std::vector<std::string>;
 
 constexpr std::uint64_t kSeed = 2026;
 const std::string kMarcus = R"("character":"character.marcus")";
+const std::string kGuard = "character.guard";  // the gate fixture's one player character
 // A Rouse check on Marcus that rolls a 3, as the recorder writes it.
 const std::string kRouse =
     R"(action action.rouse {"character":"character.marcus"} {"die":3,"hunger":3} roll rouse 1d10 [3])";
@@ -248,14 +249,14 @@ void push_three_turns(Backend& model) {
 }
 
 void play_three_turns(Session& session) {
-    for (const std::string& input : kThreeInputs) session.play_turn(input);
+    for (const std::string& input : kThreeInputs) session.play_turn(kGuard, input);
 }
 
 // Four turns, the fourth reporting past the budget, as in context_tests.cpp's folding().
 const Lines kFourInputs = {"I approach the gate.", "I give my name.", "I wait.", "I wait longer."};
 
 void play_four_turns(Session& session) {
-    for (const std::string& input : kFourInputs) session.play_turn(input);
+    for (const std::string& input : kFourInputs) session.play_turn(kGuard, input);
 }
 
 // Every file of a save, by its path inside the save's directory.
@@ -305,7 +306,8 @@ Run play_seven(const fs::path& dir, const TurnListener* listener) {
         Bench b("gate", Dice::seeded(kSeed), opts, dir);
         push_seven_turns(b.model);
         for (const std::string& input : kSevenInputs) {
-            run.turns.push_back(listener != nullptr ? b.s().play_turn(input, *listener) : b.s().play_turn(input));
+            run.turns.push_back(listener != nullptr ? b.s().play_turn(kGuard, input, *listener)
+                                                    : b.s().play_turn(kGuard, input));
         }
         run.digest = b.store().digest();
         for (const Request& r : b.model.requests()) run.requests.push_back(render(r));
@@ -358,7 +360,7 @@ void pieces() {
         Bench b("gate", Dice::from_list({}));
         b.model.push(say("Marcus turns the letter over."));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I read.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I read.", r.listener());
         CHECK_LINES(r.lines, (Lines{R"(text 1 "Marcus ")", R"(text 1 "turns ")", R"(text 1 "the ")",
                                     R"(text 1 "letter ")", R"(text 1 "over.")"}));
         CHECK_EQ(turn.narration, std::string("Marcus turns the letter over."));
@@ -369,7 +371,7 @@ void pieces() {
         b.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "You knock. "));
         b.model.push(say("The door opens."));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I knock.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_LINES(r.lines,
                     (Lines{R"(text 1 "You ")", R"(text 1 "knock. ")", kRouse,
                            "operation adjust character.marcus.hunger 1 -> 3", R"(text 2 "The ")", R"(text 2 "door ")",
@@ -383,13 +385,13 @@ void pieces() {
         Bench b("gate", Dice::from_list({}));
         b.model.push(say("caf\xe9 au lait"));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I order.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I order.", r.listener());
         CHECK_LINES(r.lines, (Lines{"text 1 \"caf\xEF\xBF\xBD \"", R"(text 1 "au ")", R"(text 1 "lait")"}));
         CHECK_EQ(turn.narration, std::string("caf\xEF\xBF\xBD au lait"));
 
         b.model.fail({"", "The ", ""}, "connection dropped");
         Recorder again;
-        b.s().play_turn("Again.", again.listener());
+        b.s().play_turn(kGuard, "Again.", again.listener());
         CHECK_LINES(again.lines, (Lines{R"(text 1 "The ")", "discard 1",
                                         "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
     }
@@ -409,7 +411,7 @@ void order_of_a_full_turn() {
                       call("c5", "engine.set_value", set_args("character.marcus", "attitude", R"("-2")"))}));
     b.model.push(say("The Beast subsides."));
     Recorder r;
-    const TurnResult turn = b.s().play_turn("I hold on.", r.listener());
+    const TurnResult turn = b.s().play_turn("character.marcus", "I hold on.", r.listener());  // vigil's player
     CHECK_LINES(r.lines,
                 (Lines{"action action.resist " + spaced +
                            R"( {"passed":false,"successes":1} roll normal 1d10 [7] roll hunger 2d10 [3, 2])",
@@ -441,7 +443,7 @@ void rejected_calls_send_nothing() {
                      "Names are traded. "));
     b.model.push(say("The guard shrugs."));
     Recorder r;
-    const TurnResult turn = b.s().play_turn("We trade names.", r.listener());
+    const TurnResult turn = b.s().play_turn(kGuard, "We trade names.", r.listener());
     CHECK_LINES(r.lines, (Lines{R"(text 1 "Names ")", R"(text 1 "are ")", R"(text 1 "traded. ")",
                                 R"(text 2 "The ")", R"(text 2 "guard ")", R"(text 2 "shrugs.")"}));
     CHECK_EQ(turn.rejected_calls, 2);
@@ -454,7 +456,7 @@ void a_d20_attack() {
     b.model.push(ask({call("c1", "action.attack", R"({"target":"character.goblin","bonus":2})")}));
     b.model.push(say("Down it goes."));
     Recorder r;
-    b.s().play_turn("I attack the goblin.", r.listener());
+    b.s().play_turn("character.goblin", "I attack the goblin.", r.listener());  // crypt's player
     CHECK_LINES(r.lines, (Lines{R"(action action.attack {"target":"character.goblin","bonus":2} )"
                                 R"({"damage":4,"hit":true,"total":17} roll attack 1d20 [15] roll damage 1d6 [4])",
                                 "operation adjust character.goblin.hit_points -4 -> 3", R"(text 2 "Down ")",
@@ -468,7 +470,7 @@ void refused() {
         Bench b("gate", Dice::from_list({}));
         b.model.push(say("I will not.", StopReason::Refused));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I bite the guard.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I bite the guard.", r.listener());
         CHECK_LINES(r.lines, (Lines{R"(text 1 "I ")", R"(text 1 "will ")", R"(text 1 "not.")", "discard 1",
                                     "notice Refused " + kRefused}));
         CHECK_EQ(turn.narration, std::string());
@@ -479,7 +481,7 @@ void refused() {
         silent.stop = StopReason::Refused;
         b.model.push(std::move(silent));
         Recorder r;
-        b.s().play_turn("I bite the guard.", r.listener());
+        b.s().play_turn(kGuard, "I bite the guard.", r.listener());
         CHECK_LINES(r.lines, (Lines{"notice Refused " + kRefused}));
     }
     {
@@ -488,7 +490,7 @@ void refused() {
         b.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains. "));
         b.model.push(say("No more.", StopReason::Refused));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I steady myself.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I steady myself.", r.listener());
         CHECK_LINES(r.lines,
                     (Lines{R"(text 1 "Marcus ")", R"(text 1 "strains. ")", kRouse,
                            "operation adjust character.marcus.hunger 1 -> 3", R"(text 2 "No ")", R"(text 2 "more.")",
@@ -505,7 +507,7 @@ void failed_part_way() {
         Bench b("gate", Dice::from_list({}));
         b.model.fail({"The ", "gate "}, "connection dropped");
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I knock.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_LINES(r.lines, (Lines{R"(text 1 "The ")", R"(text 1 "gate ")", "discard 1",
                                     "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
         CHECK(turn.notices ==
@@ -516,17 +518,17 @@ void failed_part_way() {
         Bench b("gate", Dice::from_list({}));
         b.model.fail({}, "timed out");
         Recorder r;
-        b.s().play_turn("I knock.", r.listener());
+        b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_LINES(r.lines, (Lines{"notice ModelUnreachable " + kUnreachable + "timed out"}));
 
         Recorder exhausted;  // no replies left: ModelError before anything is passed
-        b.s().play_turn("I knock again.", exhausted.listener());
+        b.s().play_turn(kGuard, "I knock again.", exhausted.listener());
         CHECK_LINES(exhausted.lines, (Lines{"notice ModelUnreachable " + kExhausted}));
 
         // Only an empty piece before the failure: nothing reached on_text, so nothing is discarded.
         b.model.fail({""}, "connection dropped");
         Recorder empty;
-        b.s().play_turn("I knock once more.", empty.listener());
+        b.s().play_turn(kGuard, "I knock once more.", empty.listener());
         CHECK_LINES(empty.lines, (Lines{"notice ModelUnreachable " + kUnreachable + "connection dropped"}));
     }
 }
@@ -538,7 +540,7 @@ void kept_replies() {
         Bench b("gate", Dice::from_list({}));
         b.model.push(say("The guard begins to", StopReason::MaxTokens));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I wait.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I wait.", r.listener());
         CHECK_LINES(r.lines, (Lines{R"(text 1 "The ")", R"(text 1 "guard ")", R"(text 1 "begins ")",
                                     R"(text 1 "to")", "notice CutShort " + kCutShort}));
         CHECK_EQ(turn.narration, std::string("The guard begins to"));
@@ -548,7 +550,7 @@ void kept_replies() {
         b.model.push(say("Let me think. ", StopReason::Paused));
         b.model.push(say("The guard nods."));
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I wait.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I wait.", r.listener());
         CHECK_LINES(r.lines, (Lines{R"(text 1 "Let ")", R"(text 1 "me ")", R"(text 1 "think. ")",
                                     R"(text 2 "The ")", R"(text 2 "guard ")", R"(text 2 "nods.")"}));
         CHECK_EQ(turn.narration, std::string("Let me think. \n\nThe guard nods."));
@@ -573,7 +575,7 @@ void the_summary_call() {
         b.model.push(counted(say("The gate creaks."), 700, 30));
         Recorder r;
         b.model.log_to(&r.lines);
-        const TurnResult turn = b.s().play_turn("I knock.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_EQ(turn.folded_turns, 1);
         // on_summarising comes before the summary call, which is given no function; the call that
         // plays the turn is given one.
@@ -599,7 +601,7 @@ void the_summary_call() {
         b.model.push(say("Silence."));
         Recorder r;
         b.model.log_to(&r.lines);
-        const TurnResult turn = b.s().play_turn("I knock.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_EQ(turn.folded_turns, 0);
         CHECK_LINES(r.lines, (Lines{"summarising 1", "call", "notice SummaryFailed " + kSummaryFailed,
                                     "call streamed", R"(text 1 "The ")", R"(text 1 "gate ")", R"(text 1 "creaks. ")",
@@ -619,16 +621,16 @@ void the_summary_call() {
         b.model.push(counted(say("Marcus came to the gate and gave his name."), 600, 15));
         b.model.push(counted(say("The gate creaks."), 700, 30));
         Recorder fifth;
-        CHECK_EQ(b.s().play_turn("I knock.", fifth.listener()).folded_turns, 2);
+        CHECK_EQ(b.s().play_turn(kGuard, "I knock.", fifth.listener()).folded_turns, 2);
         CHECK_LINES(fifth.lines,
                     (Lines{"summarising 2", R"(text 1 "The ")", R"(text 1 "gate ")", R"(text 1 "creaks.")"}));
 
         b.model.push(counted(say("The gate creaks again."), 1100, 30));
-        CHECK(!b.s().play_turn("I knock again.").summary_call);
+        CHECK(!b.s().play_turn(kGuard, "I knock again.").summary_call);
         b.model.push(counted(say("Marcus waited at the gate."), 650, 10));
         b.model.push(counted(say("Silence."), 700, 10));
         Recorder seventh;
-        CHECK_EQ(b.s().play_turn("I leave.", seventh.listener()).folded_turns, 2);
+        CHECK_EQ(b.s().play_turn(kGuard, "I leave.", seventh.listener()).folded_turns, 2);
         CHECK_LINES(seventh.lines, (Lines{"summarising 2", R"(text 1 "Silence.")"}));
         CHECK_EQ(b.model.remaining(), std::size_t{0});
     }
@@ -644,7 +646,7 @@ void the_summary_call() {
         b.model.push(counted(say("Marcus came to the gate."), 500, 10));
         b.model.push(counted(say("The gate creaks."), 600, 20));
         Recorder r;
-        CHECK_EQ(b.s().play_turn("I knock.", r.listener()).folded_turns, 1);
+        CHECK_EQ(b.s().play_turn(kGuard, "I knock.", r.listener()).folded_turns, 1);
         CHECK_LINES(r.starting("summarising"), (Lines{"summarising 1"}));
     }
 }
@@ -655,7 +657,7 @@ void the_summary_call() {
 // order, and that they are `expected`.
 void expect_notices(Bench& b, const std::string& input, const std::vector<Notice>& expected, int line) {
     Recorder r;
-    const TurnResult turn = b.s().play_turn(input, r.listener());
+    const TurnResult turn = b.s().play_turn(kGuard, input, r.listener());
     if (turn.notices != expected) std::cerr << "expect_notices at line " << line << '\n';
     CHECK(turn.notices == expected);
     CHECK_LINES(r.starting("notice"), notice_lines(turn));
@@ -712,7 +714,7 @@ void every_notice_kind() {
         b.model.push(say("Never sent."));
         const std::size_t sent = b.model.requests().size();
         Recorder r;
-        const TurnResult turn = b.s().play_turn("I knock.", r.listener());
+        const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
         CHECK(turn.budget_spent);
         CHECK(!turn.summary_call);
@@ -731,8 +733,8 @@ void no_on_text() {
     Recorder r;
     TurnListener listener = r.listener();
     listener.on_text = nullptr;
-    b.s().play_turn("I steady myself.", listener);
-    b.s().play_turn("I knock.", listener);
+    b.s().play_turn(kGuard, "I steady myself.", listener);
+    b.s().play_turn(kGuard, "I knock.", listener);
     CHECK_LINES(r.lines,
                 (Lines{kRouse, "operation adjust character.marcus.hunger 1 -> 3", "notice Refused " + kRefused,
                        "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
@@ -750,8 +752,8 @@ void on_text_without_on_discard() {
     TurnListener listener;
     listener.on_text = full.on_text;
     listener.on_notice = full.on_notice;
-    const TurnResult refused = b.s().play_turn("I bite the guard.", listener);
-    const TurnResult dropped = b.s().play_turn("I knock.", listener);
+    const TurnResult refused = b.s().play_turn(kGuard, "I bite the guard.", listener);
+    const TurnResult dropped = b.s().play_turn(kGuard, "I knock.", listener);
     CHECK_LINES(r.lines, (Lines{R"(text 1 "I ")", R"(text 1 "will ")", R"(text 1 "not.")", "notice Refused " + kRefused,
                                 R"(text 1 "The ")", "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
     CHECK(refused.notices == (std::vector<Notice>{{NoticeKind::Refused, kRefused}}));
@@ -788,14 +790,16 @@ void a_listener_that_throws() {
         b.model.push(say("The guard nods."));
         TurnListener listener;
         listener.on_text = [](int, std::string_view) { throw ModelError("the front-end went away"); };
-        CHECK_EQ(ERROR_FROM(ModelError, b.s().play_turn("I wait.", listener)), std::string("the front-end went away"));
+        CHECK_EQ(ERROR_FROM(ModelError, b.s().play_turn(kGuard, "I wait.", listener)),
+                 std::string("the front-end went away"));
     }
     {
         Bench b("gate", Dice::from_list({}));
         b.model.push(say("No.", StopReason::Refused));
         TurnListener listener;
         listener.on_notice = [](const Notice&) { throw std::runtime_error("cannot write"); };
-        CHECK_EQ(ERROR_FROM(std::runtime_error, b.s().play_turn("I bite.", listener)), std::string("cannot write"));
+        CHECK_EQ(ERROR_FROM(std::runtime_error, b.s().play_turn(kGuard, "I bite.", listener)),
+                 std::string("cannot write"));
     }
 }
 

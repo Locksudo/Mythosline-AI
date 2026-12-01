@@ -294,7 +294,8 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
 
         bool failed = false;
         try {
-            const TurnResult turn = session.play_turn(text, listener);
+            // BRIEF-S4-05 names the player.
+            const TurnResult turn = session.play_turn(game.players.front(), text, listener);
             send(out, turn_end_message(turn.narration, session));
         } catch (const std::invalid_argument& e) {
             // Text that is not valid UTF-8, which play_turn refuses before it logs or sends

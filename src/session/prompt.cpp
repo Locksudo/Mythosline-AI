@@ -1,5 +1,6 @@
 // What the model is sent besides the conversation (the system text, the tools and a turn's opening
-// block), what a summary call is sent, and the cautious estimate of their size (BRIEF-S2-05).
+// block), what a summary call is sent, and the cautious estimate of their size (BRIEF-S2-05). The
+// players, the marks on values some player may not see, and whispers are BRIEF-S4-04's.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -35,20 +36,80 @@ const char* const kFoldInstructions =
     "story so far and nothing else.";
 const char* const kNothingFoldedYet = "(Nothing yet.)";
 
+// Follows kFoldInstructions in group play.
+const char* const kFoldWhispers =
+    " A whisper was heard by one player alone: if the story so far keeps what was whispered, say who heard it.";
+
 const char* const kSetValueIntro =
     "Set a value that no rule decides, as you judge the story calls for, such as a character's attitude. "
     "Give the entity's ID in 'entity', the value's name in 'value', and the new value written out in "
     "'to', such as 2, true or wary. The values you may set: ";
 
-// "<prefix><name> = <to_display>\n" for every value of `e`, in name order.
-void append_values(std::string& out, const std::string& prefix, const Entity& e) {
-    for (const auto& [name, value] : e.values) {
-        out += prefix;
-        out += name;
-        out += " = ";
-        out += to_display(value);
-        out += '\n';
+const char* const kWhisperIntro =
+    "Tell one player something privately, such as what only their character perceives: only the player of the "
+    "character named in 'player' hears it. Give a player character's ID in 'player' and what you tell them in "
+    "'text'. The player characters: ";
+
+// The players section of the system text (design sections 16 and 17). In group play the players
+// line is "<n> players play, one character each: <IDs>" + kLinesBegin + <first ID> + kHeardByAll.
+const char* const kLinesBegin = ". Each player's line begins with the ID of the character who speaks it, such as \"";
+const char* const kHeardByAll = ": I wait.\" Everything you narrate is heard by every player.";
+const char* const kSecrets =
+    "A value marked \"(seen by ...)\" is a secret from every player the mark does not name: never reveal it in "
+    "narration to a player who may not see it.";
+const char* const kWhisperLine =
+    "To tell one player something privately, call engine.whisper: only that player hears it.";
+
+// The IDs joined as "a", "a and b", "a, b and c".
+std::string ids_text(const std::vector<std::string>& ids) {
+    std::string out;
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (i > 0) out += i + 1 == ids.size() ? " and " : ", ";
+        out += ids[i];
     }
+    return out;
+}
+
+// The mark of the value `name` of `e` (design section 17): "" when every player character's player
+// may see it, or when it has no declaration; else who may.
+std::string mark_of(const Game& game, const Entity& e, const std::string& name) {
+    const ValueDecl* decl = game.schema.find(e.kind, name);
+    if (decl == nullptr) return "";
+    const std::vector<std::string> viewers = viewers_of(game, decl->audience, e.id);
+    if (viewers.size() >= game.players.size()) return "";
+    if (viewers.empty()) return "(seen by the Storyteller only)";
+    if (viewers.size() == 1) return "(seen by " + viewers.front() + "'s player only)";
+    return "(seen by the players of " + ids_text(viewers) + " only)";
+}
+
+// "<prefix><name> = <to_display>\n" for the value `name` of `e`, with its mark, if any, after a space.
+void append_value(std::string& out, const Game& game, const std::string& prefix, const Entity& e,
+                  const std::string& name, const Value& value) {
+    out += prefix;
+    out += name;
+    out += " = ";
+    out += to_display(value);
+    const std::string mark = mark_of(game, e, name);
+    if (!mark.empty()) {
+        out += ' ';
+        out += mark;
+    }
+    out += '\n';
+}
+
+// Every value of `e`, in name order, as append_value writes it.
+void append_values(std::string& out, const Game& game, const std::string& prefix, const Entity& e) {
+    for (const auto& [name, value] : e.values) append_value(out, game, prefix, e, name, value);
+}
+
+// Whether any value of Game::entities is marked.
+bool any_marked(const Game& game) {
+    for (const Entity& e : game.entities) {
+        for (const auto& [name, value] : e.values) {
+            if (!mark_of(game, e, name).empty()) return true;
+        }
+    }
+    return false;
 }
 
 // `text` as it is, then a line break unless it already ends in one, so that every line ends in '\n'.
@@ -87,22 +148,66 @@ bool is_writable(const ValueDecl& decl) {
     return decl.storyteller && decl.kind != ValueKind::List;
 }
 
+bool is_group(const Game& game) {
+    return game.players.size() >= 2;
+}
+
+bool is_player(const Game& game, std::string_view id) {
+    return std::find(game.players.begin(), game.players.end(), id) != game.players.end();
+}
+
+std::string sent_line(const Game& game, const std::string& player, const std::string& line) {
+    return is_group(game) ? player + ": " + line : line;
+}
+
+Whispers whispers_of(const std::vector<PlayedTurn>& transcript, std::size_t from, std::size_t to) {
+    Whispers out;
+    for (std::size_t i = from; i < to && i < transcript.size(); ++i) {
+        out.insert(out.end(), transcript[i].whispers.begin(), transcript[i].whispers.end());
+    }
+    return out;
+}
+
 std::string system_text(const Game& game) {
     std::string out = game.storyteller;
     out += "\n\n## The setting when the session began\n";
-    for (const Entity& e : game.entities) append_values(out, e.id + ".", e);
+    for (const Entity& e : game.entities) append_values(out, game, e.id + ".", e);
     out += "\n## How to act\n";
     out += kHowToAct;
     out += kStateWins;
     out += '\n';
+
+    out += "\n## The players\n";
+    if (is_group(game)) {
+        out += std::to_string(game.players.size());
+        out += " players play, one character each: ";
+        out += ids_text(game.players);
+        out += kLinesBegin;
+        out += game.players.front();
+        out += kHeardByAll;
+    } else {
+        out += "One player plays ";
+        out += ids_text(game.players);
+        out += '.';
+    }
+    out += '\n';
+    if (any_marked(game)) {
+        out += kSecrets;
+        out += '\n';
+    }
+    if (is_group(game)) {
+        out += kWhisperLine;
+        out += '\n';
+    }
     return out;
 }
 
-std::string opening_block(const Game& game, const Store& store, const std::string& scene, const std::string& summary) {
+std::string opening_block(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
+                          const Whispers& whispers) {
     std::string out = "## Current scene: ";
     out += scene;
     out += '\n';
-    if (const Entity* e = store.find(scene)) append_values(out, "", *e);
+    if (const Entity* e = store.find(scene)) append_values(out, game, "", *e);
     out += "\n## The story so far\n";
     append_body(out, summary.empty() ? std::string(kNothingYet) : summary);
     out += "\n## The state now\n";
@@ -116,12 +221,7 @@ std::string opening_block(const Game& game, const Store& store, const std::strin
                 const auto was = start->values.find(name);
                 if (was != start->values.end() && was->second == value) continue;
             }
-            out += id;
-            out += '.';
-            out += name;
-            out += " = ";
-            out += to_display(value);
-            out += '\n';
+            append_value(out, game, id + ".", *now, name, value);
             changed = true;
         }
     }
@@ -129,23 +229,53 @@ std::string opening_block(const Game& game, const Store& store, const std::strin
         out += kNothingChanged;
         out += '\n';
     }
+    // Never as the model's own earlier narration, so that it does not learn to narrate them.
+    out += whisper_section(whispers);
     return out;
 }
 
-std::string fold_prompt(const std::string& summary, const std::vector<std::pair<std::string, std::string>>& transcript,
+std::string whisper_section(const Whispers& whispers) {
+    std::string out;
+    if (whispers.empty()) return out;
+    out += "\n## Whispers in the turns below\n";
+    for (const auto& [player, text] : whispers) {
+        out += "To ";
+        out += player;
+        out += ": ";
+        append_body(out, text);
+    }
+    return out;
+}
+
+std::string fold_prompt(const Game& game, const std::string& summary, const std::vector<PlayedTurn>& transcript,
                         std::size_t from, std::size_t count) {
+    const bool group = is_group(game);
     std::string out = kFoldInstructions;
+    if (group) out += kFoldWhispers;
     out += "\n\n## The story so far\n";
     append_body(out, summary.empty() ? std::string(kNothingFoldedYet) : summary);
     out += "\n## The turns to fold\n";
     for (std::size_t i = from; i < from + count && i < transcript.size(); ++i) {
-        const auto& [player, narration] = transcript[i];
+        const PlayedTurn& turn = transcript[i];
         out += "### Turn ";
         out += std::to_string(i + 1);
-        out += "\nPlayer: ";
-        append_body(out, player);
+        if (group) {
+            out += "\nPlayer (";
+            out += turn.player;
+            out += "): ";
+        } else {
+            out += "\nPlayer: ";
+        }
+        append_body(out, turn.line);
         out += "Storyteller: ";
-        append_body(out, narration.empty() ? std::string(kNoNarration) : narration);
+        append_body(out, turn.narration.empty() ? std::string(kNoNarration) : turn.narration);
+        if (!group) continue;
+        for (const auto& [player, text] : turn.whispers) {
+            out += "Whispered to ";
+            out += player;
+            out += ": ";
+            append_body(out, text);
+        }
     }
     return out;
 }
@@ -175,6 +305,15 @@ std::vector<ToolDef> tool_defs(const Game& game) {
         tool.params.push_back(parameter("entity", ValueKind::Reference));
         tool.params.push_back(parameter("value", ValueKind::Text));
         tool.params.push_back(parameter("to", ValueKind::Text));
+        tools.push_back(std::move(tool));
+    }
+
+    if (is_group(game)) {
+        ToolDef tool;
+        tool.name = std::string(kWhisper);
+        tool.description = kWhisperIntro + ids_text(game.players) + ".";
+        tool.params.push_back(parameter("player", ValueKind::Reference));
+        tool.params.push_back(parameter("text", ValueKind::Text));
         tools.push_back(std::move(tool));
     }
     return tools;

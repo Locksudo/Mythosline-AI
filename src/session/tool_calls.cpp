@@ -1,4 +1,5 @@
-// Checking a tool call's arguments, and writing the content of its result (BRIEF-S1-08).
+// Checking a tool call's arguments, and writing the content of its result (BRIEF-S1-08). The
+// whisper call is BRIEF-S4-04's.
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -212,6 +213,27 @@ std::string read_set_value(const std::string& args_json, const Store& store, Op&
     return "";
 }
 
+std::string read_whisper(const std::string& args_json, const Game& game, std::string& player, std::string& text) {
+    json obj;
+    if (!parse_object(args_json, obj)) return kNotAnObject;  // the reader accepts only valid UTF-8
+    std::string reason = check_keys(obj, {"player", "text"});
+    if (!reason.empty()) return reason;
+
+    const json& who = obj.at("player");
+    if (!who.is_string()) return "parameter 'player': " + expected(ValueKind::Reference);
+    const std::string id = who.get<std::string>();
+    if (!is_player(game, id)) return "parameter 'player': " + in_quotes(id) + " is not a player character";
+
+    const json& said = obj.at("text");
+    if (!said.is_string()) return "parameter 'text': " + expected(ValueKind::Text);
+    const std::string whispered = said.get<std::string>();
+    if (whispered.find_first_not_of(" \t\n\r") == std::string::npos) return "parameter 'text': the whisper is empty";
+
+    player = id;
+    text = whispered;
+    return "";
+}
+
 std::string rejection_json(const std::string& reason) {
     ojson j = ojson::object();
     j["ok"] = false;
@@ -233,6 +255,10 @@ std::string outcome_json(const ActionOutcome& outcome) {
 }
 
 std::string set_value_json() {
+    return "{\"ok\":true}";
+}
+
+std::string whisper_json() {
     return "{\"ok\":true}";
 }
 

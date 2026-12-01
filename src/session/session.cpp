@@ -1,7 +1,8 @@
 // The session and turn loop (BRIEF-S1-08): starting and resuming a session, and playing a turn.
 // The context's layout, folding old turns into the summary, and counting tokens against the
 // session's ceiling are BRIEF-S2-05's. Telling a listener of the turn as it is played, and the
-// notices' kinds, are BRIEF-S3-04's.
+// notices' kinds, are BRIEF-S3-04's. The player of each turn, whispers, and the owner of an applied
+// action are BRIEF-S4-04's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -148,6 +149,13 @@ LogRecord text_record(RecordType type, std::string text) {
     return r;
 }
 
+// A Player or Whisper record: `text`, from or to the player of `player`.
+LogRecord player_record(RecordType type, const std::string& player, const std::string& text) {
+    LogRecord r = text_record(type, text);
+    r.player = player;
+    return r;
+}
+
 LogRecord op_record(const Op& op) {
     LogRecord r;
     r.type = RecordType::Op;
@@ -189,7 +197,7 @@ Message text_message(Role role, std::string text) {
     return m;
 }
 
-using Transcript = std::vector<std::pair<std::string, std::string>>;  // (player, narration) per turn
+using Transcript = std::vector<PlayedTurn>;
 
 // An earlier turn's narration as the model is sent it.
 std::string sent_narration(const std::string& narration) {
@@ -197,19 +205,25 @@ std::string sent_narration(const std::string& narration) {
 }
 
 // The estimate of one earlier turn as the window sends it.
-std::int64_t turn_estimate(const std::pair<std::string, std::string>& turn) {
-    return estimate(turn.first) + estimate(sent_narration(turn.second));
+std::int64_t turn_estimate(const Game& game, const PlayedTurn& turn) {
+    return estimate(sent_line(game, turn.player, turn.line)) + estimate(sent_narration(turn.narration));
 }
 
-// A turn's messages: each turn of the window (`transcript` from `from`) as the player's text and the
-// narration, then the player's new input, with the opening block as the first text block of the
-// first, so that the messages still alternate user and assistant.
-std::vector<Message> turn_messages(const Transcript& transcript, std::size_t from, const std::string& opening,
-                                   const std::string& input) {
+// The estimate of the whispers an opening block lists for the window that starts at `from`, as it
+// lists them, heading included: 0 when no turn of the window whispered.
+std::int64_t listed_whispers_estimate(const Transcript& transcript, std::size_t from) {
+    return estimate(whisper_section(whispers_of(transcript, from, transcript.size())));
+}
+
+// A turn's messages: each turn of the window (`transcript` from `from`) as the player's line and the
+// narration, then `input`, the new line as it is sent, with the opening block as the first text
+// block of the first, so that the messages still alternate user and assistant.
+std::vector<Message> turn_messages(const Game& game, const Transcript& transcript, std::size_t from,
+                                   const std::string& opening, const std::string& input) {
     std::vector<Message> messages;
     for (std::size_t i = from; i < transcript.size(); ++i) {
-        messages.push_back(text_message(Role::User, transcript[i].first));
-        messages.push_back(text_message(Role::Assistant, sent_narration(transcript[i].second)));
+        messages.push_back(text_message(Role::User, sent_line(game, transcript[i].player, transcript[i].line)));
+        messages.push_back(text_message(Role::Assistant, sent_narration(transcript[i].narration)));
     }
     messages.push_back(text_message(Role::User, input));
     std::vector<Block>& first = messages.front().blocks;
@@ -282,6 +296,8 @@ struct CallContext {
     SaveWriter* save;        // null when not saving
     bool set_value_offered;  // engine.set_value is among the tools
     const TurnListener& listener;
+    bool whisper_offered;    // engine.whisper is among the tools
+    Whispers& whispers;      // the turn's whispers so far
 };
 
 // The first operation that holds text that is not valid UTF-8, or null.
@@ -299,14 +315,25 @@ const Value& value_after(const Store& store, const Op& op) {
     return *now;
 }
 
+// The entity whose player sees an applied call to `action` (design section 17): for an action seen
+// by its owner, the reference its owner parameter holds in the converted `args`; else empty.
+std::string owner_of(const ActionDecl& action, const std::map<std::string, Value>& args) {
+    if (action.audience != Audience::Owner) return "";
+    const auto found = args.find(action.owner);
+    if (found == args.end()) return "";
+    const auto* ref = std::get_if<Ref>(&found->second.data);
+    return ref != nullptr ? ref->id : std::string();
+}
+
 // Tells the listener of an applied call to an action, then of each operation it applied, in order.
 // `before` is the store as it was before the script ran: each operation is applied to it again, so
 // that two operations on one value report the value after each. They applied once already to that
 // same state, so one that does not apply again is a bug.
-void tell_applied(const TurnListener& listener, const ToolCall& call, const ActionOutcome& outcome, Store& before) {
+void tell_applied(const TurnListener& listener, const ToolCall& call, const ActionOutcome& outcome,
+                  const std::string& owner, Store& before) {
     if (listener.on_action) {
         const std::string result = outcome.result_json.empty() ? std::string("null") : outcome.result_json;
-        listener.on_action(AppliedAction{call.name, call.args_json, result, outcome.rolls});
+        listener.on_action(AppliedAction{call.name, call.args_json, result, outcome.rolls, owner});
     }
     if (!listener.on_operation) return;
     for (const Op& op : outcome.ops) {
@@ -342,12 +369,27 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
         return result;
     }
 
+    // A whisper changes no state. Its text is valid UTF-8 already: the JSON reader accepts nothing else.
+    if (c.whisper_offered && call.name == kWhisper) {
+        std::string player;
+        std::string text;
+        const std::string reason = read_whisper(call.args_json, c.game, player, text);
+        if (!reason.empty()) return reject(reason);
+        if (c.save != nullptr) c.save->append(player_record(RecordType::Whisper, player, text));
+        c.whispers.emplace_back(player, text);
+        if (c.listener.on_whisper) c.listener.on_whisper(player, text);
+        result.content = whisper_json();
+        ++turn.applied_calls;
+        return result;
+    }
+
     const auto found = c.game.actions.find(call.name);
     if (found == c.game.actions.end()) return reject("unknown action " + in_quotes(call.name));
     const ActionDecl& action = found->second;
     std::map<std::string, Value> args;
     const std::string reason = read_action_args(action, call.args_json, c.store, args);
     if (!reason.empty()) return reject(reason);
+    const std::string owner = owner_of(action, args);
 
     // The store before the run, in case the script writes text a save could not hold: a script can
     // cut a UTF-8 character in half (string.sub on a name), and the store accepts any bytes.
@@ -371,7 +413,7 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
             for (const Op& op : outcome.ops) c.save->append(op_record(op));
         }
     }
-    if (outcome.ok) tell_applied(c.listener, call, outcome, before);
+    if (outcome.ok) tell_applied(c.listener, call, outcome, owner, before);
     result.content = outcome_json(outcome);
     if (outcome.ok) {
         ++turn.applied_calls;
@@ -505,9 +547,11 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
         }
     }
 
-    // Each Player record starts a turn and the next Narration completes it. A turn cut off by a
-    // crash has no Narration and keeps an empty one. The last Summary record is the story so far,
-    // and the Usage records add up to what the session has used, so no call is made again.
+    // Each Player record starts a turn and the next Narration completes it; the Whisper records
+    // between them are its whispers. A turn cut off by a crash has no Narration and keeps an empty
+    // one, and keeps its whispers. The last Summary record is the story so far, and the Usage
+    // records add up to what the session has used, so no call is made again.
+    const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
     Transcript transcript;
     bool open_turn = false;
     std::size_t last_player = records.size();  // the last Player record, if any
@@ -518,12 +562,17 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     for (std::size_t i = 0; i < records.size(); ++i) {
         const LogRecord& r = records[i];
         if (r.type == RecordType::Player) {
-            transcript.emplace_back(r.text, std::string());
+            if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
+            transcript.push_back(PlayedTurn{r.player, r.text, std::string(), {}});
             open_turn = true;
             last_player = i;
+        } else if (r.type == RecordType::Whisper) {
+            if (!open_turn) does_not_replay(i + 1, "a whisper with no player input before it");
+            if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
+            transcript.back().whispers.emplace_back(r.player, r.text);
         } else if (r.type == RecordType::Narration) {
             if (!open_turn) does_not_replay(i + 1, "a narration with no player input before it");
-            transcript.back().second = r.text;
+            transcript.back().narration = r.text;
             open_turn = false;
         } else if (r.type == RecordType::Summary) {
             // The reader refuses a count below 1, so the cast keeps the count.
@@ -547,16 +596,18 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
 
     // The size of the last turn's opening block, which the next turn's estimate grows from, as that
     // turn built it: the scene and the state as they were when it started (the game's start with
-    // every operation logged before its Player record applied), and the summary it was played with,
-    // so that the estimate is the same as if the session had never stopped. An operation that does
-    // not apply was refused above if it comes after the snapshot; one before it changes only this size.
+    // every operation logged before its Player record applied), the summary it was played with, and
+    // the whispers of the turns in its window (from the summary's last fold up to that turn), so
+    // that the estimate is the same as if the session had never stopped. An operation that does not
+    // apply was refused above if it comes after the snapshot; one before it changes only this size.
     std::size_t last_prefix_bytes = 0;
     if (last_player < records.size()) {
         Store then = initial_store(game);
         for (std::size_t i = 0; i < last_player; ++i) {
             if (records[i].type == RecordType::Op) then.apply(records[i].op);
         }
-        last_prefix_bytes = opening_block(game, then, saved.header.start_scene, summary).size();
+        const Whispers window = whispers_of(transcript, folded, transcript.size() - 1);
+        last_prefix_bytes = opening_block(game, then, saved.header.start_scene, summary, window).size();
     }
 
     Session session(game, model, std::move(opts), std::move(store), std::move(dice));
@@ -571,9 +622,14 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     return session;
 }
 
-TurnResult Session::play_turn(const std::string& player_input, const TurnListener& listener) {
-    // Refused before anything is logged or sent: a save cannot hold it, and a session that is not
-    // saved behaves the same, so a test case shows what play would do.
+TurnResult Session::play_turn(const std::string& player, const std::string& player_input,
+                               const TurnListener& listener) {
+    // Each refused before anything is logged or sent: a line from no player character, and one a
+    // save cannot hold. A session that is not saved behaves the same, so a test case shows what
+    // play would do.
+    if (!is_player(*game_, player)) {
+        throw std::invalid_argument(in_quotes(player) + " is not a player character of this experience");
+    }
     const std::size_t bad = invalid_utf8_at(player_input);
     if (bad != std::string::npos) {
         throw std::invalid_argument("the player's input is not valid UTF-8 (byte " + std::to_string(bad + 1) + ")");
@@ -581,7 +637,7 @@ TurnResult Session::play_turn(const std::string& player_input, const TurnListene
 
     TurnResult turn;
     SaveWriter* save = save_ ? &*save_ : nullptr;
-    if (save != nullptr) save->append(text_record(RecordType::Player, player_input));
+    if (save != nullptr) save->append(player_record(RecordType::Player, player, player_input));
 
     const std::int64_t budget = context_budget(opts_, *game_);
     const std::optional<std::int64_t> ceiling = session_ceiling(opts_, *game_);
@@ -589,33 +645,42 @@ TurnResult Session::play_turn(const std::string& player_input, const TurnListene
 
     // The context, assembled once for the turn and the same for every call within it (design
     // section 14): the system text and the tools never change in a session; the opening block and
-    // the window are built afresh. Outcomes reach the model through tool results.
+    // the window are built afresh. Outcomes reach the model through tool results, and this turn's
+    // whispers only as its own calls: the opening block lists those of the turns in the window.
+    const std::string line = sent_line(*game_, player, player_input);
     Request request;
     request.system = system_;
     request.tools = tool_defs(*game_);
     request.max_tokens = opts_.max_tokens;
-    std::string opening = opening_block(*game_, store_, scene_, summary_);
-    request.messages = turn_messages(transcript_, folded_, opening, player_input);
+    std::string opening =
+        opening_block(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
+    request.messages = turn_messages(*game_, transcript_, folded_, opening, line);
 
     // The estimate of this turn's context: the last reported figure held the previous turn's whole
     // context and reply, so only what is new is added to it.
     std::int64_t estimated = 0;
     if (last_reported_) {
         const std::int64_t growth = std::max<std::int64_t>(0, estimate(opening) - estimate_bytes(last_prefix_bytes_));
-        estimated = plus(plus(*last_reported_, estimate(player_input)), growth);
+        estimated = plus(plus(*last_reported_, estimate(line)), growth);
     } else {
         estimated = estimate(system_) + estimate(request.messages) + estimate(request.tools);
     }
 
     // Past the budget, the oldest turns of the window are chosen to fold, keeping the 2 most recent.
+    // A chosen turn takes off its line and narration, and its whispers, which leave the opening
+    // block with it, the section's heading with the last of them.
     const std::size_t window = transcript_.size() - folded_;
     std::size_t chosen = 0;
     std::int64_t without = estimated;  // the estimate with the chosen turns left out
     if (estimated > budget && window > 2) {
         const std::int64_t enough = three_quarters(budget);
+        std::int64_t listed = listed_whispers_estimate(transcript_, folded_);
         do {
-            without -= turn_estimate(transcript_[folded_ + chosen]);
+            without -= turn_estimate(*game_, transcript_[folded_ + chosen]);
             ++chosen;
+            const std::int64_t left = listed_whispers_estimate(transcript_, folded_ + chosen);
+            without -= listed - left;
+            listed = left;
         } while (without > enough && window - chosen > 2);
     }
     // A spent budget stops the summary call too; the model loop below then ends the turn at once.
@@ -624,18 +689,20 @@ TurnResult Session::play_turn(const std::string& player_input, const TurnListene
         Request fold;
         fold.system = system_;
         fold.tools = request.tools;
-        fold.messages.push_back(text_message(Role::User, fold_prompt(summary_, transcript_, folded_, chosen)));
+        fold.messages.push_back(text_message(Role::User, fold_prompt(*game_, summary_, transcript_, folded_, chosen)));
         fold.max_tokens = opts_.summary_max_tokens;
         if (listener.on_summarising) listener.on_summarising(static_cast<int>(chosen));
         std::optional<std::string> story = summarise(*model_, fold, tokens_total_, turn, save);
         if (story) {
+            // `without` has taken off the folded turns, their whispers included.
             estimated = plus(without, estimate(*story) - estimate(summary_));
             summary_ = std::move(*story);
             folded_ += chosen;
             turn.folded_turns = static_cast<int>(chosen);
             if (save != nullptr) save->append(summary_record(folded_, summary_));
-            opening = opening_block(*game_, store_, scene_, summary_);
-            request.messages = turn_messages(transcript_, folded_, opening, player_input);
+            opening = opening_block(*game_, store_, scene_, summary_,
+                                    whispers_of(transcript_, folded_, transcript_.size()));
+            request.messages = turn_messages(*game_, transcript_, folded_, opening, line);
         } else {
             add_notice(turn, listener, NoticeKind::SummaryFailed, kNotSummarised);
         }
@@ -644,8 +711,13 @@ TurnResult Session::play_turn(const std::string& player_input, const TurnListene
     last_prefix_bytes_ = opening.size();
 
     bool set_value_offered = false;
-    for (const ToolDef& tool : request.tools) set_value_offered = set_value_offered || tool.name == kSetValue;
-    CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener};
+    bool whisper_offered = false;
+    for (const ToolDef& tool : request.tools) {
+        set_value_offered = set_value_offered || tool.name == kSetValue;
+        whisper_offered = whisper_offered || tool.name == kWhisper;
+    }
+    Whispers whispers;  // this turn's, in the order made
+    CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener, whisper_offered, whispers};
 
     std::vector<std::string> kept;  // the text of each reply kept as narration
     for (;;) {
@@ -746,7 +818,7 @@ TurnResult Session::play_turn(const std::string& player_input, const TurnListene
     turn.narration = to_valid_utf8(joined(texts, "\n\n"));
     if (save != nullptr) save->append(text_record(RecordType::Narration, turn.narration));
 
-    transcript_.emplace_back(player_input, turn.narration);
+    transcript_.push_back(PlayedTurn{player, player_input, turn.narration, std::move(whispers)});
     if (save != nullptr) save->write_snapshot(snapshot_of(store_, dice_, save->log_lines()));
     return turn;
 }

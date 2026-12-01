@@ -51,6 +51,8 @@ struct AppliedAction {
     std::string args_json;          // the arguments exactly as the model gave them: a JSON object
     std::string result_json;        // exactly what the script returned, as JSON; "null" if nothing
     std::vector<RollRecord> rolls;  // every roll the call made, in the order rolled
+    std::string owner;  // an action seen by its owner (Audience::Owner): the entity its owner
+                        // parameter named; empty for any other action
 };
 
 // Told of a turn as it is played (design section 15). Any member may be left empty, and an empty
@@ -68,11 +70,13 @@ struct TurnListener {
     // A call to an action was applied; each operation it applied follows through on_operation.
     std::function<void(const AppliedAction& action)> on_action;
     // An operation was applied to the store, and `now` is the value's contents after it. Feeds the
-    // provisional state feed (design section 15), which is unfiltered and unstable: it stands only
-    // until stage four, when it is replaced or filtered (D-014, D-043).
+    // state feed (design section 15), which `engine serve` filters by audience (design section 17).
     std::function<void(const Op& op, const Value& now)> on_operation;
     // A notice, at the moment it is added to TurnResult::notices.
     std::function<void(const Notice& notice)> on_notice;
+    // The Storyteller whispered `text` to the player of `player`, one of Game::players: called
+    // once for each whisper accepted, when its call is handled and after it is saved.
+    std::function<void(const std::string& player, const std::string& text)> on_whisper;
 };
 
 struct TurnResult {
@@ -93,6 +97,16 @@ struct TurnResult {
 // are exactly the action's declared parameter names. Returns problems.
 std::vector<Problem> load_scripts(const Game& game, ScriptHost& host);
 
+// One turn as the session keeps it, for the window, the summary and a resume (design sections 14
+// and 16).
+struct PlayedTurn {
+    std::string player;     // the player character whose line it was
+    std::string line;       // the line, as played
+    std::string narration;  // the turn's narration; empty if the Storyteller said nothing
+    std::vector<std::pair<std::string, std::string>> whispers;  // (player, text), in the order made
+    friend bool operator==(const PlayedTurn&, const PlayedTurn&) = default;
+};
+
 class Session {
 public:
     // A new session. If `save_dir` is not empty, a save is created there (seeded dice only).
@@ -105,9 +119,12 @@ public:
     static Session resume(const Game& game, ModelBackend& model,
                           const std::filesystem::path& save_dir, SessionOptions opts = {});
 
-    // Plays one turn. `listener` is told of the turn as it is played; the session streams the
-    // model's text only when `listener.on_text` is not empty.
-    TurnResult play_turn(const std::string& player_input, const TurnListener& listener = {});
+    // Plays one turn: `player_input`, the line of `player`, one of Game::players. Throws
+    // std::invalid_argument, before anything is logged or sent, if `player` is not one of them or
+    // the line is not valid UTF-8. `listener` is told of the turn as it is played; the session
+    // streams the model's text only when `listener.on_text` is not empty.
+    TurnResult play_turn(const std::string& player, const std::string& player_input,
+                         const TurnListener& listener = {});
 
     // The ceiling on tokens per session in force: the option, else the experience's, else none.
     std::optional<std::int64_t> ceiling() const;
@@ -131,7 +148,7 @@ private:
     Dice dice_;
     ScriptHost scripts_;
     std::string scene_;
-    std::vector<std::pair<std::string, std::string>> transcript_;  // (player, narration) per turn
+    std::vector<PlayedTurn> transcript_;
     std::optional<SaveWriter> save_;
     std::string system_;                    // the unchanging system text, built once per session
     std::string summary_;

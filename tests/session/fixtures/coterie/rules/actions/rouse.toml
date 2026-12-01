@@ -1,0 +1,6 @@
+# Seen by everyone, as an action that names no audience is.
+description = "The character calls on the blood, and their Hunger rises by 1."
+script = "rouse.lua"
+
+[params.character]
+kind = "reference"

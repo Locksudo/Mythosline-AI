@@ -171,7 +171,8 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         TurnResult result;
         const Clock::time_point start = Clock::now();
         try {
-            result = session->play_turn(turn.player);
+            // BRIEF-S4-05 names the player.
+            result = session->play_turn(game.players.front(), turn.player);
         } catch (const std::exception& e) {  // a DiceError: the dice list ran out, or a value does not fit
             const Clock::duration took = Clock::now() - start;
             if (took > slowest) slowest = took;

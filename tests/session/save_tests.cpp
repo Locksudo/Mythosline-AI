@@ -18,6 +18,7 @@ namespace {
 
 constexpr std::uint64_t kSeed = 2026;
 const std::string kMarcus = R"("character":"character.marcus")";
+const std::string kGuard = "character.guard";  // the gate fixture's one player character
 
 // What the player says in each of the five turns.
 const std::vector<std::string> kInputs = {
@@ -60,7 +61,7 @@ std::vector<TurnResult> play(Session& session, ScriptedBackend& model, int from,
     std::vector<TurnResult> out;
     for (int n = from; n <= to; ++n) {
         push_turn(model, n);
-        out.push_back(session.play_turn(kInputs[static_cast<std::size_t>(n - 1)]));
+        out.push_back(session.play_turn(kGuard, kInputs[static_cast<std::size_t>(n - 1)]));
     }
     return out;
 }
@@ -168,12 +169,13 @@ void resume_after_a_turn_cut_off() {
     // A crash after the Player record of a second turn, and in the middle of a third line.
     std::string log = read_bytes(dir / "log.jsonl");
     const std::size_t lines = lines_of(log).size();
-    write_bytes(dir / "log.jsonl", log + "{\"t\":\"player\",\"player\":\"\",\"text\":\"I wait.\"}\n{\"t\":\"pla");
+    write_bytes(dir / "log.jsonl",
+                log + "{\"t\":\"player\",\"player\":\"character.guard\",\"text\":\"I wait.\"}\n{\"t\":\"pla");
 
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir);
     model.push(say("Time passes."));
-    resumed.play_turn("I look around.");
+    resumed.play_turn(kGuard, "I look around.");
     CHECK_EQ(render_turns(model.requests().back()),
              std::string("user text: I approach the gate.\n"
                          "assistant text: Marcus calls on the blood.\n\nThe Beast stirs.\n"
@@ -255,7 +257,7 @@ void operation_that_no_longer_applies() {
         const std::string initial = read_bytes(dir / "snapshot.json");
         model.push(ask({call("c1", "engine.set_value", R"({"entity":"character.marcus","value":"attitude","to":"1"})")}));
         model.push(say("He warms to you."));
-        first.play_turn("I smile.");
+        first.play_turn(kGuard, "I smile.");
         write_bytes(dir / "snapshot.json", initial);
     }
     std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
@@ -332,6 +334,28 @@ void save_that_cannot_be_read() {
     CHECK_STARTS(ERROR_FROM(SaveError, Session::resume(game, model, tmp / "missing")), "header.json: cannot read ");
 }
 
+// A save made before stage four is refused by its format (BRIEF-S4-04), before its content hash is
+// compared, so a format-1 save of a changed experience still names its format.
+void save_of_format_1() {
+    const Game game = load_game("gate");
+    TempDir tmp("format_1");
+    const fs::path dir = tmp / "save";
+    {
+        ScriptedBackend model;
+        Session first(game, model, Dice::seeded(kSeed), {}, dir);
+        play(first, model, 1, 1);
+    }
+    const std::string header = read_bytes(dir / "header.json");
+    const std::string old = replaced(header, "\"format\":2", "\"format\":1");
+    const std::string expected =
+        "header.json: save format 1 was made before stage four; this engine reads only format 2";
+    ScriptedBackend model;
+    write_bytes(dir / "header.json", old);
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)), expected);
+    write_bytes(dir / "header.json", replaced(old, game.content_hash, "ffffffffffffffff"));
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)), expected);
+}
+
 // ---- What is saved ----
 
 void a_dice_list_cannot_be_saved() {
@@ -362,11 +386,11 @@ void what_a_turn_writes() {
                     call("c2", "engine.set_value", R"({"entity":"scene.gate","value":"lit","to":false})")},
                    "The circle is drawn."));
     model.push(say("It fails."));
-    session.play_turn("I begin the ritual.");
+    session.play_turn(kGuard, "I begin the ritual.");
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
     CHECK_EQ(lines.size(), std::size_t{6});
     if (lines.size() != 6) return;
-    CHECK_EQ(lines[0], std::string(R"({"t":"player","player":"","text":"I begin the ritual."})"));
+    CHECK_EQ(lines[0], std::string(R"({"t":"player","player":"character.guard","text":"I begin the ritual."})"));
     // Each call's Usage record comes before the records of its tool calls (BRIEF-S2-05).
     CHECK_EQ(lines[1], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
     // The failed ritual's dice are logged, and its operation is not.
@@ -385,14 +409,15 @@ void a_turn_the_model_never_answered() {
     {
         ScriptedBackend model;  // no replies
         Session session(game, model, Dice::seeded(kSeed), {}, dir);
-        session.play_turn("Hello?");
+        session.play_turn(kGuard, "Hello?");
     }
     CHECK_EQ(read_bytes(dir / "log.jsonl"),
-             std::string("{\"t\":\"player\",\"player\":\"\",\"text\":\"Hello?\"}\n{\"t\":\"narration\",\"text\":\"\"}\n"));
+             std::string("{\"t\":\"player\",\"player\":\"character.guard\",\"text\":\"Hello?\"}\n"
+                         "{\"t\":\"narration\",\"text\":\"\"}\n"));
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir);
     model.push(say("Yes?"));
-    resumed.play_turn("Is anyone there?");
+    resumed.play_turn(kGuard, "Is anyone there?");
     CHECK_EQ(render_turns(model.requests().back()),
              std::string("user text: Hello?\nassistant text: (no narration)\nuser text: Is anyone there?\n"));
 }
@@ -404,13 +429,13 @@ void text_that_is_not_utf8_is_never_logged() {
     {
         ScriptedBackend model;
         Session session(game, model, Dice::seeded(kSeed), {}, dir);
-        CHECK_EQ(ERROR_FROM(std::invalid_argument, session.play_turn("caf\xe9")),
+        CHECK_EQ(ERROR_FROM(std::invalid_argument, session.play_turn(kGuard, "caf\xe9")),
                  std::string("the player's input is not valid UTF-8 (byte 4)"));
         CHECK_EQ(read_bytes(dir / "log.jsonl"), std::string());  // not even the Player record
 
         model.push(ask({call("c1", "action.nickname", R"({"character":"character.guard","name":"Ærin"})")}));
         model.push(say("caf\xe9 au lait"));
-        const TurnResult turn = session.play_turn("We trade names.");
+        const TurnResult turn = session.play_turn(kGuard, "We trade names.");
         CHECK_EQ(turn.narration, std::string("caf\xEF\xBF\xBD au lait"));
         CHECK_EQ(turn.rejected_calls, 1);
     }
@@ -425,7 +450,7 @@ void text_that_is_not_utf8_is_never_logged() {
     Session resumed = Session::resume(game, model, dir);
     CHECK_EQ(display_of(resumed.store(), "character.guard", "nickname"), std::string("\"\""));
     model.push(say("Oui."));
-    resumed.play_turn("Again.");
+    resumed.play_turn(kGuard, "Again.");
     CHECK_EQ(only_text(model.requests().back().messages.at(1)), std::string("caf\xEF\xBF\xBD au lait"));
 }
 
@@ -442,6 +467,7 @@ int main() {
     run("dice_state_that_cannot_be_used", dice_state_that_cannot_be_used);
     run("snapshot_that_cannot_be_used", snapshot_that_cannot_be_used);
     run("save_that_cannot_be_read", save_that_cannot_be_read);
+    run("save_of_format_1", save_of_format_1);
     run("a_dice_list_cannot_be_saved", a_dice_list_cannot_be_saved);
     run("what_a_turn_writes", what_a_turn_writes);
     run("a_turn_the_model_never_answered", a_turn_the_model_never_answered);

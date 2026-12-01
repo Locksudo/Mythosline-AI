@@ -1,0 +1,7 @@
+# Seen by no player.
+description = "Whether the character is spotted: one ten-sided die. It changes nothing."
+script = "spot.lua"
+audience = "storyteller"
+
+[params.character]
+kind = "reference"

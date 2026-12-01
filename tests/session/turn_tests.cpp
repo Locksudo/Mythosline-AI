@@ -21,8 +21,10 @@ const std::string kHowToAct =
     "far is a summary in your own words: where it disagrees with the state, the state is right.\n";
 
 const std::string kMarcus = R"("character":"character.marcus")";
+const std::string kGuard = "character.guard";  // the gate fixture's one player character
 
-// The gate fixture's system text, from the template in BRIEF-S2-05: the same for the whole session.
+// The gate fixture's system text, from the template in BRIEF-S2-05 with the players section of
+// BRIEF-S4-04: the same for the whole session. Nothing in it is marked.
 const std::string kGateSystem =
     "You are the Storyteller of a Vampire: The Masquerade chronicle.\n"
     "\n"
@@ -48,7 +50,10 @@ const std::string kGateSystem =
     "skill.persuasion.label = \"Persuasion\"\n"
     "\n"
     "## How to act\n" +
-    kHowToAct;
+    kHowToAct +
+    "\n"
+    "## The players\n"
+    "One player plays character.guard.\n";
 
 // The gate fixture's opening block on the first turn, before anything has changed.
 const std::string kGateOpening =
@@ -76,7 +81,7 @@ void valid_call_then_narration() {
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus calls on the blood."));
     t.model.push(say("The Beast stirs."));
 
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK_EQ(turn.narration, std::string("Marcus calls on the blood.\n\nThe Beast stirs."));
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.applied_calls, 1);
@@ -114,7 +119,7 @@ void valid_call_then_narration() {
 void tools_offered() {
     Table t("gate", Dice::from_list({}));
     t.model.push(say("Nothing happens."));
-    t.s().play_turn("I wait.");
+    t.s().play_turn(kGuard, "I wait.");
     const std::vector<ToolDef>& tools = t.model.requests().at(0).tools;
     std::vector<std::string> names;
     for (const ToolDef& tool : tools) names.push_back(tool.name);
@@ -152,9 +157,9 @@ void earlier_turns_are_plain_text() {
     t.model.push(say("Nothing stirs."));
     t.model.push(say("I will not.", StopReason::Refused));  // turn 2: no narration
     t.model.push(say("The gate creaks."));
-    t.s().play_turn("I steady myself.");
-    t.s().play_turn("I wait.");
-    t.s().play_turn("I knock.");
+    t.s().play_turn(kGuard, "I steady myself.");
+    t.s().play_turn(kGuard, "I wait.");
+    t.s().play_turn(kGuard, "I knock.");
 
     const Request& last = t.model.requests().back();
     CHECK_EQ(last.max_tokens, 512);
@@ -207,7 +212,7 @@ void expect_rejected(const std::string& name, const std::string& args, const std
     t.model.push(ask({call("c1", name, args)}));
     t.model.push(say("The guard waits."));
     const std::string before = t.store().digest();
-    const TurnResult turn = t.s().play_turn("I talk to the guard.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I talk to the guard.");
     if (turn.call_results != std::vector<std::string>{rejection(error)}) {
         std::cerr << "expect_rejected at line " << line << ": " << args << '\n';
     }
@@ -278,7 +283,7 @@ void script_fails() {
     t.model.push(ask({call("c1", "action.ritual", "{" + kMarcus + "}")}));
     t.model.push(say("The circle breaks."));
     const std::string before = t.store().digest();
-    const TurnResult turn = t.s().play_turn("I begin the ritual.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I begin the ritual.");
     // The script raised Hunger before failing; the change is not kept, but its dice are reported.
     CHECK(turn.call_results == std::vector<std::string>{
                                    R"({"ok":false,"error":"rules/actions/ritual.lua:6: the ritual is broken",)"
@@ -295,7 +300,7 @@ void schema_refuses_an_operation() {
     t.model.push(ask({call("c1", "action.feed", "{" + kMarcus + R"(,"amount":3})")}));
     t.model.push(say("He finds no one."));
     const std::string before = t.store().digest();
-    const TurnResult turn = t.s().play_turn("I hunt.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I hunt.");
     CHECK(turn.call_results ==
           std::vector<std::string>{R"({"ok":false,"error":"rules/actions/feed.lua:5: character.marcus.hunger: -1 )"
                                    R"(is below the minimum 0","rolls":[{"sides":10,"tag":"hunt","dice":[8]}]})"});
@@ -309,7 +314,7 @@ void script_writes_text_that_is_not_utf8() {
     t.model.push(ask({call("c1", "action.nickname", "{" + kMarcus + R"(,"name":"Marcus"})"),
                       call("c2", "action.nickname", R"({"character":"character.guard","name":"Ærin"})")}));
     t.model.push(say("Names are given."));
-    const TurnResult turn = t.s().play_turn("We trade names.");
+    const TurnResult turn = t.s().play_turn(kGuard, "We trade names.");
     CHECK_EQ(turn.call_results.size(), std::size_t{2});
     if (turn.call_results.size() != 2) return;
     CHECK_EQ(turn.call_results[0],
@@ -344,7 +349,7 @@ void set_value_on_writable_values() {
         call("c7", "engine.set_value", set_args("scene.gate", "lit", R"("true")")),
     }));
     t.model.push(say("The mood shifts."));
-    const TurnResult turn = t.s().play_turn("I glare at the guard.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I glare at the guard.");
     CHECK(turn.call_results == std::vector<std::string>(7, R"({"ok":true})"));
     CHECK_EQ(turn.applied_calls, 7);
     CHECK_EQ(turn.rejected_calls, 0);
@@ -407,7 +412,7 @@ void set_value_on_a_list() {
     model.push(ask({call("c1", "engine.set_value", set_args("scene.gate", "cast", R"("character.marcus")"))}));
     model.push(say("Nothing changes."));
     Session session(game, model, Dice::from_list({}));
-    const TurnResult turn = session.play_turn("I wait.");
+    const TurnResult turn = session.play_turn(kGuard, "I wait.");
     CHECK(turn.call_results ==
           std::vector<std::string>{rejection("'cast' is a list and cannot be set by the Storyteller")});
     // A list is not offered as writable.
@@ -423,7 +428,7 @@ void retry_limit() {
     t.model.push(ask({call("c3", "action.fly", "{}")}, "Two."));  // 3 rejected: not yet over
     t.model.push(ask({call("c4", "action.fly", "{}")}, "Three."));
     t.model.push(say("Never sent."));
-    const TurnResult turn = t.s().play_turn("I fly.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I fly.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::TooManyRejected,
                                "Too many of the Storyteller's requests were refused; the turn has ended."}}));
@@ -440,7 +445,7 @@ void retry_limit_counts_failed_scripts() {
     Table t("gate", Dice::from_list({1, 1}), opts);
     t.model.push(ask({call("c1", "action.ritual", "{" + kMarcus + "}")}));
     t.model.push(say("Never sent."));
-    const TurnResult turn = t.s().play_turn("I begin the ritual.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I begin the ritual.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::TooManyRejected,
                                "Too many of the Storyteller's requests were refused; the turn has ended."}}));
@@ -455,7 +460,7 @@ void model_call_limit() {
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "One."));
     t.model.push(ask({call("c2", "action.rouse", "{" + kMarcus + "}")}, "Two."));
     t.model.push(say("Never sent."));
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::TooManyCalls,
                                "The Storyteller made too many requests in one turn; the turn has ended."}}));
@@ -472,7 +477,7 @@ void model_call_limit_reached_by_a_finished_turn() {
     Table t("gate", Dice::from_list({7}), opts);
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "One."));
     t.model.push(say("Two."));
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.model_calls, 2);
     CHECK_EQ(turn.applied_calls, 1);
@@ -484,7 +489,7 @@ void refused() {
     Table t("gate", Dice::from_list({}));
     t.model.push(say("I will not.", StopReason::Refused));
     const std::string before = t.store().digest();
-    const TurnResult turn = t.s().play_turn("I bite the guard.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I bite the guard.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::Refused, "The Storyteller could not continue this turn."}}));
     CHECK_EQ(turn.narration, std::string());
@@ -496,7 +501,7 @@ void refused_after_a_call() {
     Table t("gate", Dice::from_list({3}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."));
     t.model.push(say("No more.", StopReason::Refused));
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::Refused, "The Storyteller could not continue this turn."}}));
     CHECK_EQ(turn.narration, std::string("Marcus strains."));  // the refused reply is discarded
@@ -512,7 +517,7 @@ void paused() {
     pause.stop = StopReason::Paused;
     t.model.push(std::move(pause));
     t.model.push(say("The guard nods."));
-    const TurnResult turn = t.s().play_turn("I wait.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I wait.");
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.model_calls, 2);
     // A paused reply's text is narrated as well: the provider resumes without repeating it.
@@ -544,7 +549,7 @@ void tool_use_hands_back_opaque_blocks() {
     reply.stop = StopReason::ToolUse;
     t.model.push(std::move(reply));
     t.model.push(say("The Beast stays quiet."));
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK_EQ(turn.narration, std::string("Marcus calls on the blood.\n\nThe Beast stays quiet."));
     CHECK_EQ(turn.applied_calls, 2);
     const std::vector<Request>& sent = t.model.requests();
@@ -570,7 +575,7 @@ void max_tokens() {
     cut.stop = StopReason::MaxTokens;
     t.model.push(std::move(cut));
     const std::string before = t.store().digest();
-    const TurnResult turn = t.s().play_turn("I wait.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I wait.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::CutShort, "The Storyteller's reply was cut short."}}));
     CHECK_EQ(turn.narration, std::string("The guard begins to"));
@@ -583,7 +588,7 @@ void max_tokens() {
 
 void model_error() {
     Table t("gate", Dice::from_list({}));  // no replies: the scripted backend throws ModelError
-    const TurnResult turn = t.s().play_turn("Hello?");
+    const TurnResult turn = t.s().play_turn(kGuard, "Hello?");
     CHECK(turn.notices ==
           (std::vector<Notice>{
               {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
@@ -594,7 +599,7 @@ void model_error() {
 void model_error_after_a_call() {
     Table t("gate", Dice::from_list({3}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."));
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices ==
           (std::vector<Notice>{
               {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
@@ -607,7 +612,7 @@ void tool_use_without_calls() {
     Table t("gate", Dice::from_list({}));
     t.model.push(say("Done, really.", StopReason::ToolUse));
     t.model.push(say("Never sent."));
-    const TurnResult turn = t.s().play_turn("I wait.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I wait.");
     CHECK_EQ(turn.narration, std::string("Done, really."));
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.model_calls, 1);
@@ -617,7 +622,7 @@ void dice_error_propagates() {
     Table t("gate", Dice::from_list({}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}));
     const std::string before = t.store().digest();
-    CHECK_EQ(ERROR_FROM(DiceError, t.s().play_turn("I steady myself.")),
+    CHECK_EQ(ERROR_FROM(DiceError, t.s().play_turn(kGuard, "I steady myself.")),
              std::string("the dice list ran out: 1 dice wanted, 0 left"));
     CHECK_EQ(t.store().digest(), before);
 }
@@ -626,16 +631,16 @@ void dice_error_propagates() {
 
 void player_input_that_is_not_utf8() {
     Table t("gate", Dice::from_list({}));
-    CHECK_EQ(ERROR_FROM(std::invalid_argument, t.s().play_turn("caf\xe9")),
+    CHECK_EQ(ERROR_FROM(std::invalid_argument, t.s().play_turn(kGuard, "caf\xe9")),
              std::string("the player's input is not valid UTF-8 (byte 4)"));
-    CHECK_EQ(ERROR_FROM(std::invalid_argument, t.s().play_turn("\xc0\xaf")),
+    CHECK_EQ(ERROR_FROM(std::invalid_argument, t.s().play_turn(kGuard, "\xc0\xaf")),
              std::string("the player's input is not valid UTF-8 (byte 1)"));
-    CHECK_EQ(ERROR_FROM(std::invalid_argument, t.s().play_turn("ab\xe2\x82")),
+    CHECK_EQ(ERROR_FROM(std::invalid_argument, t.s().play_turn(kGuard, "ab\xe2\x82")),
              std::string("the player's input is not valid UTF-8 (byte 3)"));
     CHECK(t.model.requests().empty());  // nothing was sent
 
     t.model.push(say("Bienvenue."));
-    t.s().play_turn("caf\xc3\xa9");  // café, valid
+    t.s().play_turn(kGuard, "caf\xc3\xa9");  // café, valid
     CHECK_EQ(t.model.requests().size(), std::size_t{1});
     if (t.model.requests().size() == 1) {
         CHECK_EQ(t.model.requests()[0].messages.size(), std::size_t{1});  // no trace of the refused turns
@@ -646,9 +651,9 @@ void narration_that_is_not_utf8() {
     Table t("gate", Dice::from_list({}));
     t.model.push(say("caf\xe9 au lait"));
     t.model.push(say("Oui."));
-    const TurnResult turn = t.s().play_turn("I order.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I order.");
     CHECK_EQ(turn.narration, std::string("caf\xEF\xBF\xBD au lait"));
-    t.s().play_turn("Again.");
+    t.s().play_turn(kGuard, "Again.");
     CHECK_EQ(only_text(t.model.requests().back().messages.at(1)), std::string("caf\xEF\xBF\xBD au lait"));
 }
 
@@ -684,7 +689,7 @@ void d20_attack() {
     t.model.push(ask({call("c1", "action.attack", R"({"target":"character.goblin","bonus":2})"),
                       call("c2", "engine.set_value", set_args("character.goblin", "hit_points", "0"))}));
     t.model.push(say("Your blade finds the goblin."));
-    const TurnResult turn = t.s().play_turn("I attack the goblin.");
+    const TurnResult turn = t.s().play_turn("character.goblin", "I attack the goblin.");  // crypt's player
     CHECK_EQ(turn.call_results.size(), std::size_t{2});
     if (turn.call_results.size() != 2) return;
     CHECK_EQ(turn.call_results[0],

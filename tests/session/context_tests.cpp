@@ -23,6 +23,8 @@ namespace {
 
 constexpr std::uint64_t kSeed = 2026;
 const std::string kMarcus = R"("character":"character.marcus")";
+const std::string kGuard = "character.guard";    // the gate fixture's one player character
+const std::string kGoblin = "character.goblin";  // the crypt fixture's
 
 const std::string kNotSummarised =
     "The story so far could not be summarised; earlier turns are sent in full this turn.";
@@ -114,7 +116,7 @@ void push_three_turns(ScriptedBackend& model) {
 }
 
 void play_three_turns(Session& session) {
-    for (const std::string& input : kThreeInputs) session.play_turn(input);
+    for (const std::string& input : kThreeInputs) session.play_turn(kGuard, input);
 }
 
 // ---- The layout ----
@@ -130,7 +132,9 @@ void layout_of_a_five_turn_session() {
     t.model.push(ask({call("c3", "engine.set_value", set_args("scene.gate", "mood", R"("tense")"))}));
     t.model.push(say("The air tightens."));
     t.model.push(say("The gate stays shut."));
-    for (const char* input : {"I steady myself.", "I glare.", "I wait.", "I pace.", "I knock."}) t.s().play_turn(input);
+    for (const char* input : {"I steady myself.", "I glare.", "I wait.", "I pace.", "I knock."}) {
+        t.s().play_turn(kGuard, input);
+    }
 
     const std::vector<Request>& sent = t.model.requests();
     CHECK_EQ(sent.size(), std::size_t{8});
@@ -201,8 +205,8 @@ void d20_state_in_the_same_place() {
     t.model.push(ask({call("c1", "action.attack", R"({"target":"character.goblin","bonus":2})")}));
     t.model.push(say("Your blade finds the goblin."));
     t.model.push(say("The goblin snarls."));
-    t.s().play_turn("I attack the goblin.");
-    t.s().play_turn("I wait.");
+    t.s().play_turn(kGoblin, "I attack the goblin.");
+    t.s().play_turn(kGoblin, "I wait.");
     const Request& last = t.model.requests().back();
     CHECK(contains(last.system, "\ncharacter.goblin.hit_points = 7\n"));
     CHECK(ends_with(opening_of(last), "\n## The state now\ncharacter.goblin.hit_points = 3\n"));
@@ -215,7 +219,7 @@ void no_folding_under_budget() {
     Table t("gate", Dice::from_list({}));
     for (int n = 1; n <= 6; ++n) t.model.push(counted(say("Turn " + std::to_string(n) + "."), 500, 50));
     for (int n = 1; n <= 6; ++n) {
-        const TurnResult turn = t.s().play_turn("I wait, " + std::to_string(n) + ".");
+        const TurnResult turn = t.s().play_turn(kGuard, "I wait, " + std::to_string(n) + ".");
         CHECK(!turn.summary_call);
         CHECK_EQ(turn.folded_turns, 0);
         CHECK(turn.notices.empty());
@@ -237,7 +241,7 @@ void folding() {
     t.model.push(counted(say("He lets you wait."), 450, 20));
     t.model.push(counted(say("Nothing happens."), 1100, 40));
     for (const char* input : {"I approach the gate.", "I give my name.", "I wait.", "I wait longer."}) {
-        const TurnResult turn = t.s().play_turn(input);
+        const TurnResult turn = t.s().play_turn(kGuard, input);
         CHECK(!turn.summary_call);
     }
 
@@ -245,7 +249,7 @@ void folding() {
     t.model.push(counted(say(first), 600, 15));
     t.model.push(counted(say("The gate creaks."), 700, 30));
     std::size_t before = t.model.requests().size();
-    const TurnResult fifth = t.s().play_turn("I knock.");
+    const TurnResult fifth = t.s().play_turn(kGuard, "I knock.");
     // Folding the oldest leaves the estimate above three quarters of the budget, so a second is
     // folded too; then only 2 remain.
     CHECK(fifth.summary_call);
@@ -288,13 +292,13 @@ void folding() {
     // Turn 6 reports past the budget again: turn 7 folds the oldest two of the four in the window,
     // numbered from the session's start, into the story so far it is given.
     t.model.push(counted(say("The gate creaks again."), 1100, 30));
-    const TurnResult sixth = t.s().play_turn("I knock again.");
+    const TurnResult sixth = t.s().play_turn(kGuard, "I knock again.");
     CHECK(!sixth.summary_call);
     const std::string second = "Marcus waited at the gate.";
     t.model.push(counted(say(second), 650, 10));
     t.model.push(counted(say("Silence."), 700, 10));
     before = t.model.requests().size();
-    const TurnResult seventh = t.s().play_turn("I leave.");
+    const TurnResult seventh = t.s().play_turn(kGuard, "I leave.");
     CHECK(seventh.summary_call);
     CHECK_EQ(seventh.folded_turns, 2);
     CHECK_EQ(t.s().summary(), second);
@@ -321,9 +325,9 @@ void a_window_of_two_is_not_folded() {
     t.model.push(counted(say("The guard watches."), 1500, 20));
     t.model.push(counted(say("He asks your name."), 1600, 20));
     t.model.push(counted(say("He lets you wait."), 1700, 20));
-    t.s().play_turn("I approach the gate.");
+    t.s().play_turn(kGuard, "I approach the gate.");
     for (const char* input : {"I give my name.", "I wait."}) {
-        const TurnResult turn = t.s().play_turn(input);
+        const TurnResult turn = t.s().play_turn(kGuard, input);
         CHECK(!turn.summary_call);
         CHECK_EQ(turn.folded_turns, 0);
         CHECK(turn.context_estimate > 1000);
@@ -340,11 +344,11 @@ void folding_stops_at_three_quarters_of_the_budget() {
     t.model.push(counted(say("He lets you wait."), 750, 20));
     t.model.push(counted(say("Nothing happens."), 980, 20));
     for (const char* input : {"I approach the gate.", "I give my name.", "I wait.", "I wait longer."}) {
-        t.s().play_turn(input);
+        t.s().play_turn(kGuard, input);
     }
     t.model.push(counted(say("Marcus came to the gate."), 500, 10));
     t.model.push(counted(say("The gate creaks."), 600, 20));
-    const TurnResult turn = t.s().play_turn("I knock.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I knock.");
     // Folding the first turn brings the estimate to three quarters of the budget or under, so only
     // it is folded, though the window holds four.
     CHECK(turn.summary_call);
@@ -382,7 +386,7 @@ void a_failed_summary() {
         play_three_turns(t.s());
         t.model.push(counted(say("I will not.", StopReason::Refused), 300, 5));
         t.model.push(counted(say("The gate creaks."), 700, 30));
-        const TurnResult turn = t.s().play_turn("I knock.");
+        const TurnResult turn = t.s().play_turn(kGuard, "I knock.");
         expect_not_folded(t, turn);
         CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised}}));
         CHECK_EQ(turn.narration, std::string("The gate creaks."));
@@ -396,7 +400,7 @@ void a_failed_summary() {
         const std::string before = t.store().digest();
         t.model.push(counted(ask({call("s1", "action.rouse", "{" + kMarcus + "}")}), 300, 5));
         t.model.push(counted(say("The gate creaks."), 700, 30));
-        const TurnResult turn = t.s().play_turn("I knock.");
+        const TurnResult turn = t.s().play_turn(kGuard, "I knock.");
         expect_not_folded(t, turn);
         CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised}}));
         CHECK_EQ(turn.narration, std::string("The gate creaks."));
@@ -407,7 +411,7 @@ void a_failed_summary() {
         Table t("gate", Dice::from_list({}), budget_of(1000));
         push_three_turns(t.model);
         play_three_turns(t.s());
-        const TurnResult turn = t.s().play_turn("I knock.");  // no replies left: both calls throw
+        const TurnResult turn = t.s().play_turn(kGuard, "I knock.");  // no replies left: both calls throw
         expect_not_folded(t, turn);
         CHECK(turn.notices ==
               (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised},
@@ -434,7 +438,7 @@ void a_summary_that_is_not_utf8() {
         play_three_turns(session);
         model.push(counted(say("caf\xC3 au lait"), 300, 5));
         model.push(say("The gate creaks."));
-        const TurnResult turn = session.play_turn("I knock.");
+        const TurnResult turn = session.play_turn(kGuard, "I knock.");
         CHECK_EQ(turn.folded_turns, 1);
         CHECK(turn.notices.empty());
         CHECK_EQ(turn.narration, std::string("The gate creaks."));
@@ -467,20 +471,20 @@ void the_estimate() {
     t.model.push(counted(say("Tempers cool."), 1100, 20));
     t.model.push(counted(say("Quiet."), 1200, 5));
 
-    const TurnResult first = t.s().play_turn("I approach the gate.");
+    const TurnResult first = t.s().play_turn(kGuard, "I approach the gate.");
     const std::vector<Request>& sent = t.model.requests();
     // No figure reported yet: from the bytes of the request.
     CHECK_EQ(first.context_estimate, first_estimate(sent.at(0)));
     CHECK(first.context_estimate > 0);
 
     // Later: the last reported figure, the new input, and how much the opening block grew.
-    const TurnResult second = t.s().play_turn("I argue.");
+    const TurnResult second = t.s().play_turn(kGuard, "I argue.");
     CHECK_EQ(second.context_estimate, 925 + est("I argue."));
-    const TurnResult third = t.s().play_turn("I apologise.");
+    const TurnResult third = t.s().play_turn(kGuard, "I apologise.");
     const std::int64_t grew = est(opening_of(sent.at(3))) - est(opening_of(sent.at(1)));
     CHECK(grew > 0);
     CHECK_EQ(third.context_estimate, 1020 + est("I apologise.") + grew);
-    const TurnResult fourth = t.s().play_turn("I wait.");
+    const TurnResult fourth = t.s().play_turn(kGuard, "I wait.");
     CHECK(est(opening_of(sent.at(5))) < est(opening_of(sent.at(3))));
     CHECK_EQ(fourth.context_estimate, 1120 + est("I wait."));
 
@@ -539,7 +543,7 @@ void a_long_session_stays_within_its_budget() {
     int folds = 0;
     for (int n = 1; n <= 24; ++n) {
         const std::size_t before = model.requests().size();
-        const TurnResult turn = session.play_turn("I wait, turn " + std::to_string(n) + ".");
+        const TurnResult turn = session.play_turn(kGuard, "I wait, turn " + std::to_string(n) + ".");
         CHECK(turn.context_estimate <= budget);
         if (turn.context_estimate > budget) std::cerr << "    turn " << n << ": " << turn.context_estimate << '\n';
         CHECK(turn.notices.empty());
@@ -565,7 +569,7 @@ void the_ceiling() {
     t.model.push(counted(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."), 500, 100));
     t.model.push(counted(say("The Beast stirs."), 350, 100));  // still made: 600 so far is under 1000
     t.model.push(say("Never sent."));
-    const TurnResult first = t.s().play_turn("I steady myself.");
+    const TurnResult first = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(!first.budget_spent);
     CHECK(first.notices.empty());
     CHECK_EQ(first.model_calls, 2);
@@ -573,7 +577,7 @@ void the_ceiling() {
     CHECK_EQ(t.s().tokens_used(), std::int64_t{1050});
 
     for (const char* input : {"I wait.", "I wait again."}) {
-        const TurnResult turn = t.s().play_turn(input);
+        const TurnResult turn = t.s().play_turn(kGuard, input);
         CHECK(turn.budget_spent);
         CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
         CHECK_EQ(turn.model_calls, 0);
@@ -591,7 +595,7 @@ void the_ceiling_in_the_middle_of_a_turn() {
     Table t("gate", Dice::from_list({3}), opts);
     t.model.push(counted(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."), 500, 100));
     t.model.push(say("Never sent."));
-    const TurnResult turn = t.s().play_turn("I steady myself.");
+    const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     // Reaching the ceiling exactly is enough: the call that answers the tool call is not made.
     CHECK(turn.budget_spent);
     CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
@@ -610,7 +614,7 @@ void the_ceiling_counts_and_stops_summary_calls() {
     play_three_turns(t.s());
     t.model.push(counted(say("Marcus came to the gate."), 300, 5));
     t.model.push(say("Never sent."));
-    const TurnResult fourth = t.s().play_turn("I knock.");
+    const TurnResult fourth = t.s().play_turn(kGuard, "I knock.");
     CHECK(fourth.summary_call);
     CHECK_EQ(fourth.folded_turns, 1);
     CHECK_EQ(fourth.tokens_used, std::int64_t{305});
@@ -623,7 +627,7 @@ void the_ceiling_counts_and_stops_summary_calls() {
 
     // The next turn would fold again, but the summary call is stopped as well.
     const std::size_t sent = t.model.requests().size();
-    const TurnResult fifth = t.s().play_turn("I knock again.");
+    const TurnResult fifth = t.s().play_turn(kGuard, "I knock again.");
     CHECK(!fifth.summary_call);
     CHECK_EQ(fifth.folded_turns, 0);
     CHECK(fifth.context_estimate > 1000);
@@ -662,7 +666,7 @@ void budget_overrides() {
         play_three_turns(t.s());
         if (c.folds) t.model.push(say("Marcus came to the gate."));
         t.model.push(say("The gate creaks."));
-        const TurnResult turn = t.s().play_turn("I knock.");
+        const TurnResult turn = t.s().play_turn(kGuard, "I knock.");
         if (turn.summary_call != c.folds) std::cerr << "budget_overrides: the case at line " << c.line << '\n';
         CHECK_EQ(turn.summary_call, c.folds);
         CHECK_EQ(turn.context_estimate, c.reported + est("I knock.") - (c.folds ? est("I approach the gate.") +
@@ -681,8 +685,8 @@ void budget_overrides() {
         t.session.emplace(t.game, t.model, Dice::from_list({}), opts);
         t.model.push(counted(say("The guard watches."), 400, 20));
         t.model.push(say("He nods."));
-        t.s().play_turn("I approach the gate.");
-        const TurnResult turn = t.s().play_turn("I bow.");
+        t.s().play_turn(kGuard, "I approach the gate.");
+        const TurnResult turn = t.s().play_turn(kGuard, "I bow.");
         CHECK_EQ(turn.budget_spent, !option);
     }
 }
@@ -766,7 +770,7 @@ std::vector<TurnResult> play_saved(Session& session, ScriptedBackend& model, int
     std::vector<TurnResult> out;
     for (int n = from; n <= to; ++n) {
         push_saved_turn(model, n);
-        out.push_back(session.play_turn(kSavedInputs[static_cast<std::size_t>(n - 1)]));
+        out.push_back(session.play_turn(kGuard, kSavedInputs[static_cast<std::size_t>(n - 1)]));
     }
     return out;
 }
@@ -841,7 +845,7 @@ void save_and_resume() {
     // turn's calls, each Usage before its records; Narration.
     const std::vector<std::string> lines = lines_of(read_bytes(a / "log.jsonl"));
     std::size_t at = 0;
-    while (at < lines.size() && lines[at] != R"({"t":"player","player":"","text":"I smile."})") ++at;
+    while (at < lines.size() && lines[at] != R"({"t":"player","player":"character.guard","text":"I smile."})") ++at;
     CHECK(at + 6 < lines.size());
     if (at + 6 >= lines.size()) return;
     CHECK_EQ(lines[at + 1], std::string(R"({"t":"usage","call":"summary","input":500,"output":20})"));
@@ -862,7 +866,7 @@ void resume_after_a_summary_call_was_the_last() {
         push_three_turns(model);
         play_three_turns(session);
         model.push(counted(say("Marcus came to the gate."), 300, 5));  // then nothing: the turn's call throws
-        const TurnResult turn = session.play_turn("I knock.");
+        const TurnResult turn = session.play_turn(kGuard, "I knock.");
         CHECK_EQ(turn.folded_turns, 1);
         CHECK_EQ(turn.model_calls, 1);
         CHECK_EQ(turn.notices.size(), std::size_t{1});
@@ -870,7 +874,7 @@ void resume_after_a_summary_call_was_the_last() {
     const auto fifth = [](Session& session, ScriptedBackend& model) {
         model.push(counted(say("Marcus waited."), 300, 5));
         model.push(counted(say("The gate creaks."), 700, 30));
-        return session.play_turn("I knock again.");
+        return session.play_turn(kGuard, "I knock again.");
     };
 
     ScriptedBackend whole_model;
@@ -900,26 +904,27 @@ void resume_with_a_higher_ceiling() {
         ScriptedBackend model;
         Session first(game, model, Dice::seeded(kSeed), low, dir);
         model.push(counted(say("The guard watches."), 450, 50));
-        first.play_turn("I approach the gate.");
-        const TurnResult stopped = first.play_turn("I wait.");
+        first.play_turn(kGuard, "I approach the gate.");
+        const TurnResult stopped = first.play_turn(kGuard, "I wait.");
         CHECK(stopped.budget_spent);
     }
     // The stopped turn is written as a turn whose model loop ended: its Player record, an empty
     // Narration, and the snapshot after them.
-    CHECK(lines_of(read_bytes(dir / "log.jsonl")) == (std::vector<std::string>{
-                                                         R"({"t":"player","player":"","text":"I approach the gate."})",
-                                                         R"({"t":"usage","call":"turn","input":450,"output":50})",
-                                                         R"({"t":"narration","text":"The guard watches."})",
-                                                         R"({"t":"player","player":"","text":"I wait."})",
-                                                         R"({"t":"narration","text":""})",
-                                                     }));
+    CHECK(lines_of(read_bytes(dir / "log.jsonl")) ==
+          (std::vector<std::string>{
+              R"({"t":"player","player":"character.guard","text":"I approach the gate."})",
+              R"({"t":"usage","call":"turn","input":450,"output":50})",
+              R"({"t":"narration","text":"The guard watches."})",
+              R"({"t":"player","player":"character.guard","text":"I wait."})",
+              R"({"t":"narration","text":""})",
+          }));
     CHECK_EQ(load_save(dir).snapshot.log_position, std::size_t{5});
     {
         // The total is read back from the save, so the same ceiling still holds.
         ScriptedBackend model;
         Session again = Session::resume(game, model, dir, low);
         CHECK_EQ(again.tokens_used(), std::int64_t{500});
-        const TurnResult turn = again.play_turn("Hello?");
+        const TurnResult turn = again.play_turn(kGuard, "Hello?");
         CHECK(turn.budget_spent);
         CHECK(model.requests().empty());
     }
@@ -928,7 +933,7 @@ void resume_with_a_higher_ceiling() {
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir, high);
     model.push(counted(say("The gate opens."), 600, 20));
-    const TurnResult turn = resumed.play_turn("I knock.");
+    const TurnResult turn = resumed.play_turn(kGuard, "I knock.");
     CHECK(!turn.budget_spent);
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.narration, std::string("The gate opens."));
@@ -956,7 +961,7 @@ void a_summary_that_covers_too_many_turns() {
         play_three_turns(first);
         model.push(counted(say("Marcus came to the gate."), 300, 5));
         model.push(counted(say("The gate creaks."), 700, 30));
-        const TurnResult turn = first.play_turn("I knock.");
+        const TurnResult turn = first.play_turn(kGuard, "I knock.");
         CHECK_EQ(turn.folded_turns, 1);
     }
     std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
@@ -985,14 +990,14 @@ void a_save_with_no_summary_or_usage() {
         Session first(game, model, Dice::seeded(kSeed), {}, dir);
         const std::string initial = read_bytes(dir / "snapshot.json");
         model.push(counted(say("The guard watches."), 900, 30));
-        first.play_turn("I approach the gate.");
+        first.play_turn(kGuard, "I approach the gate.");
         write_bytes(dir / "snapshot.json", initial);
     }
     std::string log;
     for (const std::string& line : lines_of(read_bytes(dir / "log.jsonl"))) {
         if (line.compare(0, 12, R"({"t":"usage")") != 0) log += line + "\n";
     }
-    CHECK_EQ(log, std::string("{\"t\":\"player\",\"player\":\"\",\"text\":\"I approach the gate.\"}\n"
+    CHECK_EQ(log, std::string("{\"t\":\"player\",\"player\":\"character.guard\",\"text\":\"I approach the gate.\"}\n"
                               "{\"t\":\"narration\",\"text\":\"The guard watches.\"}\n"));
     write_bytes(dir / "log.jsonl", log);
 
@@ -1001,7 +1006,7 @@ void a_save_with_no_summary_or_usage() {
     CHECK_EQ(resumed.summary(), std::string());
     CHECK_EQ(resumed.tokens_used(), std::int64_t{0});
     model.push(counted(say("He nods."), 950, 10));
-    const TurnResult turn = resumed.play_turn("I bow.");
+    const TurnResult turn = resumed.play_turn(kGuard, "I bow.");
     // No reported figure to start from: the estimate is from the bytes of the request.
     CHECK_EQ(turn.context_estimate, first_estimate(model.requests().at(0)));
     CHECK_EQ(resumed.tokens_used(), std::int64_t{960});

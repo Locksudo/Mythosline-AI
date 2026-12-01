@@ -154,7 +154,8 @@ int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts,
 
         TurnResult turn;
         try {
-            turn = session->play_turn(line);
+            // BRIEF-S4-05 names the player.
+            turn = session->play_turn(game.players.front(), line);
         } catch (const std::invalid_argument& e) {
             // The one thing play_turn refuses before it logs or sends anything: text that is not
             // valid UTF-8, as a terminal that is not set to UTF-8 sends it. The player can type again.

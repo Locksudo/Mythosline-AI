@@ -1,0 +1,7 @@
+# A coterie of two player characters for the group-play tests (BRIEF-S4-04): values seen by
+# everyone, by their owner and by the Storyteller only, a fact and a rumour no player sees, and
+# actions seen by everyone, by their owner and by the Storyteller only.
+name = "The Coterie"
+start = "scene.alley"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."
+players = ["character.wren", "character.ash"]
