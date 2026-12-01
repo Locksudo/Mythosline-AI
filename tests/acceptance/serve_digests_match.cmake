@@ -6,7 +6,7 @@
 # line is `State digest: <d>`, with <d> the digest `engine test` prints for that file, and if its
 # --log file shows a `turn_end` received for each of the lines, at least one: two test cases end
 # on the digest they start on, so without that count a run that played none of their turns, or
-# had every line refused, would pass too. The test passes only if every run passed, 7 test cases
+# had every line refused, would pass too. The test passes only if every run passed, 8 test cases
 # were played, and the one skipped is scenes/tests/session_ceiling.toml, so that a test case
 # skipped by mistake cannot pass unseen.
 # Each test case's result is printed on a line, shown with `ctest -V`. No network: the replies are
@@ -18,7 +18,7 @@
 #   -DWORK=<dir>     a scratch directory, in the build tree; replaced on every run
 include(${CMAKE_CURRENT_LIST_DIR}/run_client.cmake)
 
-set(expected_played 7)
+set(expected_played 8)
 set(expected_skipped scenes/tests/session_ceiling.toml)
 
 engine_test_digests()

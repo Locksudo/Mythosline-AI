@@ -1,0 +1,18 @@
+# Learning a fact: the Storyteller names who learns it and which fact, and learn.lua adds the fact
+# to the character's knows. No player sees the action, but the change to knows reaches the
+# character's own player, by knows's audience (rules/schema/character.toml): that player sees which
+# fact they learned, and never its text (rules/schema/fact.toml).
+description = """
+Record that a character has learned one of the facts, so that the engine knows what they know: \
+character is who learns it, and fact is the fact's ID, such as fact.prince. No die is rolled. \
+Returns learned, true if the fact was added to what the character knows and false if they knew it \
+already. No player sees this call: the character's own player sees only that their character now \
+knows the fact, never its text."""
+script = "learn.lua"
+audience = "storyteller"
+
+[params.character]
+kind = "reference"   # the character who learns the fact, such as character.player
+
+[params.fact]
+kind = "reference"   # the fact learned, such as fact.prince

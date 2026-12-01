@@ -1,0 +1,23 @@
+# A check rolled in secret: for something a character might notice without knowing they were
+# tested, such as being followed. It is action.check's script, parameters and result under another
+# name, and no player sees it, so a failure gives nothing away.
+description = """
+Roll a check in secret, for something a character might notice without knowing they were tested, \
+such as being followed or someone using a power on them. Give the character, the pool and the \
+difficulty as for action.check; it rolls and returns what action.check does. No player sees this \
+roll, so narrate only what the character perceives, and give nothing of a failure away: a \
+character who notices nothing is told nothing."""
+script = "check.lua"
+audience = "storyteller"
+
+[params.character]
+kind = "reference"   # the character who might notice, such as character.marcus
+
+[params.pool]
+kind = "list"        # the traits whose ratings form the dice pool, such as attribute.wits
+items = "reference"
+
+[params.difficulty]
+kind = "integer"     # the number of successes needed
+min = 1
+max = 10

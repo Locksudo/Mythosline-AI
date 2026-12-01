@@ -28,6 +28,12 @@
 # prompt, and writes the new summary: turn 8's is sent 3028 + 1889 = 4917 and writes 231, and turn
 # 11's is sent 3028 + 2027 = 5055 and writes 362.
 #
+# These sizes are stage two's: stage four's standing instructions, marks, values and tools make
+# every request the engine now builds larger than the counts given, and the test still checks the
+# folds and the budget exactly, because from the second turn the estimate grows from the counts the
+# replies report, so only turn 1's estimate, which is measured from its request, and a little those
+# of turns 3 and 4 grow, and no turn that folds changes.
+#
 # Each turn's estimate E is the input plus the output of the last reply of the turn before, plus est
 # of the player's line, plus any growth of the opening block; the first turn's is measured from the
 # bytes of its request. Over the budget, with more than 2 turns in the window, the oldest turns are

@@ -22,6 +22,12 @@
 # in the window with no narration, and the opening block holds the first summary and the state now,
 # Marcus's attitude 1 among it.
 #
+# The sizes here and in long_session.toml are stage two's: stage four's standing instructions,
+# marks, values and tools make every request the engine now builds larger than the counts given, and
+# the test still checks the folds and the ceiling exactly, because from the second turn the estimate
+# grows from the counts the replies report, so only turn 1's estimate, which is measured from its
+# request, and a little those of turns 3 and 4 grow, and no turn that folds changes.
+#
 # The dice: turn 12's contest rolls the dice that follow the 6 of turns 1 and 2, from the dice state
 # the save kept. Her pool is Charisma 3 and Persuasion 2, and at Hunger 3 that is two normal dice, 7
 # and 4, and three Hunger dice, 6, 10 and 9: four successes. His is Resolve 3 and Awareness 3, and

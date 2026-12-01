@@ -1,0 +1,99 @@
+# A coterie of two at the gate (design sections 16 and 17): four turns, two by each player, each
+# naming its player with `by`. Served through engine serve --scripted, each player is sent their
+# own copy of every message they may see, Wren's first and then Ash's, as `players` lists them:
+# turn_start, every piece of narration, the notice and every turn_end to both.
+#
+# 1. Wren shows Marcus the Prince's seal: action.check for her, which both players are sent. Her
+#    Charisma 3 and Persuasion 2 are five dice, and with Hunger 2 the last two are Hunger dice. The
+#    normal dice 7, 2 and 9 give two successes and the Hunger dice 6 and 4 one more: three, against
+#    a difficulty of 2, so she passes. The Storyteller sets Marcus's attitude to 1, which neither
+#    player is sent, and narrates.
+# 2. Ash opens his senses: action.sense for him, which only Ash is sent. His Wits 3 and Awareness 3
+#    are six dice, and with Hunger 1 the last is a Hunger die. The normal dice 9, 6, 3, 8 and 2 give
+#    three successes and the Hunger die's 5 none: three, against 3, so he passes. A whisper to
+#    Marcus, who is no player character, is rejected and sent to no one; the whisper to Ash reaches
+#    him alone. The narration is reply 4, sent to both.
+# 3. Wren asks Marcus who he is waiting for: action.spot for her, which no player is sent. Her Wits
+#    2 and Awareness 1 are three dice, the last two of them Hunger dice. The normal die's 7 and the
+#    Hunger dice's 6 and 2 are two successes, against 2, so she spots the watcher. action.learn,
+#    which no player is sent either, adds fact.marcus_debt to her knows: that change reaches Wren
+#    alone, as the owner of knows, and no line tells her player the debt itself. The whisper to
+#    Wren tells her of the watcher. The narration is cut short (stop = "max_tokens"), and both
+#    players are sent the notice.
+# 4. Ash tells Wren that they are leaving: action.contest, which both players are sent. Ash presses
+#    with Charisma 2 and Intimidation 2, three normal dice and one Hunger die, and Wren resists with
+#    Resolve 2 and Awareness 1, one normal die and two Hunger dice. Ash's normal 8, 3 and 6 and his
+#    Hunger die's 4 are two successes; Wren's normal 2 and her Hunger dice's 7 and 3 are one. Ash
+#    wins by 1, and Wren takes 1 superficial Willpower damage into an empty box, a change both
+#    players are sent.
+#
+# Each player's state holds their own character's clan and knows and not the other's; neither holds
+# Marcus's attitude, allegiance, clan or knows, or any fact. No narration names a secret: no clan,
+# no allegiance, no fact's text and no whisper's text.
+dice = [
+  7, 2, 9, 6, 4,         # turn 1: Wren's 3 normal, her 2 Hunger
+  9, 6, 3, 8, 2, 5,      # turn 2: Ash's 5 normal, his 1 Hunger
+  7, 6, 2,               # turn 3: Wren's 1 normal, her 2 Hunger
+  8, 3, 6, 4, 2, 7, 3,   # turn 4: Ash's 3 normal, his 1 Hunger, Wren's 1 normal, her 2 Hunger
+]
+
+[[turn]]
+by = "character.wren"
+player = "I walk up to the gatekeeper and show him the Prince's seal on my letter."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "1" } },
+  { text = "Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. \"Your friend may come out too,\" he says. \"I see well enough in the dark.\"" },
+]
+results = [
+  { ok = true, result = { successes = 3, difficulty = 2, passed = true, normal = [7, 2, 9], hunger = [6, 4] }, rolls = [ { sides = 10, tag = "normal", dice = [7, 2, 9] }, { sides = 10, tag = "hunger", dice = [6, 4] } ] },
+  { ok = true },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I stay in the shadows by the bins and let my senses open, watching Marcus."
+model = [
+  { call = "action.sense", args = { character = "character.ash", pool = ["attribute.wits", "skill.awareness"], difficulty = 3 } },
+  { call = "engine.whisper", args = { player = "character.marcus", text = "Something stirs in the shadows by the bins." } },
+  { call = "engine.whisper", args = { player = "character.ash", text = "Under his calm, Marcus is afraid, and not of you: his eyes keep going to the door behind him." } },
+  { text = "Ash studies the gatekeeper for a long moment, and says nothing." },
+]
+results = [
+  { ok = true, result = { successes = 3, difficulty = 3, passed = true, normal = [9, 6, 3, 8, 2], hunger = [5] }, rolls = [ { sides = 10, tag = "normal", dice = [9, 6, 3, 8, 2] }, { sides = 10, tag = "hunger", dice = [5] } ] },
+  { ok = false, error = "parameter 'player': 'character.marcus' is not a player character" },
+  { ok = true },
+]
+
+[[turn]]
+by = "character.wren"
+player = "I ask Marcus, quietly, who he is really waiting for tonight."
+model = [
+  { call = "action.spot", args = { character = "character.wren", pool = ["attribute.wits", "skill.awareness"], difficulty = 2 } },
+  { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
+  { call = "engine.whisper", args = { player = "character.wren", text = "A man in a long coat across the street has been watching you since you arrived." } },
+  { text = "Marcus is quiet for a moment too long. \"I wait for whoever the Prince", stop = "max_tokens" },
+]
+results = [
+  { ok = true, result = { successes = 2, difficulty = 2, passed = true, normal = [7], hunger = [6, 2] }, rolls = [ { sides = 10, tag = "normal", dice = [7] }, { sides = 10, tag = "hunger", dice = [6, 2] } ] },
+  { ok = true, result = { learned = true }, rolls = [] },
+  { ok = true },
+]
+notices = ["The Storyteller's reply was cut short."]
+
+[[turn]]
+by = "character.ash"
+player = "I step out of the shadows and tell Wren, loudly, that we are leaving."
+model = [
+  { call = "action.contest", args = { actor = "character.ash", actor_pool = ["attribute.charisma", "skill.intimidation"], target = "character.wren", target_pool = ["attribute.resolve", "skill.awareness"] } },
+  { text = "Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you." },
+]
+results = [
+  { ok = true, result = { actor_successes = 2, target_successes = 1, margin = 1, loser = "character.wren", willpower_superficial = 1, willpower_aggravated = 0 }, rolls = [ { sides = 10, tag = "actor_normal", dice = [8, 3, 6] }, { sides = 10, tag = "actor_hunger", dice = [4] }, { sides = 10, tag = "target_normal", dice = [2] }, { sides = 10, tag = "target_hunger", dice = [7, 3] } ] },
+]
+
+[expect]
+"character.marcus.attitude" = 1
+"character.wren.knows" = ["fact.prince", "fact.marcus_debt"]
+"character.wren.willpower_superficial" = 1
+"character.wren.willpower_aggravated" = 0

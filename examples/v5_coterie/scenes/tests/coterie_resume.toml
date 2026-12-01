@@ -1,0 +1,36 @@
+# Three turns by both players, with no die rolled. The Storyteller whispers to Ash in the second,
+# and the third continues the session from its save before it is played (resume), so turns that
+# name their player and a whisper made before the stop survive a save and a resume; the Storyteller
+# then sets Marcus's attitude to -1. engine test plays it; engine serve refuses it, as it does every
+# test case that continues from its save part way through. The seed is there because a save keeps
+# only seeded dice.
+seed = 1
+
+[[turn]]
+by = "character.wren"
+player = "I wait by the stage door while Marcus reads my letter."
+model = [
+  { text = "Marcus reads slowly, his lips moving, while the rain drips from the lamp above him." },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I keep to the shadows and watch the rooftops."
+model = [
+  { call = "engine.whisper", args = { player = "character.ash", text = "Something moves on the roof across the alley." } },
+  { text = "The rooftops are dark against the low clouds, and the rain keeps falling." },
+]
+results = [ { ok = true } ]
+
+[[turn]]
+by = "character.wren"
+resume = true
+player = "I ask Marcus whether he means to let us in tonight or not."
+model = [
+  { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "-1" } },
+  { text = "Marcus folds the letter and hands it back. \"When I am ready,\" he says, and looks at the door, not at you." },
+]
+results = [ { ok = true } ]
+
+[expect]
+"character.marcus.attitude" = -1

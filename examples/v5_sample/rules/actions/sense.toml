@@ -1,0 +1,25 @@
+# Auspex's Heightened Senses: a check that only the player of the character using the power sees.
+# It is action.check's script, parameters and result under another name, with its own audience;
+# what the character perceives reaches that player in a whisper, not in the narration every player
+# hears.
+description = """
+Roll a check for a character who uses Auspex's Heightened Senses to perceive what others miss. \
+Give the pool ["attribute.wits", "skill.awareness"] and a difficulty as for action.check; it \
+rolls and returns what action.check does. Only the character's own player sees this roll. When \
+there is more than one player, tell that player what the character perceives with engine.whisper, \
+not in narration, which every player hears."""
+script = "check.lua"
+audience = "owner"
+owner = "character"   # this character's player sees the roll; if they have none, no player does
+
+[params.character]
+kind = "reference"   # the character who uses the power, such as character.player
+
+[params.pool]
+kind = "list"        # the traits whose ratings form the dice pool: attribute.wits, skill.awareness
+items = "reference"
+
+[params.difficulty]
+kind = "integer"     # the number of successes needed
+min = 1
+max = 10

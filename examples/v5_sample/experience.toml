@@ -1,5 +1,7 @@
 # The sample experience: one scene of Vampire: The Masquerade 5th Edition (V5) at the gate of
-# Elysium. The player's character wants in; Marcus, who keeps the gate, decides who enters.
+# Elysium. The player's character wants in; Marcus, who keeps the gate, decides who enters. It
+# stays a solo experience, with one player character (players, below); examples/v5_coterie seats
+# two at the same gate.
 name = "V5 Sample: The Elysium Gate"
 start = "scene.elysium_gate"
 storyteller = """
@@ -38,6 +40,18 @@ How Marcus feels about the player's character is your judgement, from -3 (hostil
 (indifferent) to 3 (friendly). When something in the scene changes it, record the new value with \
 the engine.set_value tool: entity = "character.marcus", value = "attitude", and to = the new \
 number written as text, such as "1".
+
+When the player's character uses Auspex to sharpen her senses, call the action.sense tool as you \
+would action.check, with the pool ["attribute.wits", "skill.awareness"]: only her player sees that \
+roll. When someone might notice something without knowing they were tested, such as Marcus \
+catching her using a power, call the action.spot tool the same way: no player sees that roll, so \
+narrate only what the character perceives. When the player's character learns one of the facts \
+(fact.prince, fact.marcus_debt), call the action.learn tool with character and the fact's ID, so \
+that the engine records that she knows it.
+
+Some values are secrets. A character's clan is seen only by that character's player; Marcus's \
+attitude and allegiance, and the text of every fact, by you alone. Marcus's allegiance is the truth \
+behind his manner tonight: let it show in what he does, never in what you say about him.
 """
 players = ["character.player"]
 

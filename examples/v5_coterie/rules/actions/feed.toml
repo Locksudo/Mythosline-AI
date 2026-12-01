@@ -1,0 +1,13 @@
+# Feeding: the Storyteller judges how much a character drinks; feed.lua lowers Hunger by it.
+description = """
+Lower the character's Hunger after they feed: by amount, from 1 for a few mouthfuls to 5 for a \
+long, deep drink, but never below 1. Returns the Hunger after feeding and how much it fell by."""
+script = "feed.lua"
+
+[params.character]
+kind = "reference"   # the character who feeds, such as character.player
+
+[params.amount]
+kind = "integer"     # how far Hunger falls, before the floor of 1
+min = 1
+max = 5
