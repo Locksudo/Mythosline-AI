@@ -1,4 +1,4 @@
-Revision: 32
+Revision: 33
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -605,7 +605,7 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Options rejected:** for change 2, moving the test's expected position from `6:1` to `7:1`.
 - **Depends on:** D-053, D-052
 - **To verify:** none
-- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055. Before phase 3 was built, `BRIEF-S4-05-command-line.md` was reissued at revision 3 with eight changes, approved in D-056. Before phase 4 was built, `BRIEF-S4-06-sample-secrets-and-coterie.md` was reissued at revision 3 with ten changes, approved in D-057; the other four briefs stay at revision 2.
+- **Notes:** Everything else D-053 records stands: the run order, the files each brief owns but for change 1, the 37 brief-level choices, and what is still open. The check also found that BRIEF-S4-01 lists the Gate Guard as the one player character of `tests/cli/fixtures/good`, `mixed` and `tests/session/fixtures/gate`, whose story has Marcus as the player's character. Every proof passes with it, and changing it would change expected text in BRIEF-S4-04 and S4-05, so it stays as it is. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again. Before phase 2 was built, `BRIEF-S4-04-session-group-play.md` was reissued at revision 3 with nine changes, approved in D-055. Before phase 3 was built, `BRIEF-S4-05-command-line.md` was reissued at revision 3 with eight changes, approved in D-056. Before phase 4 was built, `BRIEF-S4-06-sample-secrets-and-coterie.md` was reissued at revision 3 with ten changes, approved in D-057. Before phase 5 was built, `BRIEF-S4-07-acceptance.md` was reissued at revision 3 with twelve changes, approved in D-058; BRIEF-S4-01 to S4-03 stay at revision 2.
 
 ## D-055: Does the user approve BRIEF-S4-04 reissued at revision 3, after the check of phase 2 before it was built?
 
@@ -661,3 +661,25 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Depends on:** D-056, D-055, D-054, D-053, D-052
 - **To verify:** none
 - **Notes:** Built as the brief describes, both experiences validate and pass, the sample 9 of 9 and the coterie 2 of 2, and the full suite passes on Windows and Linux with no CTest test added or removed; only the last line of the client's gate-guard transcript changes. The check also noted that in the solo sample a fact the player's character learns cannot be told to the player, since its text is the Storyteller's alone and a solo session offers no whisper; that follows from design section 17 and is not this brief's to change. Everything else D-053 to D-056 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
+
+## D-058: Does the user approve BRIEF-S4-07 reissued at revision 3, after the check of phase 5 before it was built?
+
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-12-01: asked "Reissue BRIEF-S4-07 at revision 3 with all twelve, record it as D-058, commit both to main and push, then run phase 5 from that commit?", they answered "Yes, all twelve". The approval covers `BRIEF-S4-07-acceptance.md` at revision 3, which quotes `DESIGN.md` revision 22. Revision 3 makes these twelve changes to revision 2 and nothing else:
+  - **1, part 4 must show a whisper:** part 4 needs at least one `[Whisper for …]` line before `/quit`; if none has shown after the extra line, up to two more lines invite one; step 2's whisper counts are at least one; and step 5 reports how many whispers showed, a run with none reported as not passed for whispers, since stage four's seventh "done when" item is about them.
+  - **2, step 4's exact output:** the engine's own line on standard error, then `[The session failed: …]` and `[The engine stopped with exit code 1.]`, with no `Playing`, `Players:` or `State digest:` line, and exit code 1.
+  - **3, the refusal line:** its names are joined with " or " (`wren or ash`).
+  - **4, part 4 starts from an empty save:** step 1 begins with `rm -rf /tmp/v5_coterie`, as part 3's step 1 does.
+  - **5, part 4's note for Windows:** part 3's note on the empty line the UCRT64 window shows before a bracketed line and after `/quit` opens part 4's steps too.
+  - **6, the digests of the coterie:** `engine_test_digests` takes the experience, as `client_run` and `player_lines` do.
+  - **7, the group form's leading space:** a turn whose line begins with a space or a tab is refused, since the client would drop them.
+  - **8, `--turns` escapes its JSON:** the player and the line are written as escaped JSON strings; the helper may link `nlohmann_json`.
+  - **9, the README:** every message but `error` names its `viewer`.
+  - **10, what each script proves:** `coterie_rules_match` and `sample_served_secrets` say which item of stage four's "What is built" they check, since they prove no "done when" item.
+  - **11, wording:** the definitions the acceptance tests take, `engine_expect` among the helpers, and "part 3's".
+  - **12, marking the quotes:** `[…]` marks the design text left out of the quotes of sections 15, 16 and 17, as D-055 to D-057 did.
+- **Why:** Before phase 5 was built, BRIEF-S4-07 was checked against the repository at 91688b1, which holds phases 1 to 4. A prototype built the helper and the seven tests as the brief describes and ran the whole suite on Windows and on Linux: every test passed, seven more than before on each; the live check and the README were compared with the code that prints what they describe; every factual claim was checked; the brief was compared with `DESIGN.md` revision 22, the decisions and the briefs before it; a sweep looked for what those missed; two independent checks tried to refute each finding. Change 1 keeps part 4 from passing without showing what stage four's seventh "done when" item asks for; the others give exact texts or correct wording. No design text changes, and no decision but D-054.
+- **Options rejected:** building revision 2 as it is, with the twelve changes as notes to the implementer; reissuing with change 1 alone.
+- **Depends on:** D-057, D-056, D-055, D-054, D-053, D-052
+- **To verify:** none
+- **Notes:** The prototype passed every pass condition in the brief's table: the full suite 166 tests on Windows and 167 on Linux; `coterie_served` matching its 222 expected lines, with every "No secret leaks" check holding and failing on doctored copies; `coterie_serve_within_budget` at 11 MB and 0.5 ms on Windows and 12 MB and 0.2 ms on Linux. Everything else D-053 to D-057 record stands. If the design returns to Draft, any brief that quotes a changed section is reissued and this approval is sought again.
