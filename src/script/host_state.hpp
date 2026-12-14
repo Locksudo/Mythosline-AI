@@ -1,5 +1,6 @@
 // Private to src/script: what the Lua state's allocator, count hook and `engine` functions share
-// with ScriptHost (BRIEF-S1-06).
+// with ScriptHost (BRIEF-S1-06). Each load and each run has a state of its own, with a HostState of
+// its own that lives as long as the state (BRIEF-S5-01).
 //
 // Lua raises errors with longjmp. On Linux that skips C++ destructors; on Windows x64 (MinGW-w64)
 // it unwinds through C++ frames and can call std::terminate in a noexcept one. So every C++ frame
@@ -22,17 +23,18 @@
 
 namespace engine::script {
 
-// All scripts of one host together; Lua raises "not enough memory" beyond it.
+// One state, of one load or one run; Lua raises "not enough memory" beyond it.
 constexpr std::size_t kMemoryLimit = std::size_t{16} * 1024 * 1024;
-// Per load or run, counted by a hook every kHookInterval instructions.
+// Per load, and per part of a run (its top level, then its `run`), counted by a hook every
+// kHookInterval instructions.
 constexpr std::int64_t kInstructionLimit = 1000000;
 constexpr int kHookInterval = 1000;
 
 struct HostState {
     std::size_t allocated = 0;      // bytes the Lua state holds now; never above kMemoryLimit
-    std::int64_t instructions = 0;  // executed by the current load or run
+    std::int64_t instructions = 0;  // executed by the current load, top level or `run`
 
-    // Set only while ScriptHost::run calls a script.
+    // Set only while ScriptHost::run calls the script's `run`.
     Store* store = nullptr;
     Dice* dice = nullptr;
     std::vector<RollRecord>* rolls = nullptr;
@@ -48,7 +50,7 @@ struct HostState {
     std::string message;  // the reason an `engine` function is about to raise
 };
 
-// The HostState of a state made by ScriptHost; it is kept in the state's extra space.
+// The HostState of a state made by ScriptHost; a pointer to it is kept in the state's extra space.
 inline HostState& host_state(lua_State* L) {
     return **static_cast<HostState**>(lua_getextraspace(L));
 }

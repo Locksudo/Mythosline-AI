@@ -1,5 +1,8 @@
-// The script host (BRIEF-S1-06): one Lua 5.5 state with a 16 MB allocator, an instruction limit,
-// and a sandbox in which each script has its own environment over a shared base table.
+// The script host (BRIEF-S1-06): Lua 5.5 in a sandbox, in which each script has its own
+// environment over a base table. Every load and every run has a Lua state of its own (D-028,
+// BRIEF-S5-01): opened with a 16 MB allocator, an instruction limit and the sandbox, and closed when
+// the call ends, however it ends. Between calls the host keeps only each script's path, its source
+// and the parameter names of its `run`, so nothing a load or a run does can reach a later one.
 #include "engine/script_host.hpp"
 
 #include <cmath>
@@ -28,6 +31,9 @@ namespace {
 // so no other object can share that address.
 char environment_meta_key = 0;
 
+// Registry key, by its address, under which a script's top level leaves its `run` for the host.
+char run_key = 0;
+
 // Key, by its address, that marks a metatable sealed by sandbox_setmetatable. A light userdata
 // key: no script can make one, and none can reach a sealed metatable to look for it.
 char seal_key = 0;
@@ -39,7 +45,7 @@ const char* const kBaseNames[] = {
     "tostring", "type",  "rawequal", "rawget", "rawlen", "rawset", "getmetatable",
 };
 
-// Lua's allocator contract (lua_Alloc), refusing to hold more than kMemoryLimit in total.
+// Lua's allocator contract (lua_Alloc), refusing to hold more than kMemoryLimit in one state.
 void* allocate(void* ud, void* block, std::size_t old_size, std::size_t new_size) {
     auto* h = static_cast<HostState*>(ud);
     const std::size_t held = block != nullptr ? old_size : 0;  // without a block, old_size is a type tag
@@ -97,19 +103,6 @@ int protect(lua_State* L, Body& body, int results) {
     const int status = lua_pcall(L, 1, results, handler);
     lua_remove(L, handler);
     return status;
-}
-
-// A full collection, at the start of every load and run. The auxiliary library's string buffers
-// (string.rep, table.concat and others) take memory straight from the allocator, without the
-// emergency collection Lua's own allocations get, so without it a script near the memory limit
-// would pass or fail depending on the garbage earlier calls left, and a session resumed in a new
-// host would not replay it the same way. It runs no script code, as scripts have no finalizers.
-void collect_garbage(lua_State* L) {
-    auto body = [](lua_State* L) -> int {
-        lua_gc(L, LUA_GCCOLLECT);
-        return 0;
-    };
-    if (protect(L, body, 0) != LUA_OK) lua_pop(L, 1);
 }
 
 // Whether the metatable of the table at index 1 may not be replaced. A sealed copy says in its
@@ -415,47 +408,93 @@ std::string run_error(const std::string& message, const std::string& path) {
     return path + ":" + std::to_string(line) + ": " + text;
 }
 
+// Compiles `source` as text under the chunk name `chunk` ("@<path>"), runs its top level in a new
+// environment of its own, and leaves what the environment holds as `run` in the registry under
+// run_key. Run under protect: it holds no C++ object with a destructor.
+int run_top_level(lua_State* L, const std::string& source, const std::string& chunk) {
+    if (luaL_loadbufferx(L, source.data(), source.size(), chunk.c_str(), "t") != LUA_OK) {
+        return lua_error(L);
+    }
+    lua_newtable(L);  // the script's own environment
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &environment_meta_key);
+    lua_setmetatable(L, -2);
+    lua_pushvalue(L, -1);
+    lua_setupvalue(L, -3, 1);  // the chunk's _ENV
+    lua_insert(L, -2);         // environment, chunk
+    lua_call(L, 0, 0);         // the top level
+    lua_pushliteral(L, "run");
+    lua_rawget(L, -2);
+    lua_rawsetp(L, LUA_REGISTRYINDEX, &run_key);
+    return 0;
+}
+
+// Pushes the `run` that run_top_level left, and returns whether it is a function. A raw read: it
+// neither allocates in Lua nor raises.
+bool push_run(lua_State* L) {
+    return lua_rawgetp(L, LUA_REGISTRYINDEX, &run_key) == LUA_TFUNCTION;
+}
+
+// The parameter names of the function on top of the stack, in the order written. Raw reads and
+// debug queries only: nothing here allocates in Lua or raises.
+std::vector<std::string> parameter_names(lua_State* L) {
+    std::vector<std::string> names;
+    lua_Debug ar;
+    lua_pushvalue(L, -1);
+    lua_getinfo(L, ">u", &ar);  // nparams excludes a vararg parameter, named or not
+    for (int i = 1; i <= ar.nparams; ++i) {
+        const char* name = lua_getlocal(L, nullptr, i);  // the function is on top of the stack
+        if (name == nullptr) break;
+        names.emplace_back(name);
+    }
+    return names;
+}
+
+// One Lua state with the sandbox set up in it, for one load or one run (D-028), closed when this
+// object is destroyed. Its HostState, which the allocator, the count hook and the `engine`
+// functions use, lives exactly as long as the state. Throws std::bad_alloc if Lua cannot make the
+// state, and std::runtime_error if the sandbox cannot be set up in it.
+class Sandbox {
+public:
+    Sandbox() {
+        // Seed 0: the fixed string-hash seed third_party/VERSIONS.md describes, so `pairs` visits
+        // string keys in the same order on every run and platform.
+        state_.reset(lua_newstate(&allocate, &h_, 0));
+        if (!state_) throw std::bad_alloc();
+        lua_State* L = state_.get();
+        *static_cast<HostState**>(lua_getextraspace(L)) = &h_;
+        auto setup = [](lua_State* L) -> int { return open_sandbox(L); };
+        if (protect(L, setup, 0) != LUA_OK) {
+            throw std::runtime_error("ScriptHost: could not open the Lua libraries: " + error_text(L, -1));
+        }
+        lua_settop(L, 0);
+    }
+    Sandbox(const Sandbox&) = delete;
+    Sandbox& operator=(const Sandbox&) = delete;
+
+    lua_State* L() const { return state_.get(); }
+    HostState& host() { return h_; }
+
+private:
+    struct Close {
+        void operator()(lua_State* L) const { lua_close(L); }
+    };
+    HostState h_;  // declared first, so it outlives the state
+    std::unique_ptr<lua_State, Close> state_;
+};
+
+// What the host keeps of one loaded script; no Lua state lives between calls.
+struct LoadedScript {
+    std::string source;
+    std::vector<std::string> params;  // of its `run`, read at load, in the order written
+};
+
 }  // namespace
 
 struct ScriptHost::Impl {
-    HostState state;
-    lua_State* L = nullptr;
-    std::map<std::string, int, std::less<>> runs;  // path -> registry reference of its `run`
-
-    Impl() = default;
-    Impl(const Impl&) = delete;
-    Impl& operator=(const Impl&) = delete;
-    ~Impl() {
-        if (L != nullptr) lua_close(L);
-    }
-
-    // Unloads `path`, if it is loaded.
-    void forget(const std::string& path) {
-        const auto found = runs.find(path);
-        if (found == runs.end()) return;
-        const int ref = found->second;
-        runs.erase(found);
-        auto body = [ref](lua_State* L) -> int {
-            luaL_unref(L, LUA_REGISTRYINDEX, ref);
-            return 0;
-        };
-        if (protect(L, body, 0) != LUA_OK) lua_pop(L, 1);
-    }
+    std::map<std::string, LoadedScript, std::less<>> scripts;  // by path
 };
 
-ScriptHost::ScriptHost() : impl_(std::make_unique<Impl>()) {
-    Impl& im = *impl_;
-    // Seed 0: the fixed string-hash seed third_party/VERSIONS.md describes, so `pairs` visits
-    // string keys in the same order on every run and platform.
-    im.L = lua_newstate(&allocate, &im.state, 0);
-    if (im.L == nullptr) throw std::bad_alloc();
-    *static_cast<HostState**>(lua_getextraspace(im.L)) = &im.state;
-    auto setup = [](lua_State* L) -> int { return open_sandbox(L); };
-    if (protect(im.L, setup, 0) != LUA_OK) {
-        throw std::runtime_error("ScriptHost: could not open the Lua libraries: " + error_text(im.L, -1));
-    }
-    lua_settop(im.L, 0);
-}
+ScriptHost::ScriptHost() : impl_(std::make_unique<Impl>()) {}
 
 ScriptHost::~ScriptHost() = default;
 ScriptHost::ScriptHost(ScriptHost&&) noexcept = default;
@@ -464,109 +503,60 @@ ScriptHost& ScriptHost::operator=(ScriptHost&&) noexcept = default;
 std::vector<Problem> ScriptHost::load(const std::string& path, const std::string& source) {
     if (!impl_) throw std::logic_error("ScriptHost::load: the host was moved from");
     Impl& im = *impl_;
-    lua_State* L = im.L;
-    im.forget(path);  // a load that fails leaves the path unloaded
+    im.scripts.erase(path);  // a load that fails leaves the path unloaded
     const std::string chunk = "@" + path;
-    int ref = LUA_NOREF;
-    bool has_run = false;
+    auto body = [&](lua_State* L) -> int { return run_top_level(L, source, chunk); };
 
-    auto body = [&](lua_State* L) -> int {
-        if (luaL_loadbufferx(L, source.data(), source.size(), chunk.c_str(), "t") != LUA_OK) {
-            return lua_error(L);
-        }
-        lua_newtable(L);  // the script's own environment
-        lua_rawgetp(L, LUA_REGISTRYINDEX, &environment_meta_key);
-        lua_setmetatable(L, -2);
-        lua_pushvalue(L, -1);
-        lua_setupvalue(L, -3, 1);  // the chunk's _ENV
-        lua_insert(L, -2);         // environment, chunk
-        lua_call(L, 0, 0);         // the top level
-        lua_pushliteral(L, "run");
-        if (lua_rawget(L, -2) != LUA_TFUNCTION) return 0;
-        ref = luaL_ref(L, LUA_REGISTRYINDEX);
-        has_run = true;
-        return 0;
-    };
-
+    Sandbox sandbox;
+    lua_State* L = sandbox.L();
     std::vector<Problem> problems;
-    const int top = lua_gettop(L);
-    collect_garbage(L);
     reset_limits(L);
-    const int status = protect(L, body, 0);
-    if (status != LUA_OK) {
+    if (protect(L, body, 0) != LUA_OK) {
         const std::string message = error_text(L, -1);
-        lua_settop(L, top);
         Problem p{SourcePos{path, 1, 1}, message};
         split_position(message, path, p.pos.line, p.message);
         problems.push_back(std::move(p));
         return problems;
     }
-    lua_settop(L, top);
-    if (!has_run) {
+    if (!push_run(L)) {
         problems.push_back(Problem{SourcePos{path, 1, 1}, "script defines no function 'run'"});
         return problems;
     }
-    try {
-        im.runs[path] = ref;
-    } catch (...) {
-        auto unref = [ref](lua_State* L) -> int {
-            luaL_unref(L, LUA_REGISTRYINDEX, ref);
-            return 0;
-        };
-        if (protect(L, unref, 0) != LUA_OK) lua_pop(L, 1);
-        throw;
-    }
+    LoadedScript script{source, parameter_names(L)};
+    im.scripts.insert_or_assign(path, std::move(script));
     return problems;
 }
 
 std::vector<std::string> ScriptHost::run_params(const std::string& path) const {
-    std::vector<std::string> names;
-    if (!impl_) return names;
-    const auto found = impl_->runs.find(path);
-    if (found == impl_->runs.end()) return names;
-    lua_State* L = impl_->L;
-    const int top = lua_gettop(L);
-    // Raw reads and debug queries only: nothing here allocates in Lua or raises.
-    lua_rawgeti(L, LUA_REGISTRYINDEX, found->second);
-    lua_Debug ar;
-    lua_pushvalue(L, -1);
-    lua_getinfo(L, ">u", &ar);  // nparams excludes a vararg parameter, named or not
-    try {
-        for (int i = 1; i <= ar.nparams; ++i) {
-            const char* name = lua_getlocal(L, nullptr, i);  // `run` is on top of the stack
-            if (name == nullptr) break;
-            names.emplace_back(name);
-        }
-    } catch (...) {
-        lua_settop(L, top);
-        throw;
-    }
-    lua_settop(L, top);
-    return names;
+    if (!impl_) return {};
+    const auto found = impl_->scripts.find(path);
+    if (found == impl_->scripts.end()) return {};
+    return found->second.params;
 }
 
 ActionOutcome ScriptHost::run(const std::string& path, const std::map<std::string, Value>& args,
                               Store& store, Dice& dice) {
     if (!impl_) throw std::logic_error("ScriptHost::run: the host was moved from");
-    Impl& im = *impl_;
     ActionOutcome out;
-    const auto found = im.runs.find(path);
-    if (found == im.runs.end()) {
+    const auto found = impl_->scripts.find(path);
+    if (found == impl_->scripts.end()) {
         out.error = "script '" + path + "' is not loaded";
         return out;
     }
-    const int ref = found->second;
+    const LoadedScript& script = found->second;
+    const std::string chunk = "@" + path;
 
     // The arguments in parameter order; a parameter with no argument gets nil.
     std::vector<const Value*> values;
-    for (const std::string& name : run_params(path)) {
+    for (const std::string& name : script.params) {
         const auto arg = args.find(name);
         values.push_back(arg == args.end() ? nullptr : &arg->second);
     }
 
+    auto top_level = [&](lua_State* L) -> int { return run_top_level(L, script.source, chunk); };
     auto body = [&](lua_State* L) -> int {
         luaL_checkstack(L, static_cast<int>(values.size()) + 4, "too many parameters");
-        lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
+        push_run(L);
         for (const Value* v : values) {
             if (v != nullptr) {
                 script::push_value(L, *v);
@@ -578,30 +568,36 @@ ActionOutcome ScriptHost::run(const std::string& path, const std::map<std::strin
         return 1;
     };
 
-    lua_State* L = im.L;
-    HostState& h = im.state;
-    // Clears the run's context and restores the stack however run leaves, and rolls back a
-    // transaction that is still open (only when a C++ exception escapes).
+    Sandbox sandbox;
+    lua_State* L = sandbox.L();
+    HostState& h = sandbox.host();
+    // Clears the run's context, and rolls back a transaction that is still open (only when a C++
+    // exception escapes). Declared after the sandbox, so it runs before the state is closed.
     struct Cleanup {
         HostState& h;
-        lua_State* L;
         Store& store;
-        int top;
         ~Cleanup() {
             h.store = nullptr;
             h.dice = nullptr;
             h.rolls = nullptr;
-            h.roll_calls = 0;
-            h.in_engine_call = false;
-            h.dice_error.reset();
-            lua_settop(L, top);
             if (store.in_transaction()) store.rollback();
         }
     };
 
-    collect_garbage(L);
     store.begin();
-    Cleanup cleanup{h, L, store, lua_gettop(L)};
+    Cleanup cleanup{h, store};
+
+    // The top level first, with no store or dice set, as at load. It ran at load, and nothing it
+    // sees here differs, so it can fail only by reaching a limit; then the run fails with its error.
+    reset_limits(L);
+    int status = protect(L, top_level, 0);
+    if (status != LUA_OK || !push_run(L)) {
+        out.error = status != LUA_OK ? run_error(error_text(L, -1), path) : "script defines no function 'run'";
+        store.rollback();
+        return out;
+    }
+    lua_pop(L, 1);
+
     h.store = &store;
     h.dice = &dice;
     h.rolls = &out.rolls;
@@ -609,14 +605,13 @@ ActionOutcome ScriptHost::run(const std::string& path, const std::map<std::strin
     h.dice_error.reset();
     reset_limits(L);
 
-    const int status = protect(L, body, 1);
+    status = protect(L, body, 1);
     h.store = nullptr;
     h.dice = nullptr;
     h.rolls = nullptr;
 
     if (status != LUA_OK || h.dice_error) {
         if (status != LUA_OK) out.error = run_error(error_text(L, -1), path);
-        lua_settop(L, cleanup.top);
         store.rollback();
         if (h.dice_error) {
             const DiceError error = *h.dice_error;
