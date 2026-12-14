@@ -26,3 +26,18 @@ target_compile_definitions(lua PRIVATE LUA_USER_H="lua_user.h")
 if(NOT WIN32)
     target_link_libraries(lua PUBLIC m)
 endif()
+
+# cpp-httplib (BRIEF-S5-02), for the relay and its tests only: no engine code includes it. Built
+# without TLS and without compression, so none of CPPHTTPLIB_OPENSSL_SUPPORT,
+# CPPHTTPLIB_ZLIB_SUPPORT, CPPHTTPLIB_BROTLI_SUPPORT or CPPHTTPLIB_ZSTD_SUPPORT is defined and it
+# brings in no further library. It serves each connection on a thread of its own, so it links the
+# platform's threads. On Windows it needs Winsock (ws2_32), and the header refuses to build for any
+# Windows earlier than 10, so _WIN32_WINNT names Windows 10.
+find_package(Threads REQUIRED)
+add_library(httplib INTERFACE)
+target_include_directories(httplib SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/httplib)
+target_link_libraries(httplib INTERFACE Threads::Threads)
+if(WIN32)
+    target_compile_definitions(httplib INTERFACE _WIN32_WINNT=0x0A00)
+    target_link_libraries(httplib INTERFACE ws2_32)
+endif()

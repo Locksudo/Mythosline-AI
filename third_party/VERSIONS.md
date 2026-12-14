@@ -1,7 +1,7 @@
 # Vendored libraries
 
-Every file here is the upstream file, unchanged. Downloaded on 2026-11-23. Each SHA-256 below is
-of the file as downloaded.
+Every file here is the upstream file, unchanged. Downloaded on 2026-11-23, except cpp-httplib
+(2026-12-14). Each SHA-256 below is of the file as downloaded.
 
 ## toml++ 3.5.1
 
@@ -119,3 +119,33 @@ prints 0 in octal as nothing, where glibc prints `0` as C99 says, so the script 
 `math.log(x, 2)` is `log(x)/log(2)`; the script host (BRIEF-S1-06) replaces `math.log` with its
 own function, which does what `lmathlib.c` does without `LUA_USE_C89`, so both platforms use
 `log2`.
+
+## cpp-httplib 0.70.0
+
+Added by BRIEF-S5-02 for the relay (design section 19, D-061). Downloaded on 2026-12-14.
+
+- Source: <https://github.com/yhirose/cpp-httplib/tree/v0.70.0> (the tag `v0.70.0`, which points at
+  commit `1f59c57662156cc07bd7638b68534d90b430dff1`). The file on `master` carries the same
+  version number but is newer; this is the file at the tag.
+- `httplib/httplib.h` from <https://raw.githubusercontent.com/yhirose/cpp-httplib/v0.70.0/httplib.h>
+  - SHA-256 `afeedaf2711c84793bfd09c9a20abf1b67747163f9b0be72f860e93de8ddba55`
+  - The project publishes no checksum; this matches the SHA-256 the design pass recorded on
+    2026-12-14. The header defines `CPPHTTPLIB_VERSION` as `"0.70.0"`.
+- `httplib/LICENSE` from <https://raw.githubusercontent.com/yhirose/cpp-httplib/v0.70.0/LICENSE> (MIT)
+  - SHA-256 `4b45cbe16d7b71b89ae6127e26e0d90a029198ca5e958ad8e3d0b8bbed364d8b`
+
+### Build configuration
+
+- The `httplib` target is an interface library: the header is compiled into each program that
+  includes it. Only the relay and its tests under `relay/` link it; no engine code includes it.
+- No TLS and no compression: none of `CPPHTTPLIB_OPENSSL_SUPPORT`, `CPPHTTPLIB_ZLIB_SUPPORT`,
+  `CPPHTTPLIB_BROTLI_SUPPORT` or `CPPHTTPLIB_ZSTD_SUPPORT` is defined, so it brings in no further
+  library.
+- Links the platform's threads (`Threads::Threads`): the server answers each connection on a
+  thread from a pool.
+- On Windows, also links Winsock (`ws2_32`) and defines `_WIN32_WINNT=0x0A00` (Windows 10). The
+  header refuses to build for an earlier Windows, and its own `#pragma comment(lib, "ws2_32.lib")`
+  works only with Microsoft's compiler, so MinGW needs the library named.
+- Upstream's README says that "Cygwin and MSYS2 including MinGW are neither supported nor tested".
+  The test `relay_stream_proof` (BRIEF-S5-02) proves the parts the relay uses on both platforms,
+  in the continuous-integration workflow, before the relay is built on it (D-070).
