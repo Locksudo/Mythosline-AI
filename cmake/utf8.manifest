@@ -1,21 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
-  The application manifest built into every Windows program: engine, engine-client and engine-relay
-  (BRIEF-S5-04, design section 3, D-027). It declares UTF-8 as the program's active code page, so
-  the bytes Windows hands the program for its command line, and the bytes the program hands Windows
-  for a path, are UTF-8 whatever the machine's own code page is. Windows 10 version 1903 or later
-  honours the declaration; an earlier Windows ignores it.
-
-  It replaces the default manifest MSYS2's GCC links into every program, so it keeps that one's
-  entries: requestedExecutionLevel asInvoker and every supportedOS, copied from
-  mingw-w64-ucrt-x86_64-windows-default-manifest 20260815-1, the version the workflow installed on
-  2026-12-14. Nothing else may be added here (no longPathAware, no DPI setting, no common-controls
-  dependency): each would change how the programs behave in a way no decision covers.
-
-  activeCodePage belongs to the namespace http://schemas.microsoft.com/SMI/2019/WindowsSettings,
-  and windowsSettings to urn:schemas-microsoft-com:asm.v3; the prefix asmv3 lets the first be the
-  default namespace inside windowsSettings, so the element is written <activeCodePage> as the test
-  windows_manifest looks for it.
+  UTF-8 as the active code page of engine, engine-client and engine-relay (BRIEF-S5-04, D-027).
+  requestedExecutionLevel and every supportedOS are copied from MSYS2's default manifest, which this
+  one replaces: mingw-w64-ucrt-x86_64-windows-default-manifest 20260815-1, the version the workflow
+  installed on 2026-12-14. Nothing else belongs here; cmake/utf8_manifest.cmake says why.
 -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">

@@ -11,6 +11,15 @@
 # On Windows, builds the manifest into the program <target> as its resource RT_MANIFEST (type 24)
 # with ID 1. Elsewhere it does nothing.
 #
+# The manifest, cmake/utf8.manifest, holds the declaration and, since it replaces MSYS2's default
+# manifest, that one's entries: requestedExecutionLevel asInvoker and every supportedOS. Nothing
+# else: longPathAware, a DPI setting or a dependency on the common-controls library would each
+# change how the programs behave in a way no decision covers. activeCodePage belongs to the
+# namespace http://schemas.microsoft.com/SMI/2019/WindowsSettings and windowsSettings to
+# urn:schemas-microsoft-com:asm.v3; the prefix asmv3 lets the first be the default namespace inside
+# windowsSettings, so the element is written <activeCodePage>, as the test windows_manifest looks
+# for it.
+#
 # The resource is compiled once, by CMake's own support for .rc sources (windres under MinGW), into
 # the object library utf8_manifest, whose object file each program then links. It is not added to
 # each program as a source of its own, because a program's compile options apply to its .rc sources
