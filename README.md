@@ -15,8 +15,10 @@ staged build plan, [DECISIONS.md](DECISIONS.md) records every decision behind it
 
 [docs/storyteller-lessons.md](docs/storyteller-lessons.md) is input rather than a source of truth:
 what a 58-session V5 chronicle played with an AI Storyteller taught, sorted into engine core, V5
-pack and table, with the gaps it found. Stage six, the Storyteller, is to be planned from it
-(DESIGN.md section 2).
+pack and table, with the gaps it found and Kale's principles for the Storyteller. Stage six, the
+Storyteller, is to be planned from it (DESIGN.md section 2).
+[docs/storyteller-model-tests.md](docs/storyteller-model-tests.md), also input, gives small tests
+of a Storyteller split into a thinker and a narrator, and which models suited each role.
 
 ## Building and testing
 

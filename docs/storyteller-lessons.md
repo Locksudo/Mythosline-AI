@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 Status: Input for planning. Nothing here is decided: anything taken up is settled in `DECISIONS.md` and built through a brief, as usual.
 
@@ -11,6 +11,8 @@ The engine was designed first. Kale then ran a Vampire: The Masquerade 5th Editi
 Kale's aim for the engine, in his words (14 December 2026): "a factory ready VTM Storyteller that could have the baseline lessons and good protocols in place or swap it out for a different system or style of game."
 
 This document reads the engine at `main` `367a279` (`DESIGN.md` revision 22, `DECISIONS.md` revision 33) against what the chronicle taught. It is written for whoever plans stage five and the briefs after it, and names the files and decisions each point touches. It quotes nothing from the chronicle beyond what illustrates a lesson, and none of its secrets.
+
+Revision 2 (14 December 2026) adds two sections, "Kale's principles for the Storyteller" and "A thinker and a narrator: the model tests", the second summarising `docs/storyteller-model-tests.md`. They read `main` at `03b2ecf` (`DESIGN.md` revision 26, `DECISIONS.md` revision 39). Since revision 1, D-069 has made the Storyteller stage six, after stage five's tooling and relay and before packaging and release, now stage seven. The sections from revision 1 are otherwise unchanged and still read the engine at `367a279`, so where they speak of planning stage five, read stage six.
 
 ## The evidence
 
@@ -131,6 +133,34 @@ Each lesson gives what play showed, the fix that held, what it asks of the engin
 - **Table settings, with Kale's as the example:** the player rolls their own character's dice and pastes the result line, and the Storyteller rolls the rest; house rules, such as a d6 for the clan Compulsion on a messy critical; the tone ("cold-war chess"), second person, present tense, British English, each beat ending "What does York do?"; rules talk in italic brackets and out-of-character talk in parentheses.
 - **The chronicle:** its people, places, promises, factions, maps and secrets, and its words and synonyms lists.
 
+## Kale's principles for the Storyteller
+
+Kale has been a game master for a decade. On 14 December 2026, in the project chat, he set out how he makes things up at a table and what he values in a Storyteller. His words are quoted as he typed them: square brackets mark a word put right or added for sense, "[...]" marks a cut, and a few run-together words are spaced. The principles are his. The readings after them, of what they may ask of the engine, are not his words.
+
+1. **Once it exists, it is it.** "Storytelling is such an interesting balance, making things up to keep things feeling fresh and involved is extremely important but maintaining world consistency alongside requires a very fine balance". And: "Structure to what can be made up and the proper sorting of those facts for recall later is the ultimate challenge. I have been DMing for a decade and I know that there are so many things I came up with on sky [on the fly] to be posed as always there but once it exists thats it. It is it."
+2. **Want, need, and the barriers between them.** "My first mentality is always how can I tell a better story for the player, what do they want, and what do they need. Crafting the scene put barriers between those three things is where most of it emerges." His example, from early in the chronicle: a messy critical while the player character was trying to win another character's vote let his Beast show, and that character was afraid of him afterwards. "[T]hat was a perfect time to make things up. It fit, it became a barrier to the player but a barrier that opened a door but temporarily closed others."
+3. **Ask whether it should be carried forward.** "Another important feature of making something up is; do i want to carry this forward. [...] The hardest question to answer is will this simply bloat the experience by existing."
+4. **Simulate what a person cannot.** "Now for you, you could always craft a script simply total how much business [the player character's bar] got each day, how much money was made, any complications; for a human that is alot of mental overhead. Another part of this is playing to the strengths of what AI can do that humans can't on the fly or easily". And: "That is your strength over mine, i will just make up the stranger and if they arent engaged with i will just determine it as unimportant but you have the ability to just simulate it then give it importance for having been done so."
+5. **Bend but do not break.** Of the chronicle's AI Storyteller: "Another thing that I was surprised by but I am rather impressed by your peers ability to do was roll with exceptions; make a ruling and maintain it. Bend but not break is always a good rule to have and once it exists, it does to record keeping is really good."
+
+Readings, not Kale's words:
+
+- **What may be made up in the moment.** Texture freely: a look, a sound, a passer-by. Anything given a name or a place is caught and kept, as an entity made in play (lesson 7, gap 1). A character's knowledge and wants are not made up in the moment, since those are what lesson 2's slips were made of. A roll's result is a licence to invent, as in Kale's example.
+- **When a made-up fact binds.** Once the players have seen it, as D-029 settled for dice: a roll the players have seen stands. Until then it is a candidate the Storyteller may drop.
+- **What to carry forward.** Principles 3 and 4 together suggest cheap background systems with no model (a day's takings, the comings and goings of minor characters), scripted in the pack or the experience, whose results reach a scene only when they give someone a want, a need or a barrier, with the Storyteller choosing which. The chronicle's offstage turn and its list of who had gone quiet were small versions of this, run by scripts at each session's end. In the model tests, about a third of what the thinkers made up was judged harmless but not needed: principle 3's question, in numbers.
+- **Rulings.** A ruling made in play binds like a made-up fact, so it is recorded like one: in the home for prose rulings that lesson 4 asks for, at the level it applies to (the system, the table or the chronicle).
+- **Want and need.** Principle 2 sets what the player wants and needs, read from play, against what everyone else wants. Kept as data on each character (lesson 2), the second would be in front of the Storyteller every turn. The model tests gave the thinker Kale's test in his words, and the checkers judged each decision by it.
+
+## A thinker and a narrator: the model tests
+
+On the same day Kale asked which Anthropic models suit a Storyteller split in two: a thinker, which decides what happens and writes it as a brief in notes, and a narrator, which sees only that brief. Two rounds of tests on beats from one session are written up in `docs/storyteller-model-tests.md`, with their limits: the samples are small, the costs are estimates, nothing secret was used, and Kale has chosen nothing from them. In short:
+
+- **Narrator.** Claude Opus 5.5 at low effort narrated best from a brief alone, with no real errors in 50 narrations, and Kale's blind picks agreed. Higher effort did not help Haiku or Sonnet.
+- **Dialogue.** Spoken lines told as description, Kale's "biggest pet peeve", stopped on that sample with two changes together: spoken words in double quotes, and notes that mark each line "Name says:" with its meaning and a key phrase. Small made-up facts then slipped into the spoken lines instead.
+- **Thinker.** Claude Fable 5.2 decided at least as well as Claude Opus 5.5, in about a sixth of the run time and at about a quarter of the estimated cost, and Kale picked its thinking blind on all three moments. Efforts were not set, and nine decisions each is a small sample.
+- **Cost.** The split does not cut cost by itself: the thinker still reads the context, and its own thinking costs too. What it may buy is a narrator that cannot reveal what it never sees (lesson 8), which the tests did not try.
+- **Made in play.** The thinker's list of New facts is the natural input to entities made in play (gap 1, below), but roughly one in seven of the things the thinkers made up was left off it.
+
 ## Hand-off, pick-up and context
 
 **The engine already hands off and picks up with no step from the player.** In Claude Code the chat was the memory: when it grew too long it had to be cleared and the record read back in, and clearing the chat was the one step the Storyteller could not take for itself. The engine has no chat to clear. It builds every call from the save (section 14): the system text (`system_text`), then an opening block (`opening_block`) with the scene, the story so far, the values changed since the session began and any whispers, then a window of recent turns (`turn_messages` in `src/session/session.cpp`). When the estimate passes the budget, `summarise` folds the older turns into the story so far, the front-end is sent `summarising`, and play carries on. `engine serve --save` resumes from the save.
@@ -186,6 +216,8 @@ Stage five, as section 2 has it, is authoring at scale and packaging: ownership 
 
 Items 1 to 4 change formats, 5 to 7 build on them, and 8 must exist before packaging. That is more than one stage's paragraph holds. The suggestion is to make items 1 to 7 a Storyteller stage of their own, ahead of stage five, so that packaging fixes formats that already hold what play needs. That is Kale's call, recorded in `DECISIONS.md` like any other.
 
+Since revision 1: D-069 (14 December 2026) took this suggestion in another order. Stage five keeps its tooling and relay, the Storyteller is stage six, and packaging and release move to stage seven, so the formats are still fixed only after the Storyteller stage. The model tests add leads for stage six: a model and an effort for each role, a narrator call that sees only a brief, and a brief filled in largely by the engine (`docs/storyteller-model-tests.md`, "Leads for stage six").
+
 ## Smaller things
 
 - **Cache the window too.** Only the system text is marked for caching (`mark_cacheable` in `src/model/anthropic_json.cpp`); D-032 closed off caching the scene and summary layer "until a second user justifies a hint". `turn_messages` puts the opening block, which changes every turn, at the front of the first message, so nothing after it is read from cache, across turns or between the calls of one turn. Moving the opening block after the window, with a cache mark just before it, would let the window be read at a twentieth of the input price. A chronicle of this size is the justification.
@@ -199,3 +231,4 @@ The API details here and in "Hand-off, pick-up and context" were current in Dece
 
 - **Read directly.** In this repository: `README.md`; `DESIGN.md` revision 22 in full; the decisions named above; `include/engine/store.hpp` and `include/engine/session.hpp`; how `src/session/session.cpp` and `src/session/prompt.cpp` build and fold each turn's request; the Anthropic backend's requests and its handling of cut-short and refused replies; both examples; `client/protocol.cpp`; the build workflow. From the chronicle: its Storyteller instructions, the notes for its eight rounds of fixes and its hand-off changes, all 84 entries of its slips log, the review that sorted the 37, and the size of each part of its record.
 - **Inferred or estimated.** How the engine would behave at the chronicle's size: it was not built or run for this. The costs, worked from list prices rather than measured. The causes of the 47 slips before the sixth round, sorted roughly by keyword.
+- **Revision 2.** Kale's words in the project chat on 14 December 2026, read in full and quoted as typed. The model tests, summarised from `docs/storyteller-model-tests.md`, which lists its own sources and limits. `DESIGN.md` revision 26 (sections 2 and 10) and `DECISIONS.md` revision 39 (D-029, D-069), at `main` `03b2ecf`.
