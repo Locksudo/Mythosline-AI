@@ -122,10 +122,6 @@ public:
         });
         // Any other path finds no route, and cpp-httplib answers 404 with an empty body.
 
-        // DIAGNOSTIC (to be reverted): RELAY_PROOF_TCP_NODELAY=1 turns off Nagle's algorithm.
-        if (std::getenv("RELAY_PROOF_TCP_NODELAY") != nullptr) {
-            server_.set_tcp_nodelay(true);
-        }
         // Each open stream holds one of these threads until it closes.
         server_.new_task_queue = [] { return new httplib::ThreadPool(kPoolThreads); };
     }
@@ -501,12 +497,9 @@ std::string status_of(const httplib::Result& result) {
 void check_streaming(ProofServer& server, int port, const std::string& key) {
     const std::string what = "check 1 (streaming, not buffering)";
     server.add_message(key, message(1));
-    const auto opening = Clock::now();
     StreamClient stream(port, key);
     stream.require_open(what);
-    note("check 1: headers arrived " + milliseconds(Clock::now() - opening) + " after opening");
     require(stream.wait_events(1, 2s), what + ": event 1 did not arrive within 2 s");
-    note("check 1: event 1 arrived " + milliseconds(Clock::now() - opening) + " after opening");
     require_events(stream, 1, 1, what);
     for (std::uint64_t n = 2; n <= 3; ++n) {
         const auto added = Clock::now();
@@ -576,9 +569,7 @@ void check_lines(ProofServer& server, int port, const std::string& key) {
         {"a body of 4,001 bytes", too_long, 400},
     };
     for (const auto& post : posts) {
-        const auto sent = Clock::now();
         const auto result = client->Post(path, post.body, "text/plain; charset=utf-8");
-        note(std::string("check 4: ") + post.name + " answered in " + milliseconds(Clock::now() - sent));
         require(result && result->status == post.status, what + ": " + post.name + " was answered " +
                                                              status_of(result) + ", expected " +
                                                              std::to_string(post.status));
@@ -667,7 +658,6 @@ void check_eight_seats(ProofServer& server, int port, const std::vector<std::str
         const auto took = Clock::now() - sent;
         require(result && result->status == 202, what + ": the line for seat " + std::to_string(seat + 1) +
                                                      " was answered " + status_of(result));
-        note("check 8: line " + std::to_string(seat + 1) + " answered in " + milliseconds(took));
         require(took < 2s, what + ": the line for seat " + std::to_string(seat + 1) + " took " + milliseconds(took));
         const auto recorded = server.lines(keys[seat]);
         require(!recorded.empty() && recorded.back() == line,
@@ -675,7 +665,6 @@ void check_eight_seats(ProofServer& server, int port, const std::vector<std::str
     }
     note("check 8: eight lines answered 202 beside the open streams");
 
-    const auto added = Clock::now();
     for (std::size_t seat = 0; seat < keys.size(); ++seat) {
         server.add_message(keys[seat], message(held[seat] + 1));
     }
@@ -686,7 +675,6 @@ void check_eight_seats(ProofServer& server, int port, const std::vector<std::str
                                                            " did not receive its seat's new message within 2 s");
         require_events(*streams[i], 1, expected, what + ", stream " + std::to_string(i + 1));
     }
-    note("check 8: all 16 streams had their new message " + milliseconds(Clock::now() - added) + " after it was added");
     for (auto& stream : streams) {
         stream->close();
     }
@@ -742,18 +730,15 @@ int main() {
     note("cpp-httplib " CPPHTTPLIB_VERSION ", listening on " + kHost + ":" + std::to_string(port) + " with " +
          std::to_string(kPoolThreads) + " threads");
 
-    note(std::string("TCP_NODELAY: ") + (std::getenv("RELAY_PROOF_TCP_NODELAY") ? "on" : "off (default)"));
-    auto t = Clock::now();
-    const auto lap = [&](const char* name) { note(std::string(name) + " took " + milliseconds(Clock::now() - t)); t = Clock::now(); };
-    check_streaming(server, port, key_a); lap("check 1");
-    check_reconnecting(server, port, key_a); lap("check 2");
-    check_two_streams(server, port, key_a); lap("check 3");
-    check_lines(server, port, key_b); lap("check 4");
-    check_wrong_key(server, port, unknown_key); lap("check 5");
-    check_page(port, key_a); lap("check 6");
-    check_quiet_stream(server, port, key_b); lap("check 7");
-    check_eight_seats(server, port, keys); lap("check 8");
-    check_stopping(server, port, keys); lap("check 9");
+    check_streaming(server, port, key_a);
+    check_reconnecting(server, port, key_a);
+    check_two_streams(server, port, key_a);
+    check_lines(server, port, key_b);
+    check_wrong_key(server, port, unknown_key);
+    check_page(port, key_a);
+    check_quiet_stream(server, port, key_b);
+    check_eight_seats(server, port, keys);
+    check_stopping(server, port, keys);
 
     note("all nine checks took " + milliseconds(Clock::now() - began));
     note("relay_stream_proof: all checks passed");
