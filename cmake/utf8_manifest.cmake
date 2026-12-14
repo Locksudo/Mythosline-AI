@@ -37,7 +37,7 @@ if(WIN32)
 endif()
 
 function(engine_utf8_manifest target)
-    if(WIN32 AND FALSE)  # DIAGNOSTIC, TO BE REVERTED: the manifest left out, as the brief asks once
+    if(WIN32)
         target_sources(${target} PRIVATE $<TARGET_OBJECTS:utf8_manifest>)
     endif()
 endfunction()
