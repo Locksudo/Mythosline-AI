@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-S6-06: Cards, the index, the look-up and the new layout
 
@@ -19,7 +19,7 @@ Phase 2 of stage six. It starts once BRIEF-S6-05 (protocol 3 opened in `engine s
 
 ## Background you need
 
-This repository holds a small, headless C++ engine for tabletop role-playing games run by an AI. Stages one to five of its build are finished and merged on `main`, and the design was approved for stage six on 2026-12-14 (`DESIGN.md` revision 30, decision D-098). You are working on stage six: what long play with an AI Storyteller needs from the engine. You have not seen the design conversations; everything you need is in this brief. Terms:
+This repository holds a small, headless C++ engine for tabletop role-playing games run by an AI. Stages one to five of its build are finished and merged on `main`, the design for stage six was approved on 2026-12-14 (decision D-098) and amended for these briefs (`DESIGN.md` revision 31, decision D-099), and this brief was approved with the others of phases 1 and 2 (decision D-100). You are working on stage six: what long play with an AI Storyteller needs from the engine. You have not seen the design conversations; everything you need is in this brief. Terms:
 
 - **Engine:** the C++ program. It holds everything that must be exact: game state, rules and dice, saving and loading, and the calls to the AI model. It draws nothing on screen ("headless").
 - **Storyteller:** the AI model acting as game master. It narrates and judges what a situation calls for. It can change the game only through a **tool call** (a structured request the model returns alongside its text): either a call to one of the ruleset's **actions**, which runs a Lua script, or a call to one of the engine's own **built-in tools**, such as `engine.set_value`, which writes a value the schema lets the Storyteller write, and `engine.whisper`, which tells one player something privately. In a later phase of stage six each turn is split between two calls of the model, a **thinker** and a **narrator**; until then the Storyteller is one role, as in stages one to five, and nothing in this brief depends on the split.
@@ -53,9 +53,9 @@ The requirements every part must respect (quoted from the approved design, secti
 > | Phase | What is built | Sections |
 > |---|---|---|
 > | 1. The store | `create`, a fifth operation, used by scripts and by a built-in tool for the kinds that allow it (D-075); the current scene as a value in the store (D-076); visibility widened by a list (D-080); size limits on text and list values (D-091, item 5); save format 3 and protocol 3 opened | 8, 9, 15, 17 |
-> | 2. The context | Cards of who is present, the index and the look-up (D-077; D-091, items 2 to 4, 8 and 17); layered memory, with a summary per session and session records (D-078); keep or fade (item 15); the new layout and a second cache point (D-079) | 11, 14 |
+> | 2. The context | Cards of who is present, the index and the look-up (D-077; D-091, items 2 to 4, 8 and 17); keep or fade (item 15); the new layout and a second cache point (D-079); the whole save counts as one session until phase 4 (D-099) | 11, 14 |
 > | 3. The turn | The thinker and the narrator, with `engine.narrate` and the brief (D-081; item 16); a model, an effort and a reply limit for each role (item 11); the narration check (D-082); status lines (D-085) | 10, 11, 13, 15, 17 |
-> | 4. The session | Opening and closing turns and `close` (D-083); corrections, `engine corrections`, and the rewrite of the latest turn (D-084, D-090; items 18 to 20); protocol 3 complete in the engine, the client and the relay | 9, 13, 15, 16, 19 |
+> | 4. The session | Opening and closing turns and `close` (D-083); layered memory, with a summary per session and session records (D-078, D-099); corrections, `engine corrections`, and the rewrite of the latest turn (D-084, D-090; items 18 to 20); protocol 3 complete in the engine, the client and the relay | 9, 13, 14, 15, 16, 19 |
 > | 5. The starter, and the proof | `examples/v5_starter`, a blank V5 starter played from a session zero (D-086; items 6, 7, 10 and 17); two new warnings (items 9 and 17); the chronicle-scale test (item 14); a new part of `LIVE_CHECK.md`; the README | 7, 12, 13, 16, 18 |
 >
 > Phases run in order, since each builds on the one before; within a phase, briefs that touch different files can run in parallel. Format 3 and protocol 3 are opened in phase 1 and gain their remaining record kinds and messages in later phases. Nothing has been released, so a format-3 save made part-way through the stage need not load once the stage is complete.
@@ -63,9 +63,9 @@ The requirements every part must respect (quoted from the approved design, secti
 > **Done when**
 >
 > - (phase 1) scripted test cases, with no network and on both target platforms, show: an action's script and the Storyteller's `engine.create` each making an entity, and each refused, with the reason, when the name is taken, the kind is not declared or does not allow it, or a value breaks its schema (a text past its `max_length` and a list past its `max_items` included); the made entities surviving a save and a resume, and reaching each player's `state` and `change` messages by their audiences; an action moving the current scene; a value seen through a list reaching a player when their character's list gains its entity, and no other player; and a format-2 save refused with a message that names its format;
-> - (phase 2) a scripted test of the request sent to the model shows the layout of section 14: the index in the system text; the window; a second cache point at the window's end in the Anthropic backend's request, which is built offline; and then the cards of the scene, of who is present and of every player character, the entities made since the session began, and the session's summary. `engine.look` by ID and by words returns what section 14 says, "nothing found under" included; an entity marked to fade leaves the index; and a scripted long session folds into a summary that starts empty at each session, keeps a session record, and keeps every call within its budget;
+> - (phase 2) a scripted test of the request sent to the model shows the layout of section 14: the index in the system text; the window; a second cache point at the window's end in the Anthropic backend's request, which is built offline; and then the cards of the scene, of who is present and of every player character, the entities made since the session began, and the session's summary. `engine.look` by ID and by words returns what section 14 says, "nothing found under" included; an entity marked to fade leaves the index; and a scripted long session folds into its summary and keeps every call within its budget;
 > - (phase 3) a scripted turn plays the thinker's canned replies, ending with `engine.narrate`, and then the narrator's canned reply. The narration streams from the narrator's call alone; the brief holds the engine's lines and then the thinker's fields; the brief and the thinker's text are saved and reach no player; and the narrator's request holds no tools, no card and no value but those the brief gives. A thinker that hands over no brief is asked once more, and then the turn ends with a notice. The narration check flags a planted leak and a planted unrecorded name, and records them against their turn. `ready` and every `turn_end` carry each player's own status lines;
-> - (phase 4) a scripted session opens and closes with the experience's actions and the Storyteller's turns, and `close` is answered by `closing`. A correction of an older turn is recorded and named to the thinker in the next turn. A correction of the latest turn rewrites it with the same dice: `turn_replaced`, the replay and a fresh `state` for each player, the replaced records skipped when the save loads, and `engine corrections` listing both. A rewrite that cannot finish puts the original turn back. Every line the engine reads gets exactly one answer (section 15). The client and the relay play these through protocol 3, and the relay's test grows to cover them;
+> - (phase 4) a scripted session opens and closes with the experience's actions and the Storyteller's turns, and `close` is answered by `closing`. The session's summary starts empty at its opening, its closing turn's record is made, indexed and carried in the next opening turn, and a closing that makes no record keeps the summary (D-099). A correction of an older turn is recorded and named to the thinker in the next turn. A correction of the latest turn rewrites it with the same dice: `turn_replaced`, the replay and a fresh `state` for each player, the replaced records skipped when the save loads, and `engine corrections` listing both. A rewrite that cannot finish puts the original turn back. Every line the engine reads gets exactly one answer (section 15). The client and the relay play these through protocol 3, and the relay's test grows to cover them;
 > - (phase 5) `validate --strict` passes on the starter with no warning, and fixtures show each new warning with the right file, line and column. The starter's scripted session zero, a scripted session on the world it made, and a resume all pass. The chronicle-scale test (section 12) keeps every call within its budget and the engine within the hardware budget of section 3;
 > - every earlier test still passes on both target platforms, changed only where protocol 3, save format 3, the split into a thinker and a narrator, or the samples' new data change what it reads;
 > - a live session of the starter, played by hand with an API key (`LIVE_CHECK.md` part 6), goes through session zero, a corrected turn, a closing and a continued session, and reports the wait before the first narrated word and any `cut_short` notice.
@@ -189,9 +189,9 @@ No test may reach the network beyond the local machine or need an API key. Nothi
 
 ## The design you are building
 
-All of design section 14, "Context and cost", but for its "Layered memory" paragraph and list, which this brief builds only in part (see "One change to the approved build plan" below):
+All of design section 14, "Context and cost", but for its "Layered memory" paragraph and list, which this brief builds only in part (see "Sessions until phase 4" below):
 
-> Rests on: R-2, R-7, D-014, D-015, D-031, D-032, D-035, D-077, D-078, D-079, D-081, D-082, D-083, D-084, D-091.
+> Rests on: R-2, R-7, D-014, D-015, D-031, D-032, D-035, D-077, D-078, D-079, D-081, D-082, D-083, D-084, D-091, D-099.
 >
 > The **context** is everything the engine sends the model in one call: standing instructions, the tools the model may call, and the story so far. A model accepts only so much context per call, and every token in it is paid for on every call, so a long chronicle cannot simply send everything. This section describes how the engine keeps the context within a **budget** (a limit, counted in tokens) without letting anything exact slip.
 >
@@ -214,7 +214,7 @@ All of design section 14, "Context and cost", but for its "Layered memory" parag
 > 3. one **session record** for each session: an entity of the kind `experience.toml` names, which the Storyteller makes with `engine.create` in the session's closing turn, from the running summary; it is then indexed and found by look-up like any other entity;
 > 4. a running **summary** of the current session's turns that have left the window. It starts empty at each session's opening.
 >
-> The opening turn of a session carries the card of the last session record. An experience without `[session]` has no session records, and its summary, as before stage six, covers the whole save.
+> The opening turn of a session carries the card of the last session record. An experience without `[session]` has no session records, and its summary, as before stage six, covers the whole save. Until phase 4 of stage six builds sessions, the whole save counts as one session begun when the save was made (D-099).
 >
 > **The layout** (D-079). The engine assembles each call of the thinker in a fixed order, from the material that never changes to the material that changes every turn:
 >
@@ -266,9 +266,9 @@ From design section 10, "What the engine decides and what the model decides" (th
 
 > Besides the ruleset's actions, the engine offers the thinker tools of its own, which run no script and are not actions: `engine.set_value`, for those direct writes; from stage four `engine.whisper`, through which the Storyteller tells one player something privately (section 17); and from stage six three more. `engine.create` makes an entity of a kind whose schema allows it (section 8, D-075), taking `kind`, `name` and `values`. `engine.look` returns cards and changes nothing (section 14, D-077). `engine.narrate` hands over the brief and ends the thinker's part of the turn (D-081). Each is checked like any other call, and a rejected call counts towards the retry limit, except a look-up, which changes nothing (D-091, item 3).
 
-### One change to the approved build plan, awaiting approval
+### Sessions until phase 4
 
-Stage six's plan puts layered memory, "with a summary per session and session records", in phase 2, and phase 2's "done when" asks for a summary "that starts empty at each session" and "keeps a session record". But a session's opening and closing, which mark where a session starts and make its record, are built in phase 4. So this brief builds the context of section 14 with the whole save counted as one session, and the summary per session and the session records move to phase 4's brief for sessions. This change is put to the project's owner with this brief; if it is not approved, this brief will be reissued before it is built. Do not start until the brief you hold says it is approved.
+The approved plan, as amended (decision D-099), puts the summary per session and the session records in phase 4, with a session's opening and closing, which mark where a session starts and make its record. So this brief builds the context of section 14 with the whole save counted as one session.
 
 Until phase 4, therefore:
 
