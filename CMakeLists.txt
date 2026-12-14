@@ -12,6 +12,8 @@ if(WIN32)
 endif()
 include(cmake/utf8_manifest.cmake)
 
+# DIAGNOSTIC, TO BE REVERTED (BRIEF-S5-04): the Windows checks once in a build without libcurl.
+set(ENGINE_ANTHROPIC OFF CACHE BOOL "DIAGNOSTIC" FORCE)
 # Whether the Anthropic backend is built with libcurl (BRIEF-S1-04). Tests never need it.
 option(ENGINE_ANTHROPIC "Build the Anthropic backend with libcurl" ON)
 

@@ -30,3 +30,10 @@ add_test(NAME windows_utf8_paths
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/utf8_paths.cmake
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(windows_utf8_paths PROPERTIES LABELS windows TIMEOUT 300)
+
+# DIAGNOSTIC, TO BE REVERTED (BRIEF-S5-04): what windows_manifest prints, in the build log, as the
+# workflow's ctest shows a test's output only when it fails.
+add_dependencies(windows_manifest_check engine engine-client)
+add_custom_command(TARGET windows_manifest_check POST_BUILD
+                   COMMAND windows_manifest_check ${windows_programs}
+                   COMMENT "DIAG windows_manifest_check on the programs")
