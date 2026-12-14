@@ -5,6 +5,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Windows programs carry a manifest that declares UTF-8 as their active code page, built with the
+# resource compiler (BRIEF-S5-04, D-027): engine_utf8_manifest(<target>), from cmake/.
+if(WIN32)
+    enable_language(RC)
+endif()
+include(cmake/utf8_manifest.cmake)
+
 # Whether the Anthropic backend is built with libcurl (BRIEF-S1-04). Tests never need it.
 option(ENGINE_ANTHROPIC "Build the Anthropic backend with libcurl" ON)
 
@@ -41,3 +48,14 @@ add_subdirectory(tests/cli)
 add_subdirectory(tests/acceptance)
 add_subdirectory(client)
 add_subdirectory(relay)
+
+# The UTF-8 manifest in each Windows program (BRIEF-S5-04): the relay's as soon as BRIEF-S5-06 makes
+# its target. Then the Windows-only tests of it, last, so that they see every program.
+engine_utf8_manifest(engine)
+engine_utf8_manifest(engine-client)
+if(TARGET engine-relay)
+    engine_utf8_manifest(engine-relay)
+endif()
+if(WIN32)
+    add_subdirectory(tests/windows)
+endif()

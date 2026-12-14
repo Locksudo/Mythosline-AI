@@ -1,0 +1,13 @@
+// The resource script that builds cmake/utf8.manifest into a program (BRIEF-S5-04, D-027).
+// cmake/utf8_manifest.cmake configures it into the build tree with the manifest's absolute path in
+// place of the name between at signs, as windres looks for a file named here only from the
+// directory it runs in (the build tree) and its include directories, not from this script's own.
+//
+// Resource type 24 is RT_MANIFEST and ID 1 is CREATEPROCESS_MANIFEST_RESOURCE_ID, the manifest
+// Windows reads when it starts a program. The language is English (United States), which windres
+// would choose anyway, written out because it matters: MSYS2's default manifest, which GCC links
+// into every program after its own objects, is language 0 (neutral), and the GNU linker, finding
+// two manifests with ID 1, drops the one in language 0 and keeps this one. utf8_manifest.cmake says
+// what was seen.
+LANGUAGE 9, 1
+1 24 "@UTF8_MANIFEST_FILE@"
