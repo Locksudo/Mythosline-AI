@@ -1,1 +1,1 @@
-engine: unknown subcommand 'frob'; usage: engine validate|test|play|serve <experience> [options], or engine --help
+engine: unknown subcommand 'frob'; usage: engine validate|test|play|serve|snapshot|owns <experience> [options], or engine --help

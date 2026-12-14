@@ -7,12 +7,15 @@
 //   engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>]
 //                [--session-tokens <n>] [--stats]
 //   engine serve <experience> --scripted <test case> [--stats]
+//   engine snapshot <experience>
+//   engine owns <experience> --as <owner> [--since <snapshot>]
 //   engine --help
 //
-// Exit codes: 0 no problems, 1 problems (or a failed test or session), 2 a usage error. A usage
-// error is one line on standard error, and nothing goes to standard output. Otherwise everything
-// goes to standard output, except that serve writes only its messages there and its text for
-// people to standard error (BRIEF-S3-05).
+// Exit codes: 0 no problems, 1 problems (or a failed test or session, or for owns a path outside
+// the owner's part), 2 a usage error. A usage error is one line on standard error, and nothing goes
+// to standard output. Otherwise everything goes to standard output, except that serve writes only
+// its messages there and its text for people to standard error (BRIEF-S3-05), and snapshot and owns
+// write why they could not read a file to standard error (BRIEF-S5-03).
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -43,7 +46,8 @@ const char* const kServeLiveUsage =
     "engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] "
     "[--session-tokens <n>] [--stats]";
 const char* const kServeScriptedUsage = "engine serve <experience> --scripted <test case> [--stats]";
-const char* const kAnyUsage = "engine validate|test|play|serve <experience> [options], or engine --help";
+const char* const kAnyUsage =
+    "engine validate|test|play|serve|snapshot|owns <experience> [options], or engine --help";
 
 // The usage of a subcommand, or "" if there is no such subcommand.
 std::string usage_of(const std::string& command) {
@@ -51,6 +55,8 @@ std::string usage_of(const std::string& command) {
     if (command == "test") return kTestUsage;
     if (command == "play") return kPlayUsage;
     if (command == "serve") return std::string(kServeLiveUsage) + ", or " + kServeScriptedUsage;
+    if (command == "snapshot") return kSnapshotUsage;
+    if (command == "owns") return kOwnsUsage;
     return "";
 }
 
@@ -65,6 +71,8 @@ void print_help(Output& out) {
     out.line(std::string("       ") + kPlayUsage);
     out.line(std::string("       ") + kServeLiveUsage);
     out.line(std::string("       ") + kServeScriptedUsage);
+    out.line(std::string("       ") + kSnapshotUsage);
+    out.line(std::string("       ") + kOwnsUsage);
     out.line("       engine --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
@@ -76,6 +84,11 @@ void print_help(Output& out) {
     out.line("serve     run one session for a front-end, which sends and receives JSON messages, one");
     out.line("          per line, on standard input and output; against the Anthropic backend, or with");
     out.line("          --scripted on a test case's dice and canned replies, without a network");
+    out.line("snapshot  write the hash and path of every file in the experience, one per line, for");
+    out.line("          owns --since to compare against; keep it outside the experience");
+    out.line("owns      report every changed path outside one owner's part of the experience, by");
+    out.line("          experience.toml's [owners] table as it stands now; the changed paths are read");
+    out.line("          from standard input, one per line, or worked out with --since");
     out.line("");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
@@ -89,8 +102,13 @@ void print_help(Output& out) {
     out.line("--session-tokens <n>  the most tokens a session may use (default: the experience's, else no limit)");
     out.line("--scripted <test case>");
     out.line("                      serve: play the session on this test case's dice and canned replies");
+    out.line("--as <owner>          owns: the owner whose part every changed path must be in, as the");
+    out.line("                      owners table names it");
+    out.line("--since <snapshot>    owns: take as changed every file added, removed or changed since this");
+    out.line("                      snapshot, instead of reading the paths from standard input");
     out.line("");
-    out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, 2 a usage error.");
+    out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, or a path outside");
+    out.line("the owner's part, 2 a usage error.");
 }
 
 // A whole number from 0 to 2^64 - 1, digits only.
@@ -138,6 +156,8 @@ struct Arguments {
     std::optional<std::string> context_tokens;
     std::optional<std::string> session_tokens;
     std::optional<std::string> scripted;
+    std::optional<std::string> as;     // owns
+    std::optional<std::string> since;  // owns
     bool stats = false;
 };
 
@@ -146,10 +166,11 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     args.command = argv[0];
     const bool serve = args.command == "serve";
     const bool play = args.command == "play" || serve;  // serve takes play's options
+    const bool owns = args.command == "owns";
     for (std::size_t i = 1; i < argv.size(); ++i) {
         const std::string& a = argv[i];
         std::optional<std::string>* slot = nullptr;
-        if (a == "--only" && !play) {
+        if (a == "--only" && (args.command == "validate" || args.command == "test")) {
             slot = &args.only;
         } else if (a == "--save" && play) {
             slot = &args.save;
@@ -163,6 +184,10 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
             slot = &args.session_tokens;
         } else if (a == "--scripted" && serve) {
             slot = &args.scripted;
+        } else if (a == "--as" && owns) {
+            slot = &args.as;
+        } else if (a == "--since" && owns) {
+            slot = &args.since;
         } else if (a == "--stats" && (args.command == "test" || serve)) {
             if (args.stats) return "'--stats' is given twice";
             args.stats = true;
@@ -183,6 +208,11 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     if (args.only) {
         while (!args.only->empty() && args.only->back() == '/') args.only->pop_back();  // a trailing '/' is ignored
         if (args.only->empty()) return "'--only' needs a directory of the experience";
+    }
+    if (owns) {
+        if (!args.as) return "owns needs '--as <owner>'";
+        if (args.since && args.since->empty()) return "'--since' needs a snapshot";
+        return "";
     }
     if (serve) {
         if (!args.save && !args.scripted) return "serve needs '--save <directory>' or '--scripted <test case>'";
@@ -256,8 +286,59 @@ int serve_command(const Arguments& args, Output& out, Output& err) {
     return run_serve(opts, in, out, err);  // catches everything itself
 }
 
+// snapshot and owns keep their standard output for what they report, so every failure goes to
+// standard error: an argument that cannot be made a path (on Windows, one whose bytes are not
+// UTF-8) is a directory or snapshot that cannot be read, and anything thrown is caught here.
+int snapshot_command(const Arguments& args, Output& out, Output& err) {
+    try {
+        std::filesystem::path experience;
+        try {
+            experience = std::filesystem::path(*args.experience);
+        } catch (const std::exception& e) {
+            err.line("engine: cannot read '" + *args.experience + "': " + e.what());
+            return 1;
+        }
+        return run_snapshot(experience, out, err);
+    } catch (const std::exception& e) {
+        err.line(std::string("engine: ") + e.what());
+    } catch (...) {
+        err.line("engine: the program stopped on an unexpected error");
+    }
+    return 1;
+}
+
+int owns_command(const Arguments& args, Output& out, Output& err) {
+    try {
+        OwnsOptions opts;
+        opts.owner = *args.as;
+        if (args.since) {
+            opts.since_text = *args.since;
+            try {
+                opts.since = std::filesystem::path(*args.since);
+            } catch (const std::exception& e) {
+                return usage_error(err, "cannot read '" + *args.since + "': " + e.what(), kOwnsUsage);
+            }
+        }
+        try {
+            opts.experience = std::filesystem::path(*args.experience);
+        } catch (const std::exception& e) {
+            err.line("engine: cannot read '" + *args.experience + "': " + e.what());
+            return 1;
+        }
+        StdInput in;  // not read with --since
+        return run_owns(opts, in, out, err);
+    } catch (const std::exception& e) {
+        err.line(std::string("engine: ") + e.what());
+    } catch (...) {
+        err.line("engine: the program stopped on an unexpected error");
+    }
+    return 1;
+}
+
 int run(const Arguments& args, Output& out, Output& err) {
     if (args.command == "serve") return serve_command(args, out, err);  // before any path is made
+    if (args.command == "snapshot") return snapshot_command(args, out, err);
+    if (args.command == "owns") return owns_command(args, out, err);
     const std::filesystem::path experience(*args.experience);
     const std::string only = args.only ? *args.only : std::string();
     if (args.command == "validate") return run_validate(experience, only, out);

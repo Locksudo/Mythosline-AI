@@ -210,14 +210,10 @@ public:
         for (const Document& doc : exp_.documents) {
             if (doc.role == FileRole::Experience && experience == nullptr) experience = &doc;
             if (doc.role == FileRole::Entity) entities.emplace(doc.id, &doc);
-            const std::string_view dir = parent_directory(doc.path);
-            if (!dir.empty()) top_directories_.emplace(dir.substr(0, dir.find('/')));
+            add_top_entry(doc.path);
         }
-        for (const auto& [path, text] : exp_.scripts) {
-            const std::string_view dir = parent_directory(path);
-            if (!dir.empty()) top_directories_.emplace(dir.substr(0, dir.find('/')));
-        }
-        if (!exp_.root.empty()) add_directories_on_disk();
+        for (const auto& [path, text] : exp_.scripts) add_top_entry(path);
+        if (!exp_.root.empty()) add_entries_on_disk();
         for (const auto& [id, doc] : entities) {
             ids_.insert(id);
             kind_of_.emplace(id, doc->kind);
@@ -259,22 +255,29 @@ private:
         return is_not_flat(node) && not_flat_.count(PosKey{path, node.key_pos.line, node.key_pos.column}) != 0;
     }
 
-    // Every directory at the top of the experience on disk, so that one holding no .toml or .lua
-    // file may still be owned. Names are compared as UTF-8 bytes, as the loader names files (asking
-    // the file system whether root / key is a directory would ignore case on Windows), and names
+    // The first name of a path the loader read (a document or a script), as an entry at the top
+    // level: "experience.toml" for itself, "rules" for "rules/actions/check.lua". Names starting
+    // with '.' are not entries, as the loader skips them.
+    void add_top_entry(std::string_view path) {
+        const std::string_view name = path.substr(0, path.find('/'));
+        if (name.empty() || name[0] == '.') return;
+        top_entries_.emplace(name);
+    }
+
+    // Every entry at the top of the experience on disk, directories and files of any kind alike,
+    // so that a directory holding no .toml or .lua file, or a file the loader does not read (a
+    // README.md), may still be owned. Names are compared as UTF-8 bytes, as the loader names files
+    // (asking the file system whether root / key exists would ignore case on Windows), and names
     // starting with '.' are skipped, as the loader skips them. A root that cannot be listed adds
     // nothing.
-    void add_directories_on_disk() {
+    void add_entries_on_disk() {
         namespace fs = std::filesystem;
         std::error_code ec;
         fs::directory_iterator it(exp_.root, ec);
         for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
-            std::error_code status_ec;
-            const fs::file_status status = it->status(status_ec);
-            if (status_ec || !fs::is_directory(status)) continue;
             const std::optional<std::string> name = utf8_name(it->path().filename());
             if (!name || name->empty() || (*name)[0] == '.') continue;
-            top_directories_.insert(*name);
+            top_entries_.insert(*name);
         }
     }
 
@@ -370,8 +373,11 @@ private:
         }
     }
 
-    // A top-level directory is one on disk under Experience::root, or, for an experience built in
-    // memory (an empty root), one that holds a file the loader read (a .toml or .lua file).
+    // [owners] (design section 18, D-019): each key names an entry at the top level of the
+    // experience, a directory or a file, experience.toml included. An entry at the top level is one
+    // on disk under Experience::root, or, for an experience built in memory (an empty root), the
+    // first name of a path the loader read (a .toml or .lua file). A key with a '/' in it, or one
+    // starting with '.', names none.
     void read_owners(const Node& node) {
         const auto* owners = std::get_if<NodeTable>(&node.data);
         if (owners == nullptr) {
@@ -379,13 +385,13 @@ private:
             return;
         }
         for (std::size_t i = 0; i < owners->keys.size() && i < owners->values.size(); ++i) {
-            const std::string& dir = owners->keys[i];
+            const std::string& entry = owners->keys[i];
             const Node& owner = owners->values[i];
-            if (top_directories_.find(dir) == top_directories_.end()) {
-                add(owner.key_pos, "no directory " + in_quotes(dir) + " to own");
+            if (top_entries_.find(entry) == top_entries_.end()) {
+                add(owner.key_pos, "nothing named " + in_quotes(entry) + " at the top level to own");
             }
             if (const auto* name = std::get_if<std::string>(&owner.data)) {
-                game_.owners[dir] = *name;
+                game_.owners[entry] = *name;
             } else {
                 add(owner.pos, expected(kind_name(ValueKind::Text), owner));
             }
@@ -647,7 +653,7 @@ private:
     std::map<std::string, std::string> kind_of_;  // entity ID -> kind
     std::set<std::string> lossy_;                 // files the loader may have left keys out of
     std::set<PosKey> not_flat_;                   // where the loader reported a value as not flat
-    std::set<std::string, std::less<>> top_directories_;
+    std::set<std::string, std::less<>> top_entries_;  // names at the top level of the experience
     std::map<std::string, KindInfo> kinds_;       // by kind
 };
 
@@ -655,6 +661,11 @@ private:
 
 Game build_game(const Experience& exp, std::vector<Problem>& problems) {
     return Builder(exp, problems).build();
+}
+
+const std::string* owner_of(const Game& game, std::string_view path) {
+    const auto it = game.owners.find(std::string(path.substr(0, path.find('/'))));
+    return it == game.owners.end() ? nullptr : &it->second;
 }
 
 }  // namespace engine

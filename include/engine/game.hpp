@@ -29,7 +29,9 @@ struct Game {
     std::string storyteller;                       // standing instructions for the model
     std::string start_scene;                       // scene ID
     std::string content_hash;
-    std::map<std::string, std::string> owners;     // top-level directory -> owner (recorded, not enforced)
+    // An entry at the top level of the experience (a directory or a file) -> its owner. Every file
+    // belongs to the owner of the entry at the top level that holds it (owner_of).
+    std::map<std::string, std::string> owners;
     Schema schema;
     std::map<std::string, ActionDecl> actions;     // by action ID
     std::vector<Entity> entities;                  // initial state, sorted by ID, defaults filled in
@@ -48,5 +50,9 @@ Game build_game(const Experience& exp, std::vector<Problem>& problems);
 // owner parameter named. Everyone gives all of game.players; Storyteller gives none; Owner gives
 // `holder` alone if it is one of game.players, else none.
 std::vector<std::string> viewers_of(const Game& game, Audience audience, std::string_view holder);
+
+// The owner of the file or directory at `path` (relative to the experience root, '/'
+// separators): the owner game.owners names for the first name in the path. Null if none does.
+const std::string* owner_of(const Game& game, std::string_view path);
 
 }  // namespace engine

@@ -3,6 +3,8 @@ usage: engine validate <experience> [--only <directory>]
        engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>]
        engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
        engine serve <experience> --scripted <test case> [--stats]
+       engine snapshot <experience>
+       engine owns <experience> --as <owner> [--since <snapshot>]
        engine --help
 
 validate  check an experience without running it; each problem is printed as
@@ -14,6 +16,11 @@ play      play an experience with one player character at this console, against 
 serve     run one session for a front-end, which sends and receives JSON messages, one
           per line, on standard input and output; against the Anthropic backend, or with
           --scripted on a test case's dice and canned replies, without a network
+snapshot  write the hash and path of every file in the experience, one per line, for
+          owns --since to compare against; keep it outside the experience
+owns      report every changed path outside one owner's part of the experience, by
+          experience.toml's [owners] table as it stands now; the changed paths are read
+          from standard input, one per line, or worked out with --since
 
 --only <directory>    validate: report only the problems in files under this directory
                       of the experience; test: run only the test cases under it
@@ -26,5 +33,10 @@ serve     run one session for a front-end, which sends and receives JSON message
 --session-tokens <n>  the most tokens a session may use (default: the experience's, else no limit)
 --scripted <test case>
                       serve: play the session on this test case's dice and canned replies
+--as <owner>          owns: the owner whose part every changed path must be in, as the
+                      owners table names it
+--since <snapshot>    owns: take as changed every file added, removed or changed since this
+                      snapshot, instead of reading the paths from standard input
 
-Exit codes: 0 no problems, 1 problems, a failed test or a failed session, 2 a usage error.
+Exit codes: 0 no problems, 1 problems, a failed test or a failed session, or a path outside
+the owner's part, 2 a usage error.

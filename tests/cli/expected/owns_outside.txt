@@ -1,0 +1,5 @@
+README.md: owned by lead-agent, not rules-agent
+experience.toml: owned by lead-agent, not rules-agent
+scenes/gate.toml: owned by scenes-agent, not rules-agent
+1 path outside the experience skipped
+3 paths outside rules-agent's part

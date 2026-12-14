@@ -107,6 +107,26 @@ cli_test(test_budget_problems 1 ARGS test fixtures/budget --only problems STDOUT
 cli_test(test_table 0 ARGS test fixtures/table --only scenes STDOUT test_table.txt)
 cli_test(test_table_problems 1 ARGS test fixtures/table --only problems STDOUT test_table_problems.txt)
 
+# Owners, snapshot and owns (BRIEF-S5-03; design section 18): a fixture that names an owner for every
+# entry at its top level, files included, validates; its snapshot is the same on both platforms
+# (files are checked out with \n line ends); and owns reports each changed path outside one owner's
+# part, from standard input or (owns_since.cmake) from a snapshot.
+cli_test(validate_owned 0 ARGS validate fixtures/owned STDOUT no_problems.txt)
+cli_test(snapshot_owned 0 ARGS snapshot fixtures/owned STDOUT snapshot_owned.txt)
+cli_test(owns_inside 0 ARGS owns fixtures/owned --as rules-agent STDIN owns_inside.txt STDOUT owns_inside.txt)
+cli_test(owns_outside 1 ARGS owns fixtures/owned --as rules-agent STDIN owns_outside.txt STDOUT owns_outside.txt)
+add_test(NAME cli_owns_since
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DSCRATCH=${cli_tmp}/output/owns_since"
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/owns_since.cmake
+         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(cli_owns_since PROPERTIES LABELS cli)
+cli_test(owns_unknown_owner 2 ARGS owns fixtures/owned --as nobody-agent STDERR owns_unknown_owner.txt)
+cli_test(owns_no_table 2 ARGS owns fixtures/budget --as rules-agent STDERR owns_no_table.txt)
+cli_test(usage_owns_no_as 2 ARGS owns fixtures/owned STDERR usage_owns_no_as.txt)
+cli_test(owns_bad_snapshot 2 ARGS owns fixtures/owned --as rules-agent --since input/bad_snapshot.txt
+         STDERR owns_bad_snapshot.txt)
+cli_test(owns_broken_owners 1 ARGS owns fixtures/broken_owners --as rules-agent STDOUT owns_broken_owners.txt)
+
 # play: no network here, so only what it does before it would call the model. The live check is
 # done by hand (BRIEF-S1-10); cli_console covers the console with the scripted backend.
 cli_test(play_no_key 1 ARGS play fixtures/good --save ${cli_tmp}/play_no_key STDIN play.txt

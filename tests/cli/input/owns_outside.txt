@@ -1,0 +1,6 @@
+fixtures/owned/rules/actions/check.lua
+fixtures/owned/scenes/gate.toml
+fixtures/owned/experience.toml
+fixtures/owned/README.md
+fixtures/owned/scenes/gate.toml
+fixtures/good/experience.toml

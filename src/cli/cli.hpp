@@ -97,6 +97,35 @@ std::string problem_count(std::size_t n);
 int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out);
 int run_tests(const std::filesystem::path& experience, const std::string& only, bool stats, Output& out);
 
+// The usage of snapshot and owns (BRIEF-S5-03), for main.cpp and for the usage errors owns finds
+// once it has read the owners table or the snapshot.
+inline constexpr const char* kSnapshotUsage = "engine snapshot <experience>";
+inline constexpr const char* kOwnsUsage = "engine owns <experience> --as <owner> [--since <snapshot>]";
+
+// engine snapshot (design section 18, D-019): for every ordinary file in the experience, at any
+// depth, in byte order of the path, one line on `out`: the 16 hexadecimal digits of fnv1a64 over
+// its bytes as read, a space, and its path from the experience root with '/' separators. Names
+// starting with '.' are skipped; links to directories are followed. If the experience, or anything
+// in it, cannot be read, or a directory links back to one above it, nothing goes to `out`, one line
+// saying why goes to `err` ("engine: cannot read '<path>': <reason>"), and it returns 1; else 0.
+int run_snapshot(const std::filesystem::path& experience, Output& out, Output& err);
+
+struct OwnsOptions {
+    std::filesystem::path experience;
+    std::string owner;                            // --as, as the owners table names it
+    std::optional<std::filesystem::path> since;   // --since: the snapshot; none: paths from `in`
+    std::string since_text;                       // the snapshot as given, for messages
+};
+
+// engine owns (design section 18, D-019): takes the owners table of the experience as it stands now
+// and the changed paths (from `in`, one per line, relative to the current directory or absolute,
+// or with `since`, every file added, removed or changed since the snapshot), and prints on `out`
+// one line for each changed path outside the owner's part, then the count of paths outside the
+// experience that were skipped (if any), then the count of paths outside the part. Returns 0 when
+// there is none, 1 when there is any or experience.toml has problems (printed on `out`) or a file
+// cannot be read (on `err`), and 2 for a usage error found in the table or the snapshot (on `err`).
+int run_owns(const OwnsOptions& opts, Input& in, Output& out, Output& err);
+
 // The two lines of --stats, for test and serve alike: "peak memory: <n> MB", the process's peak
 // resident memory so far, and "slowest turn: <ms> ms", `slowest` with one decimal place.
 void print_stats(std::chrono::steady_clock::duration slowest, Output& out);

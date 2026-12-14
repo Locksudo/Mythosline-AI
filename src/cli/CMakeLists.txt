@@ -4,6 +4,7 @@
 # psapi is linked on Windows.
 add_library(engine_cli STATIC
     console.cpp
+    owners.cpp
     serve.cpp
     stats.cpp
     test_case.cpp

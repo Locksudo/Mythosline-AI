@@ -182,8 +182,9 @@ void test_owners() {
                        "\"rules/actions\" = \"actions-agent\"\n");
     files["tools/util.lua"] = "return {}\n";
     expect(files,
-           {"experience.toml:8:1: no directory 'lore' to own", "experience.toml:9:10: expected text, got integer",
-            "experience.toml:11:1: no directory 'rules/actions' to own"},
+           {"experience.toml:8:1: nothing named 'lore' at the top level to own",
+            "experience.toml:9:10: expected text, got integer",
+            "experience.toml:11:1: nothing named 'rules/actions' at the top level to own"},
            "owners");
 }
 
@@ -1201,7 +1202,7 @@ void test_several_problems_sorted() {
                     {"characters/marcus.toml:2:10: hunger: 7 is above the maximum 5",
                      "characters/marcus.toml:3:25: unknown reference 'fact.sherif'",
                      "experience.toml:1:1: missing key 'storyteller'",
-                     "experience.toml:6:1: no directory 'lore' to own",
+                     "experience.toml:6:1: nothing named 'lore' at the top level to own",
                      "rules/actions/check.toml:2:10: no such script 'chek.lua'",
                      "rules/schema/character.toml:9:9: unknown reference 'attribute.wits'",
                      "scenes/Old_Gate.toml:1:1: names must use lower-case letters, digits and underscores, "

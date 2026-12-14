@@ -1,0 +1,4 @@
+fixtures/owned/rules/actions/check.lua
+fixtures/owned/./rules/schema/scene.toml
+
+fixtures/owned/rules/skills/persuasion.toml

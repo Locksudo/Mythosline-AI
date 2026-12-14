@@ -1,0 +1,1 @@
+engine: line 2 of 'input/bad_snapshot.txt' is not a hash and a path; usage: engine owns <experience> --as <owner> [--since <snapshot>]

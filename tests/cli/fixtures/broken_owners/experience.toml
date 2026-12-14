@@ -1,0 +1,13 @@
+# The command-line tests' broken owners (BRIEF-S5-03): an owners table that gives one entry a
+# number, so owns cannot check ownership. Marcus's name is a number too, a problem in another file,
+# which owns ignores.
+name = "Broken Owners"
+start = "scene.gate"
+storyteller = "You are the Storyteller."
+players = ["character.marcus"]
+
+[owners]
+"experience.toml" = "lead-agent"
+rules = "rules-agent"
+scenes = 3
+characters = "characters-agent"
