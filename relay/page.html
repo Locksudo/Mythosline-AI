@@ -3,9 +3,481 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>engine-relay</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'">
+<title>Joining the session</title>
+<!--
+  The relay's page (design section 19, BRIEF-S5-08): one player's seat in a session played through
+  engine-relay. It opens the seat's stream of messages (GET <this path>/events, server-sent events,
+  one message of the engine's API as JSON in each event), shows the session as it happens, and
+  posts each line the player types (POST <this path>/line, the line as the body). Every piece of
+  text from a message is put on the page as text, never as HTML. Types, kinds and fields the page
+  does not know are ignored. It loads nothing from anywhere else.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7; --panel: #ffffff; --text: #1d1d1f; --muted: #5d5f63; --rule: #d9d6cf;
+  --own: #eef3fb; --other: #f4f2ee; --whisper-bg: #f2edfa; --whisper: #5b3f93;
+  --refusal-bg: #fcefed; --refusal: #a3241b; --changed: #fff2b8; --focus: #2f62c8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16171a; --panel: #1e2024; --text: #e9e7e3; --muted: #a4a7ad; --rule: #3a3d43;
+    --own: #1f2a3a; --other: #25272b; --whisper-bg: #2a2338; --whisper: #c7b2f0;
+    --refusal-bg: #3a1f1d; --refusal: #f0a49c; --changed: #4a4220; --focus: #8fb0f5;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+  background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+header { padding: 0.6rem 1rem; border-bottom: 1px solid var(--rule); background: var(--panel); }
+h1 { font-size: 1.15rem; margin: 0; }
+#who, #connection { margin: 0.1rem 0 0; font-size: 0.9rem; color: var(--muted); }
+#connection { font-weight: 600; }
+main { flex: 1; min-height: 0; display: flex; }
+#log {
+  flex: 1; min-width: 0; overflow-y: auto; padding: 0.75rem 1rem 1rem;
+  overflow-wrap: anywhere;
+}
+#sheet-panel {
+  width: 19rem; flex: none; overflow-y: auto; border-left: 1px solid var(--rule);
+  background: var(--panel); padding: 0.5rem 0.9rem;
+}
+#sheet-panel summary { cursor: pointer; font-weight: 600; padding: 0.2rem 0; }
+#sheet { margin: 0.4rem 0 0; }
+#sheet div {
+  display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0.3rem;
+  border-bottom: 1px solid var(--rule); border-radius: 3px;
+}
+#sheet dt { flex: 0 0 auto; max-width: 55%; color: var(--muted); overflow-wrap: anywhere; }
+#sheet dd { flex: 1 1 0; min-width: 0; margin: 0; text-align: right; overflow-wrap: anywhere; }
+#sheet .changed { animation: changed 2.5s ease-out; }
+@keyframes changed { from { background: var(--changed); } to { background: transparent; } }
+.empty { color: var(--muted); font-style: italic; }
+.entry { margin: 0.45rem 0; white-space: pre-wrap; }
+.line { margin-top: 1.1rem; padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--other); }
+.line.own { background: var(--own); }
+.speaker { font-weight: 700; }
+.narration { margin: 0.6rem 0; }
+.system { font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; font-size: 0.85rem; color: var(--muted); }
+.system.notice { color: var(--text); }
+.whisper {
+  padding: 0.45rem 0.7rem; border: 2px dashed var(--whisper); border-radius: 8px;
+  background: var(--whisper-bg); font-style: italic;
+}
+.refusal { padding: 0.45rem 0.7rem; border-left: 5px solid var(--refusal); background: var(--refusal-bg); }
+.label { display: block; font-style: normal; font-weight: 700; font-size: 0.85rem; color: var(--whisper); }
+form { border-top: 1px solid var(--rule); background: var(--panel); padding: 0.5rem 1rem 0.7rem; }
+form label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.25rem; }
+.row { display: flex; gap: 0.5rem; }
+#line {
+  flex: 1; min-width: 0; font: inherit; padding: 0.45rem 0.6rem; color: inherit; background: var(--bg);
+  border: 1px solid var(--rule); border-radius: 6px;
+}
+button {
+  font: inherit; font-weight: 600; padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--focus); background: var(--focus); color: var(--panel);
+}
+button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#note { margin: 0.35rem 0 0; font-size: 0.9rem; font-weight: 600; }
+@media (max-width: 719px) {
+  main { flex-direction: column; }
+  #sheet-panel { order: -1; width: auto; max-height: 40vh; border-left: 0; border-bottom: 1px solid var(--rule); padding: 0.3rem 1rem; }
+  #log { padding: 0.5rem 0.75rem 0.75rem; }
+  header, form { padding-left: 0.75rem; padding-right: 0.75rem; }
+}
+</style>
 </head>
 <body>
-<p>This is the relay's page. The full page, through which a player plays their seat, comes with BRIEF-S5-08.</p>
+<header>
+  <h1 id="title">Joining the session</h1>
+  <p id="who"></p>
+  <p id="connection" role="status">Connecting to the relay…</p>
+</header>
+<main>
+  <div id="log" role="log" aria-live="polite" aria-label="The session" tabindex="0"></div>
+  <details id="sheet-panel">
+    <summary id="sheet-title">Your sheet</summary>
+    <dl id="sheet"></dl>
+    <p id="sheet-empty" class="empty">Nothing yet.</p>
+  </details>
+</main>
+<form id="form" autocomplete="off">
+  <label for="line" id="line-label">Your line</label>
+  <div class="row">
+    <input id="line" type="text" enterkeyhint="send" spellcheck="true" disabled>
+    <button id="send" type="submit" disabled>Send</button>
+  </div>
+  <p id="note" role="status"></p>
+</form>
+<script>
+(function () {
+  'use strict';
+
+  // The seat's addresses, from the page's own path (/play/<key>), on the page's own origin.
+  var path = location.pathname.replace(/\/+$/, '');
+  var eventsPath = path + '/events';
+  var linePath = path + '/line';
+
+  function byId(id) { return document.getElementById(id); }
+  var log = byId('log'), title = byId('title'), who = byId('who'), connection = byId('connection');
+  var sheetPanel = byId('sheet-panel'), sheetTitle = byId('sheet-title'), sheet = byId('sheet');
+  var sheetEmpty = byId('sheet-empty'), form = byId('form'), input = byId('line');
+  var sendButton = byId('send'), lineLabel = byId('line-label'), note = byId('note');
+
+  var me = '';               // this seat's player character's ID: the viewer of its messages
+  var names = new Map();     // player character ID -> the name shown, as the client names it
+  var entities = new Map();  // entity ID -> Map of value name -> value: everything this seat was sent
+  var rows = new Map();      // value name -> its row in the sheet
+  var turn = null;           // the turn being shown: its narration block and its replies
+  var ready = false;         // `ready` has arrived
+  var stopped = false;       // the session is over, has failed, or the link is not valid
+  var spent = false;         // the session's model budget is spent
+  var sending = false;       // a line is being posted
+  var source = null;
+
+  // Fields as the page reads them: one that is missing or of the wrong type is empty.
+  function text(m, k) { return typeof m[k] === 'string' ? m[k] : ''; }
+  function whole(v) { return typeof v === 'number' && Number.isInteger(v) ? v : 0; }
+  function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+  // A character's name as the client shows it: the part of its ID after the first dot, or the
+  // whole ID if that part is empty, the ID has no dot, or another player character's ID gives the
+  // same name.
+  function shortName(id) {
+    var dot = id.indexOf('.');
+    return dot < 0 || dot + 1 === id.length ? id : id.slice(dot + 1);
+  }
+  function setPlayers(ids) {
+    names = new Map();
+    ids.forEach(function (id) {
+      var shared = ids.some(function (other) { return other !== id && shortName(other) === shortName(id); });
+      names.set(id, shared ? id : shortName(id));
+    });
+  }
+  function nameOf(id) { return names.has(id) ? names.get(id) : shortName(id); }
+
+  // ---- The log ----
+
+  // Runs `change` on the log, then keeps the newest message in view unless the player has scrolled
+  // up to read something earlier.
+  function update(change) {
+    var atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 32;
+    change();
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  }
+  function entry(className) {
+    var el = document.createElement('div');
+    el.className = 'entry ' + className;
+    return el;
+  }
+  function add(el) { update(function () { log.appendChild(el); }); }
+  function span(className, content) {
+    var el = document.createElement('span');
+    el.className = className;
+    el.textContent = content;
+    return el;
+  }
+  // A line of the engine's or the relay's, in the client's words: "[...]".
+  function system(content, className) {
+    var el = entry('system' + (className ? ' ' + className : ''));
+    el.textContent = content;
+    add(el);
+  }
+  // A refused line or a failed session: its words say so, and a bar beside it marks it.
+  function refusal(content) {
+    var el = entry('refusal');
+    el.textContent = content;
+    add(el);
+  }
+
+  // ---- The sheet: the seat's own character's values ----
+
+  function shown(value) {
+    if (Array.isArray(value)) return value.map(shown).join(', ');
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  }
+  function setRow(name, value, changed) {
+    var row = rows.get(name);
+    if (!row) {
+      row = document.createElement('div');
+      var dt = document.createElement('dt');
+      dt.textContent = name;
+      row.appendChild(dt);
+      row.appendChild(document.createElement('dd'));
+      sheet.appendChild(row);
+      rows.set(name, row);
+    }
+    row.lastChild.textContent = shown(value);
+    if (changed) {
+      row.classList.remove('changed');
+      void row.offsetWidth;  // so that the mark shows again for a second change
+      row.classList.add('changed');
+    }
+    sheetEmpty.hidden = true;
+  }
+  // The mark of a changed value goes once it has faded.
+  sheet.addEventListener('animationend', function (event) {
+    if (event.target.parentNode === sheet) event.target.classList.remove('changed');
+  });
+  function fillSheet() {
+    sheet.textContent = '';
+    rows = new Map();
+    var values = entities.get(me);
+    if (values) values.forEach(function (value, name) { setRow(name, value, false); });
+    sheetEmpty.hidden = rows.size > 0;
+  }
+
+  // ---- The line box ----
+
+  function controls() {
+    var open = ready && !stopped && !spent;
+    input.disabled = !open;
+    input.readOnly = sending;
+    sendButton.disabled = !open || sending;
+  }
+  function say(content) { note.textContent = content; }
+  // Nothing more can be sent: the session is over or has failed, or the link is not valid.
+  function stop(content) {
+    stopped = true;
+    if (source) source.close();
+    connection.textContent = content;
+    log.setAttribute('aria-busy', 'false');
+    controls();
+  }
+  function budgetSpent(m) {
+    if (!isObject(m.budget) || m.budget.spent !== true || spent) return;
+    spent = true;
+    say("The session's model budget is spent, so no more lines can be played.");
+    controls();
+  }
+
+  // ---- The messages, by type ----
+
+  function startTurn() { turn = { block: null, replies: new Map() }; }
+
+  var handlers = {
+    ready: function (m) {
+      me = text(m, 'viewer');
+      var players = Array.isArray(m.players) ? m.players.filter(function (p) { return typeof p === 'string'; }) : [];
+      setPlayers(players);
+      var experience = text(m, 'experience');
+      var continued = m.continued === true;
+      title.textContent = experience || 'The session';
+      document.title = (experience || 'The session') + ' (' + nameOf(me) + ')';
+      who.textContent = 'You play ' + nameOf(me) + '.' +
+        (players.length > 1 ? ' Players: ' + players.map(nameOf).join(', ') + '.' : '') +
+        (continued ? ' Continued from a save.' : ' A new session.');
+      sheetTitle.textContent = 'Your sheet (' + nameOf(me) + ')';
+      lineLabel.textContent = 'Your line, as ' + nameOf(me);
+      system((continued ? 'Continuing ' : 'Playing ') + experience + ' (' + text(m, 'scene') + ').');
+      ready = true;
+      budgetSpent(m);
+      fillSheet();
+      controls();
+    },
+    state: function (m) {
+      if (!me) me = text(m, 'viewer');
+      entities = new Map();
+      if (isObject(m.entities)) {
+        Object.keys(m.entities).forEach(function (id) {
+          if (isObject(m.entities[id])) entities.set(id, new Map(Object.entries(m.entities[id])));
+        });
+      }
+      fillSheet();
+    },
+    turn_start: function (m) {
+      startTurn();
+      log.setAttribute('aria-busy', 'true');
+      var player = text(m, 'player');
+      var el = entry('line' + (player === me ? ' own' : ''));
+      el.appendChild(span('speaker', nameOf(player)));
+      el.appendChild(document.createTextNode(': ' + text(m, 'text')));
+      add(el);
+    },
+    summarising: function (m) {
+      var turns = whole(m.turns);
+      system(turns === 1 ? '[Summarising 1 earlier turn.]' : '[Summarising ' + turns + ' earlier turns.]');
+    },
+    text: function (m) {
+      var piece = text(m, 'text');
+      if (!piece) return;
+      if (!turn) startTurn();
+      var reply = whole(m.reply);
+      if (!turn.block) {
+        turn.block = entry('narration');
+        add(turn.block);
+      }
+      var el = turn.replies.get(reply);
+      update(function () {
+        if (!el) {
+          el = document.createElement('span');
+          // Replies stand a blank line apart, as in turn_end's narration.
+          if (turn.block.textContent !== '') el.appendChild(document.createTextNode('\n\n'));
+          turn.replies.set(reply, el);
+          turn.block.appendChild(el);
+        }
+        el.appendChild(document.createTextNode(piece));
+      });
+    },
+    discard: function (m) {
+      // A discard withdraws the reply's text only; nothing else is undone.
+      var reply = whole(m.reply);
+      if (turn && turn.replies.has(reply)) {
+        turn.replies.get(reply).remove();
+        turn.replies.delete(reply);
+        // With nothing left in it, the narration starts again below what has come since.
+        if (turn.block.textContent === '') {
+          turn.block.remove();
+          turn.block = null;
+        }
+      }
+      system("[The Storyteller's reply was withdrawn.]");
+    },
+    action: function (m) {
+      var line = '[' + text(m, 'name');
+      if (Array.isArray(m.rolls) && m.rolls.length > 0) {
+        line += ': ' + m.rolls.map(function (roll) {
+          if (!isObject(roll)) return '';
+          var words = text(roll, 'tag') ? [text(roll, 'tag')] : [];
+          if (Array.isArray(roll.dice)) roll.dice.forEach(function (die) { words.push(String(whole(die))); });
+          return words.join(' ');
+        }).join('; ');
+      }
+      system(line + ']');
+    },
+    whisper: function (m) {
+      // Marked as private by its label's words and its dashed border, not by colour alone.
+      var el = entry('whisper');
+      el.appendChild(span('label', 'Whisper for ' + nameOf(text(m, 'viewer') || me) + ' (only you see this)'));
+      el.appendChild(document.createTextNode(text(m, 'text')));
+      add(el);
+    },
+    change: function (m) {
+      var id = text(m, 'entity'), name = text(m, 'value');
+      if (!id || !name || !('to' in m)) return;
+      if (!entities.has(id)) entities.set(id, new Map());
+      entities.get(id).set(name, m.to);
+      if (id === me) setRow(name, m.to, true);
+    },
+    notice: function (m) { system('[' + text(m, 'text') + ']', 'notice'); },
+    turn_end: function (m) {
+      if (!turn) startTurn();
+      var narration = text(m, 'narration');
+      var block = turn.block;
+      if (narration) {
+        if (!block) {
+          block = entry('narration');
+          add(block);
+        }
+        update(function () { block.textContent = narration; });
+      } else if (block) {
+        block.remove();
+      }
+      turn = null;
+      log.setAttribute('aria-busy', 'false');
+      budgetSpent(m);
+    },
+    error: function (m) {
+      var kind = text(m, 'kind');
+      if (kind === 'bad_message') {
+        refusal('[The engine refused a line: ' + text(m, 'text') + ']');
+      } else if (kind === 'failed') {
+        refusal('[The session failed: ' + text(m, 'text') + ']');
+        stop('The session has failed.');
+      }
+    },
+    relay: function (m) {
+      var kind = text(m, 'kind');
+      if (kind === 'refused') {
+        refusal('[The relay refused your line: ' + text(m, 'text') + ']');
+      } else if (kind === 'ended') {
+        system('[' + text(m, 'text') + ']');
+        stop(text(m, 'text') || 'The session is over.');
+      }
+    }
+  };
+
+  // ---- The stream ----
+
+  function connect() {
+    source = new EventSource(eventsPath);
+    source.onopen = function () {
+      if (!stopped) connection.textContent = '';
+    };
+    source.onmessage = function (event) {
+      var m;
+      try { m = JSON.parse(event.data); } catch (e) { return; }
+      if (!isObject(m) || typeof m.type !== 'string') return;
+      if (Object.prototype.hasOwnProperty.call(handlers, m.type)) handlers[m.type](m);
+    };
+    source.onerror = function () {
+      if (stopped) return;
+      if (source.readyState !== EventSource.CLOSED) {
+        // The browser reconnects by itself, naming the last message it received.
+        connection.textContent = 'Reconnecting to the relay…';
+        return;
+      }
+      // The browser has given up: the relay answered with something other than a stream.
+      fetch(path, { method: 'HEAD', cache: 'no-store' }).then(function (res) {
+        if (res.status === 404) stop('This link is not valid: the relay does not know it.');
+        else if (res.status === 410) stop('The session is over.');
+        else stop('The connection to the relay was lost. Reload the page to try again.');
+      }, function () {
+        stop('The connection to the relay was lost. Reload the page to try again.');
+      });
+    };
+  }
+
+  // ---- Sending a line ----
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!ready || stopped || spent || sending) return;
+    var line = input.value;
+    if (/^[ \t]*$/.test(line)) return;  // an empty or spaces-only line is not sent
+    sending = true;
+    say('');
+    controls();
+    fetch(linePath, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: line,
+      cache: 'no-store'
+    }).then(function (res) {
+      if (res.status === 202) {
+        input.value = '';
+      } else if (res.status === 400 || res.status === 409) {
+        // Refused: the reason arrives on the stream, and the box keeps the line.
+      } else if (res.status === 410) {
+        say('The line was not sent: the session is over.');
+        stop('The session is over.');
+      } else if (res.status === 404) {
+        say('The line was not sent: this link is not valid.');
+        stop('This link is not valid: the relay does not know it.');
+      } else {
+        say('The line was not sent: the relay answered ' + res.status + '.');
+      }
+    }, function () {
+      say('The line was not sent: the relay could not be reached.');
+    }).then(function () {
+      sending = false;
+      controls();
+      if (!input.disabled) input.focus();
+    });
+  });
+
+  // The sheet starts open beside the log on a wide screen, and folded above it on a narrow one.
+  sheetPanel.open = window.matchMedia('(min-width: 720px)').matches;
+  connect();
+})();
+</script>
 </body>
 </html>

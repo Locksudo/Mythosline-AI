@@ -3,11 +3,14 @@
 The automated acceptance tests (`ctest -L acceptance`) never reach the network. These checks are
 the ones that do: a person with an Anthropic API key plays the sample experience, with
 `engine play` in parts 1 and 2 and through `engine-client` in part 3, and the two-player example,
-`examples/v5_coterie`, through `engine-client` in part 4, on each platform. Part 1 is stage one's
-check, of saving, stopping and continuing a session; part 2 is stage two's, of caching, the
-ceiling on tokens and folding; part 3 is stage three's, of playing through the client and the
-front-end API; part 4 is stage four's, of two players at one terminal, whispers, and saving,
-stopping and continuing a group session.
+`examples/v5_coterie`, through `engine-client` in part 4 and through the relay, `engine-relay`,
+in two browsers in part 5, on each platform. Part 1 is stage one's check, of saving, stopping and
+continuing a session; part 2 is stage two's, of caching, the ceiling on tokens and folding; part 3
+is stage three's, of playing through the client and the front-end API; part 4 is stage four's, of
+two players at one terminal, whispers, and saving, stopping and continuing a group session; part 5
+is stage five's, of two players each in their own browser through the relay, whispers reaching
+only their own player's page, and saving, stopping and continuing the session through the relay.
+`RELAY_CHECK.md`, beside this file, plays the relay's page with no key.
 
 ## Part 1: stage one
 
@@ -677,3 +680,196 @@ that window an empty line shows after the line you typed when what follows it is
 Afterwards close the shell (or `unset ANTHROPIC_API_KEY`) and delete the saves and the log:
 `rm -rf /tmp/v5_coterie /tmp/v5_coterie_format1 /tmp/v5_coterie.log` (the paths under `C:/Temp` on
 Windows).
+
+## Part 5: stage five
+
+Part 5 proves the stage-five condition "a live two-player session through the relay can be saved,
+stopped and continued". It plays the two-player example, `examples/v5_coterie`, through the relay,
+`engine-relay`, which starts `engine serve` as a child process, as the client does, and prints one
+link for each player character; each player plays their seat in a web browser, from their link.
+Here one person plays both seats, in two browsers on the same machine. The engine sends each player
+their own copy of every message that player may see, and the relay passes each copy to that
+player's page alone, so a whisper shows only on its player's page. It makes about as many model
+calls as part 4, charged to the key in the same way.
+
+`tests/acceptance/RELAY_CHECK.md` plays the same example through the relay with no key, from the
+example's scripted test case, and describes how the page shows each thing. Run it first if you
+have not: part 5 assumes you know the page.
+
+### Before you start
+
+- As for part 4: build in Release with the Anthropic backend, check `ctest --test-dir build`
+  passes (the build makes `build/engine-relay` and, beside it, the page, `build/page.html`), run
+  every command from the repository root, and put the key only into the environment variable
+  (part 1's step 1). The relay passes its environment on to the engine, so the key is never on a
+  command line, and it never reaches a browser.
+- Two browsers that keep nothing in common, as `RELAY_CHECK.md` says: two different browsers, or
+  one browser and a private window of it. On Windows, use Edge for one of them.
+- Two terminals at the repository root: the relay runs in the first and reads `/quit` from it; the
+  other commands go in the second.
+- Part 5 makes the save `/tmp/v5_relay` and the logs `/tmp/v5_relay.log` and `/tmp/v5_relay_2.log`
+  on Linux, and `C:/Temp/v5_relay`, `C:/Temp/v5_relay.log` and `C:/Temp/v5_relay_2.log` on
+  Windows, where `C:/Temp` must exist, as part 3 says.
+- The relay listens on port 8080 of the local machine unless told otherwise, and both of its runs
+  below must use the same port, so that step 4 can show that the first run's links no longer work.
+  If the relay stops at once with `engine-relay: cannot listen on 127.0.0.1:8080: …`, another
+  program has that port: add `--port 8765` (or any other free port) to both relay commands.
+
+### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
+
+On Windows, use the "MSYS2 UCRT64" shell, the paths under `C:/Temp` wherever `/tmp/v5_relay`,
+`/tmp/v5_relay.log` and `/tmp/v5_relay_2.log` appear, and `./build/engine.exe` wherever the
+relay's command line has `./build/engine`.
+
+1. **Start a new two-player session.** In the first terminal:
+
+   ```
+   rm -rf /tmp/v5_relay
+   ./build/engine-relay --log /tmp/v5_relay.log ./build/engine examples/v5_coterie --save /tmp/v5_relay
+   ```
+
+   It prints two links and waits:
+
+   ```
+   character.wren http://127.0.0.1:8080/play/<key>
+   character.ash http://127.0.0.1:8080/play/<key>
+   ```
+
+   where each `<key>` is 32 hexadecimal digits. Keep the two lines for step 5, with the keys
+   removed. Open Wren's link in one browser and Ash's in the other. Each page's header shows
+   `V5 Coterie: Two at the Gate` and `You play wren. Players: wren, ash. A new session.` (or
+   `You play ash. …`), its log `Playing V5 Coterie: Two at the Gate (scene.elysium_gate).`, and
+   its sheet that character's values, with its own clan (Wren Toreador, Ash Nosferatu) and not the
+   other's.
+
+2. **Play at least four turns**, taking turns between the two pages, each line typed into its own
+   player's box. A line needs no name and colon in front, as the client's do: the page knows whose
+   line it is. Ask for things that each character alone would perceive, so that a whisper is
+   likely, for example:
+
+   - on Wren's page: `I walk up to the gatekeeper and show him the Prince's seal.`
+   - on Ash's page: `I stay in the shadows and use my Auspex to read Marcus.`
+   - on Wren's page: `I ask Marcus, quietly, who he is really waiting for tonight.`
+   - on Ash's page: `I watch Marcus's eyes. What is he looking at?`
+
+   Part 5 needs at least one whisper before step 3: if none has shown after these four turns, play
+   up to two more lines that invite one, such as
+   `I use my Auspex again and listen to what Marcus mutters under his breath.` on Ash's page or
+   `I lean close to Ash and tell him, quietly, that we are being watched.` on Wren's; if there is
+   still none, carry on with steps 3 and 4 and say so in step 5.
+
+   What to watch for:
+
+   - each line shown on both pages as its speaker's, such as `ash: I stay in the shadows …`, as
+     soon as its turn begins;
+   - the narration arriving a few words at a time on both pages together, and standing whole when
+     the turn ends;
+   - each action the Storyteller calls shown as a line such as
+     `[action.check: normal 7 2 9; hunger 6 4]` on the pages of those who may see it:
+     `action.sense` only on the page of the character it names, and `action.spot` and
+     `action.learn` on neither;
+   - each whisper in a box with a dashed border headed `Whisper for ash (only you see this)` or
+     `Whisper for wren (only you see this)`, on its player's page and not on the other: look at the
+     other page each time one shows;
+   - a value that changes, such as `hunger` or `willpower_superficial`, changing (and flashing) in
+     the sheet on its own character's page;
+   - a line sent while a turn is playing waiting for that turn to end, then playing.
+
+   Any other line in `[brackets]` is a notice from the engine, as in part 3; a line starting
+   `[The engine` or `[The session failed` means the session went wrong.
+
+3. **Stop, and look at the log and the save.** In the first terminal, type `/quit`. Both pages add
+   `[The session is over.]`, grey out their line boxes and do not reconnect. The engine's
+   `Model use:` line shows in the first terminal, in part 2's form (the engine writes it to the
+   standard error it shares with the relay). The relay ends with exit code 0 (`echo $?`).
+
+   Then, in the second terminal, the relay's log, which holds every line the relay sent the
+   engine, after `> `, and every line it received, after `< `; a message the engine sent to both
+   players is there twice, once for each `viewer`:
+
+   ```
+   grep -c '^> {"type":"turn"' /tmp/v5_relay.log
+   grep -c '^< {"type":"turn_end"' /tmp/v5_relay.log
+   grep '^< {"type":"whisper"' /tmp/v5_relay.log
+   grep '^> ' /tmp/v5_relay.log
+   ```
+
+   The first counts the turns played; the second is twice the first. The third shows one line for
+   each whisper the pages showed, at least one, each with one `viewer`: the player whose page
+   showed it. The fourth shows each turn the relay sent, such as
+   `> {"type":"turn","player":"character.ash","text":"…"}`: the relay builds each turn from the
+   seat of the page that sent it, so each names the player whose page the line was typed on. Then
+   the state each player was sent at the start, as in part 4:
+
+   ```
+   grep '^< {"type":"state","viewer":"character.wren"' /tmp/v5_relay.log | grep -c Nosferatu
+   grep '^< {"type":"state","viewer":"character.ash"' /tmp/v5_relay.log | grep -c Toreador
+   grep '^< {"type":"state","viewer":"character.wren"' /tmp/v5_relay.log | grep -c Toreador
+   grep '^< {"type":"state","viewer":"character.ash"' /tmp/v5_relay.log | grep -c Nosferatu
+   ```
+
+   The first two print `0` and the last two `1`. Then the save:
+
+   ```
+   grep -c '"t":"whisper"' /tmp/v5_relay/log.jsonl
+   grep '"t":"player"' /tmp/v5_relay/log.jsonl
+   cat /tmp/v5_relay/header.json
+   ```
+
+   The first counts the save's whispers: one for each whisper shown. The second shows one line for
+   each turn played, such as `{"t":"player","player":"character.wren","text":"…"}`, each naming the
+   player whose page sent the line, with the line as typed. The third shows
+   `{"format":2,"experience":"V5 Coterie: Two at the Gate",…}`.
+
+4. **Continue it.** Start the relay again on the same save, with a new log:
+
+   ```
+   ./build/engine-relay --log /tmp/v5_relay_2.log ./build/engine examples/v5_coterie --save /tmp/v5_relay
+   ```
+
+   It prints two new links, with new keys; keep them for step 5 too. Reload the two pages from
+   step 1: the relay answers their old links with 404 Not Found, so each browser shows its own
+   not-found page or a blank page, and nothing of the game. Open the new links. Each page's log
+   starts afresh with `Continuing V5 Coterie: Two at the Gate (scene.elysium_gate).`, and its
+   header ends `Continued from a save.`: the earlier turns are in the save, not on the page.
+
+   Play one more turn on each page that leans on what came before, such as
+   `I ask Marcus again whether he will let us in.` on Wren's page and
+   `I keep my eyes on the door behind Marcus.` on Ash's: the reply should follow on from the
+   earlier turns, and a whisper's content should not come back in the narration unless its
+   player's character said it aloud. On Linux, stop by pressing **Ctrl+C** in the first terminal;
+   on Windows, type `/quit` there. Both pages show that the session is over, the `Model use:` line
+   counts this run's calls, and the relay ends with exit code 0 (`echo $?`). Then
+
+   ```
+   grep '^< {"type":"ready"' /tmp/v5_relay_2.log
+   grep -c '"t":"player"' /tmp/v5_relay/log.jsonl
+   ```
+
+   The first shows two lines, for `character.wren` and then `character.ash`, each with
+   `"continued":true`. The second is step 3's count of turns plus 2.
+
+5. **What to report**, for each platform, and say which:
+
+   - the browser used for each page, with its version;
+   - the links each run printed, with the keys removed, such as
+     `character.wren http://127.0.0.1:8080/play/<key>`;
+   - a short transcript of steps 2 and 4: the lines typed on each page, each page's lines in
+     `[brackets]` (every action line, notice and refusal) and whispers, and the gist of the
+     narration;
+   - how many whispers showed, on which page and after how many turns, and whether any showed on
+     the other player's page as well. A run with none does not prove the whisper part of stage
+     five's live check: report part 5 as not passed for whispers;
+   - step 3's counts (the turns sent, the `turn_end` lines, the whisper lines in the log and in the
+     save, and the four clan counts), the players the `> ` lines and the `"t":"player"` lines name
+     beside the pages you typed on, and whether they agree;
+   - whether step 4's old links got 404, whether the new pages said `Continuing` and
+     `Continued from a save`, whether its `ready` lines said `"continued":true`, whether the reply
+     followed on, and whether any whisper's content came back in the narration;
+   - the relay's exit code at the end of each run.
+
+   Leave the key out.
+
+Afterwards close the shells (or `unset ANTHROPIC_API_KEY`) and the pages, and delete the save and
+the logs: `rm -rf /tmp/v5_relay /tmp/v5_relay.log /tmp/v5_relay_2.log` (the paths under `C:/Temp`
+on Windows).
