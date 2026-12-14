@@ -1,0 +1,6 @@
+experience.toml:11:1: warning: no owner for 'experience.toml'
+rules/actions/rest.toml:1:1: warning: no test case calls this action
+rules/actions/unused.lua:1:1: warning: no action uses this script
+scenes/haven.toml:1:1: warning: nothing refers to this entity
+scenes/haven.toml:3:8: warning: empty text
+no problems, 5 warnings

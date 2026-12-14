@@ -226,7 +226,9 @@ Experience load_experience(const std::filesystem::path& root) {
         }
         const std::string text = crlf_to_lf(is_toml ? strip_bom(*bytes) : std::string_view(*bytes));
 
-        if (!loader_detail::is_under_tests(file.relative)) {
+        // Test cases and the rule file change nothing in play, so editing them never stops a save
+        // being continued (design sections 9 and 18).
+        if (!loader_detail::is_under_tests(file.relative) && file.relative != "lint.toml") {
             hash = fnv1a64(file.relative, hash);
             hash = fnv1a64(std::string_view("\0", 1), hash);
             hash = fnv1a64(text, hash);

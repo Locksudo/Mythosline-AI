@@ -1,1 +1,1 @@
-engine: unexpected argument 'fixtures/mixed'; usage: engine validate <experience> [--only <directory>]
+engine: unexpected argument 'fixtures/mixed'; usage: engine validate <experience> [--only <directory>] [--strict]

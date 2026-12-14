@@ -1,0 +1,7 @@
+# An action that no test case's canned replies call: validate warns "no test case calls this action".
+# It runs the rouse script, whose parameter it declares.
+description = "The character rests, and the blood stirs."
+script = "rouse.lua"
+
+[params.character]
+kind = "reference"

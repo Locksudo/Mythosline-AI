@@ -1,0 +1,15 @@
+# Three problems, each reported in this file; and a rule that would find a breach if it were applied.
+
+[[rule]]
+files = "characters/*.toml"
+require = ["hunger"]
+message = "Every character states their Hunger."
+
+[[rule]]
+files = "scenes//*.toml"
+max_length = { title = 12 }
+
+[[rule]]
+files = "characters/*.toml"
+require = ["clan"]
+severity = "high"

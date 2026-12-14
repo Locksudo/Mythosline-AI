@@ -29,6 +29,12 @@
 // has none. Everything else needs only IDs: references, `players`, `start`, the kind an ID names,
 // whether a kind has a schema at all, and a value named by an entity ID. (A schema that cannot be
 // read, its file emptied by a syntax error or its `values` not a table, always has problems.)
+//
+// lint.toml, the rule file (design section 18, D-060), is read last: it needs only the schemas, to
+// know which value names are declared. A name no schema declares is a problem in it, unless a
+// schema file has problems and so may be what declares it: then a note takes the problem's place.
+// Its rules go into the Game only if it has no problem at all; find_warnings (warnings.cpp)
+// applies them.
 #include "engine/game.hpp"
 
 #include <algorithm>
@@ -181,6 +187,34 @@ std::optional<std::string> resolve_script(std::string_view dir, std::string_view
     return out;
 }
 
+}  // namespace
+
+std::set<std::string, std::less<>> game_detail::top_level_entries(const Experience& exp) {
+    std::set<std::string, std::less<>> entries;
+    auto add_first_name = [&entries](std::string_view path) {
+        const std::string_view name = path.substr(0, path.find('/'));
+        if (!name.empty() && name[0] != '.') entries.emplace(name);
+    };
+    for (const Document& doc : exp.documents) add_first_name(doc.path);
+    for (const auto& [path, text] : exp.scripts) add_first_name(path);
+    // On disk, a directory holding no .toml or .lua file, or a file the loader does not read (a
+    // README.md), may still be owned. Asking the file system whether root / key exists would ignore
+    // case on Windows, so the names are listed. A root that cannot be listed adds nothing.
+    if (!exp.root.empty()) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        fs::directory_iterator it(exp.root, ec);
+        for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
+            const std::optional<std::string> name = utf8_name(it->path().filename());
+            if (!name || name->empty() || (*name)[0] == '.') continue;
+            entries.insert(*name);
+        }
+    }
+    return entries;
+}
+
+namespace {
+
 // One kind's schema as read, with the declarations that could not be used kept by name.
 struct KindInfo {
     std::string path;  // the schema file: if it has problems, its kind's entities are not checked
@@ -227,14 +261,14 @@ public:
         game_.scripts = exp_.scripts;
 
         const Document* experience = nullptr;
+        const Document* lint = nullptr;
         std::map<std::string, const Document*> entities;  // by ID; the first document with an ID
         for (const Document& doc : exp_.documents) {
             if (doc.role == FileRole::Experience && experience == nullptr) experience = &doc;
+            if (doc.role == FileRole::Lint && lint == nullptr) lint = &doc;
             if (doc.role == FileRole::Entity) entities.emplace(doc.id, &doc);
-            add_top_entry(doc.path);
         }
-        for (const auto& [path, text] : exp_.scripts) add_top_entry(path);
-        if (!exp_.root.empty()) add_entries_on_disk();
+        top_entries_ = game_detail::top_level_entries(exp_);
         for (const auto& [id, doc] : entities) {
             ids_.insert(id);
             kind_of_.emplace(id, doc->kind);
@@ -252,6 +286,8 @@ public:
         for (const auto& [id, doc] : entities) {
             if (doc->kind != schema_kind && doc->kind != action_kind) read_entity(*doc);
         }
+        // The rule file needs only the schemas, to know which value names are declared.
+        if (lint != nullptr) read_lint(*lint);
 
         // Everything appended by this call, sorted; anything the caller had before stays as it was.
         std::vector<Problem> added(std::make_move_iterator(problems_.begin() + static_cast<std::ptrdiff_t>(first)),
@@ -295,32 +331,6 @@ private:
     // The loader reported this top-level value of an entity file as not flat.
     bool reported_not_flat(const std::string& path, const Node& node) const {
         return is_not_flat(node) && not_flat_.count(PosKey{path, node.key_pos.line, node.key_pos.column}) != 0;
-    }
-
-    // The first name of a path the loader read (a document or a script), as an entry at the top
-    // level: "experience.toml" for itself, "rules" for "rules/actions/check.lua". Names starting
-    // with '.' are not entries, as the loader skips them.
-    void add_top_entry(std::string_view path) {
-        const std::string_view name = path.substr(0, path.find('/'));
-        if (name.empty() || name[0] == '.') return;
-        top_entries_.emplace(name);
-    }
-
-    // Every entry at the top of the experience on disk, directories and files of any kind alike,
-    // so that a directory holding no .toml or .lua file, or a file the loader does not read (a
-    // README.md), may still be owned. Names are compared as UTF-8 bytes, as the loader names files
-    // (asking the file system whether root / key exists would ignore case on Windows), and names
-    // starting with '.' are skipped, as the loader skips them. A root that cannot be listed adds
-    // nothing.
-    void add_entries_on_disk() {
-        namespace fs = std::filesystem;
-        std::error_code ec;
-        fs::directory_iterator it(exp_.root, ec);
-        for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
-            const std::optional<std::string> name = utf8_name(it->path().filename());
-            if (!name || name->empty() || (*name)[0] == '.') continue;
-            top_entries_.insert(*name);
-        }
     }
 
     // Required keys of experience.toml and action files: "missing key 'x'" at the file.
@@ -688,6 +698,149 @@ private:
             }
         }
         game_.entities.push_back(std::move(entity));  // in ID order, since `entities` is a map by ID
+    }
+
+    // lint.toml (design section 18, D-060): an array of tables `rule`, and nothing else. Its rules go
+    // into the Game only if the file has no problem at all; otherwise its problems are the report.
+    // A file the loader may have left keys out of gets no problem for a key that looks missing.
+    void read_lint(const Document& doc) {
+        const std::size_t first = problems_.size();
+        std::vector<LintRule> rules;
+        for (std::size_t i = 0; i < doc.root.keys.size() && i < doc.root.values.size(); ++i) {
+            const std::string& key = doc.root.keys[i];
+            const Node& node = doc.root.values[i];
+            if (key != "rule") {
+                add(node.key_pos, "unknown key " + in_quotes(key));
+                continue;
+            }
+            const auto* array = std::get_if<NodeArray>(&node.data);
+            if (array == nullptr) {
+                add(node.key_pos, "'rule' must be an array of tables");
+                continue;
+            }
+            for (const Node& item : array->items) {
+                const auto* table = std::get_if<NodeTable>(&item.data);
+                if (table == nullptr) {
+                    add(item.pos, "'rule' must be an array of tables");
+                    continue;
+                }
+                rules.push_back(read_rule(doc, item, *table));
+            }
+        }
+        if (problems_.size() == first && !lossy(doc.path)) game_.lint_rules = std::move(rules);
+    }
+
+    // One [[rule]]: `files`, and at least one of `require`, `name`, `max_length` and `max_items`;
+    // `message` may be added.
+    LintRule read_rule(const Document& doc, const Node& node, const NodeTable& table) {
+        LintRule rule;
+        rule.line = node.pos.line;
+        bool files = false;
+        bool checks = false;
+        for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+            const std::string& key = table.keys[i];
+            const Node& value = table.values[i];
+            if (key == "files") {
+                files = true;
+                read_pattern(value, false, rule.files);
+            } else if (key == "name") {
+                checks = true;
+                std::string pattern;
+                if (read_pattern(value, true, pattern)) rule.name = std::move(pattern);
+            } else if (key == "require") {
+                checks = true;
+                read_require(value, rule.require);
+            } else if (key == "max_length") {
+                checks = true;
+                read_limits(key, value, 1, rule.max_length);
+            } else if (key == "max_items") {
+                checks = true;
+                read_limits(key, value, 0, rule.max_items);
+            } else if (key == "message") {
+                read_text(value, rule.message);
+            } else {
+                add(value.key_pos, "unknown key " + in_quotes(key) + " in a rule");
+            }
+        }
+        if (!lossy(doc.path)) {
+            if (!files) add(node.pos, "missing key 'files'");
+            if (!checks) {
+                add(node.pos, "a rule must check something: give it 'require', 'name', 'max_length' or 'max_items'");
+            }
+        }
+        return rule;
+    }
+
+    // A rule's `files` or `name`: text that pattern_problem accepts.
+    bool read_pattern(const Node& node, bool for_name, std::string& out) {
+        const auto* text = std::get_if<std::string>(&node.data);
+        if (text == nullptr) {
+            add(node.pos, expected(kind_name(ValueKind::Text), node));
+            return false;
+        }
+        const std::string problem = game_detail::pattern_problem(*text, for_name);
+        if (!problem.empty()) {
+            add(node.pos, "bad pattern " + in_quotes(*text) + ": " + problem);
+            return false;
+        }
+        out = *text;
+        return true;
+    }
+
+    // `require`: a list of value names.
+    void read_require(const Node& node, std::vector<std::string>& out) {
+        const auto* array = std::get_if<NodeArray>(&node.data);
+        if (array == nullptr) {
+            add(node.pos, expected(kind_name(ValueKind::List), node));
+            return;
+        }
+        for (const Node& item : array->items) {
+            const auto* name = std::get_if<std::string>(&item.data);
+            if (name == nullptr) {
+                add(item.pos, expected(kind_name(ValueKind::Text), item));
+                continue;
+            }
+            check_declared(*name, item.pos);
+            out.push_back(*name);
+        }
+    }
+
+    // `max_length` or `max_items`: a table from a value name to a whole number of at least `least`.
+    void read_limits(const std::string& key, const Node& node, std::int64_t least,
+                     std::map<std::string, std::int64_t>& out) {
+        const auto* limits = std::get_if<NodeTable>(&node.data);
+        if (limits == nullptr) {
+            add(node.key_pos, in_quotes(key) + " must be a table");
+            return;
+        }
+        for (std::size_t i = 0; i < limits->keys.size() && i < limits->values.size(); ++i) {
+            const std::string& name = limits->keys[i];
+            const Node& value = limits->values[i];
+            check_declared(name, value.key_pos);
+            const std::optional<std::int64_t> n = game_detail::read_integer(value, problems_);
+            if (!n) continue;
+            if (*n < least) {
+                add(value.pos, in_quotes(name) + " must be at least " + std::to_string(least) + ", not " +
+                                   std::to_string(*n));
+                continue;
+            }
+            out[name] = *n;
+        }
+    }
+
+    // A value name in the rule file must be one that some schema declares. If none does while a
+    // schema file has problems, that file may be what declares it: a note, not a problem.
+    void check_declared(const std::string& name, const SourcePos& pos) {
+        std::vector<const std::string*> unread;  // schema files with problems
+        for (const auto& [kind, info] : kinds_) {
+            if (info.values.count(name) != 0) return;
+            if (with_problems_.count(info.path) != 0) unread.push_back(&info.path);
+        }
+        if (unread.empty()) {
+            add(pos, "no schema declares a value " + in_quotes(name));
+            return;
+        }
+        for (const std::string* path : unread) add_note(pos, *path);
     }
 
     const Experience& exp_;

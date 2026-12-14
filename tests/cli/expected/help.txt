@@ -1,4 +1,4 @@
-usage: engine validate <experience> [--only <directory>]
+usage: engine validate <experience> [--only <directory>] [--strict]
        engine test <experience> [--only <directory>] [--stats]
        engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>]
        engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
@@ -8,7 +8,8 @@ usage: engine validate <experience> [--only <directory>]
        engine --help
 
 validate  check an experience without running it; each problem is printed as
-          file:line:column: message, then a count
+          file:line:column: message, each warning (something probably a mistake that
+          does not stop it working) as file:line:column: warning: message, then a count
 test      run the experience's test cases (any .toml under a directory named tests)
           with fixed dice and canned model replies, without a network
 play      play an experience with one player character at this console, against the
@@ -24,6 +25,7 @@ owns      report every changed path outside one owner's part of the experience, 
 
 --only <directory>    validate: report only the problems in files under this directory
                       of the experience; test: run only the test cases under it
+--strict              validate: fail on any warning printed, as on a problem
 --stats               test: after the summary, print the peak memory and the slowest turn;
                       serve: write them to standard error when the session ends
 --save <directory>    where the session is saved; a save already there is continued
@@ -38,5 +40,5 @@ owns      report every changed path outside one owner's part of the experience, 
 --since <snapshot>    owns: take as changed every file added, removed or changed since this
                       snapshot, instead of reading the paths from standard input
 
-Exit codes: 0 no problems, 1 problems, a failed test or a failed session, or a path outside
-the owner's part, 2 a usage error.
+Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with
+--strict, or a path outside the owner's part, 2 a usage error.

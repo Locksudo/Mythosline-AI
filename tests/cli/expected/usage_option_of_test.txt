@@ -1,1 +1,1 @@
-engine: unknown option '--stats'; usage: engine validate <experience> [--only <directory>]
+engine: unknown option '--stats'; usage: engine validate <experience> [--only <directory>] [--strict]

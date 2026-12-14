@@ -1,0 +1,5 @@
+characters/guard.toml:1:1: warning: missing 'hunger' (lint.toml:4): Every character states their Hunger.
+characters/guard.toml:1:1: warning: the name 'guard' does not match 'm*' (lint.toml:10)
+scenes/gate.toml:1:9: warning: 'title' is 16 characters long, more than 12 (lint.toml:15): A scene's title fits on a short line.
+scenes/gate.toml:2:8: warning: 'cast' has 2 items, more than 1 (lint.toml:21): A scene opens with one other character at most.
+no problems, 4 warnings

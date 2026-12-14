@@ -1,8 +1,11 @@
-# The game builder (BRIEF-S1-07): checks a loaded experience and turns it into a Game.
+# The game builder (BRIEF-S1-07): checks a loaded experience and turns it into a Game; and the
+# warnings validate gives on it, lint.toml's included (BRIEF-S5-07).
 add_library(engine_game STATIC
     audience.cpp
     declarations.cpp
     game.cpp
+    lint.cpp
+    warnings.cpp
 )
 target_link_libraries(engine_game
     PUBLIC engine_store engine_common

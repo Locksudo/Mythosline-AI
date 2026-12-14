@@ -1,5 +1,6 @@
 // Private to the game builder: reading values and declarations out of TOML nodes.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -68,5 +69,29 @@ struct Declared {
 // the declaration is still not usable.
 Declared read_decl(const std::string& name, const Node& node, DeclRole role, bool report_missing,
                    const IdSet& ids, std::vector<Problem>& problems);
+
+// Every entry at the top level of `exp` that an owners table may name (design section 18): the
+// first name of every path the loader read (a document or a script), and, when exp.root is not
+// empty, every entry on disk there, directories and files of any kind alike. Names starting with
+// '.' are skipped, as the loader skips them. Names are UTF-8 bytes, as the loader names files.
+std::set<std::string, std::less<>> top_level_entries(const Experience& exp);
+
+// The rule file's patterns (design section 18, D-060), in lint.cpp. A pattern is text in which `*`
+// stands for any run of characters (none included) within one name, `?` for any one character
+// within a name, and every other character for itself, compared by Unicode code point.
+
+// Why `pattern` cannot be used, or "" if it can: it is empty, holds '\', begins or ends with '/',
+// holds an empty name or a name that is "." or "..". A pattern for a file's name (`for_name`) may
+// not hold '/' at all, since a name never does.
+std::string pattern_problem(std::string_view pattern, bool for_name);
+
+// Whether `text` matches `pattern`, name by name: both have the same number of names between '/',
+// and each name matches. Matching never looks beyond one name, so it takes at most the product of
+// the two names' lengths, however they are written.
+bool matches(std::string_view pattern, std::string_view text);
+
+// The number of Unicode code points in UTF-8 `text`; a byte that is not part of a valid sequence
+// counts as one.
+std::size_t code_points(std::string_view text);
 
 }  // namespace engine::game_detail

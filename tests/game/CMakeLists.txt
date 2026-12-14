@@ -8,3 +8,8 @@ engine_add_test(game_owners game owners_test.cpp LIBS engine_game engine_loader)
 target_compile_definitions(game_owners PRIVATE GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_owners")
 # The partial build (BRIEF-S5-05): files with problems left out, notes in their place.
 engine_add_test(game_partial game partial_test.cpp LIBS engine_game engine_loader)
+# The five fixed warnings (BRIEF-S5-07), in memory and on disk under the build tree.
+engine_add_test(game_warnings game warnings_test.cpp LIBS engine_game engine_loader)
+target_compile_definitions(game_warnings PRIVATE GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_warnings")
+# The rule file, lint.toml (BRIEF-S5-07): its rules read, each breach a warning, and its problems.
+engine_add_test(game_lint_rules game lint_rules_test.cpp LIBS engine_game engine_loader)

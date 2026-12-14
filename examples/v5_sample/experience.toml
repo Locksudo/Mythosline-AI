@@ -61,8 +61,13 @@ players = ["character.player"]
 context_tokens = 60000
 session_tokens = 2000000
 
-# Recorded, not enforced, in stage one: each top-level directory and the author who owns it.
+# Who owns each entry at the top level (design section 18): engine owns --as <owner> reports every
+# changed file outside that owner's part. The lead agent owns this file, the rule file lint.toml and
+# README.md; validate warns of any entry at the top level that no line here names.
 [owners]
+"experience.toml" = "lead-agent"
+"lint.toml" = "lead-agent"
+"README.md" = "lead-agent"
 rules = "rules-agent"
 setting = "setting-agent"
 scenes = "scenes-agent"

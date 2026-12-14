@@ -100,12 +100,17 @@ std::string problem_count(std::size_t n);
 // "<file>:<line>:<column>: note: could not check: depends on <file>, which has problems"
 std::string format_note(const Note& note);
 
-// The last line of validate: problem_count(problems), then ", 1 note" or ", <n> notes" only when a
-// note was printed, so a run with no note ends as it always has.
-std::string count_line(std::size_t problems, std::size_t notes);
+// "<file>:<line>:<column>: warning: <message>"
+std::string format_warning(const Warning& warning);
 
-// The subcommands. Each returns the program's exit code.
-int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out);
+// The last line of validate: problem_count(problems), then ", 1 note" or ", <n> notes" only when a
+// note was printed, then ", 1 warning" or ", <n> warnings" only when a warning was printed, so a run
+// with no note and no warning ends as it always has.
+std::string count_line(std::size_t problems, std::size_t notes, std::size_t warnings = 0);
+
+// The subcommands. Each returns the program's exit code. validate's is 1 if it printed a problem,
+// or, with `strict`, a warning (design section 18, D-060); else 0.
+int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out, bool strict = false);
 int run_tests(const std::filesystem::path& experience, const std::string& only, bool stats, Output& out);
 
 // The usage of snapshot and owns (BRIEF-S5-03), for main.cpp and for the usage errors owns finds

@@ -273,7 +273,8 @@ void test_bad_paths() {
     expect_problems(exp, {
                              "Lore/crown.toml:1:1: " + bad + "'Lore'",
                              "engines/core.toml:1:1: the kind 'engine' is reserved for the engine",
-                             "notes.toml:1:1: files at the top level must be experience.toml; put content in a domain directory",
+                             "notes.toml:1:1: files at the top level must be experience.toml or lint.toml; put "
+                             "content in a domain directory",
                              "rules/Helper.lua:1:1: " + bad + "'Helper'",
                              "scenes/2nd_act.toml:1:1: " + bad + "'2nd_act'",
                              "scenes/Bad_Name.toml:1:1: " + bad + "'Bad_Name'",

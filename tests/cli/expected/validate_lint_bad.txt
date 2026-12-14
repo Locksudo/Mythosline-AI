@@ -1,0 +1,4 @@
+lint.toml:9:9: bad pattern 'scenes//*.toml': it holds an empty name ('//')
+lint.toml:14:12: no schema declares a value 'clan'
+lint.toml:15:1: unknown key 'severity' in a rule
+3 problems

@@ -1,0 +1,5 @@
+experience.toml:10:1: warning: no owner for 'experience.toml'
+rules/actions/unused.lua:1:1: warning: no action uses this script
+scenes/gate.toml:2:28: error while parsing array: expected comma or closing ']', saw '"'
+scenes/haven.toml:3:8: warning: empty text
+1 problem, 3 warnings

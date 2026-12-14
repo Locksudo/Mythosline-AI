@@ -1,0 +1,51 @@
+# The body at the gate: the three actions of the coterie's rules that its other test cases do not
+# call, each once, so that every action has a test case that calls it (validate's warning "no test
+# case calls this action", design section 18). Everything here is seen by both players: damage and
+# Hunger are seen by everyone.
+#
+# 1. Marcus's ghoul shoves Ash into the wall: action.damage for him, 1 superficial Health. His
+#    seven boxes are empty, so the point fills one; with six still empty he is not impaired.
+# 2. Wren wakes the blood to stand between Ash and the ghoul: action.rouse for her. The die shows 4,
+#    5 or less, so her Hunger rises from 2 to 3.
+# 3. Wren drinks a few mouthfuls from a drunk asleep in the alley: action.feed for her by 1, so her
+#    Hunger falls from 3 to 2.
+dice = [
+  4,  # turn 2: Wren's rouse fails; her Hunger rises
+]     # turns 1 and 3 draw none
+
+[[turn]]
+by = "character.ash"
+player = "The ghoul at the door shoves me back. I let him, and hit the wall hard."
+model = [
+  { call = "action.damage", args = { character = "character.ash", tracker = "health", kind = "superficial", amount = 1 } },
+  { text = "Ash strikes the brick with a dull sound. It hurts less than it would have, once." },
+]
+results = [
+  { ok = true, result = { tracker = "health", superficial = 1, aggravated = 0, max = 7, impaired = false, overwhelmed = false }, rolls = [] },
+]
+
+[[turn]]
+by = "character.wren"
+player = "I wake the blood and step between Ash and the ghoul."
+model = [
+  { call = "action.rouse", args = { character = "character.wren" } },
+  { text = "Wren is there before the ghoul sees her move, and the ache at the back of her throat sharpens." },
+]
+results = [
+  { ok = true, result = { die = 4, hunger = 3, rose = true, hunger_at_max = false }, rolls = [ { sides = 10, tag = "rouse", dice = [4] } ] },
+]
+
+[[turn]]
+by = "character.wren"
+player = "Later, in the alley, I take a few mouthfuls from a drunk asleep in a doorway."
+model = [
+  { call = "action.feed", args = { character = "character.wren", amount = 1 } },
+  { text = "It is not much, but the ache eases. He mutters, and sleeps on." },
+]
+results = [
+  { ok = true, result = { hunger = 2, fell_by = 1 }, rolls = [] },
+]
+
+[expect]
+"character.ash.health_superficial" = 1
+"character.wren.hunger" = 2

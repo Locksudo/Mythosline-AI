@@ -25,6 +25,7 @@ two-player experience built on the same rules is `examples/v5_coterie`. It has:
 - the secrets of stage four, below: a clan on every character, seen by its own player only, and
   Marcus's attitude and allegiance, and every fact's text, seen by the Storyteller only;
 - a budget for its model calls, in `experience.toml`'s `[budget]` table;
+- an owner for every entry at its top level, and a house style of its own in `lint.toml`, below;
 - nine test cases, run with fixed dice and canned model replies.
 
 The engine knows nothing about V5: all of the above is data and six Lua scripts.
@@ -136,11 +137,33 @@ records that she has learned his secret and sets his attitude to -1. Served thro
 `engine serve --scripted`, the player is sent `action.sense` and the change to her `knows`, and not
 `action.spot`, `action.learn` or the change to Marcus's attitude.
 
+## Owners and house style
+
+`experience.toml`'s `[owners]` table names an owner for every entry at the top level (design
+section 18): `rules-agent`, `setting-agent`, `scenes-agent` and `characters-agent` each own the
+directory of that name, and `lead-agent` owns `experience.toml`, `lint.toml` and this README.
+`engine owns --as <owner>` reports every changed file outside one owner's part, and
+`engine validate` warns of any entry at the top level that the table does not name.
+
+`lint.toml` is the sample's house style: checks of its own that `validate` gives as warnings, each
+naming the rule's line and saying why, and that `validate --strict` fails on. It asks for:
+
+- a character's `concept` of at most 100 characters, the one line the Storyteller reads as who
+  they are;
+- `knows` written on every character, even as `knows = []`, rather than left to the schema's
+  default, since what a character knows decides what the Storyteller may let them say;
+- a fact's `text` of at most 500 characters, short enough to quote whole;
+- a scene's file named `<place>_<spot>`, as `elysium_gate` is (the pattern `*_*`).
+
+`validate`'s own warnings hold too: every entity is referred to by another file, every script is
+used by an action, every action is called by a test case, and no text value is empty.
+
 ## Layout
 
 ```
 experience.toml                   name, players (the one player character, character.player),
                                   start scene, the Storyteller's instructions, the budget, owners
+lint.toml                         the house style: rules validate warns by
 rules/schema/                     what each kind of entity holds, and who sees it: attribute,
                                   skill, character, scene, fact
 rules/attributes/, rules/skills/  the six traits
@@ -188,11 +211,11 @@ characters/marcus.toml            the gatekeeper, Hunger 1, with 2 superficial W
 From the repository root, after building (see the top-level README):
 
 ```
-./build/engine validate examples/v5_sample
+./build/engine validate examples/v5_sample --strict
 ./build/engine test examples/v5_sample --stats
 ```
 
-`validate` prints `no problems`. `test` prints a `PASS` line with the final state's digest for each
+`validate --strict` prints `no problems`: no problem and no warning. `test` prints a `PASS` line with the final state's digest for each
 test case, then `9 tests: 9 passed, 0 failed` and, with `--stats`, the peak memory and the slowest
 turn. Neither needs a network or an API key.
 
@@ -206,8 +229,8 @@ Each turn is saved as it happens; type `/quit` to stop, and run the same command
 `tests/acceptance/LIVE_CHECK.md` is the step-by-step check of a live session.
 
 Changing any `.toml` or `.lua` file outside a `tests/` directory changes the experience's content
-hash, so a save made before the change will not continue. The test cases and this README are not
-part of the hash.
+hash, so a save made before the change will not continue. The test cases, `lint.toml` and this
+README are not part of the hash.
 
 `examples/v5_coterie` plays the same gate with two player characters, on an exact copy of this
 sample's `rules/` (outside `rules/tests/`): a change to a file here is copied there too.

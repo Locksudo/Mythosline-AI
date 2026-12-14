@@ -1,4 +1,5 @@
 characters/guard.toml:2:1: note: could not check: depends on rules/schema/character.toml, which has problems
 characters/marcus.toml:2:1: note: could not check: depends on rules/schema/character.toml, which has problems
+experience.toml:8:1: warning: no owner for 'experience.toml'
 rules/schema/character.toml:4:8: unknown kind 'words'
-1 problem, 2 notes
+1 problem, 2 notes, 1 warning

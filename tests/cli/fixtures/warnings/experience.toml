@@ -1,0 +1,14 @@
+# The command-line tests' warnings experience (BRIEF-S5-07): the good experience, which already
+# gives two of validate's five warnings, with three changes that give the other three. Its owners
+# table leaves out experience.toml (no owner), and nothing but a test case names scene.haven
+# (nothing refers to this entity); rules/actions/unused.lua is a script no action names,
+# rules/actions/rest.toml an action no test case calls, and scenes/haven.toml's mood is empty text.
+name = "Elysium Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."
+players = ["character.guard"]
+
+[owners]
+rules = "rules-agent"
+scenes = "scenes-agent"
+characters = "characters-agent"

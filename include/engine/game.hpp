@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +24,21 @@ struct Budget {
     std::optional<std::int64_t> session_tokens;   // at least 1
 };
 
+// One rule of an experience's rule file, lint.toml (design section 18, D-060): a house style the
+// experience states as data. A rule applies to every entity file whose path from the experience
+// root matches `files`, and says what each must hold; a file that does not is given a warning.
+// Patterns are wildcards: `*` stands for any run of characters within one name and `?` for any one
+// character, compared by Unicode code point; every other character stands for itself.
+struct LintRule {
+    int line = 1;                                    // the line of its [[rule]] in lint.toml
+    std::string files;                               // the pattern of the paths it covers
+    std::vector<std::string> require;                // values each file must set itself
+    std::optional<std::string> name;                 // the pattern each file's name (without .toml) must match
+    std::map<std::string, std::int64_t> max_length;  // text value -> most characters (code points), at least 1
+    std::map<std::string, std::int64_t> max_items;   // list value -> most items, at least 0
+    std::string message;                             // shown with each warning it gives; empty if none
+};
+
 // An experience checked and turned into what a session needs.
 struct Game {
     std::string name;
@@ -38,6 +54,9 @@ struct Game {
     std::map<std::string, std::string> scripts;    // relative path -> Lua source
     Budget budget;                                  // from experience.toml's [budget]
     std::vector<std::string> players;               // the player characters' IDs, in experience.toml's order
+    // The rules of lint.toml, in the order they are written; none if there is no lint.toml or it
+    // has any problem (design section 18).
+    std::vector<LintRule> lint_rules;
 };
 
 // A check that could not be made because it needed a file with problems (design section 18).
@@ -49,8 +68,18 @@ struct Note {
 // Sorts by file, then line, then column, then depends_on (byte order), as sort_problems sorts.
 void sort_notes(std::vector<Note>& notes);
 
+// Something in an experience that is probably a mistake but does not stop it working (design
+// section 18, D-060). validate prints it as "<file>:<line>:<column>: warning: <message>".
+struct Warning {
+    SourcePos pos;
+    std::string message;
+};
+
 // Checks everything about an experience except its scripts and test cases, and builds a Game.
 // Appends every problem found to `problems`. The Game may be used only if none were appended.
+// lint.toml, if there is one, is read into Game::lint_rules, and its problems are reported as any
+// file's: a key it does not know, a pattern it cannot use, or a value name that no schema declares
+// (a note instead, when a schema file with problems might declare it).
 //
 // There is one way of building, the partial one (design section 18, D-026), whether or not `notes`
 // is null. A file with a problem of its own is left out: its ID still resolves, but a check in
@@ -58,6 +87,31 @@ void sort_notes(std::vector<Note>& notes);
 // is not null, for each pair of files: in the file where the first such check would have been made,
 // naming the file it needed. Every other check is made as usual. A note is never a problem.
 Game build_game(const Experience& exp, std::vector<Problem>& problems, std::vector<Note>* notes = nullptr);
+
+// Every warning of the built game `game` of `exp` (design section 18, D-060): the five fixed
+// warnings and every breach of a rule of lint.toml. `with_problems` holds every file with a problem
+// of its own, found by the loader, build_game or load_scripts. No warning is given in a file with a
+// problem; and the two that look across the whole experience, "nothing refers to this entity" and
+// "no test case calls this action", are given only when no file has a problem, since a file left
+// out of the build could make them wrong. Sorted by file, then line, then column, then message.
+//
+// 1. "nothing refers to this entity", at 1:1 of an entity's file that no other file names: as a
+//    reference value or an item of a list of references, as `start`, in `players`, or as the name
+//    of a value a schema declares. Test cases do not count; schemas and actions are never given it.
+// 2. "no action uses this script", at 1:1 of a script that no action's `script` names.
+// 3. "no test case calls this action", at 1:1 of an action file whose ID no test case's canned
+//    replies call.
+// 4. "empty text", at a text value, or a text item of a list, written as empty or as spaces only
+//    (spaces, tabs and line ends) in an entity's file. A schema's text is its declarations, so a
+//    schema file is not given it: an empty default is how a schema says a text starts empty.
+// 5. "no owner for '<entry>'", at experience.toml's owners table, for each entry at the top level
+//    that the table does not name; only when experience.toml has an owners table.
+// A breach of a rule: in the entity file concerned, ending " (lint.toml:<line>)" and then, if the
+// rule has a message, ": <message>": "missing '<value>'" at 1:1, for a value the file does not set
+// itself; "the name '<name>' does not match '<pattern>'" at 1:1; "'<value>' is <n> characters
+// long, more than <max>" at a text value; "'<value>' has <n> items, more than <max>" at a list.
+std::vector<Warning> find_warnings(const Experience& exp, const Game& game,
+                                   const std::set<std::string>& with_problems);
 
 // The player characters whose players may see something whose audience is `audience` (design
 // section 17), in the order of game.players. `holder` is the entity it belongs to: for a value,

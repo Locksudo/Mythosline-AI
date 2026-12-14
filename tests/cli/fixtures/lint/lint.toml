@@ -1,0 +1,24 @@
+# One rule for each kind of check, each finding one breach. The second has no message.
+
+# The guard leaves his Hunger to the schema's default, which a rule's `require` counts as missing.
+[[rule]]
+files = "characters/*.toml"
+require = ["hunger"]
+message = "Every character states their Hunger."
+
+# The guard's file name does not start with 'm'; Marcus's does.
+[[rule]]
+files = "characters/*.toml"
+name = "m*"
+
+# "The Elysium Gate" is 16 characters long.
+[[rule]]
+files = "scenes/*.toml"
+max_length = { title = 12 }
+message = "A scene's title fits on a short line."
+
+# The gate's cast holds two characters.
+[[rule]]
+files = "scenes/*.toml"
+max_items = { cast = 1 }
+message = "A scene opens with one other character at most."

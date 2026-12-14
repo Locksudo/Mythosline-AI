@@ -53,7 +53,8 @@ void test_experience_file() {
 }
 
 void test_top_level_files() {
-    const std::string top = "files at the top level must be experience.toml; put content in a domain directory";
+    const std::string top =
+        "files at the top level must be experience.toml or lint.toml; put content in a domain directory";
     expect_error("notes.toml", top);
     expect_error("tests.toml", top);
     expect_error("Experience.toml", top);

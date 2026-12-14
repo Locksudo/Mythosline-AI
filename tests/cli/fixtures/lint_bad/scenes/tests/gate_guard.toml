@@ -1,0 +1,19 @@
+# The design's example (section 12): Marcus talks his way past the guard. His pool is Charisma 3
+# and Persuasion 2, five dice, the last two of them Hunger dice since his Hunger is 2. The normal
+# dice 8, 3, 6 give two successes and the Hunger dice 1, 10 one more: three, against 2.
+start = "scene.gate"
+dice = [8, 3, 6, 1, 10]          # used in order by any roll
+
+[[turn]]
+player = "I try to talk my way past the guard."
+model = [
+  { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { text = "The guard hesitates, then steps aside." },
+]
+results = [
+  { ok = true, result = { successes = 3, passed = true }, rolls = [ { tag = "normal", dice = [8, 3, 6] }, { tag = "hunger", dice = [1, 10] } ] },
+]
+
+[expect]
+"character.marcus.hunger" = 2
+"scene.gate.cast" = ["character.marcus", "character.guard"]

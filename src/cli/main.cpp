@@ -1,6 +1,6 @@
 // The command-line program (BRIEF-S1-09): reads the arguments and runs one subcommand.
 //
-//   engine validate <experience> [--only <directory>]
+//   engine validate <experience> [--only <directory>] [--strict]
 //   engine test <experience> [--only <directory>] [--stats]
 //   engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>]
 //               [--session-tokens <n>]
@@ -11,11 +11,12 @@
 //   engine owns <experience> --as <owner> [--since <snapshot>]
 //   engine --help
 //
-// Exit codes: 0 no problems, 1 problems (or a failed test or session, or for owns a path outside
-// the owner's part), 2 a usage error. A usage error is one line on standard error, and nothing goes
-// to standard output. Otherwise everything goes to standard output, except that serve writes only
-// its messages there and its text for people to standard error (BRIEF-S3-05), and snapshot and owns
-// write why they could not read a file to standard error (BRIEF-S5-03).
+// Exit codes: 0 no problems, 1 problems (or a failed test or session, for validate --strict a
+// warning, or for owns a path outside the owner's part), 2 a usage error. A usage error is one
+// line on standard error, and nothing goes to standard output. Otherwise everything goes to
+// standard output, except that serve writes only its messages there and its text for people to
+// standard error (BRIEF-S3-05), and snapshot and owns write why they could not read a file to
+// standard error (BRIEF-S5-03).
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -37,7 +38,7 @@ namespace {
 
 using namespace engine::cli;
 
-const char* const kValidateUsage = "engine validate <experience> [--only <directory>]";
+const char* const kValidateUsage = "engine validate <experience> [--only <directory>] [--strict]";
 const char* const kTestUsage = "engine test <experience> [--only <directory>] [--stats]";
 const char* const kPlayUsage =
     "engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] "
@@ -76,7 +77,8 @@ void print_help(Output& out) {
     out.line("       engine --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
-    out.line("          file:line:column: message, then a count");
+    out.line("          file:line:column: message, each warning (something probably a mistake that");
+    out.line("          does not stop it working) as file:line:column: warning: message, then a count");
     out.line("test      run the experience's test cases (any .toml under a directory named tests)");
     out.line("          with fixed dice and canned model replies, without a network");
     out.line("play      play an experience with one player character at this console, against the");
@@ -92,6 +94,7 @@ void print_help(Output& out) {
     out.line("");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
+    out.line("--strict              validate: fail on any warning printed, as on a problem");
     out.line("--stats               test: after the summary, print the peak memory and the slowest turn;");
     out.line("                      serve: write them to standard error when the session ends");
     out.line("--save <directory>    where the session is saved; a save already there is continued");
@@ -107,8 +110,8 @@ void print_help(Output& out) {
     out.line("--since <snapshot>    owns: take as changed every file added, removed or changed since this");
     out.line("                      snapshot, instead of reading the paths from standard input");
     out.line("");
-    out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, or a path outside");
-    out.line("the owner's part, 2 a usage error.");
+    out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with");
+    out.line("--strict, or a path outside the owner's part, 2 a usage error.");
 }
 
 // A whole number from 0 to 2^64 - 1, digits only.
@@ -159,6 +162,7 @@ struct Arguments {
     std::optional<std::string> as;     // owns
     std::optional<std::string> since;  // owns
     bool stats = false;
+    bool strict = false;  // validate
 };
 
 // Fills `args` from argv; returns "" or the reason for a usage error.
@@ -191,6 +195,10 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
         } else if (a == "--stats" && (args.command == "test" || serve)) {
             if (args.stats) return "'--stats' is given twice";
             args.stats = true;
+            continue;
+        } else if (a == "--strict" && args.command == "validate") {
+            if (args.strict) return "'--strict' is given twice";
+            args.strict = true;
             continue;
         } else if (!a.empty() && a[0] == '-') {
             return "unknown option '" + a + "'";
@@ -341,7 +349,7 @@ int run(const Arguments& args, Output& out, Output& err) {
     if (args.command == "owns") return owns_command(args, out, err);
     const std::filesystem::path experience(*args.experience);
     const std::string only = args.only ? *args.only : std::string();
-    if (args.command == "validate") return run_validate(experience, only, out);
+    if (args.command == "validate") return run_validate(experience, only, out, args.strict);
     if (args.command == "test") return run_tests(experience, only, args.stats, out);
 
     StdInput in;

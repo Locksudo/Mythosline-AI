@@ -33,7 +33,8 @@ struct Node {
 enum class FileRole {
     Experience,  // experience.toml at the root
     Entity,      // one entity; has an ID
-    TestCase     // any .toml file under a directory named "tests"
+    TestCase,    // any .toml file under a directory named "tests"
+    Lint         // lint.toml at the root: the experience's rule file (design section 18); no kind or ID
 };
 
 struct Document {
@@ -48,7 +49,7 @@ struct Experience {
     std::filesystem::path root;
     std::vector<Document> documents;             // sorted by path (byte order)
     std::map<std::string, std::string> scripts;  // relative path of each .lua file -> its text
-    std::string content_hash;                    // 16 lower-case hex digits
+    std::string content_hash;                    // 16 lower-case hex digits; not of test cases or lint.toml
     std::vector<Problem> problems;               // problems found while reading; sorted
     const Document* find(std::string_view id) const;  // entity by ID, nullptr if none
 };

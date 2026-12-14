@@ -1,0 +1,13 @@
+# The command-line tests' warnings_broken experience (BRIEF-S5-07): the warnings experience with a
+# TOML syntax error in scenes/gate.toml (a missing comma in `cast`). While any file has a problem,
+# validate withholds the two warnings that look across the whole experience, "nothing refers to
+# this entity" and "no test case calls this action", and gives the others outside the broken file.
+name = "Elysium Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."
+players = ["character.guard"]
+
+[owners]
+rules = "rules-agent"
+scenes = "scenes-agent"
+characters = "characters-agent"

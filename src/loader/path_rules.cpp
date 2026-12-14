@@ -74,12 +74,16 @@ PathInfo classify_path(std::string_view relative_path) {
 
     const std::vector<std::string_view> parts = split_path(relative_path);
 
-    // Rules 1 and 2: the top level holds experience.toml and nothing else.
+    // Rules 1 and 2: the top level holds experience.toml and, if the experience has one, its rule
+    // file lint.toml (design section 18, D-060), and no other .toml file.
     if (parts.size() == 1) {
         if (relative_path == "experience.toml") {
             info.role = FileRole::Experience;
+        } else if (relative_path == "lint.toml") {
+            info.role = FileRole::Lint;
         } else {
-            info.error = "files at the top level must be experience.toml; put content in a domain directory";
+            info.error =
+                "files at the top level must be experience.toml or lint.toml; put content in a domain directory";
         }
         return info;
     }

@@ -1,0 +1,3 @@
+characters/marcus.toml:1:1: warning: nothing refers to this entity
+setting/facts/debt.toml:1:1: warning: nothing refers to this entity
+no problems, 2 warnings

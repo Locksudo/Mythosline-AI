@@ -10,6 +10,8 @@ namespace engine {
 
 // Reads every file under `root`. Problems in the experience never throw; they are returned in
 // Experience::problems. Throws std::runtime_error only if `root` is not a readable directory.
+// The content hash covers every file read except test cases and lint.toml, which change nothing
+// in play.
 Experience load_experience(const std::filesystem::path& root);
 
 // Parses TOML text as if it were the file `file` (a relative path used in positions).

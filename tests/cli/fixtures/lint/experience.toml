@@ -1,0 +1,15 @@
+# The command-line tests' lint experience (BRIEF-S5-07): the good experience with a rule file,
+# lint.toml, whose four rules each find one breach, and with nothing else to warn of. So it leaves
+# out the haven, which only a test case names, and its test case, and its owners table names every
+# entry at its top level, lint.toml included.
+name = "Elysium Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."
+players = ["character.guard"]
+
+[owners]
+"experience.toml" = "lead-agent"
+"lint.toml" = "lead-agent"
+rules = "rules-agent"
+scenes = "scenes-agent"
+characters = "characters-agent"

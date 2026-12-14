@@ -72,20 +72,23 @@ cli_test(usage_test_play_option 2 ARGS test fixtures/good --context-tokens 1000 
 cli_test(usage_validate_play_option 2 ARGS validate fixtures/good --session-tokens 5
          STDERR usage_validate_play_option.txt)
 
-# validate
-cli_test(validate_good 0 ARGS validate fixtures/good STDOUT no_problems.txt)
+# validate. From BRIEF-S5-07 validate also gives warnings, which change no exit code without
+# --strict: the good experience leaves experience.toml out of its owners table, and nothing but a
+# test case names scene.haven; mixed's rouse action is called by none of its test cases; and in
+# table, nothing names Marcus or the debt.
+cli_test(validate_good 0 ARGS validate fixtures/good STDOUT validate_good.txt)
 cli_test(validate_broken_ref 1 ARGS validate fixtures/broken_ref STDOUT validate_broken_ref.txt)
 cli_test(validate_broken_ref_only_other 0 ARGS validate fixtures/broken_ref --only characters STDOUT no_problems.txt)
 cli_test(validate_broken_ref_only_own 1 ARGS validate fixtures/broken_ref --only scenes/ STDOUT validate_broken_ref.txt)
 cli_test(validate_broken_ref_only_prefix 0 ARGS validate fixtures/broken_ref --only scene STDOUT no_problems.txt)
 cli_test(validate_mismatch 1 ARGS validate fixtures/mismatch STDOUT validate_mismatch.txt)
 cli_test(validate_broken_test 1 ARGS validate fixtures/broken_test STDOUT validate_broken_test.txt)
-cli_test(validate_mixed 0 ARGS validate fixtures/mixed STDOUT no_problems.txt)
+cli_test(validate_mixed 0 ARGS validate fixtures/mixed STDOUT validate_mixed.txt)
 cli_test(validate_missing 1 ARGS validate fixtures/missing STDOUT validate_missing.txt)
 # validate does not read a test case's keys, so problems in its budget keys are test's to report.
 cli_test(validate_budget 0 ARGS validate fixtures/budget STDOUT no_problems.txt)
 # The table (BRIEF-S4-05), two player characters; nor are problems in a turn's `by` validate's.
-cli_test(validate_table 0 ARGS validate fixtures/table STDOUT no_problems.txt)
+cli_test(validate_table 0 ARGS validate fixtures/table STDOUT validate_table.txt)
 
 # test
 cli_test(test_good 0 ARGS test fixtures/good STDOUT test_good.txt)
@@ -110,8 +113,9 @@ cli_test(test_table_problems 1 ARGS test fixtures/table --only problems STDOUT t
 # Owners, snapshot and owns (BRIEF-S5-03; design section 18): a fixture that names an owner for every
 # entry at its top level, files included, validates; its snapshot is the same on both platforms
 # (files are checked out with \n line ends); and owns reports each changed path outside one owner's
-# part, from standard input or (owns_since.cmake) from a snapshot.
-cli_test(validate_owned 0 ARGS validate fixtures/owned STDOUT no_problems.txt)
+# part, from standard input or (owns_since.cmake) from a snapshot. Every entry has an owner, so the
+# one warning is scene.haven's, which only a test case names.
+cli_test(validate_owned 0 ARGS validate fixtures/owned STDOUT validate_owned.txt)
 cli_test(snapshot_owned 0 ARGS snapshot fixtures/owned STDOUT snapshot_owned.txt)
 cli_test(owns_inside 0 ARGS owns fixtures/owned --as rules-agent STDIN owns_inside.txt STDOUT owns_inside.txt)
 cli_test(owns_outside 1 ARGS owns fixtures/owned --as rules-agent STDIN owns_outside.txt STDOUT owns_outside.txt)
@@ -158,6 +162,38 @@ set_tests_properties(cli_validate_partial_action PROPERTIES LABELS cli)
 # test still needs an experience with no problem at all, --only included: it prints the problems,
 # and no notes.
 cli_test(test_partial_refused 1 ARGS test fixtures/partial_scenes --only rules STDOUT test_partial_refused.txt)
+
+# Warnings and the rule file (BRIEF-S5-07; design section 18, D-060). Warnings print as
+# file:line:column: warning: message, among the problems and notes in order of place, and are
+# counted at the end; they change the exit code only with --strict, and then only those printed.
+# - warnings: fixtures/good, which already leaves experience.toml out of its owners table (no
+#   owner) and names scene.haven only in a test case (nothing refers to this entity), with a
+#   script no action names (rules/actions/unused.lua), an action no test case calls
+#   (rules/actions/rest.toml) and an empty text (scenes/haven.toml's mood): the five warnings.
+# - warnings_broken: warnings with a TOML syntax error in scenes/gate.toml. The two warnings that
+#   look across the whole experience (nothing refers to this entity; no test case calls this
+#   action) are withheld while any file has a problem; the other three are given outside the
+#   broken file.
+# - lint: fixtures/good with a lint.toml whose four rules each find one breach (require, which
+#   counts a value left to its default as missing; name; max_length; max_items; the second rule
+#   with no message), and nothing else to warn of: no haven, and an owner for every entry.
+# - lint_bad: lint with a lint.toml holding an unknown key, a pattern with an empty name and a
+#   value name no schema declares: three problems, and no rule applied, so no breach is reported.
+# - budget has no owners table, so it has no owners and no entry is warned of.
+cli_test(validate_warnings 0 ARGS validate fixtures/warnings STDOUT validate_warnings.txt)
+cli_test(validate_warnings_strict 1 ARGS validate fixtures/warnings --strict STDOUT validate_warnings.txt)
+add_test(NAME cli_validate_warnings_only
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DSCRATCH=${cli_tmp}/output/validate_warnings_only"
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/validate_warnings_only.cmake
+         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(cli_validate_warnings_only PROPERTIES LABELS cli)
+cli_test(validate_warnings_with_problem 1 ARGS validate fixtures/warnings_broken STDOUT validate_warnings_broken.txt)
+cli_test(validate_lint 0 ARGS validate fixtures/lint STDOUT validate_lint.txt)
+cli_test(validate_lint_strict 1 ARGS validate fixtures/lint --strict STDOUT validate_lint.txt)
+cli_test(validate_lint_problems 1 ARGS validate fixtures/lint_bad STDOUT validate_lint_bad.txt)
+cli_test(validate_no_owners_table 0 ARGS validate fixtures/budget --strict STDOUT no_problems.txt)
+# --strict is validate's alone.
+cli_test(usage_strict 2 ARGS test fixtures/good --strict STDERR usage_strict.txt)
 
 # play: no network here, so only what it does before it would call the model. The live check is
 # done by hand (BRIEF-S1-10); cli_console covers the console with the scripted backend.
