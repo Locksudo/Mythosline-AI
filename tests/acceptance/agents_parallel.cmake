@@ -140,6 +140,20 @@ function(same_file variable a b)
     set(${variable} ${same} PARENT_SCOPE)
 endfunction()
 
+# copy_over(<source file> <destination file>): writes the source file's bytes over the destination,
+# making its directory if need be, and fails unless the destination then holds them. file(COPY) on
+# its own will not do: it leaves a file alone if one with the same modification time is already
+# there, which a fresh checkout gives an agent's file and the sample's file it replaces.
+function(copy_over source destination)
+    get_filename_component(directory "${destination}" DIRECTORY)
+    file(REMOVE "${destination}")
+    file(COPY "${source}" DESTINATION "${directory}")
+    same_file(copied "${source}" "${destination}")
+    if(NOT copied)
+        message(FATAL_ERROR "could not copy ${source} to ${destination}")
+    endif()
+endfunction()
+
 # 1. The starting point, and one copy of it for each agent.
 file(COPY "${SAMPLE}/" DESTINATION "${WORK}/start")
 if(NOT EXISTS "${WORK}/start/experience.toml")
@@ -198,8 +212,7 @@ foreach(agent IN LISTS agents)
         if(unchanged)
             message(FATAL_ERROR "3. ${agent}: tests/acceptance/agents/${agent}/${path} is the same as the sample's, so it changes nothing")
         endif()
-        get_filename_component(target_dir "${WORK}/${copy}/${path}" DIRECTORY)
-        file(COPY "${AGENTS}/${agent}/${path}" DESTINATION "${target_dir}")
+        copy_over("${AGENTS}/${agent}/${path}" "${WORK}/${copy}/${path}")
         string(APPEND ${agent}_list "${copy}/${path}\n")
     endforeach()
     # The agent's own record of what it wrote, for step 5.
@@ -247,8 +260,7 @@ foreach(agent IN LISTS agents)
             if(NOT path IN_LIST start_files AND path MATCHES "(^|/)tests/[^/]+\\.toml$")
                 math(EXPR added_tests "${added_tests} + 1")
             endif()
-            get_filename_component(target_dir "${WORK}/merged/${path}" DIRECTORY)
-            file(COPY "${WORK}/${copy}/${path}" DESTINATION "${target_dir}")
+            copy_over("${WORK}/${copy}/${path}" "${WORK}/merged/${path}")
         endif()
     endforeach()
     foreach(path IN LISTS start_files)
