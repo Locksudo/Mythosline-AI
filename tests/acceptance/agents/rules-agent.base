@@ -1,0 +1,4 @@
+# The line `engine snapshot examples/v5_sample` printed for each sample file that rules-agent's
+# change overwrites, when the change was made from it (see agents_parallel.cmake).
+3f109ddec5f66df4 rules/actions/feed.lua
+2b4d55d04817a607 rules/schema/character.toml

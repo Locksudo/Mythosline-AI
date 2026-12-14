@@ -1,0 +1,20 @@
+# The new skill, Subterfuge, in a check. No character file rates it yet, so it is 0 on everyone by
+# the schema's default: the player's character's pool of Charisma 3 and Subterfuge 0 is three dice,
+# and with Hunger 2 the last two of them are Hunger dice. The normal die's 8 and the Hunger die's 6
+# are two successes, against a difficulty of 2, so the lie holds.
+dice = [8, 6, 3]
+
+[[turn]]
+player = "I tell Marcus the Prince's steward is expecting me, and that he will vouch for me."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.subterfuge"], difficulty = 2 } },
+  { text = "Marcus weighs the story for a long moment and finds nothing wrong with it." },
+]
+results = [
+  { ok = true, result = { successes = 2, difficulty = 2, passed = true, normal = [8], hunger = [6, 3] } },
+]
+
+[expect]
+"character.player.skill.subterfuge" = 0
+"character.marcus.skill.subterfuge" = 0
+"character.player.hunger" = 2

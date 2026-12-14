@@ -98,3 +98,23 @@ client_acceptance_test(coterie_serve_within_budget -DCOTERIE=${acceptance_coteri
 # scenes/tests/gate_guard.toml and scenes/tests/secrets.toml. It runs no client, but needs the
 # helper and a scratch directory.
 client_acceptance_test(sample_served_secrets)
+
+# Stage-five acceptance (BRIEF-S5-09): authoring by several agents at once (design section 18). None
+# sets an API key.
+
+# Three stand-in agents change their own copies of the sample at once, from the same starting point,
+# and each checks itself with engine owns, from its snapshot and from its own list of the paths it
+# wrote: scenes-agent also changed characters/marcus.toml, and owns reports exactly that file. Each
+# validates its own part with --strict, and the copies, merged, validate with --strict and pass every
+# test case. The agents' changes are under agents/.
+acceptance_test(agents_parallel -DAGENTS=${CMAKE_CURRENT_SOURCE_DIR}/agents
+                -DWORK=${CMAKE_CURRENT_BINARY_DIR}/agents_parallel)
+
+# validate --strict passes on the sample, and on the two-player example: no problem and no warning.
+acceptance_test(sample_validates_strict)
+acceptance_test(coterie_validates_strict -DCOTERIE=${acceptance_coterie})
+
+# In a copy of the sample with a syntax error in its scene, validate --only rules is clean, and
+# --only scenes, validate and test report the error; in a copy whose characters' schema has a
+# problem, validate --only characters notes each character file it could not check, and exits 0.
+acceptance_test(sample_partial -DWORK=${CMAKE_CURRENT_BINARY_DIR}/sample_partial)

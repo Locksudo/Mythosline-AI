@@ -1,0 +1,4 @@
+# The line `engine snapshot examples/v5_sample` printed for each sample file that scenes-agent's
+# change overwrites, when the change was made from it (see agents_parallel.cmake).
+f9d216a1584fff6a characters/marcus.toml
+60f8c22ba7f81010 scenes/elysium_gate.toml

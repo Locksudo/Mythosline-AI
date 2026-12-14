@@ -15,14 +15,15 @@ endif()
 add_test(NAME windows_manifest COMMAND windows_manifest_check ${windows_programs})
 set_tests_properties(windows_manifest PROPERTIES LABELS windows)
 
-# windows_utf8_paths: the engine and the client work on a copy of the sample under a directory named
-# in Greek and Japanese, neither in code page 1252. It reuses the acceptance tests' helpers,
-# tests/acceptance/run_client.cmake and the program acceptance_player_lines, and has their time
-# limit. BRIEF-S5-09 adds the relay's leg.
+# windows_utf8_paths: the engine, the client and the relay work on a copy of the sample under a
+# directory named in Greek and Japanese, neither in code page 1252. It reuses the acceptance tests'
+# helpers, tests/acceptance/run_client.cmake and the program acceptance_player_lines, and has their
+# time limit. The relay's leg is BRIEF-S5-09's.
 add_test(NAME windows_utf8_paths
          COMMAND ${CMAKE_COMMAND}
                  -DENGINE=$<TARGET_FILE:engine>
                  -DCLIENT=$<TARGET_FILE:engine-client>
+                 -DRELAY=$<TARGET_FILE:engine-relay>
                  -DLINES=$<TARGET_FILE:acceptance_player_lines>
                  -DSAMPLE=${PROJECT_SOURCE_DIR}/examples/v5_sample
                  -DACCEPTANCE=${PROJECT_SOURCE_DIR}/tests/acceptance

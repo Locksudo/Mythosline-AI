@@ -1,0 +1,9 @@
+# The one scene: the player's character arrives at Elysium and must get past its gatekeeper.
+title = "The Gate of Elysium"
+description = """
+Near midnight, and the rain has not let up on Harrow Street. The opera house's grand front is shut \
+and dark; tonight Elysium is entered only by the stage door in the alley, under its one lamp. The \
+gatekeeper waits in front of it with his hands folded and a ledger of names under his arm, and he \
+watched you from the moment you turned the corner. Each time the door behind him opens, music and \
+low voices spill into the alley."""
+characters = ["character.marcus"]

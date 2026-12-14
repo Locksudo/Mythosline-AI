@@ -1,29 +1,39 @@
-# windows_utf8_paths (BRIEF-S5-04, design section 2's stage-five "done when", D-027): the engine and
-# the client work on an experience named by a path holding characters outside code page 1252. It
-# makes <WORK>/Αθήνα-東京/ afresh (Greek and Japanese), copies examples/v5_sample into it as
-# v5_sample, and then, with no ANTHROPIC_API_KEY in any program's environment:
+# windows_utf8_paths (BRIEF-S5-04, BRIEF-S5-09, design section 2's stage-five "done when", D-027):
+# the engine, the client and the relay work on an experience named by a path holding characters
+# outside code page 1252. It makes <WORK>/Αθήνα-東京/ afresh (Greek and Japanese), copies
+# examples/v5_sample into it as v5_sample, and then, with no ANTHROPIC_API_KEY in any program's
+# environment:
 #   1. `engine validate <copy>` prints "no problems" and exits 0;
 #   2. `engine test <copy>` prints exactly tests/acceptance/expected_test_output.txt and exits 0;
 #   3. `engine-client <engine> <copy> --scripted <copy>/scenes/tests/gate_guard.toml`, given the
 #      test case's player line on standard input, prints exactly
-#      tests/acceptance/expected_client_gate_guard.txt, with nothing on standard error, and exits 0.
+#      tests/acceptance/expected_client_gate_guard.txt, with nothing on standard error, and exits 0;
+#   4. `engine-relay --port 0 <engine> <copy> --scripted <copy>/scenes/tests/gate_guard.toml`, with
+#      an empty standard input, prints exactly one line on standard output,
+#      `character.player http://127.0.0.1:<port>/play/<32 lower-case hexadecimal digits>`, nothing on
+#      standard error, and exits 0. The relay prints a link only once the engine it started has sent
+#      `ready`, so the line shows that the relay started the engine from the path and the engine read
+#      the experience there; the end of the relay's input then ends the session.
 # The player line is written by acceptance_player_lines run on the sample in its own directory, not
 # the copy, as that helper has no manifest of its own. Every step is run, and each one that fails is
-# named with what its program printed. The relay's leg comes with BRIEF-S5-09.
+# named with what its program printed.
 #
 # CMake passes arguments to a program as UTF-16, and the C runtime hands main() a narrow command
 # line made from them in the program's active code page: UTF-8 with the manifest, the machine's own
 # code page (1252 on the workflow's runner) without it, where these names cannot be written.
 #   -DENGINE=<path>      the engine executable
 #   -DCLIENT=<path>      engine-client
+#   -DRELAY=<path>       engine-relay
 #   -DLINES=<path>       acceptance_player_lines
 #   -DSAMPLE=<dir>       examples/v5_sample
 #   -DACCEPTANCE=<dir>   tests/acceptance, for its helpers and expected outputs
 #   -DWORK=<dir>         a scratch directory, in the build tree; replaced on every run
 cmake_minimum_required(VERSION 3.20)
-if(NOT DEFINED ACCEPTANCE)
-    message(FATAL_ERROR "utf8_paths.cmake needs -DACCEPTANCE=...")
-endif()
+foreach(required ACCEPTANCE RELAY)
+    if(NOT DEFINED ${required})
+        message(FATAL_ERROR "utf8_paths.cmake needs -D${required}=...")
+    endif()
+endforeach()
 # engine_run, caught_run, client_run and player_lines; makes WORK empty.
 include("${ACCEPTANCE}/run_client.cmake")
 
@@ -71,9 +81,18 @@ else()
     endif()
 endif()
 
+# 4. The relay, which starts the engine on the copy and prints the player's link once it is ready.
+# CMake's regular expressions have no {n}, so the 32 digits are written out.
+string(REPEAT "[0-9a-f]" 32 key_pattern)
+caught_run(relay engine-relay "${WORK}/no_input.txt" "${RELAY}" --port 0 "${ENGINE}" "${copy}" --scripted "${copy}/${case}")
+if(NOT relay_code STREQUAL "0" OR NOT relay_err STREQUAL ""
+   OR NOT relay_out MATCHES "^character\\.player http://127\\.0\\.0\\.1:[1-9][0-9]*/play/${key_pattern}\n$")
+    step_failed("4. engine-relay --port 0 <engine> <copy> --scripted <copy>/${case}" "exit code ${relay_code}; expected 0, exactly one line \"character.player http://127.0.0.1:<port>/play/<key>\" and nothing on standard error" relay)
+endif()
+
 if(NOT failed STREQUAL "")
     message("the copy: ${copy}\n${failed}")  # as it is: FATAL_ERROR would rewrap the output's lines
-    message(FATAL_ERROR "the engine or the client failed on a path outside code page 1252: see above")
+    message(FATAL_ERROR "the engine, the client or the relay failed on a path outside code page 1252: see above")
 endif()
-message("validate, test and the client passed on ${copy}")
+message("validate, test, the client and the relay passed on ${copy}")
 file(REMOVE_RECURSE "${WORK}")

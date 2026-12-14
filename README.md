@@ -3,9 +3,11 @@
 A small, headless C++20 engine for tabletop role-playing games run by an AI Storyteller. The
 engine holds everything that must be exact: game state, rules and dice, saving and loading, and
 the calls to the AI model. It draws nothing on screen: a front-end runs a session through
-`engine serve` ([DESIGN.md](DESIGN.md) section 15), and a small text client is included. A
-playable game (an *experience*) is a directory of TOML data files plus Lua scripts, so the engine
-itself knows no ruleset. Vampire: The Masquerade 5th Edition is the reference system.
+`engine serve` ([DESIGN.md](DESIGN.md) section 15); a small text client is included, and a relay
+that lets each player play from a web browser. A playable game (an *experience*) is a directory of
+TOML data files plus Lua scripts, so the engine itself knows no ruleset, and several AI agents can
+build one at once, each in its own part. Vampire: The Masquerade 5th Edition is the reference
+system.
 
 The design documents are the source of truth: [DESIGN.md](DESIGN.md) is the architecture and
 staged build plan, [DECISIONS.md](DECISIONS.md) records every decision behind it, and
@@ -13,12 +15,14 @@ staged build plan, [DECISIONS.md](DECISIONS.md) records every decision behind it
 
 [docs/storyteller-lessons.md](docs/storyteller-lessons.md) is input rather than a source of truth:
 what a 58-session V5 chronicle played with an AI Storyteller taught, sorted into engine core, V5
-pack and table, with the gaps it found. Read it before planning stage five.
+pack and table, with the gaps it found. Stage six, the Storyteller, is to be planned from it
+(DESIGN.md section 2).
 
 ## Building and testing
 
 On **Linux** (Debian or Ubuntu package names; other distributions have equivalents), with GCC 11
-or later or Clang 14 or later:
+or later or Clang 15 or later (Clang 14 builds the engine only against an older C++ standard
+library, such as libstdc++ 11, and is not promised):
 
 ```
 sudo apt install g++ cmake ninja-build libcurl4-openssl-dev
@@ -37,11 +41,20 @@ ctest --test-dir build --output-on-failure
 ```
 
 To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake`
-line. To run only one part's tests, add `-L <label>` to `ctest` (for example `-L skeleton`).
+line. To run only one part's tests, add `-L <label>` to `ctest` (for example `-L skeleton`). Each
+engine part's tests carry the part's name; the client's carry `client`, the relay's `relay`, the
+tests that run the built programs on the examples `acceptance`, and the tests of names outside the
+machine's code page, built on Windows only, `windows`.
 
-The only third-party code is toml++, Lua 5.5 and nlohmann/json, vendored in
-[third_party/](third_party/) (versions and hashes in
+The only third-party code is toml++, Lua 5.5, nlohmann/json and cpp-httplib (used by the relay
+alone), vendored in [third_party/](third_party/) (versions and hashes in
 [third_party/VERSIONS.md](third_party/VERSIONS.md)), and libcurl from the system.
+
+On Windows, every program (the engine, the client and the relay) declares UTF-8 as its active code
+page in a manifest built into it, so a path in any script, Greek or Japanese as much as French, can
+be named on its command line. This needs Windows 10 version 1903 (the May 2019 Update) or later; on
+an earlier Windows such names work only within the machine's own code page. The relay needs
+Windows 10 or later in any case.
 
 ## Playing through the API
 
@@ -107,3 +120,143 @@ Begin each line with the name of the character who speaks it, `wren:` or `ash:`,
 `ash: I stay in the shadows and watch Marcus.` The client shows each message once, marks an action
 that went to one player only with that player's name, and shows a whisper as
 `[Whisper for <name>: ...]`.
+
+## Playing in a browser: the relay
+
+`engine-relay` lets each player play their own seat from a web browser, on this machine or another
+([DESIGN.md](DESIGN.md) section 19). Like the client, it is a separate program, in
+[relay/](relay/), that includes no engine header and links no engine library; it is built at
+`build/engine-relay`, with its page, [relay/page.html](relay/page.html), copied beside it.
+
+```
+engine-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] <engine> <experience> [<serve argument>...]
+```
+
+It runs one session: it starts `<engine> serve <experience> <serve argument>...` and, once the
+engine is ready, prints one join link per player character:
+
+```
+$ ./build/engine-relay ./build/engine examples/v5_coterie --save /tmp/v5_relay
+character.wren http://127.0.0.1:8080/play/<32 hexadecimal digits>
+character.ash http://127.0.0.1:8080/play/<32 hexadecimal digits>
+```
+
+Give each player their own link and no one else's: the key in it is all that lets them in. The keys
+are new each time the relay starts, so continuing a saved session means handing out new links. A
+player's page shows the narration as it arrives, the rolls, notices and whispers their character
+may see, and a sheet of their character's visible values, and sends each line they type as their
+character's turn. A player who closes the page or loses the connection comes back with the same
+link and carries on where they stopped; no player can stop the session. The host ends it by typing
+`/quit` at the relay, or ending its input; the engine then plays and saves any turns already sent.
+With `--scripted` instead of `--save`, the relay plays a test case with no network and no key.
+
+The relay listens on this machine only (`127.0.0.1`) unless `--listen` names another address, and
+on port 8080 unless `--port` names another (0 picks a free one). It speaks plain HTTP, so keys and
+lines would cross a network unencrypted. To let in players beyond this machine, put it behind a
+reverse proxy (a web server that takes the players' HTTPS requests and passes them on to the
+relay) that does not hold back the stream of messages until it ends (in nginx, `proxy_buffering
+off`), and give the address the players use with `--url`: the printed links begin with it. A host
+who listens on every address with `--listen 0.0.0.0` needs `--url` in any case, since the links
+would otherwise show `0.0.0.0`. The relay warns on standard error whenever it listens beyond this
+machine and `--url` does not begin with `https://`.
+
+```
+./build/engine-relay --listen 0.0.0.0 --url https://play.example.org ./build/engine examples/v5_coterie --save /tmp/v5_relay
+```
+
+## Building an experience with several agents
+
+Several AI agents can build one experience at once, each owning entries at its top level
+([DESIGN.md](DESIGN.md) section 18). The `[owners]` table in `experience.toml` names the owner of
+each entry, a directory or a file. It names `experience.toml` too, so an agent that edits the table
+to claim another's part is caught like any other change outside its own. `lint.toml` (below) is the
+one other file allowed at the top level.
+
+```toml
+[owners]
+"experience.toml" = "lead-agent"
+"lint.toml" = "lead-agent"
+rules = "rules-agent"
+setting = "setting-agent"
+scenes = "scenes-agent"
+characters = "characters-agent"
+```
+
+**Checking that an agent stayed in its part.** `engine owns <experience> --as <owner>` prints a line
+for each changed file outside that owner's part, naming its owner, then a count; it exits with
+code 1 if there is any such file, 0 if there is none, and 2 for an owner the table does not name.
+It reads the owners table as it stands now, and neither it nor `engine snapshot` reads version
+control. It takes the changed paths in one of two ways. With `--since`, from a snapshot that
+`engine snapshot` took before the agent began, kept outside the experience (a snapshot inside it
+would itself show as a changed file):
+
+```
+$ ./build/engine snapshot my_experience > /tmp/before.txt
+  (the rules agent works)
+$ ./build/engine owns my_experience --as rules-agent --since /tmp/before.txt
+scenes/elysium_gate.toml: owned by scenes-agent, not rules-agent
+1 path outside rules-agent's part
+```
+
+Or on standard input, one path per line, each relative to the current directory or absolute, as
+the experience is named; for example, for an agent whose work is committed on its own branch
+(`core.quotepath=off` keeps git from quoting a name outside ASCII):
+
+```
+git -c core.quotepath=off diff --name-only main -- my_experience | ./build/engine owns my_experience --as rules-agent
+```
+
+A snapshot shows what changed in a directory, not who changed it. So `--since` names the right
+agent when that agent worked alone on its copy of the experience: on its own branch or worktree (a
+separate working copy of one repository), or with agents taking turns in one copy. When several
+agents edit one working copy at the same time, give each agent's own list of the files it wrote
+instead, such as the record its tool keeps.
+
+**Checking one part while another is broken.** `validate` builds as much of an experience as it
+can: a file with a problem is left out, and everything else is still checked, scripts included. A
+check that needed a left-out file prints as a *note*, which is never a problem. With
+`--only <directory>`, `validate` prints the problems, notes and warnings in that directory's files,
+and exits with code 0 when they have no problem, however broken another agent's part is:
+
+```
+$ ./build/engine validate my_experience --only characters
+characters/marcus.toml:8:1: note: could not check: depends on rules/schema/character.toml, which has problems
+characters/player.toml:6:1: note: could not check: depends on rules/schema/character.toml, which has problems
+no problems, 2 notes
+```
+
+A full `validate` is still the final word on the whole experience, and `test`, `play` and `serve`
+still need an experience with no problem at all.
+
+**Warnings and the rule file.** `validate` also prints *warnings*, as
+`file:line:column: warning: message`, for what is probably a mistake but does not stop the
+experience working. Five are built in, each meaningful for any ruleset: an entity that nothing
+refers to, a script that no action uses, an action that no test case calls, a text value written
+empty, and an entry at the top level that the owners table does not name. Warnings do not change
+the exit code unless `--strict` is given; then any warning printed fails the run with code 1. Both
+examples pass `validate --strict`.
+
+An experience may add warnings of its own, its house style, in `lint.toml`. Each rule covers the
+files whose paths match its `files` pattern, and says one or more of: values each of them must set
+(`require`), a pattern each file's name must match (`name`), and limits on the length of a text
+value in characters (`max_length`) or on the items in a list (`max_items`). A `message` tells the
+agent why. Patterns are simple wildcards, not regular expressions: `*` stands for any run of
+characters within one name and `?` for any one character. `validate` checks the rule file itself,
+so an unknown key or a value that no schema declares is a problem in `lint.toml`.
+
+```toml
+[[rule]]
+files = "characters/*.toml"
+require = ["knows"]
+max_length = { concept = 100 }
+message = "Every character says which facts it knows, and its concept is one line."
+```
+
+## Checks by hand
+
+Two checks are made by a person rather than by `ctest`, both described step by step beside the
+acceptance tests. [tests/acceptance/RELAY_CHECK.md](tests/acceptance/RELAY_CHECK.md) plays the
+two-player example through the relay in two browsers, on a scripted test case, with no API key.
+[tests/acceptance/LIVE_CHECK.md](tests/acceptance/LIVE_CHECK.md) plays against the Anthropic API,
+with a key: part 1 to part 4 are stages one to four's, and part 5 plays a two-player session through
+the relay in two browsers, then saves, stops and continues it.

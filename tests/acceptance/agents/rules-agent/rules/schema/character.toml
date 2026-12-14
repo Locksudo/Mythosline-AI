@@ -1,0 +1,126 @@
+# A V5 character, the player's or another. Every character rates every trait: a value named by the
+# trait's ID, from 1 to 5 for an attribute and from 0 (untrained) to 5 for a skill. Adding a trait
+# to rules/ means adding its rating here and, unless the rating has a default, to every character
+# file.
+
+# A character's values are seen by every player unless a value says otherwise (design section 17).
+audience = "everyone"
+
+[values.name]
+kind = "text"
+
+[values.concept]
+kind = "text"
+
+# A character's clan is known to its own player only.
+[values.clan]
+kind = "text"
+audience = "owner"
+
+# Hunger rises and falls in play: action.rouse may raise it and action.feed lowers it.
+# action.check and action.contest roll this many of a pool's dice as Hunger dice. Hunger is seen by
+# everyone, and since a public check shows its Hunger dice, a ruleset that wanted Hunger private
+# would make it an owner value and its checks actions seen by their owner.
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+
+# Two trackers, Health and Willpower. Each has `max` boxes, and every box is empty, holds
+# superficial damage or holds aggravated damage, so superficial + aggravated is at most max. The
+# schema cannot check that sum: each character file keeps to it, and action.damage and
+# action.contest, which mark the damage, never take it past max. There are no defaults, so every
+# character file gives all six.
+[values.health_max]
+kind = "integer"
+min = 0
+max = 10
+
+[values.health_superficial]
+kind = "integer"
+min = 0
+max = 10
+
+[values.health_aggravated]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_max]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_superficial]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_aggravated]
+kind = "integer"
+min = 0
+max = 10
+
+[values."attribute.charisma"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.wits"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.resolve"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."skill.persuasion"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.intimidation"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.awareness"]
+kind = "integer"
+min = 0
+max = 5
+
+# Subterfuge came after the characters were written, so its rating has a default: 0, untrained, on
+# every character until the characters' own files rate it.
+[values."skill.subterfuge"]
+kind = "integer"
+min = 0
+max = 5
+default = 0
+
+# How the character feels about the player characters, from hostile (-3) to friendly (3), which no
+# player sees. No rule decides it, so the Storyteller sets it with engine.set_value.
+[values.attitude]
+kind = "integer"
+min = -3
+max = 3
+default = 0
+storyteller = true
+audience = "storyteller"
+
+# Whom the character truly serves, if not the Prince, which only the Storyteller sees; empty for a
+# character with no hidden loyalty.
+[values.allegiance]
+kind = "text"
+default = ""
+audience = "storyteller"
+
+# The facts in setting/facts/ the character knows. A fact cited by one character only is that
+# character's secret. A player sees which facts their character knows, while a fact's text is seen
+# by the Storyteller only (rules/schema/fact.toml).
+[values.knows]
+kind = "list"
+items = "reference"
+default = []
+audience = "owner"

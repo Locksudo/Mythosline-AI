@@ -1,0 +1,23 @@
+# The scene as the scenes agent rewrote it: the stage door, the lamp and Marcus's ledger. The
+# player's character tries to stare him down. Her pool is Charisma 3 and Intimidation 1, four dice,
+# and with Hunger 2 the last two of them are Hunger dice. The normal dice 4 and 3 and the Hunger
+# dice 5 and 2 are not one success, against a difficulty of 2: a total failure. The Storyteller
+# judges that Marcus cools towards her and sets his attitude to -1, then narrates.
+start = "scene.elysium_gate"
+dice = [4, 3, 5, 2]
+
+[[turn]]
+player = "I step into the lamplight and tell Marcus to find my name in his ledger, now."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.intimidation"], difficulty = 2 } },
+  { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "-1" } },
+  { text = "Marcus does not open the ledger. \"Your name is not the problem,\" he says. \"Your manners are.\"" },
+]
+results = [
+  { ok = true, result = { successes = 0, passed = false, total_failure = true, normal = [4, 3], hunger = [5, 2] } },
+  { ok = true },
+]
+
+[expect]
+"character.marcus.attitude" = -1
+"character.player.hunger" = 2
