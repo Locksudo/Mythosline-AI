@@ -11,6 +11,10 @@ The design documents are the source of truth: [DESIGN.md](DESIGN.md) is the arch
 staged build plan, [DECISIONS.md](DECISIONS.md) records every decision behind it, and
 [Briefs/](Briefs/) holds the briefs that build each stage.
 
+[docs/storyteller-lessons.md](docs/storyteller-lessons.md) is input rather than a source of truth:
+what a 58-session V5 chronicle played with an AI Storyteller taught, sorted into engine core, V5
+pack and table, with the gaps it found. Read it before planning stage five.
+
 ## Building and testing
 
 On **Linux** (Debian or Ubuntu package names; other distributions have equivalents), with GCC 11
