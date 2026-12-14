@@ -4,10 +4,10 @@
 // directory it runs in (the build tree) and its include directories, not from this script's own.
 //
 // Resource type 24 is RT_MANIFEST and ID 1 is CREATEPROCESS_MANIFEST_RESOURCE_ID, the manifest
-// Windows reads when it starts a program. The language is English (United States), which windres
-// would choose anyway, written out because it matters: MSYS2's default manifest, which GCC links
-// into every program after its own objects, is language 0 (neutral), and the GNU linker, finding
-// two manifests with ID 1, drops the one in language 0 and keeps this one. utf8_manifest.cmake says
-// what was seen.
+// Windows reads when it starts a program. The language is English (United States), windres's own
+// default, written out so that it never becomes language 0 (neutral), the language of MSYS2's
+// default manifest: two manifests with the same ID and language are what some versions of the GNU
+// linker have refused with ".rsrc merge failure: duplicate leaf". utf8_manifest.cmake says what the
+// linker the workflow installs does with the two.
 LANGUAGE 9, 1
 1 24 "@UTF8_MANIFEST_FILE@"

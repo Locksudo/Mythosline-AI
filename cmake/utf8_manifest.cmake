@@ -20,11 +20,13 @@
 # from the package mingw-w64-ucrt-x86_64-windows-default-manifest, into every program, after the
 # program's own objects. Both are RT_MANIFEST with ID 1; the default one is in language 0
 # (neutral), this one in English (United States) (see utf8.rc). The GNU linker, merging the two,
-# drops the default one, so each program ends up with this manifest alone, and nothing needs to
-# keep GCC from linking default-manifest.o. Seen with binutils 2.47 and GCC 16.2.0 in MSYS2's UCRT64
-# environment on 2026-12-14 (and with binutils 2.41 when cross-compiling from Linux). The test
-# windows_manifest (tests/windows/) checks it on every build: it fails if a program has no
-# manifest, more than one, or one that does not declare UTF-8.
+# keeps this one and drops the default one, which comes after it, so each program ends up with this
+# manifest alone and nothing needs to keep GCC from linking default-manifest.o. Seen on 2026-12-14
+# with the toolchain the workflow installs (MSYS2 UCRT64: binutils 2.47-5, GCC 16.2.0-7,
+# windows-default-manifest 20260815-1), where the link kept this manifest alone with it in language
+# 0 as well; and with binutils 2.41 cross-compiling from Linux. The test windows_manifest
+# (tests/windows/) checks it on every build: it fails if a program has no manifest, more than one,
+# or one that does not declare UTF-8.
 
 if(WIN32)
     set(UTF8_MANIFEST_FILE "${CMAKE_CURRENT_LIST_DIR}/utf8.manifest")
