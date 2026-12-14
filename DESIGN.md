@@ -1,6 +1,6 @@
-Revision: 27
+Revision: 28
 
-Status: Approved (D-073)
+Status: Draft
 
 # Architecture: a lightweight C++ engine for AI-run tabletop RPGs
 
