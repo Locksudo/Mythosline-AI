@@ -40,9 +40,24 @@ struct Game {
     std::vector<std::string> players;               // the player characters' IDs, in experience.toml's order
 };
 
+// A check that could not be made because it needed a file with problems (design section 18).
+struct Note {
+    SourcePos pos;            // where the check would have been made
+    std::string depends_on;   // the file it needed, relative to the experience root
+};
+
+// Sorts by file, then line, then column, then depends_on (byte order), as sort_problems sorts.
+void sort_notes(std::vector<Note>& notes);
+
 // Checks everything about an experience except its scripts and test cases, and builds a Game.
 // Appends every problem found to `problems`. The Game may be used only if none were appended.
-Game build_game(const Experience& exp, std::vector<Problem>& problems);
+//
+// There is one way of building, the partial one (design section 18, D-026), whether or not `notes`
+// is null. A file with a problem of its own is left out: its ID still resolves, but a check in
+// another file that needs what it says is not made. In its place one note goes to `notes`, when it
+// is not null, for each pair of files: in the file where the first such check would have been made,
+// naming the file it needed. Every other check is made as usual. A note is never a problem.
+Game build_game(const Experience& exp, std::vector<Problem>& problems, std::vector<Note>* notes = nullptr);
 
 // The player characters whose players may see something whose audience is `audience` (design
 // section 17), in the order of game.players. `holder` is the entity it belongs to: for a value,

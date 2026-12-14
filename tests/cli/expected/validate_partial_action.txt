@@ -1,0 +1,3 @@
+rules/actions/check.lua:1:1: note: could not check: depends on rules/actions/check.toml, which has problems
+rules/actions/check.toml:12:8: unknown kind 'number'
+1 problem, 1 note

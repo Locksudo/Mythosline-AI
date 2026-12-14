@@ -1,0 +1,2 @@
+scenes/gate.toml:2:28: error while parsing array: expected comma or closing ']', saw '"'
+1 problem

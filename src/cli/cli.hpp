@@ -80,9 +80,13 @@ struct CheckedExperience {
     // No problem at all, so the game can be run. A problem the loader finds in a test-case file
     // (a syntax error, a date) counts too: test and play stop on it, as on any other.
     bool runnable = false;
+    // Every check that could not be made because it needed a file with problems, sorted (design
+    // section 18, D-026). Never a problem: only validate prints them.
+    std::vector<Note> notes;
 };
 
-// load_experience, build_game, and, if the game built with no problems, load_scripts.
+// load_experience, build_game (the partial build), and load_scripts, which loads every script an
+// action names whatever problems other files have, told which files have problems.
 // Throws std::runtime_error if `root` is not a readable directory.
 CheckedExperience check_experience(const std::filesystem::path& root);
 
@@ -92,6 +96,13 @@ bool in_directory(std::string_view path, std::string_view directory);
 
 // "no problems", "1 problem", "<n> problems"
 std::string problem_count(std::size_t n);
+
+// "<file>:<line>:<column>: note: could not check: depends on <file>, which has problems"
+std::string format_note(const Note& note);
+
+// The last line of validate: problem_count(problems), then ", 1 note" or ", <n> notes" only when a
+// note was printed, so a run with no note ends as it always has.
+std::string count_line(std::size_t problems, std::size_t notes);
 
 // The subcommands. Each returns the program's exit code.
 int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out);

@@ -1,0 +1,30 @@
+# Two Rouse checks with seeded dice, then feeding. Seed 2026 gives the same dice on every platform:
+# 5, so Hunger rises to 3; 7, so it stays; then 6 for the hunt, and feeding takes Hunger back to 2.
+seed = 2026
+
+[[turn]]
+player = "I call on the blood to force the gate."
+model = [
+  { call = "action.rouse", args = { character = "character.marcus" } },
+  { text = "The blood stirs." },
+]
+results = [ { ok = true, result = { die = 5, hunger = 3 }, rolls = [ { sides = 10, tag = "rouse", dice = [5] } ] } ]
+
+[[turn]]
+player = "Again, harder."
+model = [
+  { call = "action.rouse", args = { character = "character.marcus" } },
+  { text = "Again the blood answers." },
+]
+results = [ { result = { die = 7, hunger = 3 } } ]
+
+[[turn]]
+player = "I feed on a rat."
+model = [
+  { call = "action.feed", args = { character = "character.marcus", amount = 1 } },
+  { text = "It is not much." },
+]
+results = [ { ok = true, result = { hunt = 6, hunger = 2 } } ]
+
+[expect]
+"character.marcus.hunger" = 2

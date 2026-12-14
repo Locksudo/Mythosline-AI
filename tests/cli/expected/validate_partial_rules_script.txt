@@ -1,0 +1,2 @@
+rules/actions/feed.lua:4:1: ')' expected near 'local'
+1 problem

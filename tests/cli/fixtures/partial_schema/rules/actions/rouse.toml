@@ -1,0 +1,5 @@
+description = "A Rouse check: the character calls on the blood, and their Hunger may rise."
+script = "rouse.lua"
+
+[params.character]
+kind = "reference"

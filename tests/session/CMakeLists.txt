@@ -14,6 +14,7 @@ engine_add_test(session_group session group_tests.cpp LIBS engine_session engine
 # Reaches the private helpers in src/session/session_detail.hpp.
 engine_add_test(session_utf8 session utf8_tests.cpp LIBS engine_session)
 target_include_directories(session_utf8 PRIVATE ${PROJECT_SOURCE_DIR}/src/session)
+engine_add_test(session_load_scripts_partial session load_scripts_tests.cpp LIBS engine_session engine_loader)
 
 # Each test executable makes its temporary directories under its own folder of the build tree.
 foreach(test session_turns session_saves session_context session_listener session_group)

@@ -12,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -434,21 +435,31 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
 
 }  // namespace
 
-std::vector<Problem> load_scripts(const Game& game, ScriptHost& host) {
+std::vector<Problem> load_scripts(const Game& game, ScriptHost& host, const std::set<std::string>& with_problems,
+                                  std::vector<Note>* notes) {
     std::vector<Problem> problems;
+    std::vector<Note> found_notes;
+    std::set<std::pair<std::string, std::string>> noted;  // (script, action file) pairs with a note
     std::map<std::string, bool> loaded;  // script path -> whether it loaded cleanly
     for (const auto& [id, action] : game.actions) {
+        const auto source = game.scripts.find(action.script);
+        // build_game has already reported "no such script" for this action, or could not read its
+        // `script` value: there is no script to load, compare or put a note in.
+        if (source == game.scripts.end()) continue;
         auto done = loaded.find(action.script);
         if (done == loaded.end()) {
-            const auto source = game.scripts.find(action.script);
-            if (source == game.scripts.end()) {
-                // build_game has already reported "no such script" for this action.
-                loaded.emplace(action.script, false);
-                continue;
-            }
             std::vector<Problem> found = host.load(action.script, source->second);
             done = loaded.emplace(action.script, found.empty()).first;
             problems.insert(problems.end(), found.begin(), found.end());
+        }
+        // The comparison needs the action's file, whose parameters may be incomplete if it has
+        // problems: a note in the script instead, whether or not the script loaded (D-026).
+        const std::string& action_file = action.pos.file;
+        if (with_problems.count(action_file) != 0) {
+            if (noted.emplace(action.script, action_file).second) {
+                found_notes.push_back(Note{SourcePos{action.script, 1, 1}, action_file});
+            }
+            continue;
         }
         if (!done->second) continue;  // its load problem is the one reported
 
@@ -464,6 +475,10 @@ std::vector<Problem> load_scripts(const Game& game, ScriptHost& host) {
         }
     }
     sort_problems(problems);
+    if (notes != nullptr) {
+        sort_notes(found_notes);
+        notes->insert(notes->end(), found_notes.begin(), found_notes.end());
+    }
     return problems;
 }
 

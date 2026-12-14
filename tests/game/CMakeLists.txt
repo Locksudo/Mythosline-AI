@@ -6,3 +6,5 @@ engine_add_test(game_audience game audience_test.cpp LIBS engine_game)
 # The owners table and owner_of (BRIEF-S5-03), in memory and on disk under the build tree.
 engine_add_test(game_owners game owners_test.cpp LIBS engine_game engine_loader)
 target_compile_definitions(game_owners PRIVATE GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_owners")
+# The partial build (BRIEF-S5-05): files with problems left out, notes in their place.
+engine_add_test(game_partial game partial_test.cpp LIBS engine_game engine_loader)

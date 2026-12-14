@@ -1,0 +1,10 @@
+description = "The character feeds, and their Hunger falls by the amount."
+script = "feed.lua"
+
+[params.character]
+kind = "reference"
+
+[params.amount]
+kind = "integer"
+min = 1
+max = 5

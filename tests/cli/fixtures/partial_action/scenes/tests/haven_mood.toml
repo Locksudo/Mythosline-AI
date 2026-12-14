@@ -1,0 +1,22 @@
+# In the haven, the Storyteller judges the mood with engine.set_value, after a reply the provider
+# paused; on the next turn the model refuses, which changes nothing.
+start = "scene.haven"
+seed = 1
+
+[[turn]]
+player = "I rest in my haven."
+model = [
+  { text = "The haven is quiet,", stop = "paused" },
+  { call = "engine.set_value", args = { entity = "scene.haven", value = "mood", to = "tense" } },
+  { text = "but something feels wrong." },
+]
+results = [ { ok = true } ]
+
+[[turn]]
+player = "I search the haven for what is wrong."
+model = [ { stop = "refused" } ]
+
+[expect]
+"scene.haven.mood" = "tense"
+"scene.gate.mood" = "calm"
+"character.guard.attitude" = 0

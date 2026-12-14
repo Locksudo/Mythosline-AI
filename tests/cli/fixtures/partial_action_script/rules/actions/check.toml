@@ -1,0 +1,14 @@
+description = "Roll a V5 dice pool: the character's ratings in the named traits, against a difficulty."
+script = "check.lua"
+
+[params.character]
+kind = "reference"
+
+[params.pool]
+kind = "list"        # IDs of the traits whose ratings form the dice pool
+items = "reference"
+
+[params.difficulty]
+kind = "number"
+min = 1
+max = 10

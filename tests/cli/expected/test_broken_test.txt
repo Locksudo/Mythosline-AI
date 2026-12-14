@@ -1,3 +1,5 @@
+rules/actions/check.toml:2:1: script parameters (pool, target) do not match the action's parameters (difficulty, pool)
+rules/actions/taunt.lua:1:1: script defines no function 'run'
 scenes/tests/date.toml:2:8: dates and times are not supported
 scenes/tests/syntax_error.toml:4:8: error while parsing table header: expected ']', saw '\n'
 tests not run: the experience has problems

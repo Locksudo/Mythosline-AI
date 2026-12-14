@@ -1197,11 +1197,13 @@ void test_out_of_range() {
 void test_several_problems_sorted() {
     const Experience exp = load_experience("fixtures/several_problems");
     std::vector<Problem> problems;
-    build_game(exp, problems);
+    std::vector<Note> notes;
+    build_game(exp, problems, &notes);
+    // From stage five the character's two problems (hunger above its maximum, and 'fact.sherif') are
+    // not found: its kind's schema file has a problem, so its values are not checked, and a note
+    // says so (design section 18, D-026).
     expect_problems(problems,
-                    {"characters/marcus.toml:2:10: hunger: 7 is above the maximum 5",
-                     "characters/marcus.toml:3:25: unknown reference 'fact.sherif'",
-                     "experience.toml:1:1: missing key 'storyteller'",
+                    {"experience.toml:1:1: missing key 'storyteller'",
                      "experience.toml:6:1: nothing named 'lore' at the top level to own",
                      "rules/actions/check.toml:2:10: no such script 'chek.lua'",
                      "rules/schema/character.toml:9:9: unknown reference 'attribute.wits'",
@@ -1209,6 +1211,8 @@ void test_several_problems_sorted() {
                      "starting with a letter: 'Old_Gate'",
                      "scenes/elysium_gate.toml:2:9: unknown reference 'character.marcuss'"},
                     "several_problems_sorted");
+    game_test::expect_notes(notes, {"characters/marcus.toml:1:1: depends on rules/schema/character.toml"},
+                            "several_problems_sorted");
 }
 
 }  // namespace

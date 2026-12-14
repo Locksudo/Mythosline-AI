@@ -13,13 +13,25 @@
 // - A value the loader reported as not flat gets no further problem, and a declared value it may
 //   have been meant to hold (a key inside it, alone or dotted from the top, as the unquoted
 //   `attribute.charisma = 3` makes the table 'attribute') is not reported missing.
-// - A schema that cannot be read (a syntax error left its file empty, or `values` is not a table)
-//   leaves its kind's entities unchecked, since there is nothing to check them against.
 // - When two files give the same ID (two directories give the same kind, which the loader has
 //   reported), the first in path order is the entity, as Experience::find returns it, and the
 //   later one is not read.
+//
+// The build is partial (design section 18, D-026). A file with a problem of its own, found by the
+// loader or by a check made in it, is left out: its ID still resolves, since IDs come from paths,
+// but a check in another file that needs what it says is not made, and one note takes its place
+// for each pair of files. Files are read in an order in which every file's own problems are known
+// before a check that needs it: experience.toml, schema files, action files, then the other
+// entity files (and scripts last, in load_scripts). The one check here that needs another file's
+// content is an entity's values against its kind's schema file: whether each key is a value of the
+// kind, each value's kind, range and references, and every value missing. With problems in the
+// schema file none of these is made, and the note is at the entity's first key, or at 1:1 if it
+// has none. Everything else needs only IDs: references, `players`, `start`, the kind an ID names,
+// whether a kind has a schema at all, and a value named by an entity ID. (A schema that cannot be
+// read, its file emptied by a syntax error or its `values` not a table, always has problems.)
 #include "engine/game.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -171,7 +183,7 @@ std::optional<std::string> resolve_script(std::string_view dir, std::string_view
 
 // One kind's schema as read, with the declarations that could not be used kept by name.
 struct KindInfo {
-    bool readable = true;  // false if its schema file could not be read: its entities are not checked
+    std::string path;  // the schema file: if it has problems, its kind's entities are not checked
     std::map<std::string, Declared> values;
 };
 
@@ -182,6 +194,13 @@ struct ParamNames {
     std::set<std::string> declared;  // every parameter's name
 };
 
+// By file, then line, then column, then the file it needed. std::string compares as unsigned char:
+// byte order.
+bool note_before(const Note& a, const Note& b) {
+    return std::tie(a.pos.file, a.pos.line, a.pos.column, a.depends_on) <
+           std::tie(b.pos.file, b.pos.line, b.pos.column, b.depends_on);
+}
+
 // "a <kind>", or "an integer", as src/store/store.cpp words a kind.
 std::string a_kind(ValueKind kind) {
     return std::string(kind == ValueKind::Integer ? "an " : "a ") + kind_name(kind);
@@ -189,10 +208,12 @@ std::string a_kind(ValueKind kind) {
 
 class Builder {
 public:
-    Builder(const Experience& exp, std::vector<Problem>& problems) : exp_(exp), problems_(problems) {}
+    Builder(const Experience& exp, std::vector<Problem>& problems, std::vector<Note>* notes)
+        : exp_(exp), problems_(problems), notes_(notes) {}
 
     Game build() {
         const std::size_t first = problems_.size();
+        const std::size_t first_note = notes_ == nullptr ? 0 : notes_->size();
         problems_.insert(problems_.end(), exp_.problems.begin(), exp_.problems.end());
         for (const Problem& p : exp_.problems) {
             if (is_not_flat_problem(p)) {
@@ -226,6 +247,8 @@ public:
         for (const auto& [id, doc] : entities) {
             if (doc->kind == action_kind) read_action(*doc);
         }
+        // Every schema file's problems are known now, and an entity file needs nothing else.
+        for (std::size_t i = first; i < problems_.size(); ++i) with_problems_.insert(problems_[i].pos.file);
         for (const auto& [id, doc] : entities) {
             if (doc->kind != schema_kind && doc->kind != action_kind) read_entity(*doc);
         }
@@ -237,12 +260,31 @@ public:
         sort_problems(added);
         problems_.insert(problems_.end(), std::make_move_iterator(added.begin()),
                          std::make_move_iterator(added.end()));
+        if (notes_ != nullptr) {
+            std::sort(notes_->begin() + static_cast<std::ptrdiff_t>(first_note), notes_->end(), note_before);
+        }
         return std::move(game_);
     }
 
 private:
     void add(const SourcePos& pos, std::string message) {
         problems_.push_back(Problem{pos, std::move(message)});
+    }
+
+    // A check at `pos` that needs `depends_on`, which has problems, is not made. One note for each
+    // pair of files: the first check's position is the one kept.
+    void add_note(const SourcePos& pos, const std::string& depends_on) {
+        if (notes_ == nullptr || !noted_.emplace(pos.file, depends_on).second) return;
+        notes_->push_back(Note{pos, depends_on});
+    }
+
+    // Where the first check of an entity file against its kind's schema is made: its first key that
+    // the loader did not report as not flat, or 1:1 if it has none (the check of missing values).
+    SourcePos first_key_pos(const Document& doc) const {
+        for (std::size_t i = 0; i < doc.root.keys.size() && i < doc.root.values.size(); ++i) {
+            if (!reported_not_flat(doc.path, doc.root.values[i])) return doc.root.values[i].key_pos;
+        }
+        return at_file(doc.path);
     }
 
     // The loader may have left keys out of this file (a syntax error or a date).
@@ -442,7 +484,7 @@ private:
             return;
         }
         KindInfo& info = kinds_[kind];
-        info.readable = !(doc.root.keys.empty() && lossy(doc.path));
+        info.path = doc.path;
         // The file's default first, wherever it stands, since every declaration resolves against it.
         // One that is refused resolves as if it were not there.
         std::optional<Audience> file_audience;
@@ -460,7 +502,6 @@ private:
             const auto* values = std::get_if<NodeTable>(&node.data);
             if (values == nullptr) {
                 add(node.key_pos, "'values' must be a table");
-                info.readable = false;
                 continue;
             }
             for (std::size_t j = 0; j < values->keys.size() && j < values->values.size(); ++j) {
@@ -612,7 +653,10 @@ private:
             return;
         }
         const KindInfo& info = kind->second;
-        if (!info.readable) return;
+        if (with_problems_.count(info.path) != 0) {
+            add_note(first_key_pos(doc), info.path);
+            return;
+        }
 
         Entity entity;
         entity.id = doc.id;
@@ -648,6 +692,9 @@ private:
 
     const Experience& exp_;
     std::vector<Problem>& problems_;
+    std::vector<Note>* notes_;
+    std::set<std::pair<std::string, std::string>> noted_;  // (file, file it needed) with a note
+    std::set<std::string> with_problems_;  // files with problems, once schemas and actions are read
     Game game_;
     IdSet ids_;
     std::map<std::string, std::string> kind_of_;  // entity ID -> kind
@@ -659,8 +706,12 @@ private:
 
 }  // namespace
 
-Game build_game(const Experience& exp, std::vector<Problem>& problems) {
-    return Builder(exp, problems).build();
+Game build_game(const Experience& exp, std::vector<Problem>& problems, std::vector<Note>* notes) {
+    return Builder(exp, problems, notes).build();
+}
+
+void sort_notes(std::vector<Note>& notes) {
+    std::sort(notes.begin(), notes.end(), note_before);
 }
 
 const std::string* owner_of(const Game& game, std::string_view path) {

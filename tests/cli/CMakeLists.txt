@@ -127,6 +127,38 @@ cli_test(owns_bad_snapshot 2 ARGS owns fixtures/owned --as rules-agent --since i
          STDERR owns_bad_snapshot.txt)
 cli_test(owns_broken_owners 1 ARGS owns fixtures/broken_owners --as rules-agent STDOUT owns_broken_owners.txt)
 
+# Checking one part while another is broken (BRIEF-S5-05; design section 18, D-026). Each fixture is
+# a copy of fixtures/good with a small change:
+# - partial_scenes: scenes/gate.toml has a TOML syntax error (a missing comma in `cast`).
+# - partial_script: as partial_scenes, and rules/actions/feed.lua has a Lua syntax error.
+# - partial_schema: rules/schema/character.toml declares `name` with a kind that does not exist, so
+#   both characters' value checks are left out, each with a note.
+# - partial_action: rules/actions/check.toml declares the parameter `difficulty` with a kind that
+#   does not exist; rules/actions/check.lua is unchanged.
+# - partial_action_script: as partial_action, and check.lua has a Lua syntax error.
+# The rules directory is checked, scripts included, while scenes/ is broken; a script's own mistakes
+# are found whatever else is broken; --only scenes shows the broken file's problem.
+cli_test(validate_partial_rules_clean 0 ARGS validate fixtures/partial_scenes --only rules STDOUT no_problems.txt)
+cli_test(validate_partial_rules_script 1 ARGS validate fixtures/partial_script --only rules
+         STDOUT validate_partial_rules_script.txt)
+cli_test(validate_partial_scenes 1 ARGS validate fixtures/partial_scenes --only scenes
+         STDOUT validate_partial_scenes.txt)
+# A note for each character, which needed the schema file with a problem; notes never count, so the
+# characters' own run exits with code 0, and a full run reports the schema file's problem.
+cli_test(validate_partial_note 0 ARGS validate fixtures/partial_schema --only characters
+         STDOUT validate_partial_note.txt)
+cli_test(validate_partial_full 1 ARGS validate fixtures/partial_schema STDOUT validate_partial_full.txt)
+# The action file's problem and a note at its script's 1:1; then, with a syntax error in the script
+# too, that problem as well, since the script is loaded whatever its action file holds.
+add_test(NAME cli_validate_partial_action
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DSCRATCH=${cli_tmp}/output/validate_partial_action"
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/validate_partial_action.cmake
+         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(cli_validate_partial_action PROPERTIES LABELS cli)
+# test still needs an experience with no problem at all, --only included: it prints the problems,
+# and no notes.
+cli_test(test_partial_refused 1 ARGS test fixtures/partial_scenes --only rules STDOUT test_partial_refused.txt)
+
 # play: no network here, so only what it does before it would call the model. The live check is
 # done by hand (BRIEF-S1-10); cli_console covers the console with the scripted backend.
 cli_test(play_no_key 1 ARGS play fixtures/good --save ${cli_tmp}/play_no_key STDIN play.txt

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -95,7 +96,15 @@ struct TurnResult {
 
 // Loads every action's script into `host` and checks that each `run` function's parameter names
 // are exactly the action's declared parameter names. Returns problems.
-std::vector<Problem> load_scripts(const Game& game, ScriptHost& host);
+//
+// `with_problems` names the files that have problems (design section 18, D-026). Every script an
+// action names is loaded and checked whatever is in it. The comparison of parameters needs the
+// action's file, so when that file is in `with_problems` the comparison is not made: instead one
+// note goes to `notes`, when it is not null, at the script's 1:1, naming the action's file, once
+// for each pair of script and action file. With the defaults it behaves as it always has.
+std::vector<Problem> load_scripts(const Game& game, ScriptHost& host,
+                                  const std::set<std::string>& with_problems = {},
+                                  std::vector<Note>* notes = nullptr);
 
 // One turn as the session keeps it, for the window, the summary and a resume (design sections 14
 // and 16).

@@ -66,4 +66,26 @@ inline void expect_problems(const std::vector<engine::Problem>& problems,
     }
 }
 
+// Notes as "<file>:<line>:<column>: depends on <file>".
+inline std::vector<std::string> formatted_notes(const std::vector<engine::Note>& notes) {
+    std::vector<std::string> out;
+    for (const engine::Note& n : notes) {
+        out.push_back(n.pos.file + ':' + std::to_string(n.pos.line) + ':' + std::to_string(n.pos.column) +
+                      ": depends on " + n.depends_on);
+    }
+    return out;
+}
+
+// Checks that `notes`, formatted by formatted_notes, are exactly `expected`, and prints both lists if not.
+inline void expect_notes(const std::vector<engine::Note>& notes, const std::vector<std::string>& expected,
+                         const char* test) {
+    const std::vector<std::string> got = formatted_notes(notes);
+    CHECK(got == expected);
+    if (got != expected) {
+        std::cerr << "  in " << test << " (notes)\n";
+        for (const std::string& line : expected) std::cerr << "    expected: " << line << '\n';
+        for (const std::string& line : got) std::cerr << "    got:      " << line << '\n';
+    }
+}
+
 }  // namespace game_test

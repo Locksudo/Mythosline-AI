@@ -1,8 +1,11 @@
 // `engine validate`, and the check of an experience that `test` and `play` start with.
+#include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "cli.hpp"
@@ -20,16 +23,19 @@ void Output::line(std::string_view text) {
 CheckedExperience check_experience(const std::filesystem::path& root) {
     CheckedExperience c;
     c.exp = load_experience(root);
-    c.game = build_game(c.exp, c.problems);  // the loader's problems too, a test case's among them
+    c.game = build_game(c.exp, c.problems, &c.notes);  // the loader's problems too, a test case's among them
 
-    if (c.problems.empty()) {
-        ScriptHost host;
-        std::vector<Problem> found = load_scripts(c.game, host);
-        c.problems.insert(c.problems.end(), std::make_move_iterator(found.begin()),
-                          std::make_move_iterator(found.end()));
-    }
+    // Scripts are loaded whatever problems other files have (design section 18, D-026): a check of a
+    // script that needs a file with problems becomes a note.
+    std::set<std::string> with_problems;
+    for (const Problem& p : c.problems) with_problems.insert(p.pos.file);
+    ScriptHost host;
+    std::vector<Problem> found = load_scripts(c.game, host, with_problems, &c.notes);
+    c.problems.insert(c.problems.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+
     c.runnable = c.problems.empty();
     sort_problems(c.problems);
+    sort_notes(c.notes);
     return c;
 }
 
@@ -45,16 +51,60 @@ std::string problem_count(std::size_t n) {
     return std::to_string(n) + " problems";
 }
 
+std::string format_note(const Note& note) {
+    return note.pos.file + ':' + std::to_string(note.pos.line) + ':' + std::to_string(note.pos.column) +
+           ": note: could not check: depends on " + note.depends_on + ", which has problems";
+}
+
+std::string count_line(std::size_t problems, std::size_t notes) {
+    std::string line = problem_count(problems);
+    if (notes == 1) {
+        line += ", 1 note";
+    } else if (notes > 1) {
+        line += ", " + std::to_string(notes) + " notes";
+    }
+    return line;
+}
+
+namespace {
+
+// One line of validate's report. Lines are printed in order of file, line and column, and at the
+// same place by `rank`: a problem before a note.
+struct ReportLine {
+    const SourcePos* pos;
+    int rank;
+    std::string text;
+};
+
+constexpr int kProblemRank = 0;
+constexpr int kNoteRank = 1;
+
+}  // namespace
+
 int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out) {
     const CheckedExperience c = check_experience(experience);
-    std::size_t printed = 0;
+    // The whole experience is still checked; --only limits what is printed.
+    std::vector<ReportLine> lines;
+    std::size_t problems = 0;
+    std::size_t notes = 0;
     for (const Problem& p : c.problems) {
-        if (!in_directory(p.pos.file, only)) continue;  // the whole experience is still checked
-        out.line(format_problem(p));
-        ++printed;
+        if (!in_directory(p.pos.file, only)) continue;
+        lines.push_back(ReportLine{&p.pos, kProblemRank, format_problem(p)});
+        ++problems;
     }
-    out.line(problem_count(printed));
-    return printed == 0 ? 0 : 1;
+    for (const Note& n : c.notes) {
+        if (!in_directory(n.pos.file, only)) continue;
+        lines.push_back(ReportLine{&n.pos, kNoteRank, format_note(n)});
+        ++notes;
+    }
+    // Stable, so that each kind keeps its own order (a problem's message, a note's file) at one place.
+    std::stable_sort(lines.begin(), lines.end(), [](const ReportLine& a, const ReportLine& b) {
+        return std::tie(a.pos->file, a.pos->line, a.pos->column, a.rank) <
+               std::tie(b.pos->file, b.pos->line, b.pos->column, b.rank);
+    });
+    for (const ReportLine& l : lines) out.line(l.text);
+    out.line(count_line(problems, notes));
+    return problems == 0 ? 0 : 1;
 }
 
 }  // namespace engine::cli

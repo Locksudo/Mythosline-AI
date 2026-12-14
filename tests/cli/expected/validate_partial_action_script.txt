@@ -1,0 +1,4 @@
+rules/actions/check.lua:1:1: note: could not check: depends on rules/actions/check.toml, which has problems
+rules/actions/check.lua:4:1: ')' expected near 'local'
+rules/actions/check.toml:12:8: unknown kind 'number'
+2 problems, 1 note
