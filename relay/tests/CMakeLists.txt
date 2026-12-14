@@ -12,3 +12,10 @@ endif()
 add_test(NAME relay_stream_proof COMMAND relay_stream_proof)
 # Every check has a timeout of its own; this is the limit for the whole run.
 set_tests_properties(relay_stream_proof PROPERTIES LABELS relay TIMEOUT 60)
+
+# DIAGNOSTIC (to be reverted): run the proof during the build, with and without TCP_NODELAY, so its
+# timings show in the workflow's build log on both platforms.
+add_custom_command(TARGET relay_stream_proof POST_BUILD
+                   COMMAND relay_stream_proof
+                   COMMAND ${CMAKE_COMMAND} -E env RELAY_PROOF_TCP_NODELAY=1 $<TARGET_FILE:relay_stream_proof>
+                   VERBATIM)
