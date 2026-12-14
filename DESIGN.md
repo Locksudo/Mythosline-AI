@@ -1,10 +1,10 @@
-Revision: 22
+Revision: 25
 
-Status: Approved (D-052)
+Status: Draft
 
 # Architecture: a lightweight C++ engine for AI-run tabletop RPGs
 
-This document describes the design of a small, headless engine for tabletop role-playing games run by an AI. Each section names the requirements (R-n) and the decisions (D-nnn) it rests on; the decisions, with their reasons and the options rejected, are recorded in `DECISIONS.md` (the decision log). The document covers stages one to four of the build. Parts that belong to later stages are listed at the end and are written when their stage is reached.
+This document describes the design of a small, headless engine for tabletop role-playing games run by an AI. Each section names the requirements (R-n) and the decisions (D-nnn) it rests on; the decisions, with their reasons and the options rejected, are recorded in `DECISIONS.md` (the decision log). The build plan has seven stages (section 2). The document covers stages one to five in full; stages six and seven are written into it when each is planned.
 
 Terms used throughout:
 
@@ -15,6 +15,8 @@ Terms used throughout:
 - **Headless:** having no display of its own; other programs attach to show the game.
 - **Front-end:** a program outside the engine that shows the game to a player and passes on what the player types (section 15).
 - **Player:** a person playing in a session. Each player plays one of the experience's player characters (section 16).
+- **Agent:** here, an AI program that writes part of an experience, such as its rules or its scenes, working beside other agents (R-6, section 18).
+- **Relay:** a program outside the engine that lets players on other machines join a session through a web browser (section 19).
 
 ## 1. Fixed requirements
 
@@ -28,9 +30,9 @@ Terms used throughout:
 
 ## 2. Staged build plan
 
-Rests on: D-001, for stage one D-003 to D-011, D-016 to D-018, D-020 and D-022, for stage two D-012, D-031, D-032 and D-034 to D-036, for stage three D-013, D-041 to D-043 and D-045, and for stage four D-014, D-015, D-044, D-050 and D-051.
+Rests on: D-069, for stage one D-003 to D-011, D-016 to D-018, D-020 and D-022, for stage two D-012, D-031, D-032 and D-034 to D-036, for stage three D-013, D-041 to D-043 and D-045, for stage four D-014, D-015, D-044, D-050 and D-051, for stage five D-019, D-026 to D-028, D-049, D-060 to D-065 and D-070, and for stage seven D-066, with D-067 and D-068 deferred to it.
 
-The engine is built in five stages. Each ends in something that runs and can be tested. Stage one is the smallest slice that works end to end. Later stages are planned in detail only when the stage before is done; each begins by settling the decisions deferred to it.
+The engine is built in seven stages. Each ends in something that runs and can be tested. Stage one is the smallest slice that works end to end. Later stages are planned in detail only when the stage before is done; each begins by settling the decisions deferred to it.
 
 ### Stage 1: a solo scene, end to end
 
@@ -127,18 +129,55 @@ Two to eight players in one session, taking turns at an open table, with informa
 
 **Not in stage four:** HTTP, and a relay program that carries the API over it to players on other machines (D-049, stage 5); more than one front-end attached to one session, since every player's lines come through the one front-end; seating fewer players than the experience lists (D-050); visibility that changes during play; a line from a player that only the Storyteller hears; the engine enforcing an order of play; a viewer who sees everything; any guarantee that narration never reveals a secret; cancelling a turn, and raising the ceiling of a running session.
 
-### Stage 5: authoring at scale, and packaging
+### Stage 5: authoring at scale, and a relay
 
-Checks that an agent changed only the files it owns, style linting, and packaging of the engine for others to install. From stage four it also takes a relay program outside the engine that carries the front-end API over HTTP, so that players on other machines can join a session (D-049). Settle first: D-019, then D-026 (`validate --only` checking one agent's scripts while another agent's directory is broken), D-027 (Windows command-line arguments outside the ANSI code page), D-028 (full isolation of each script run) and D-049 (the relay, with its own dependency decision and its own test). Done when several agents build one experience in parallel and the tooling catches a planted ownership breach.
+Rests on: D-019, D-026, D-027, D-028, D-049, D-060 to D-065, D-069 and D-070.
+
+Several agents building one experience at once, each able to show that it stayed in its own files; and players on other machines joining a session through a browser. Releases wait until stage 7 (D-069).
+
+**What is built**
+
+- Ownership checks (section 18, D-019): an owner for every entry at the top level of an experience, `experience.toml` included, and two new subcommands, `engine snapshot` and `engine owns`, which report every changed file outside one owner's part.
+- A partial build in `validate` (section 18, D-026): a file with problems is left out, everything else is still checked, scripts included, and a check that needed a left-out file prints as a note that does not count against the agent.
+- Warnings (section 18, D-060): five fixed warnings in `validate`, `--strict` to make them fail the run, and an optional rule file, `lint.toml`, in which an experience states its own house style as data.
+- Isolated script runs (section 6, D-028): a fresh Lua state for every run, with the cost of a run measured and reported.
+- Names outside the ANSI code page on Windows (section 3, D-027): every Windows program declares UTF-8 as its active code page in a manifest built into it.
+- The relay (section 19, D-049, D-061 to D-065): `engine-relay`, a separate C++ program in its own directory that includes no engine header and links no engine library, built by CMake and run by CTest on both target platforms, using the vendored cpp-httplib. It starts `engine serve` as a child process, prints one secret join link per player character, and serves one plain web page through which each player plays their seat from a browser. The relay's first brief is a small streaming server and its test, which must build and pass on the Windows checks before any other relay brief starts; if it fails, part 1 of D-049 and D-061 return to the user (D-070).
+- Both sample experiences gain an owner for `experience.toml` and a `lint.toml`, and pass `validate --strict` with no warnings.
+
+**Done when**
+
+- `validate --strict` passes on both sample experiences with no warning; and on test fixtures, each of the five fixed warnings and each kind of rule in a rule file is reported with the right file, line and column, with exit code 0 without `--strict` and 1 with it;
+- on a fixture whose `scenes/` holds a broken file, `validate --only rules` reports the problems in the rules directory's own files and scripts, prints a note for each check it could not make, and exits with code 0 once `rules/` is clean, with no network, on both target platforms;
+- a scripted test, with no network and on both target platforms, has three stand-in agents build one experience in parallel, each in its own copy made from the same starting point, one of them also changing a file another owns: each agent's `engine owns --since` reports exactly the planted file, naming its owner, and exits with code 1, while the others exit with code 0; the same lists given on standard input give the same reports; and once the copies are merged, `validate` and `test` pass on the result;
+- a script that writes a global in `run`, and one that changes a library table, leave nothing behind for the next run, on both target platforms; every earlier test passes with the same state digests; and the cost of a script run is reported with the stage's figures, within the hardware budget in section 3;
+- on Windows, `engine validate` accepts an experience named by a path holding characters outside code page 1252, and the client and the relay start the engine from such a path;
+- a C++ test drives the relay over HTTP on the local machine, with no other network, on both target platforms, running the two-player example's scripted test case: each seat joined by its link receives exactly the messages `engine serve --scripted` sends that viewer, less the `digest` field; a seat that reconnects naming its last message receives the rest; a wrong key is refused; a line the engine refuses reaches only the player who sent it; a seat that leaves does not stop the session for the other; and when the engine ends, every open stream is told and closed;
+- the page is played by hand in two browsers against the relay running the same scripted test case, with no API key (`tests/acceptance/RELAY_CHECK.md`), and a live two-player session through the relay can be saved, stopped and continued (`LIVE_CHECK.md` part 5, run by hand with an API key);
+- every earlier test still passes on both target platforms, and `engine serve` and the relay stay within the hardware budget in section 3.
+
+**Not in stage five:** encryption inside the relay; accounts or anything that knows a person beyond their seat; more than one session per relay, or more than one relay per session; seating fewer players than the experience lists (D-050); a seat that sees everything; ownership finer than an entry at the top level of an experience, and the engine reading version-control history (D-019); rule files that run scripts or regular expressions (D-060); a ruleset shared by several experiences without copying it; releases and `cmake --install` (D-066), the programs' released names (D-067) and the engine's own licence (D-068), all stage 7; macOS; the Storyteller gaps that `docs/storyteller-lessons.md` in the engine repository lists, such as entities made in play, visibility that changes during play and a context built from who is present (stage 6).
+
+### Stage 6: the Storyteller
+
+Rests on: D-069.
+
+What long play needs from the engine, worked from `docs/storyteller-lessons.md` in the engine repository. Not yet planned.
+
+### Stage 7: packaging and release
+
+Rests on: D-069, D-066; D-067 and D-068 are deferred to it.
+
+Ready-built archives for Windows and Linux, made by the automated checks when a version tag (a git tag such as `v0.5.0`) is pushed, and `cmake --install` for a build from source (D-066), with the programs' names and the engine's own licence settled first. Not yet planned.
 
 ## 3. Toolchain, platforms and hardware budget
 
-Rests on: R-7, D-022.
+Rests on: R-7, D-022, D-059, D-027, D-061.
 
 The engine is written in C++20 and built with CMake. It targets two platforms:
 
-- **Windows, through MSYS2's UCRT64 environment.** MSYS2 is a software distribution that provides the GCC compiler and Unix-style build tools on Windows; UCRT64 is the variant of it that builds against Windows' current C runtime. This is where the organisation builds.
-- **Linux**, with GCC 11 or later or Clang 14 or later. This is where a cheap server runs.
+- **Windows, through MSYS2's UCRT64 environment.** MSYS2 is a software distribution that provides the GCC compiler and Unix-style build tools on Windows; UCRT64 is the variant of it that builds against Windows' current C runtime. This is where the organisation builds. From stage five every Windows program (the engine, the client and the relay) declares UTF-8 as its **active code page** (the character encoding Windows uses for text passed to a program as plain bytes, such as its command line) in an application manifest built into it with MSYS2's resource compiler, `windres` (D-027). So a path in any script, Greek or Japanese as much as French, can be named on the command line. This needs Windows 10 version 1903 (May 2019 Update) or later; on an earlier Windows the declaration is ignored and such names work only within the machine's own code page, as before. The relay needs Windows 10 or later in any case (D-061).
+- **Linux**, with GCC 11 or later, or Clang 15 or later. This is where a cheap server runs. Clang 14 is not promised: it builds the engine only against an older C++ standard library, such as libstdc++ 11, and fails inside the headers of libstdc++ 13, the version Ubuntu 24.04 installs by default. (libstdc++ is GCC's standard library, which Clang also uses on Linux.)
 
 macOS and Microsoft's own compiler (MSVC) are not promised; adding either would be a new decision. Every stage must build and pass its tests on both target platforms.
 
@@ -149,10 +188,13 @@ macOS and Microsoft's own compiler (MSVC) are not promised; adding either would 
 | Machine | 1 virtual CPU, 512 MB of RAM |
 | Engine resident memory, one session loaded | under 100 MB |
 | Engine time per turn, not counting the model call | under 50 ms |
+| Relay resident memory, eight players joined (from stage five) | under 50 MB |
+
+The relay (section 19) runs beside the engine on the same machine, so the two together must fit it. The engine's time per turn includes its script runs, each in a fresh Lua state from stage five (section 6).
 
 ## 4. Third-party dependencies
 
-Rests on: R-7, D-016, D-020, D-017, D-018.
+Rests on: R-7, D-016, D-020, D-017, D-018, D-061, D-066, D-070.
 
 Every dependency is its own logged decision. So far:
 
@@ -162,6 +204,9 @@ Every dependency is its own logged decision. So far:
 | Lua 5.5 | Runs rule logic that data cannot express | MIT | Vendored source, used through its C API behind one wrapper |
 | nlohmann/json | Reads and writes JSON for the model API and for saves | MIT | Vendored single header, kept out of the engine's public headers |
 | libcurl | Makes the encrypted HTTPS call to the model provider | curl licence (MIT-style) | Not vendored: linked from the operating system on Linux and from the MSYS2 package on Windows. Used only inside the Anthropic backend's source file; tests do not need it |
+| cpp-httplib (from stage five) | Serves HTTP for the relay: the page, each player's stream of messages and their lines (section 19) | MIT (confirmed 2026-12-14, version 0.70.0) | Vendored single header, used only by the relay and its tests, built without its optional TLS and compression support; no engine code includes it. Upstream does not support or test MSYS2 or MinGW, so the first relay brief proves it on the Windows checks before any other relay brief starts (D-061, D-070) |
+
+The relay and the client also use the vendored nlohmann/json, and nothing else from `third_party/`. From stage seven the Windows release is to carry libcurl's library files and the files they load, each with its licence (D-066).
 
 ## 5. Data files
 
@@ -185,9 +230,11 @@ max = 5
 
 ## 6. Scripting
 
-Rests on: R-4, R-5, D-020, D-025.
+Rests on: R-4, R-5, D-020, D-025, D-028.
 
 Logic that data cannot express is written in Lua 5.5, a small scripting language designed to be embedded in C and C++ programs. The engine runs scripts in a sandbox: a restricted environment in which a script can do only what the engine allows. Scripts have no access to files, the network, the clock or random numbers. Every die is rolled by the engine and handed to the script, which is what allows a session to be replayed exactly.
+
+**Every run is a fresh start** (from stage five, D-028). A **Lua state** is the whole world one Lua interpreter holds: its global variables, its libraries and its memory. For every run of a script (every applied call to an action), the engine opens a new state, sets up the sandbox in it, runs the script's top level and then its `run` function, and closes the state when the run ends, however it ends. Checking a script without running an action, as `validate` does, also uses a state of its own. Nothing a run does can reach the next, so a resumed session and an uninterrupted one cannot differ through anything a script left behind, and a test case gives the same result whatever ran before it. The cost is opening the sandbox and compiling the script on every run; the build measures it, and it counts within the engine's time per turn (section 3).
 
 Lua is untyped, so mistakes appear only when a script runs. The validator (D-011) therefore runs scripts against test cases.
 
@@ -208,26 +255,31 @@ end
 
 **Opposite check.** A d20 check is one twenty-sided die plus a modifier against a target number: a shorter script over the same engine dice call. Nothing here is V5-specific.
 
+**What a fresh state guarantees** (D-028). Two rules that stages one to four left to authors are guarantees from stage five: whatever a run writes to a global or to a top-level local, it is gone before the next run; and whatever a run changes in a library table (`string`, `table`, `math`, `utf8`) or in the strings' metatable (`getmetatable("")`), the next run starts from the libraries as the sandbox sets them up. `engine` stays read-only within a run. A script that relied on keeping something between runs, against the earlier rule, now sees it start afresh each time.
+
 **Rules for script authors** (Kale, 2026-11-23). The sandbox cannot enforce these. Breaking one makes the turns after a resume differ from an uninterrupted session, or makes a test case pass on one run and fail on the next, or on one platform and not the other.
 
-- A script keeps nothing between runs: no global written inside `run`, and no top-level local that `run` changes.
-- A script changes no library table (`string`, `table`, `math`, `utf8`) and not the strings' metatable (`getmetatable("")`). `engine` is read-only and cannot be changed.
 - A script does not depend on the order in which `pairs` or `next` visits a table that holds, or has ever held, a key that is a table, function or userdata (such as `engine`). Such a key is placed by its memory address, which changes from run to run, and it can move every other key in the table, strings and integers included. Addresses themselves are never printed: `tostring` shows a fixed placeholder, and `string.format`'s `%p` is refused.
 - A script's results do not depend on the platform (Kale, 2026-11-24): no native `l` or `L` in `string.pack`, `string.unpack` or `string.packsize` (4 bytes on Windows, 8 on Linux), no NaN turned into text, no float through `string.format`'s `%q`, and nothing that depends on the last digits of a maths function's result (`math.exp`, `math.sin`, `math.log`, `^` on non-integers and the like), which each platform's C library computes and which can differ in the last bit. The build takes care of the rest: `%a` and `%A` are refused, and so is `%o` with the `#` flag and a zero precision (`%#.0o`), hex float numerals are read with the C library's `strtod` on both platforms, and `math.log(x, 2)` uses `log2` on both.
 
 **Limits the sandbox enforces** (Kale, 2026-11-24). An `engine.roll` tag is at most 64 bytes, and one run makes at most 1,000 `engine.roll` calls; past either, the run fails as a script error. Metatables are sealed: `setmetatable` installs a private copy of the fields Lua reads from a metatable (its event names, such as `__index` and `__add`, and `__name`, `__tostring`, `__pairs` and `__metatable`), while `getmetatable` still returns what Lua would: the script's own table, or its `__metatable` field. So everything in a metatable is fixed when `setmetatable` runs, apart from the tables it points to. A metatable with `__gc` or `__mode` is refused, so scripts have neither finalizers nor weak tables.
 
-**Known gaps.** The instruction limit counts Lua instructions only, not time spent inside the string library, so a backtracking pattern over a long string can run for minutes (Kale, 2026-11-23). A run that reaches the 16 MB memory limit can fail at a different point after a resume, so the dice it drew before failing can differ (Kale, 2026-11-24). Both are accepted for stage one.
+**Known gaps.** The instruction limit counts Lua instructions only, not time spent inside the string library, so a backtracking pattern over a long string can run for minutes (Kale, 2026-11-23). A run that reaches the 16 MB memory limit can fail at a different point after a resume, so the dice it drew before failing can differ (Kale, 2026-11-24). Both are accepted for stage one. From stage five every run starts from the same memory (D-028), which should close the second gap; it stays listed here until a test shows a run that reaches the limit failing at the same point after a resume.
+
+**V5 check, from stage five.** A V5 action that remembers nothing between calls, such as a check, a Rouse Check or a contest, behaves as before. A V5 power whose effect lasts a scene, such as a Discipline left active, cannot be remembered in a script's variables between runs, and never could be safely: it is a value in the store, such as a list of active powers on the character, which the action's script adds to and later removes from.
+
+**Opposite check, from stage five.** A d20 spell with a duration is the same: a condition in the store, not a variable in the script. A fresh state per run favours no rules system, since every system's lasting state already lives in the store (section 8).
 
 ## 7. Experience layout and references
 
-Rests on: R-5, R-6, D-003, D-005.
+Rests on: R-5, R-6, D-003, D-005, D-019.
 
 An experience is a directory. Each **entity** (one self-contained piece of content: a trait, a scene, a character, a fact) is one file, and each **domain** (a kind of content with one owner) is one sub-directory.
 
 ```
 my_experience/
-  experience.toml        # name of the experience; owner of each directory
+  experience.toml        # name of the experience; owner of each entry at the top level
+  lint.toml              # optional, from stage five: the experience's house style (section 18)
   rules/                 # the ruleset: trait definitions, entity schemas, scripts
   setting/
     facts/               # shared facts about the world, one per file
@@ -241,7 +293,9 @@ my_experience/
 
 **Shared facts live in one place.** Anything about the world that more than one domain relies on (who rules the city, what year it is) is an entity in `setting/facts/`, cited by ID. Agents do not restate facts in their own files, so two files cannot disagree.
 
-**Ownership is a directory.** `experience.toml` records which author owns each directory. An agent changes only files in its own directories and reads the rest.
+**Ownership is a directory.** `experience.toml` records which author owns each directory. An agent changes only files in its own directories and reads the rest. From stage five the owners table names the owner of every entry at the top level, files as well as directories, so `experience.toml` itself has an owner, and the tooling checks that an agent changed only what it owns (section 18, D-019).
+
+**A ruleset shared by copying.** Two experiences can use the same ruleset only by each holding a copy in its own `rules/`, as the two-player example holds the sample's, kept in step by a test. Ownership is per experience: each copy belongs to the owner its own experience names. Sharing one ruleset without copying it is not in the design.
 
 **V5 check.** Clans, disciplines and trait definitions sit in `rules/`; the city's power structure sits in `setting/facts/`; each non-player character is one file in `characters/` citing the facts and traits it uses. A secret held by one character is a fact entity that only that character's file cites; who may see it is set by audiences (section 17).
 
@@ -277,7 +331,7 @@ min = 0
 
 ## 9. Saving and loading
 
-Rests on: R-1, D-006, D-007, D-012, D-014, D-015, D-044.
+Rests on: R-1, D-006, D-007, D-012, D-014, D-015, D-044, D-049.
 
 A save is a directory of plain text files:
 
@@ -289,7 +343,7 @@ A save is a directory of plain text files:
 
 The snapshot is refreshed from time to time by writing a new file and renaming it over the old one, so a crash mid-write never leaves a half-written snapshot. The rename must replace an existing file on both target platforms, which behaves differently on Windows and is tested there. Loading reads the snapshot and replays the log lines written after it. If the experience's files have changed since the save was made, the hash will not match and the engine says so instead of guessing.
 
-One process writes to a save at a time. Group play keeps it so: one `engine serve` process plays a session, and every player's lines reach it through its one front-end (D-044). Concurrent writers are not supported.
+One process writes to a save at a time. Group play keeps it so: one `engine serve` process plays a session, and every player's lines reach it through its one front-end (D-044), which for players on other machines is the relay (section 19). Concurrent writers are not supported.
 
 A stage-four engine refuses a save in format 1, made before stage four, with a message that names its format. A format-1 save records no player for its turns, and stage four changes the sample's files, so the content hash would refuse the sample's format-1 saves in any case.
 
@@ -409,14 +463,16 @@ From stage four, a test case's canned replies may call `engine.whisper` like any
 
 ## 13. Validator and command-line tooling
 
-Rests on: R-6, D-003, D-020, D-005, D-006, D-008, D-010, D-011, D-013, D-014, D-015, D-042.
+Rests on: R-6, D-003, D-020, D-005, D-006, D-008, D-010, D-011, D-013, D-014, D-015, D-042, D-019, D-026, D-060.
 
-One command-line program carries all tooling. (It is written `engine` below; its real name is not yet chosen.) It has four subcommands, the fourth from stage three:
+One command-line program carries all tooling. (It is written `engine` below; its real name is not yet chosen, and is deferred until stage seven as D-067.) It has six subcommands, the fourth from stage three and the last two from stage five:
 
-- **`validate <experience>`** checks an experience without running it. It parses every file; checks every value against the schema; resolves every reference to an existing ID; loads every script; and checks that each action's script matches the parameters the action declares. From stage four it also checks the list of player characters (section 16), every audience, and every action's `owner` (section 17).
+- **`validate <experience>`** checks an experience without running it. It parses every file; checks every value against the schema; resolves every reference to an existing ID; loads every script; and checks that each action's script matches the parameters the action declares. From stage four it also checks the list of player characters (section 16), every audience, and every action's `owner` (section 17). From stage five it builds what it can when some files have problems, printing notes for the checks it could not make; it gives warnings, which `--strict` turns into failures; and it checks an experience's rule file and applies it (section 18).
 - **`test <experience>`** runs every test case (section 12) and reports which passed.
 - **`play <experience>`** is the stage-one text console: one player, typing at a terminal. From stage four it plays only an experience with one player character (section 16); `serve` plays any.
 - **`serve <experience>`** runs one session for a front-end through the API in section 15, against the Anthropic backend, with the same options as `play` (`--save`, `--seed`, `--model`, `--context-tokens`, `--session-tokens`); like `play`, it needs `--save`. With `--scripted <test case>` it runs the session on the test case's canned replies instead, with no network and no API key (D-042). Either way, `--stats` writes the peak memory and the slowest turn to standard error when the session ends, so that tests can hold `serve` to the hardware budget in section 3 (D-047).
+- **`snapshot <experience>`** (from stage five) writes a list of every file in the experience with its hash, for `owns --since` to compare against (section 18).
+- **`owns <experience> --as <owner>`** (from stage five) reports every changed path outside one owner's part of the experience, taking the changed paths from standard input or, with `--since <snapshot>`, working them out itself (section 18).
 
 **Scripted serving.** `engine serve <experience> --scripted <test case>` reads the test case as `engine test` does, reporting its problems the same way, and takes from it the start scene, the seed or the dice list, the two budget numbers and every canned reply, summary replies included. The replies are queued in file order and handed to the model calls as the session makes them, whatever the player types; the player's lines come from the front-end. A front-end that sends the test case's own player lines therefore plays the same session that `engine test` plays, and ends on the same state digest, which shows that the API path and the in-process path agree. It is a test tool, not a way to play:
 
@@ -425,7 +481,7 @@ One command-line program carries all tooling. (It is written `engine` below; its
 - `--save`, `--seed`, `--model`, `--context-tokens` and `--session-tokens` are refused alongside `--scripted`, since the test case decides each of them;
 - once the queued replies run out, each further model call fails as an unreachable model does (notice kind `model_unreachable`, section 15), and once an explicit dice list runs out, the session ends with an error.
 
-Every problem is printed as `file:line:column: message`. The program exits with code zero only if there were no problems, so another program or agent can rely on it. The option `--only <directory>` limits the report to files in one directory, so an agent can check its own part while other agents' parts are mid-edit.
+Every problem is printed as `file:line:column: message`. The program exits with code zero only if there were no problems, so another program or agent can rely on it. The option `--only <directory>` limits the report to files in one directory, so an agent can check its own part while other agents' parts are mid-edit. From stage five, a file with problems in another directory no longer stops the agent's own scripts being checked, and `validate` also prints notes and warnings, each marked as such (section 18).
 
 ```
 $ engine validate my_experience --only scenes
@@ -435,16 +491,18 @@ scenes/elysium_gate.toml:14:9: unknown reference 'character.marcuss'
 
 Test cases live in a `tests/` sub-directory of each domain (`scenes/tests/`, `rules/tests/`), so the agent that owns a domain owns its tests.
 
-Two things are deferred to stage 5 (D-019): checking that an agent changed only the files it owns, and style linting. Until then `experience.toml` records owners but nothing enforces them.
+Checking that an agent changed only the files it owns, and style linting, were deferred to stage five (D-019) and are described in section 18.
 
 **How the design answers the parallel-authoring questions (R-6):**
 
 | Question | Answer | Section |
 |---|---|---|
-| How is an experience split so agents stay in their own files? | One entity per file, one directory per domain, one owner per directory | 7 |
+| How is an experience split so agents stay in their own files? | One entity per file, one directory per domain, one owner per entry at the top level | 7 |
 | How do references stay valid when another part changes? | References are path-derived IDs; `validate` reports every dangling one | 7, 13 |
 | Where do shared facts live? | `setting/facts/`, cited by ID and never restated | 7 |
-| How does an agent check its own work without a human? | `validate --only` and `test`, with fixed dice and scripted model replies | 12, 13 |
+| How does an agent check its own work without a human? | `validate --only` (which still checks the agent's part when another part is broken) and `test`, with fixed dice and scripted model replies | 12, 13, 18 |
+| How does an agent show it stayed in its own files? | `engine owns`, given the agent's changes or a snapshot taken before it began | 18 |
+| How does an experience hold its agents to one style? | The fixed warnings and the experience's own `lint.toml`, with `validate --strict` | 18 |
 
 **V5 check and opposite check.** The validator checks files against whatever schema and actions the ruleset declares; it has no knowledge of any rules system.
 
@@ -489,7 +547,7 @@ session_tokens = 2000000    # optional: past this, the engine stops calling the 
 
 ## 15. The front-end API
 
-Rests on: R-1, R-3, R-7, D-006, D-011, D-013, D-014, D-015, D-029, D-031, D-041, D-042, D-043, D-044, D-050, D-051.
+Rests on: R-1, R-3, R-7, D-006, D-011, D-013, D-014, D-015, D-029, D-031, D-041, D-042, D-043, D-044, D-050, D-051, D-049, D-065.
 
 A front-end shows the game to a player and passes on what the player types; it is outside the engine (R-1). The **API** (application programming interface) is the agreed set of messages through which a front-end runs a session. Stage three's API needs no network code and no new dependency. Stage four adds group play on the same transport: every message is addressed to one player and filtered by what that player may see (D-014, D-044). This is version 2 of the message set.
 
@@ -500,9 +558,9 @@ A front-end shows the game to a player and passes on what the player types; it i
 - The engine writes and flushes each message as soon as it happens, so text appears as the model produces it.
 - Standard output carries messages and nothing else. Standard error carries text for people only; a front-end may show it or discard it. It holds the problems that stop a session from starting, and two things written when a session that started ends: the `Model use:` line that `play` also prints, giving the model calls and tokens of a session that ran against the Anthropic backend and made a call, and then the `--stats` figures, if asked for (section 13, D-047).
 - The engine handles one message at a time, on one thread. A line sent while a turn is being played waits in the pipe until the turn ends, so lines from several players are played one at a time in the order they arrive (D-015). A turn cannot be cancelled.
-- The messages do not depend on the transport, so a relay program that speaks HTTP (D-049, stage 5) can carry the same messages unchanged.
+- The messages do not depend on the transport, so the relay (section 19), which speaks HTTP to players, carries the same messages unchanged.
 
-**One session per process.** `engine serve <experience>` (section 13) starts one session, chosen on the command line exactly as for `play`: a new session, or the session saved in `--save <directory>`, continued. One front-end drives it. In group play that one front-end carries every player's lines to the engine and hands each player the messages addressed to them (D-044): the text client does so for players at one terminal (D-051), and the relay will for players on other machines (D-049). The engine cannot tell who typed a line, so it trusts the front-end to name the right player (section 16). The session ends when the front-end closes the engine's standard input: the engine plays any turns already sent, sends no more messages, and exits with code 0. A failure that stops the session ends it with code 1. A front-end that stops reading, or goes away, does not stop the turns it has already sent: the engine plays and saves them to their end, a message it cannot write is not a failure, and against the Anthropic backend those turns still make their model calls (D-047).
+**One session per process.** `engine serve <experience>` (section 13) starts one session, chosen on the command line exactly as for `play`: a new session, or the session saved in `--save <directory>`, continued. One front-end drives it. In group play that one front-end carries every player's lines to the engine and hands each player the messages addressed to them (D-044): the text client does so for players at one terminal (D-051), and from stage five the relay does for players on other machines (section 19). The engine cannot tell who typed a line, so it trusts the front-end to name the right player (section 16). The session ends when the front-end closes the engine's standard input: the engine plays any turns already sent, sends no more messages, and exits with code 0. A failure that stops the session ends it with code 1. A front-end that stops reading, or goes away, does not stop the turns it has already sent: the engine plays and saves them to their end, a message it cannot write is not a failure, and against the Anthropic backend those turns still make their model calls (D-047).
 
 **Addressed messages.** From stage four, every message from the engine except `error` is for one player, its **viewer**, named in its `viewer` field by the ID of that player's character (section 16). A message that several players may see is sent once to each of them: the copies are identical but for `viewer`, and they are sent one after another, in the order of the experience's list of player characters. A message that no player may see is not sent at all; section 17 says who may see which. With one player character, every message is addressed to that one player, so a front-end written for protocol 1 that ignores what it does not know, as the stage-three client does, still plays a solo session. An `error` is for the front-end itself and names no viewer.
 
@@ -513,6 +571,8 @@ A front-end shows the game to a player and passes on what the player types; it i
 | `turn` | `player`, `text` | The line `text` from the player named by `player`, the ID of their player character; the engine plays one turn with it. `player` may be left out when the experience has one player character |
 
 A line that is not a JSON object, has no `type` the engine knows, or is a `turn` whose `text` is missing, not a string, or empty once spaces are trimmed, or whose `player` is missing where it is needed, not a string, or not one of the experience's player characters, is answered with an `error` of kind `bad_message`, and the session carries on.
+
+**Every line gets one answer** (stated from stage five, D-065; the engine has behaved so since stage four). The engine reads the front-end's lines in order, and answers each line it reads, before it reads the next, with exactly one of two things: one `error` of kind `bad_message`, or one `turn_start`, sent to every player (one copy each, one after another), which begins the turn that plays the line. The only exception is a failure that ends the session, after which nothing more is answered. So a front-end that keeps the lines it sent in order knows which line each `bad_message` refuses, although the `error` names no player; the relay relies on this to return each refusal to the player whose line it was (section 19).
 
 **Messages from the engine.** Each message but `error` also has `viewer`, as above.
 
@@ -560,18 +620,18 @@ The `budget` object, in `ready` and `turn_end`, has three fields: `used`, the to
 
 **Errors.** An `error` of kind `bad_message` refuses one line, and the session carries on. An `error` of kind `failed` means the session cannot go on, because the save could not be written or a test case's dice list ran out; the engine then exits with code 1. If the session cannot start at all (the experience has problems, the save cannot be read, the API key is missing, or the test case given to `--scripted` has problems), the engine writes the problems to standard error, sends one `error` of kind `failed`, and exits with code 1 without sending `ready`. A mistake on the command line is reported on standard error with exit code 2, as for the other subcommands, and no message is sent.
 
-**An example.** The stage-one scene played with `engine serve examples/v5_sample --scripted examples/v5_sample/scenes/tests/gate_guard.toml` (illustrative only: → is from the front-end, ← from the engine, and "…" marks what is left out). The sample has one player character, `character.player`, so every message is addressed to that player and the `turn` need not name its player. The test case's three canned replies are a check, a direct write and the narration, so the narration is reply 3; its replies report no tokens, so `used` stays 0. Marcus's attitude is seen by the Storyteller only (section 17), so `state` leaves it out, and the direct write that changes it sends the player nothing.
+**An example.** The stage-one scene played with `engine serve examples/v5_sample --scripted examples/v5_sample/scenes/tests/gate_guard.toml` (illustrative only: → is from the front-end, ← from the engine, and "…" marks what is left out). The sample has one player character, `character.player`, so every message is addressed to that player and the `turn` need not name its player. The test case's three canned replies are a check, a direct write and the narration, so the narration is reply 3; its replies report no tokens, so `used` stays 0, and the sample sets a ceiling of 2,000,000 tokens per session. The engine writes the keys of a script's `result` in alphabetical order. Marcus's attitude is seen by the Storyteller only (section 17), so `state` leaves it out, and the direct write that changes it sends the player nothing.
 
 ```
-← {"type":"ready","viewer":"character.player","protocol":2,"experience":"V5 Sample: The Elysium Gate","scene":"scene.elysium_gate","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"…"}
+← {"type":"ready","viewer":"character.player","protocol":2,"experience":"V5 Sample: The Elysium Gate","scene":"scene.elysium_gate","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"…"}
 ← {"type":"state","viewer":"character.player","entities":{"character.marcus":{"hunger":1,…},"character.player":{"hunger":2,…},…}}
 → {"type":"turn","text":"I show Marcus the Prince's seal on my letter and ask him, politely, to let me through."}
 ← {"type":"turn_start","viewer":"character.player","player":"character.player","text":"I show Marcus the Prince's seal on my letter and ask him, politely, to let me through."}
-← {"type":"action","viewer":"character.player","name":"action.check","args":{"character":"character.player","pool":["attribute.charisma","skill.persuasion"],"difficulty":2},"result":{"successes":3,"difficulty":2,"passed":true,"normal":[7,2,9],"hunger":[6,4]},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6,4]}]}
+← {"type":"action","viewer":"character.player","name":"action.check","args":{"character":"character.player","pool":["attribute.charisma","skill.persuasion"],"difficulty":2},"result":{"difficulty":2,"hunger":[6,4],"normal":[7,2,9],"passed":true,"successes":3},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6,4]}]}
 ← {"type":"text","viewer":"character.player","reply":3,"text":"Marcus "}
 ← {"type":"text","viewer":"character.player","reply":3,"text":"turns "}
 ← …
-← {"type":"turn_end","viewer":"character.player","narration":"Marcus turns the letter over, studies the seal, and steps aside. \"Go on in. Mind the stairs.\"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"…"}
+← {"type":"turn_end","viewer":"character.player","narration":"Marcus turns the letter over, studies the seal, and steps aside. \"Go on in. Mind the stairs.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"…"}
 ```
 
 A reply refused part-way, and a turn stopped by the ceiling, read like this (the `turn_start` of each is left out):
@@ -603,7 +663,7 @@ A turn in a two-player experience whose player characters are Wren and Ash, in t
 
 **Inside the engine.** `serve` is the console's counterpart: where `play` reads typed lines and prints text, `serve` reads and writes messages, and both drive the same `Session`. To report a turn as it happens, `Session::play_turn` takes an optional **listener**, a set of functions the session calls as the turn proceeds: a summary call starting, a piece of text with its reply number, a reply discarded, an action applied, an operation applied, and a notice. `play` and `engine test` pass none and behave as before. Each notice in `TurnResult` gains its kind beside its text, and the session reports the ceiling in force, so that neither the console nor the API has to work it out again from the options and the game. From stage four `play_turn` also takes the player whose line it is, and the listener gains a function for a whisper. `serve` makes each viewer's copy of every message, filtering what the listener reports by audience (section 17) between the session and its output; the session itself filters nothing. The API adds no dependency and no thread, so `engine serve` runs a session within the same footprint as `play` (section 3).
 
-**What the API does not do yet.** It serves one front-end per engine process, which carries every player's lines (D-044); a web page, or players on other machines, need a relay program outside the engine (D-049, stage 5). It cannot cancel a turn or raise the ceiling of a running session.
+**What the API does not do yet.** It serves one front-end per engine process, which carries every player's lines (D-044); players on other machines join through the relay, a program outside the engine that is that one front-end for them (section 19). It cannot cancel a turn or raise the ceiling of a running session.
 
 **V5 check.** A V5 check reaches the front-end as one `action` message. Its `rolls` hold the normal dice and the Hunger dice as two rolls with different tags, and its `result` holds whatever the sample ruleset's script returned, such as `"messy": true` when a critical has a ten on a Hunger die, or `"bestial": true` when a failed check has a Hunger die showing 1. Damage of two kinds is two values on the character, so `action.damage` is followed by a `change` to `health_superficial` and, once the tracker has no empty box left, to `health_aggravated`; Hunger rising after `action.rouse` is a `change` to `hunger`; a social conflict is an `action.contest` with its rolls and result, followed by `change` messages for the Willpower damage it marked. The engine names none of these: the tags, the result's fields and the value names all come from the ruleset. From stage four a secret, such as a character's clan, reaches only the player who owns it, and a roll that no player may see sends no `action` at all (section 17).
 
@@ -611,7 +671,7 @@ A turn in a two-player experience whose player characters are Wren and Ash, in t
 
 ## 16. Players and turns
 
-Rests on: R-3, D-005, D-007, D-012, D-013, D-015, D-044, D-050.
+Rests on: R-3, D-005, D-007, D-012, D-013, D-015, D-044, D-050, D-063.
 
 A **player** is a person at the table. Each player plays one **player character**: a character that the experience names as one for a player to play, as against a non-player character, whom the Storyteller plays. This section says how an experience names its player characters, how a turn names its player, and in what order turns are played (D-015).
 
@@ -648,7 +708,7 @@ A turn may leave out its player only when the experience has one player characte
 
 **The console.** `play` (section 13) is for one person at a terminal, so it plays only an experience with one player character. `serve` plays any.
 
-**Who may speak for whom.** The engine cannot tell who typed a line, so it trusts the front-end to name the right player. Checking that a person speaks only for their own character belongs to whatever sits in front of the engine (D-044), such as the relay of stage five (D-049).
+**Who may speak for whom.** The engine cannot tell who typed a line, so it trusts the front-end to name the right player. Checking that a person speaks only for their own character belongs to whatever sits in front of the engine (D-044). The text client at one terminal does not check, since everyone there shares the keyboard. The relay of stage five does: each player joins through a link holding a secret key for one seat, and the relay writes that seat's character into every line the player sends, whatever the player's page says (section 19, D-063).
 
 **V5 check.** A **coterie** (a small group of vampires who act together) of two arrives at Elysium. Both player characters are listed in `players`, and both players speak when they like: one talks to the gatekeeper while the other watches the alley. A social conflict between the two characters themselves is an ordinary contest, called by the Storyteller when one presses the other. When a fight breaks out, a V5 ruleset that wants a set order keeps it as a value on each character, set by an action at the start of the conflict, and the Storyteller calls on each character in turn. The engine knows nothing of conflict, order or coteries.
 
@@ -656,7 +716,7 @@ A turn may leave out its player only when the experience has one player characte
 
 ## 17. Visibility and secrets
 
-Rests on: R-1, R-3, R-4, R-6, D-005, D-006, D-008, D-012, D-014, D-043, D-044.
+Rests on: R-1, R-3, R-4, R-6, D-005, D-006, D-008, D-012, D-014, D-043, D-044, D-065.
 
 In play, some things are for one player only, or for the Storyteller only: a character's hidden clan, what a non-player character really wants, a vision that one character alone receives. This section says how an experience declares who may see what, what the engine sends each player, and what it cannot promise (D-014).
 
@@ -732,12 +792,152 @@ The tool is offered only when the experience has two or more player characters. 
 
 **What the engine cannot promise.** The engine controls every message it builds, but not the Storyteller's words. If the model mentions a secret in public narration, every player reads it; only the standing instructions guard against that (D-014). A secret is as safe as the model's discretion.
 
-**Known gap.** `ready` and `turn_end` carry the state digest of the whole store (section 15), so that a served session can be compared with `engine test`. A player who held the experience's files and the engine could test guesses at a hidden value that changed during play against it. Such a player already knows every starting secret from the files.
+**Known gap.** `ready` and `turn_end` carry the state digest of the whole store (section 15), so that a served session can be compared with `engine test`. A player who held the experience's files and the engine could test guesses at a hidden value that changed during play against it. Such a player already knows every starting secret from the files. Even without the files, the digest tells every player that some hidden value changed in a turn, since it moves when nothing they were sent changed (found by the stage-four build review in the two-player example's first turn, where only Marcus's hidden attitude changed). The relay does not send players the digest (section 19, D-065), so the gap remains only where every player's messages are shown whole, as with the text client at one terminal, where the players share one screen anyway.
 
 **V5 check.** A V5 ruleset keeps its secrets in data. Each character's clan is seen by its owner, so a player knows their own character's clan and not the others'. Marcus's attitude and his true allegiance are seen by the Storyteller only. `rules/schema/fact.toml` sets `audience = "storyteller"`, so a fact's text reaches no player through the state feed, while a character's list of known facts is seen by its owner, so a player sees which facts their character knows. Damage on Health and Willpower, which the other characters can see, is seen by everyone. A power of heightened senses is an action seen by its owner: only that player sees the roll, and the Storyteller whispers what the character perceives. A roll to notice someone following the coterie is an action that no player sees, so a failure gives nothing away. A social conflict between two characters is seen by everyone. A pact that two of three characters share is an owner value on each of the two. One interaction needs care: Hunger dice in a public check show the roller's Hunger, so a ruleset that wants Hunger private makes it an owner value and makes the checks that roll it actions seen by their owner. None of this needs an engine change, and the engine knows nothing of clans, Hunger or perception.
 
 **Opposite check.** A d20 ruleset uses the same mechanism through data alone. `rules/schema/monster.toml` sets `audience = "storyteller"`, so no player sees a monster's hit points or armour; the player characters' hit points are seen by everyone; a warlock's patron is an owner value. A Perception check that the Storyteller rolls in secret is an action no player sees, and a vision sent to the cleric alone is a whisper. Nothing in the three audiences, the owner rule or the whisper is specific to V5.
 
+## 18. Authoring with several agents
+
+Rests on: R-4, R-6, D-005, D-011, D-019, D-026, D-060.
+
+Requirement R-6 asks that several AI agents can build one experience at the same time, each on its own part, without overwriting or contradicting each other. Sections 7 and 13 give the layout and the validator. Stage five adds an owner for every part, a check that an agent changed only what it owns, a validator that still checks an agent's part while another part is broken, and warnings, some built in and some written by the experience.
+
+**Owners** (D-019). The `[owners]` table in `experience.toml` names, for each entry at the top level of the experience (a directory or a file), the author who owns it. An owner's name is any text: the engine compares names and gives them no meaning. Every file belongs to the owner of the entry at the top level that holds it.
+
+```toml
+# experience.toml (illustrative only)
+[owners]
+"experience.toml" = "lead-agent"
+"lint.toml" = "lead-agent"
+rules = "rules-agent"
+setting = "setting-agent"
+scenes = "scenes-agent"
+characters = "characters-agent"
+```
+
+The owner of `experience.toml` owns the owners table itself, so an agent that edits the table to claim another's directory is caught by the same check as any other change outside its part. `validate` reports a key that names nothing at the top level as a problem, as it has reported a directory with nothing to own since stage one, and an entry at the top level with no owner as a warning (below). An experience with no owners table has no owners, so every change is outside everyone's part.
+
+**Checking an agent's changes** (D-019). Two subcommands do this. Neither reads version control.
+
+- `engine snapshot <experience>` writes to standard output one line per file in the experience: the file's hash and its path from the experience's directory, with `/` between names, in byte order of the paths. Every ordinary file counts, not only `.toml` and `.lua` files, since an agent can overwrite any file; names that begin with `.` are skipped, as the loader skips them. The hash is the engine's existing 64-bit content hash, which detects any edit but is not meant to resist a collision made on purpose. The caller keeps the snapshot outside the experience, at a path of its own choosing; a snapshot inside it would itself show as a changed file.
+- `engine owns <experience> --as <owner>` reads changed paths from standard input, one per line, each relative to the current directory or absolute, as the experience argument is; a path outside the experience is skipped and counted. With `--since <snapshot>` it reads no input, and takes as changed every file added, removed or changed since the snapshot. It reads the owners table as it stands now. For each changed path outside the owner's part it prints one line, naming the path and its owner, and it ends with a count. It exits with code 0 when every changed path is the owner's, 1 when any is not, and 2 for a mistake on the command line, such as an owner the table does not name.
+
+```
+$ engine snapshot my_experience > /tmp/before.txt
+  (the rules agent works)
+$ engine owns my_experience --as rules-agent --since /tmp/before.txt
+scenes/elysium_gate.toml: owned by scenes-agent, not rules-agent
+1 path outside rules-agent's part
+```
+
+The same check from version control, for an agent whose work is committed on its own branch (illustrative only):
+
+```
+$ git diff --name-only main -- my_experience | engine owns my_experience --as rules-agent
+```
+
+**What `--since` can and cannot tell.** A snapshot shows what changed in a directory, not who changed it. So `--since` names the right agent when that agent worked alone on its copy of the experience: on its own branch or **worktree** (a separate working copy of one repository), or with agents taking turns in one copy. When several agents edit one working copy at the same time, the caller passes each agent's own list of changes instead, for example from the record its tool keeps of the files it wrote.
+
+**Checking one part while another is broken** (D-026). `validate` builds as much of the experience as it can. A file with any problem is left out of the build. Its ID still exists, because IDs come from paths (section 7), so a reference to it still resolves; but nothing that needs what the file says is checked. Everything else is checked as usual, scripts included. A check that could not be made, because it needed a file that was left out, prints as a **note** at the place where the check would have been made:
+
+```
+$ engine validate my_experience --only characters
+characters/marcus.toml:12:1: note: could not check: depends on rules/schema/character.toml, which has problems
+no problems, 1 note
+```
+
+For example, an entity's values need its kind's schema file, and a check of a script's parameters needs the action's file. A note is never a problem and never changes the exit code. With `--only <directory>`, `validate` prints the problems, notes and warnings in that directory's files, and exits with code 0 when that directory's own files have no problem. A full `validate`, with no `--only`, is still the final word on the whole experience: it exits with code 0 only when no file has a problem. `engine test`, `play` and `serve` still need an experience with no problem at all, since a test case plays the whole game.
+
+**Warnings** (D-060). A **warning** marks something that is probably a mistake but does not stop the experience working. `validate` prints each as `file:line:column: warning: message`. Warnings do not change the exit code unless `--strict` is given; then any warning among those printed makes the run fail with code 1. Five warnings are built in, each meaningful for any ruleset:
+
+| Warning | Given for |
+|---|---|
+| nothing refers to this entity | an entity that no other file names: in a reference value, in a list, as `start`, in `players`, or as the name of a schema value (as each trait is named on characters). Test cases do not count |
+| no action uses this script | a script that no action's file names |
+| no test case calls this action | an action that no test case's canned replies call |
+| empty text | a text value written in an entity's file as empty, or as spaces only |
+| no owner | an entry at the top level of the experience that the owners table does not name |
+
+The first and third look across the whole experience, so they are given only when no file has a problem; while a file is left out they could be wrong. For the third, `validate` reads the test cases, but only to find the actions they call; every other check of a test case stays with `engine test`. Two warnings that might be expected are not on the list. A file name outside lower-case letters, digits and underscores is already a problem, under section 7's naming rule. And "a fact that nothing cites" is the first warning, since the engine does not know which kind of entity is a fact.
+
+**The rule file** (D-060). An experience may add warnings of its own in `lint.toml`. It is the one file besides `experience.toml` allowed at the experience's top level, and it has an owner in the owners table like any other entry. It holds a list of rules. Each rule names the files it covers by a pattern of their paths, and says one or more of these: values that each of those files must set itself (`require`); a pattern that each file's name must match (`name`); and limits on the length of a text value (`max_length`, in characters) or on the number of items in a list (`max_items`). A rule may carry a `message`, shown with each warning it gives, to tell the agent why. Patterns are simple wildcards, in which `*` stands for any run of characters within one name and `?` for any one character. They are not regular expressions, so they mean the same on both platforms and cannot run away on a long name.
+
+```toml
+# lint.toml (illustrative only)
+[[rule]]
+files = "characters/*.toml"
+require = ["name", "concept", "clan"]
+max_length = { concept = 120 }
+message = "Every character has a name, a one-line concept and a clan."
+
+[[rule]]
+files = "setting/facts/*.toml"
+max_length = { text = 1500 }
+message = "A fact is a short statement; split a long one into several facts."
+```
+
+A breach of a rule is a warning at the file and value concerned, naming the rule's line in `lint.toml`. `validate` checks the rule file itself: a key it does not know, a pattern it cannot read, or a value name that no schema declares is a problem in `lint.toml`, reported to its owner like any other problem.
+
+**V5 check.** A V5 experience built by five agents gives `rules/` to a rules agent (clans, Disciplines, and the scripts for checks, Rouse Checks and contests), `setting/` to a setting agent (the Prince, the Baron of the docks, Marcus's debt), `scenes/` and `characters/` to an agent each, and `experience.toml`, with the Storyteller's instructions and the owners table, to a lead. The scenes agent's `validate --only scenes` still checks its scenes while the rules agent is half-way through a broken Discipline file, and notes the checks that needed it. Its `owns` reports the moment it edits Marcus's file to suit a scene. The experience's `lint.toml` requires a clan on every character and keeps every fact short. The fixed warnings catch a fact no character knows and a Discipline no test case uses. Nothing here names a clan or a Discipline: ownership is by path, the warnings are about references, scripts, tests and owners, and the house style is data.
+
+**Opposite check.** A d20 dungeon built the same way gives classes and spells to a rules agent, rooms to a scenes agent and monsters to a characters agent. Its `lint.toml` requires `hit_points` and `armour_class` on every monster and caps a spell's description, and the same fixed warnings catch a room that nothing leads to and a spell that no test casts. Every mechanism here works through data alone.
+
+## 19. The relay
+
+Rests on: R-1, R-3, R-7, D-013, D-014, D-015, D-044, D-045, D-049, D-061, D-062, D-063, D-064, D-065, D-070.
+
+The relay lets players on other machines join a session. It is a program outside the engine (R-1): to the engine it is one front-end, as the text client is, and to the players it is a small web server. It is the program D-044 left to stage five, and it changes nothing in the engine: `engine serve` keeps its one connection, its one thread and its one writer per save.
+
+**The program** (D-049). `engine-relay` (its released name is chosen in stage seven, D-067) lives in its own directory, `relay/`. It is written in C++, built by CMake and run by CTest on both target platforms, like the client (D-045), and it includes no engine header and links no engine library. It uses the vendored nlohmann/json to read the engine's messages and cpp-httplib to serve HTTP (D-061). Unlike the engine, it uses threads: cpp-httplib answers each request on a thread from a pool, and one more thread reads the engine's output. The rule that engine code starts no thread belongs to the engine, and the relay is not the engine.
+
+```
+engine-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats]
+             <engine> <experience> [<serve argument>...]
+```
+
+**One relay, one session** (D-065). The relay starts `<engine> serve <experience>`, with any serve arguments given (such as `--save` or `--scripted`), as a child process, and reads its standard output, as the client does. Once `ready` has arrived for every player character, it makes one **key** for each player character (a random number of 128 bits, from the operating system's secure source of random numbers, written as 32 hexadecimal characters) and prints one join link per player character on its standard output, such as `character.wren http://127.0.0.1:8080/play/3f9c…`. The host gives each player their link (D-063). The keys are new each time the relay starts, so continuing a saved session later means handing out new links.
+
+**Where it listens** (D-063, D-065). By default the relay listens on the local machine only (`127.0.0.1`), so nobody else can reach it by accident. `--listen` names another address, such as `0.0.0.0` for every network the machine is on. The relay speaks plain HTTP, so keys and lines cross the network unencrypted. Encryption is left to a web server put in front of it, a **reverse proxy**, which takes the players' HTTPS requests and passes them on to the relay; `--url` then gives the public address that the printed links should use. Whenever the relay listens beyond the local machine and `--url` does not begin with `https://`, it warns on standard error that keys and lines travel unencrypted. A proxy in front must not hold back the stream of messages until it ends (in nginx, for example, `proxy_buffering off`). A key travels in the address, so it can appear in a browser's history and in a proxy's log.
+
+**What a player's browser uses.** Three paths, each beginning with the seat's key:
+
+| Request | What it does |
+|---|---|
+| `GET /play/<key>` | Sends the page (below) |
+| `GET /play/<key>/events` | Opens this seat's stream of messages, as server-sent events |
+| `POST /play/<key>/line` | Sends one line the player typed, as the body, in UTF-8 |
+
+A key the relay did not make is answered with 404 Not Found and nothing else. These three paths are the relay's whole interface to players. They are written down here so that another front-end, such as a page of the user's own, can use them instead of the relay's page.
+
+**The stream** (D-062). Each message for a seat is one server-sent event (section 11): an `id:` line holding the message's number, counting from 1 for each seat, and a `data:` line holding the message as one line of JSON. A browser's built-in `EventSource` reconnects by itself when a connection drops, naming the last number it received in a `Last-Event-ID` header, and the relay then sends every later message before carrying on. So the relay keeps every message for every seat for the whole session: at the two-player example's rate, about 4 KB a player a turn. A seat may have more than one stream open, such as in two browser tabs, and each receives everything. When a stream has been quiet for 15 seconds the relay sends a comment line, which the browser ignores, so that a proxy does not drop the quiet connection, as the HTML standard advises.
+
+A seat receives:
+
+- every message the engine addresses to that seat's player character by its `viewer` field (section 15), in the order the engine sent them, unchanged except that `ready` and `turn_end` lose their `digest` field (D-065, section 17). The relay reads no other field of a message beyond `type` and, on `turn_end`, `budget.spent`;
+- an `error` of kind `bad_message` refusing a line this seat sent (below);
+- an `error` of kind `failed`, if the session fails, as every seat does;
+- messages from the relay itself, of type `relay`, each with a `kind` and a `text` for showing: kind `refused` when the relay itself refuses one of this seat's lines, and kind `ended` when the session is over. A front-end ignores message types it does not know (section 15), so these break nothing.
+
+**Lines** (D-063, D-065). The relay builds each `turn` message itself, from the seat's character and the line's text, so a page can neither speak for another character nor send any other kind of message. It writes lines to the engine's standard input one at a time, in the order they arrive from all seats, and keeps the seat of each in a queue. The engine answers every line it reads with exactly one `bad_message` or one `turn_start` to every player (section 15). So on each `bad_message` the relay takes the first seat off the queue and sends the error to that seat alone; on the first copy of each `turn_start` it takes the first seat off the queue and does nothing more, since `turn_start` already goes to every player. The relay itself refuses, with a `relay` message of kind `refused` to that seat and nothing sent to the engine: an empty line; a line longer than 4,000 bytes; and every line once a `turn_end` has reported the session's budget spent, since a turn sent then would record the line and call no model (section 15).
+
+**Joining late, leaving and coming back** (D-065). Play can begin as soon as the links are printed. A seat whose player has not yet joined still has its messages kept, and receives all of them, from `ready` on, when the player joins. A player who closes the page, or whose connection drops, affects only their own stream; they come back with the same link, and their stream resumes where it stopped. No player can stop the session.
+
+**Ending** (D-065). The session ends in one of three ways. The host stops the relay, by ending its standard input or typing `/quit` there, as with the client, or by interrupting it; the relay then closes the engine's standard input, and the engine plays and saves any turns already sent, and exits (section 15). Or the engine fails, sending an `error` of kind `failed`, which the relay sends to every seat. Or the engine's output ends for any other reason. In each case the relay sends every seat a `relay` message of kind `ended`, closes every stream, refuses any further request, and exits with the engine's exit code, or with code 1 if it could not start the engine. If the engine fails before `ready`, no link is printed: the relay copies the engine's standard error to its own and exits.
+
+**The log** (D-065). `--log <file>` records every line read from the engine, digest included, and every line written to it, in the order the relay handled them, as the client's `--log` does. Tests compare the digests there with those `engine test` prints; the players never see them.
+
+**The page** (D-064). One HTML file, `page.html`, with its script and styles inside it, no framework and no build step. The relay reads it once, when it starts: from `--page` if given, otherwise from beside the relay program, where the build puts it; and it serves it at `/play/<key>`. The page opens the seat's stream and posts each line the player types. It shows the narration as it arrives, replaced by `turn_end`'s whole narration, and removes a reply's text on a `discard`; each `turn_start` as the speaker's line, naming their character; notices; rolls; whispers, marked as private; refusals; and a sheet of the player's own visible values, built from `state` and `change`. It ignores fields and message types it does not know. It is checked by hand, not by an automated test: `tests/acceptance/RELAY_CHECK.md` plays the two-player example's scripted test case in two browsers, with no API key.
+
+**How it is tested.** A C++ test, run by CTest on both target platforms, starts the relay on a free port of the local machine with `--scripted` and the two-player example's test case, and speaks HTTP to it with cpp-httplib's own client. It joins both seats, sends the test case's lines from the right seats, reconnects with `Last-Event-ID`, tries a wrong key, sends a line the engine refuses, and closes one seat's stream part-way. It compares what each seat receives with what `engine serve --scripted` sends that viewer, less `digest`, and the digests in the relay's log with those `engine test` prints. It uses no network beyond the local machine.
+
+**Footprint.** Each open stream holds one of cpp-httplib's threads until it closes, so the relay sizes its pool for eight players with two streams each, plus their lines; and it holds every seat's messages in memory. Section 3 gives the relay a budget of 50 MB of resident memory with eight players joined, which `--stats`, as on `serve`, lets a test check.
+
+**V5 check.** A coterie of three plays from three homes. Each player's clan reaches only their own browser, as do the roll of their own Auspex and the Storyteller's whisper of what they perceive; the roll to notice someone following the coterie reaches nobody; and Marcus's attitude changing moves no digest that any player sees. Every player sees a social conflict between two of the characters, and its Willpower damage. The relay does all this by `viewer` alone and knows nothing of clans, Auspex or Willpower: who may see what is settled by the ruleset's audiences, in the engine (section 17).
+
+**Opposite check.** A d20 party of four joins the same way: the monsters' hit points, hidden by their schema's audience, reach no browser; the warlock's patron reaches only the warlock's player; initiative and damage reach everyone. The relay's paths, keys, numbering and refusals know nothing of any rules system.
+
 ## Parts written at later stages
 
-These rest on deferred decisions and are written when their stage is reached: ownership checking and linting (D-019, stage 5), and a relay program outside the engine that carries the front-end API's messages over HTTP to players on other machines (D-049, stage 5).
+Stage six (the Storyteller) and stage seven (packaging and release) are written into this document when each is planned (D-069). Until then the programs keep the names used here (D-067).
