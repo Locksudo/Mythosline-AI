@@ -1,0 +1,11 @@
+# relay_endings 2: two players are seated, then the session fails part-way through the first turn
+# and the engine exits with 1. Every seat receives the failed error, then the relay's ended.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":2}}}
+> {"type":"turn","player":"character.wren","text":"I open the door."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"I open the door."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"I open the door."}
+< {"type":"error","kind":"failed","text":"The save could not be written."}
+exit 1

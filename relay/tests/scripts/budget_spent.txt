@@ -1,0 +1,20 @@
+# relay_endings 3: the second turn_end reports the session's budget spent. The next line posted is
+# refused by the relay with 409 and a refused message to its seat, and never reaches the engine:
+# the stand-in checks that its input then ends with nothing more written to it.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":5000,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":5000,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"turn","player":"character.wren","text":"First."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"First."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"First."}
+< {"type":"turn_end","viewer":"character.wren","narration":"One.","budget":{"used":3000,"ceiling":5000,"spent":false},"digest":"1111111111111111"}
+< {"type":"turn_end","viewer":"character.ash","narration":"One.","budget":{"used":3000,"ceiling":5000,"spent":false},"digest":"1111111111111111"}
+> {"type":"turn","player":"character.ash","text":"Second."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"Second."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"Second."}
+< {"type":"notice","viewer":"character.wren","kind":"budget_spent","text":"The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."}
+< {"type":"notice","viewer":"character.ash","kind":"budget_spent","text":"The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."}
+< {"type":"turn_end","viewer":"character.wren","narration":"","budget":{"used":5200,"ceiling":5000,"spent":true},"digest":"2222222222222222"}
+< {"type":"turn_end","viewer":"character.ash","narration":"","budget":{"used":5200,"ceiling":5000,"spent":true},"digest":"2222222222222222"}
+eof

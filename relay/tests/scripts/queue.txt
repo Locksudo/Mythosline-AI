@@ -1,0 +1,27 @@
+# relay_endings 4: three lines from three seats wait in the relay's queue before the engine answers
+# any of them; it plays the first, refuses the second with bad_message and plays the third. The
+# refusal must reach Ash, whose line it was, and nobody else. (The real engine answers each line
+# before it reads the next; the stand-in reads all three first, so that all three are queued.)
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash","character.rook"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash","character.rook"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"ready","viewer":"character.rook","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash","character.rook"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+< {"type":"state","viewer":"character.rook","entities":{}}
+> {"type":"turn","player":"character.wren","text":"One."}
+> {"type":"turn","player":"character.ash","text":"Two."}
+> {"type":"turn","player":"character.rook","text":"Three."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.rook","player":"character.wren","text":"One."}
+< {"type":"turn_end","viewer":"character.wren","narration":"The first.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111"}
+< {"type":"turn_end","viewer":"character.ash","narration":"The first.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111"}
+< {"type":"turn_end","viewer":"character.rook","narration":"The first.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111"}
+< {"type":"error","kind":"bad_message","text":"The line is not a message the engine knows."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.rook","text":"Three."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.rook","text":"Three."}
+< {"type":"turn_start","viewer":"character.rook","player":"character.rook","text":"Three."}
+< {"type":"turn_end","viewer":"character.wren","narration":"The third.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333"}
+< {"type":"turn_end","viewer":"character.ash","narration":"The third.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333"}
+< {"type":"turn_end","viewer":"character.rook","narration":"The third.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333"}
+eof

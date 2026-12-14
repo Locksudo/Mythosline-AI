@@ -1,8 +1,11 @@
-# The relay's tests, label relay. relay_stream_proof (BRIEF-S5-02) runs a small cpp-httplib server
-# standing for the relay, with fixed keys, and drives it with cpp-httplib's own client: the stream
-# of server-sent events, reconnecting, lines, a wrong key, the page, a quiet stream, eight seats
-# with two streams each, and stopping with streams open. It uses no network beyond the local
-# machine and links nothing but httplib and nlohmann_json.
+# The relay's tests, label relay. No test uses the network beyond the local machine, and none needs
+# an API key.
+#
+# relay_stream_proof (BRIEF-S5-02) runs a small cpp-httplib server standing for the relay, with
+# fixed keys, and drives it with cpp-httplib's own client: the stream of server-sent events,
+# reconnecting, lines, a wrong key, the page, a quiet stream, eight seats with two streams each, and
+# stopping with streams open. It uses no network beyond the local machine and links nothing but
+# httplib and nlohmann_json.
 add_executable(relay_stream_proof stream_proof.cpp)
 target_link_libraries(relay_stream_proof PRIVATE httplib nlohmann_json)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -12,3 +15,46 @@ endif()
 add_test(NAME relay_stream_proof COMMAND relay_stream_proof)
 # Every check has a timeout of its own; this is the limit for the whole run.
 set_tests_properties(relay_stream_proof PROPERTIES LABELS relay TIMEOUT 60)
+
+# The relay itself (BRIEF-S5-06). relay_independent checks that relay/ stands alone. The other
+# three are C++ programs that start engine-relay as a child process through client_platform and
+# speak HTTP to it with cpp-httplib's own client; they share support.cpp. As a front-end's test runs
+# the real engine, as the acceptance tests do, relay_plays_coterie is given the engine, the
+# acceptance helper acceptance_player_lines and the two-player example from the source tree, and
+# relay_endings and relay_within_budget the client's stand-in engine, which plays the scripts under
+# scripts/ or one the test writes. Each waits with limits of its own; 120 seconds is the limit for
+# the whole run.
+function(relay_test_program name source)
+    add_executable(${name} ${source} support.cpp)
+    target_link_libraries(${name} PRIVATE client_platform nlohmann_json httplib)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${name} PRIVATE -Wall -Wextra)
+    endif()
+endfunction()
+
+# 1. relay/ includes no engine header, links nothing of the engine's and adds no include directory
+#    outside itself.
+add_test(NAME relay_independent COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/independent.cmake)
+
+# 2. The two-player example's scripted test case played through the relay over HTTP.
+relay_test_program(relay_plays_coterie plays_coterie.cpp)
+add_test(NAME relay_plays_coterie
+         COMMAND relay_plays_coterie $<TARGET_FILE:engine> $<TARGET_FILE:engine-relay>
+                 $<TARGET_FILE:acceptance_player_lines> ${PROJECT_SOURCE_DIR}/examples/v5_coterie
+                 $<TARGET_FILE_DIR:engine-relay>/page.html ${CMAKE_CURRENT_BINARY_DIR}/plays_coterie)
+
+# 3. How a session ends, how lines are refused and paired with the engine's refusals, and the
+#    command line, against the stand-in engine.
+relay_test_program(relay_endings endings.cpp)
+add_test(NAME relay_endings
+         COMMAND relay_endings $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/endings)
+
+# 4. Eight players with two streams each through twenty turns, within the relay's memory budget.
+relay_test_program(relay_within_budget within_budget.cpp)
+add_test(NAME relay_within_budget
+         COMMAND relay_within_budget $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
+                 ${CMAKE_CURRENT_BINARY_DIR}/within_budget)
+
+set_tests_properties(relay_independent relay_plays_coterie relay_endings relay_within_budget
+                     PROPERTIES LABELS relay TIMEOUT 120)

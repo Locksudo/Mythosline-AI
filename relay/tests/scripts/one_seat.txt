@@ -1,0 +1,5 @@
+# relay_endings 5: one player seated, then the stand-in waits for its input to end, so that the
+# relay holds its port while a second relay tries to listen on it.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"state","viewer":"character.wren","entities":{}}
+eof

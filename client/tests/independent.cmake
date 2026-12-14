@@ -2,7 +2,8 @@
 # client/ has an #include that names engine/ or a path that leaves client/, or if a CMakeLists.txt
 # under client/ names a target whose name starts with the engine's prefix (engine and an
 # underscore), adds an include directory outside client/ and third_party/nlohmann, or links
-# anything but nlohmann_json.
+# anything but nlohmann_json and client_platform, the client's own library defined under client/
+# (BRIEF-S5-06).
 #
 #   -DCLIENT=<directory>   the client's directory; without it, the one above this script's
 #
@@ -19,9 +20,10 @@
 # variables put in; a path holding any other variable or a generator expression cannot be checked
 # and fails, as do the INCLUDE_DIRECTORIES properties, -I and the other options that add include
 # directories, and any spelling of those commands but lower case. What is linked is checked in
-# target_link_libraries(), where only nlohmann_json and the PRIVATE, PUBLIC and INTERFACE keywords
-# may follow the target; link_libraries(), the LINK_LIBRARIES properties and any spelling of those
-# commands but lower case fail, as each would let a library bring its own include directories.
+# target_link_libraries(), where only nlohmann_json, client_platform and the PRIVATE, PUBLIC and
+# INTERFACE keywords may follow the target; link_libraries(), the LINK_LIBRARIES properties and any
+# spelling of those commands but lower case fail, as each would let a library bring its own include
+# directories.
 cmake_minimum_required(VERSION 3.20)
 
 if(NOT DEFINED CLIENT)
@@ -141,7 +143,9 @@ foreach(list_file IN LISTS lists)
         endforeach()
     endforeach()
 
-    # What is linked: nlohmann_json alone, as anything else may bring include directories with it.
+    # What is linked: nlohmann_json, and client_platform, which is defined here under client/ and
+    # brings only client/ as its include directory; anything else may bring include directories
+    # with it.
     string(REGEX MATCHALL "(^|[^a-z_])(target_)?link_libraries[ \t\r\n]*\\([^)]*\\)" calls "${text}")
     foreach(call IN LISTS calls)
         string(REGEX REPLACE "^[^a-z_]" "" call "${call}")
@@ -157,8 +161,8 @@ foreach(list_file IN LISTS lists)
             list(REMOVE_AT items 0)  # the target's name
         endif()
         foreach(item IN LISTS items)
-            if(NOT item MATCHES "^(PRIVATE|PUBLIC|INTERFACE|nlohmann_json)$")
-                string(APPEND failed "${shown}: links something but nlohmann_json: ${item}\n")
+            if(NOT item MATCHES "^(PRIVATE|PUBLIC|INTERFACE|nlohmann_json|client_platform)$")
+                string(APPEND failed "${shown}: links something but nlohmann_json and client_platform: ${item}\n")
             endif()
         endforeach()
     endforeach()

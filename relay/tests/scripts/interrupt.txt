@@ -1,0 +1,13 @@
+# relay_endings 6 (POSIX only): the relay is interrupted while a turn is under way. It closes the
+# engine's input; the stand-in, which is in a process group of its own and so is not interrupted,
+# sees its input end, finishes the turn and exits with 0.
+< {"type":"ready","viewer":"character.wren","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"ready","viewer":"character.ash","protocol":2,"experience":"Relay endings","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef"}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"turn","player":"character.ash","text":"Wait."}
+< {"type":"turn_start","viewer":"character.wren","player":"character.ash","text":"Wait."}
+< {"type":"turn_start","viewer":"character.ash","player":"character.ash","text":"Wait."}
+eof
+< {"type":"turn_end","viewer":"character.wren","narration":"They wait.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111"}
+< {"type":"turn_end","viewer":"character.ash","narration":"They wait.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111"}

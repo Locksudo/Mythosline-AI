@@ -1,6 +1,8 @@
 // What differs between the platforms (BRIEF-S3-02): the engine as a child process, and the
 // client's own standard streams. platform_posix.cpp and platform_windows.cpp each define all of
-// it, and client/CMakeLists.txt compiles exactly one of them.
+// it, and client/CMakeLists.txt compiles exactly one of them into the static library
+// client_platform, which engine-client and the relay (BRIEF-S5-06) both link. It stays outside
+// the engine: it includes no engine header.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -48,7 +50,13 @@ public:
     // Runs `program` with `args` after its own name. POSIX: found as execvp finds it. Windows: every
     // '/' in it is turned into '\', and the command line is built by the C runtime's rule. False
     // if it cannot be started, with the operating system's reason.
-    bool start(const std::string& program, const std::vector<std::string>& args, std::string& reason);
+    //
+    // With `own_group`, it starts in a process group of its own (POSIX: posix_spawnattr_setpgroup
+    // with 0; Windows: CREATE_NEW_PROCESS_GROUP), so that an interrupt typed at the terminal
+    // reaches the program that started it and not the engine, which then finishes its turns once
+    // its input is closed (BRIEF-S5-06: the relay). The client passes nothing.
+    bool start(const std::string& program, const std::vector<std::string>& args, std::string& reason,
+               bool own_group = false);
 
     // Writes all of `bytes` to its standard input; false if they cannot be written.
     bool write(std::string_view bytes);

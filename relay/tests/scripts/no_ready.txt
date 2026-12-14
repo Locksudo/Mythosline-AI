@@ -1,0 +1,1 @@
+# relay_endings 1: the engine exits with 0 having sent nothing, so nobody can be seated.

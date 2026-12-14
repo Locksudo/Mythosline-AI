@@ -218,7 +218,8 @@ Engine::~Engine() {
     close_handle(handles_->process);
 }
 
-bool Engine::start(const std::string& program, const std::vector<std::string>& args, std::string& reason) {
+bool Engine::start(const std::string& program, const std::vector<std::string>& args, std::string& reason,
+                   bool own_group) {
     SECURITY_ATTRIBUTES inheritable{};
     inheritable.nLength = sizeof(inheritable);
     inheritable.bInheritHandle = TRUE;
@@ -259,7 +260,11 @@ bool Engine::start(const std::string& program, const std::vector<std::string>& a
     startup.hStdError = child_error;
     PROCESS_INFORMATION process{};
     std::string line = command_line(program, args);
-    if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process)) {
+    // With own_group, the root of a process group of its own, in which Ctrl+C is turned off, so an
+    // interrupt typed at the console reaches the program that started it and not the engine.
+    const DWORD creation = own_group ? CREATE_NEW_PROCESS_GROUP : 0;
+    if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, creation, nullptr, nullptr, &startup,
+                        &process)) {
         return fail(GetLastError());
     }
     close_handle(child_input);

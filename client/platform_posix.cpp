@@ -129,7 +129,8 @@ Engine::~Engine() {
     close_fd(handles_->output);
 }
 
-bool Engine::start(const std::string& program, const std::vector<std::string>& args, std::string& reason) {
+bool Engine::start(const std::string& program, const std::vector<std::string>& args, std::string& reason,
+                   bool own_group) {
     int to_engine[2];    // [0] becomes its standard input; [1] is the client's end
     int from_engine[2];  // [1] becomes its standard output; [0] is the client's end
     if (!make_pipe(to_engine)) {
@@ -149,7 +150,8 @@ bool Engine::start(const std::string& program, const std::vector<std::string>& a
     argv.push_back(nullptr);
 
     // Its standard error is the client's, inherited as it is. SIGPIPE goes back to its default in
-    // the engine, as an ignored signal would stay ignored across exec.
+    // the engine, as an ignored signal would stay ignored across exec. With own_group, a process
+    // group of its own, numbered as the engine's own process.
     sigset_t default_signals;
     sigemptyset(&default_signals);
     sigaddset(&default_signals, SIGPIPE);
@@ -162,7 +164,12 @@ bool Engine::start(const std::string& program, const std::vector<std::string>& a
             error = posix_spawn_file_actions_adddup2(&actions, to_engine[0], 0);
             if (error == 0) error = posix_spawn_file_actions_adddup2(&actions, from_engine[1], 1);
             if (error == 0) error = posix_spawnattr_setsigdefault(&attributes, &default_signals);
-            if (error == 0) error = posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF);
+            short flags = POSIX_SPAWN_SETSIGDEF;
+            if (own_group) {
+                flags |= POSIX_SPAWN_SETPGROUP;
+                if (error == 0) error = posix_spawnattr_setpgroup(&attributes, 0);
+            }
+            if (error == 0) error = posix_spawnattr_setflags(&attributes, flags);
             pid_t pid = -1;
             if (error == 0) error = posix_spawnp(&pid, program.c_str(), &actions, &attributes, argv.data(), environ);
             if (error == 0) handles_->pid = pid;

@@ -1,16 +1,24 @@
 # The text client (BRIEF-S3-02): engine-client, a separate program that starts `engine serve` as a
 # child process and talks to it in JSON lines. It includes no engine header and links none of the
-# engine's libraries, only the vendored nlohmann/json, and it sets its own warnings; the test
-# client_independent checks this directory for all of that. Exactly one of the two platform files
-# is compiled.
+# engine's libraries, only the vendored nlohmann/json and its own client_platform, and it sets its
+# own warnings; the test client_independent checks this directory for all of that.
+#
+# client_platform (BRIEF-S5-06): what differs between the platforms (platform.hpp), with exactly
+# one of the two platform files compiled, and the line reader they use (lines.hpp). The client and
+# the relay (relay/) both link it to start `engine serve`; it stays outside the engine.
 if(WIN32)
-    set(client_platform platform_windows.cpp)
+    set(client_platform_source platform_windows.cpp)
 else()
-    set(client_platform platform_posix.cpp)
+    set(client_platform_source platform_posix.cpp)
+endif()
+add_library(client_platform STATIC ${client_platform_source} lines.cpp)
+target_include_directories(client_platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(client_platform PRIVATE -Wall -Wextra)
 endif()
 
-add_executable(engine-client main.cpp protocol.cpp lines.cpp ${client_platform})
-target_link_libraries(engine-client PRIVATE nlohmann_json)
+add_executable(engine-client main.cpp protocol.cpp)
+target_link_libraries(engine-client PRIVATE client_platform nlohmann_json)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(engine-client PRIVATE -Wall -Wextra)
 endif()
