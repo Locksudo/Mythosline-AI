@@ -1,6 +1,6 @@
-Revision: 26
+Revision: 27
 
-Status: Approved (D-071)
+Status: Approved (D-073)
 
 # Architecture: a lightweight C++ engine for AI-run tabletop RPGs
 
@@ -264,7 +264,7 @@ end
 
 **Limits the sandbox enforces** (Kale, 2026-11-24). An `engine.roll` tag is at most 64 bytes, and one run makes at most 1,000 `engine.roll` calls; past either, the run fails as a script error. Metatables are sealed: `setmetatable` installs a private copy of the fields Lua reads from a metatable (its event names, such as `__index` and `__add`, and `__name`, `__tostring`, `__pairs` and `__metatable`), while `getmetatable` still returns what Lua would: the script's own table, or its `__metatable` field. So everything in a metatable is fixed when `setmetatable` runs, apart from the tables it points to. A metatable with `__gc` or `__mode` is refused, so scripts have neither finalizers nor weak tables.
 
-**Known gaps.** The instruction limit counts Lua instructions only, not time spent inside the string library, so a backtracking pattern over a long string can run for minutes (Kale, 2026-11-23). A run that reaches the 16 MB memory limit can fail at a different point after a resume, so the dice it drew before failing can differ (Kale, 2026-11-24). Both are accepted for stage one. From stage five every run starts from the same memory (D-028), which should close the second gap; it stays listed here until a test shows a run that reaches the limit failing at the same point after a resume.
+**Known gap.** The instruction limit counts Lua instructions only, not time spent inside the string library, so a backtracking pattern over a long string can run for minutes (Kale, 2026-11-23). It is accepted for stage one.
 
 **V5 check, from stage five.** A V5 action that remembers nothing between calls, such as a check, a Rouse Check or a contest, behaves as before. A V5 power whose effect lasts a scene, such as a Discipline left active, cannot be remembered in a script's variables between runs, and never could be safely: it is a value in the store, such as a list of active powers on the character, which the action's script adds to and later removes from.
 
