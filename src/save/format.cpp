@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
+#include <map>
+#include <string>
 #include <utility>
 
 #include <json.hpp>
@@ -27,6 +29,7 @@ constexpr OpName kOpNames[] = {
     {OpType::Adjust, "adjust"},
     {OpType::Add, "add"},
     {OpType::Remove, "remove"},
+    {OpType::Create, "create"},
 };
 
 const char* op_name(OpType type) {
@@ -97,6 +100,19 @@ ojson encode_value(const Value& v, bool element) {
         return j;
     }
     throw FormatError("a value holds nothing");
+}
+
+// A create's values, by name in byte order (the map's), each written as the snapshot writes one.
+ojson encode_values(const std::map<std::string, Value>& values) {
+    ojson j = ojson::object();
+    for (const auto& [name, v] : values) {
+        try {
+            j[name] = encode_value(v, false);
+        } catch (const FormatError& x) {
+            throw FormatError("value '" + name + "': " + x.what());
+        }
+    }
+    return j;
 }
 
 std::string quote(const std::string& s) {
@@ -254,6 +270,21 @@ Value decode_value(const json& j, bool element) {
     }
 }
 
+// The values of a snapshot's entity or of a create, by name, each read as decode_value reads one.
+std::map<std::string, Value> values_field(const json& obj) {
+    const json& values = field(obj, "values");
+    if (!values.is_object()) throw FormatError(field_name("values") + " must be an object");
+    std::map<std::string, Value> out;
+    for (auto v = values.begin(); v != values.end(); ++v) {
+        try {
+            out.emplace(v.key(), decode_value(v.value(), false));
+        } catch (const FormatError& x) {
+            throw FormatError("value '" + v.key() + "': " + x.what());
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 std::string encode_header(const SaveHeader& h) {
@@ -331,8 +362,15 @@ std::string encode_record(const LogRecord& r) {
             j["t"] = "op";
             j["op"] = op_name(r.op.type);
             j["entity"] = r.op.entity;
-            j["value"] = r.op.value;
-            j["arg"] = encode_value(r.op.arg, false);
+            if (r.op.type == OpType::Create) {
+                // Everything the new entity starts with (format 3, D-075). A create has no `value`
+                // and no `arg`, so they are not written, as no record writes another's fields.
+                j["kind"] = r.op.kind;
+                j["values"] = encode_values(r.op.values);
+            } else {
+                j["value"] = r.op.value;
+                j["arg"] = encode_value(r.op.arg, false);
+            }
             break;
         case RecordType::Roll:
             j["t"] = "roll";
@@ -386,10 +424,9 @@ SaveHeader decode_header(std::string_view text) {
         return format.is_number_unsigned() ? format.get<std::uint64_t>() == static_cast<std::uint64_t>(n)
                                            : format.get<std::int64_t>() == n;
     };
-    if (is_format(1)) {
-        throw FormatError("save format 1 was made before stage four; this engine reads only format " +
-                          std::to_string(kSaveFormat));
-    }
+    const std::string only = "; this engine reads only format " + std::to_string(kSaveFormat);
+    if (is_format(1)) throw FormatError("save format 1 was made before stage four" + only);
+    if (is_format(2)) throw FormatError("save format 2 was made before stage six" + only);
     if (!is_format(kSaveFormat)) throw FormatError("unsupported save format " + format.dump());
 
     SaveHeader h;
@@ -432,15 +469,7 @@ Snapshot decode_snapshot(std::string_view text) {
             Entity e;
             e.id = id;
             e.kind = string_field(ej, "kind");
-            const json& values = field(ej, "values");
-            if (!values.is_object()) throw FormatError(field_name("values") + " must be an object");
-            for (auto v = values.begin(); v != values.end(); ++v) {
-                try {
-                    e.values.emplace(v.key(), decode_value(v.value(), false));
-                } catch (const FormatError& x) {
-                    throw FormatError("value '" + v.key() + "': " + x.what());
-                }
-            }
+            e.values = values_field(ej);
             only_fields(ej, {"kind", "values"});
             s.entities.emplace(id, std::move(e));
         } catch (const FormatError& x) {
@@ -461,14 +490,22 @@ LogRecord decode_record(std::string_view line) {
         const std::string op = string_field(j, "op");
         if (!parse_op_name(op, r.op.type)) throw FormatError("unknown operation '" + op + "'");
         r.op.entity = string_field(j, "entity");
-        r.op.value = string_field(j, "value");
-        const json& arg = field(j, "arg");
-        try {
-            r.op.arg = decode_value(arg, false);
-        } catch (const FormatError& e) {
-            throw FormatError(field_name("arg") + ": " + e.what());
+        if (r.op.type == OpType::Create) {
+            // The values are read as they stand; the store checks them against the schema when
+            // the session replays the line.
+            r.op.kind = string_field(j, "kind");
+            r.op.values = values_field(j);
+            only_fields(j, {"t", "op", "entity", "kind", "values"});
+        } else {
+            r.op.value = string_field(j, "value");
+            const json& arg = field(j, "arg");
+            try {
+                r.op.arg = decode_value(arg, false);
+            } catch (const FormatError& e) {
+                throw FormatError(field_name("arg") + ": " + e.what());
+            }
+            only_fields(j, {"t", "op", "entity", "value", "arg"});
         }
-        only_fields(j, {"t", "op", "entity", "value", "arg"});
     } else if (t == "roll") {
         r.type = RecordType::Roll;
         r.count = int_field(j, "count");

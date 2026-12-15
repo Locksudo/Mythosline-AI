@@ -14,7 +14,7 @@
 namespace engine {
 
 // The format this engine writes, and the only one it reads (design section 9).
-inline constexpr int kSaveFormat = 2;
+inline constexpr int kSaveFormat = 3;
 
 struct SaveHeader {
     int format = kSaveFormat;
