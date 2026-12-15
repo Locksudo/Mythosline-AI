@@ -51,7 +51,7 @@ std::int64_t est(const std::string& text) {
 }
 
 // The estimate of a request when no call has reported a figure yet: the system text, every text
-// block of every message, and 50 for each tool plus its name and description.
+// block of every message, and 50 for each tool plus its name, its description and its input schema.
 std::int64_t first_estimate(const Request& r) {
     std::int64_t total = est(r.system);
     for (const Message& m : r.messages) {
@@ -59,7 +59,7 @@ std::int64_t first_estimate(const Request& r) {
             if (const auto* t = std::get_if<TextBlock>(&block)) total += est(t->text);
         }
     }
-    for (const ToolDef& tool : r.tools) total += 50 + est(tool.name) + est(tool.description);
+    for (const ToolDef& tool : r.tools) total += 50 + est(tool.name) + est(tool.description) + est(tool.input_schema);
     return total;
 }
 
@@ -140,54 +140,84 @@ void layout_of_a_five_turn_session() {
     CHECK_EQ(sent.size(), std::size_t{8});
     if (sent.size() != 8) return;
 
-    // The system text: the same bytes in every request, holding the game's values as it began.
+    // The system text: the same bytes in every request, ending with the index of the entities the
+    // session began with (no schema names an index value, so each line is an ID alone), and holding
+    // no value.
     for (const Request& r : sent) CHECK_EQ(r.system, sent[0].system);
     const std::string& system = sent[0].system;
-    CHECK(contains(system, "\n## The setting when the session began\n"));
-    CHECK(contains(system, "\ncharacter.marcus.hunger = 2\n"));
-    CHECK(contains(system, "\ncharacter.guard.attitude = 0\n"));
-    CHECK(contains(system, "\nscene.gate.mood = \"calm\"\n"));
-    CHECK(!contains(system, "hunger = 3"));
+    CHECK(ends_with(system, "\n\n## The index\n- attribute.charisma\n- character.guard\n- character.marcus\n"
+                            "- scene.gate\n- skill.persuasion\n"));
+    CHECK(!contains(system, "hunger"));
     CHECK(!contains(system, "## Current scene"));
+    CHECK(!contains(system, "## The setting when the session began"));
 
-    // Every request opens with the turn's opening block, the first of two text blocks of the first
-    // user message, and the messages alternate user and assistant.
-    for (const Request& r : sent) {
-        CHECK_STARTS(opening_of(r), "## Current scene: scene.gate\n");
-        CHECK_EQ(r.messages.at(0).blocks.size(), std::size_t{2});
+    // Every request carries the turn's fresh part as the first of two text blocks of the newest player
+    // message, which follows the window, and the messages alternate user and assistant.
+    for (std::size_t n = 0; n < sent.size(); ++n) {
+        const Request& r = sent[n];
+        CHECK_STARTS(fresh_of(r), "## Current scene: scene.gate\n");
+        const std::size_t at = fresh_at(r);
+        CHECK(at < r.messages.size());
+        if (at < r.messages.size()) CHECK_EQ(r.messages[at].blocks.size(), std::size_t{2});
         for (std::size_t i = 0; i < r.messages.size(); ++i) {
             if (i % 2 == 0) CHECK(r.messages[i].role == Role::User);
             if (i % 2 == 1) CHECK(r.messages[i].role == Role::Assistant);
         }
     }
+    // After the window: the five turns' first calls have 0, 1, 2, 3 and 4 earlier turns before it.
+    CHECK_EQ(fresh_at(sent[0]), std::size_t{0});
+    CHECK_EQ(fresh_at(sent[2]), std::size_t{2});
+    CHECK_EQ(fresh_at(sent[4]), std::size_t{4});
+    CHECK_EQ(fresh_at(sent[5]), std::size_t{6});
+    CHECK_EQ(fresh_at(sent[7]), std::size_t{8});
 
-    // Within a turn the opening block does not change: turns 1, 2 and 4 made two calls each.
-    CHECK_EQ(opening_of(sent[1]), opening_of(sent[0]));
-    CHECK_EQ(opening_of(sent[3]), opening_of(sent[2]));
-    CHECK_EQ(opening_of(sent[6]), opening_of(sent[5]));
+    // Within a turn the fresh part does not change: turns 1, 2 and 4 made two calls each.
+    CHECK_EQ(fresh_of(sent[1]), fresh_of(sent[0]));
+    CHECK_EQ(fresh_of(sent[3]), fresh_of(sent[2]));
+    CHECK_EQ(fresh_of(sent[6]), fresh_of(sent[5]));
 
-    // "The state now" holds exactly the values that differ from the start, by ID then name, every
-    // turn however long ago they changed; the scene's lines show it as it is now.
-    CHECK(ends_with(opening_of(sent[0]), "\n## The state now\n(Nothing has changed since the session began.)\n"));
-    CHECK(ends_with(opening_of(sent[2]), "\n## The state now\ncharacter.marcus.hunger = 3\n"));
-    CHECK(ends_with(opening_of(sent[4]),
-                    "\n## The state now\ncharacter.guard.attitude = -1\ncharacter.marcus.hunger = 3\n"));
-    CHECK_EQ(opening_of(sent[7]), std::string("## Current scene: scene.gate\n"
-                                              "cast = [character.marcus, character.guard]\n"
-                                              "lit = true\n"
-                                              "mood = \"tense\"\n"
-                                              "spotlight = character.marcus\n"
-                                              "title = \"The Elysium Gate\"\n"
-                                              "\n"
-                                              "## The story so far\n"
-                                              "(Nothing yet: every earlier turn follows in full.)\n"
-                                              "\n"
-                                              "## The state now\n"
-                                              "character.guard.attitude = -1\n"
-                                              "character.marcus.hunger = 3\n"
-                                              "scene.gate.mood = \"tense\"\n"));
+    // The cards hold every value as it is now, every turn however long ago it changed.
+    const auto card_of = [](const Request& r, const std::string& id) { return card_in(present_of(fresh_of(r)), id); };
+    CHECK(contains(card_of(sent[0], "character.marcus"), "\nhunger = 2\n"));
+    CHECK(contains(card_of(sent[2], "character.marcus"), "\nhunger = 3\n"));
+    CHECK(contains(card_of(sent[4], "character.marcus"), "\nhunger = 3\n"));
+    CHECK(contains(card_of(sent[4], "character.guard"), "\nattitude = -1\n"));
+    CHECK(contains(card_of(sent[5], "scene.gate"), "\nmood = \"calm\"\n"));
+    CHECK_EQ(fresh_of(sent[7]), std::string("## Current scene: scene.gate\n"
+                                            "\n"
+                                            "## Present\n"
+                                            "### scene.gate\n"
+                                            "title = \"The Elysium Gate\"\n"
+                                            "cast = [character.marcus, character.guard]\n"
+                                            "lit = true\n"
+                                            "mood = \"tense\"\n"
+                                            "spotlight = character.marcus\n"
+                                            "\n"
+                                            "### character.marcus\n"
+                                            "name = \"Marcus\"\n"
+                                            "nickname = \"\"\n"
+                                            "hunger = 3\n"
+                                            "attribute.charisma = 3\n"
+                                            "skill.persuasion = 2\n"
+                                            "attitude = 0\n"
+                                            "Cited by: scene.gate\n"
+                                            "\n"
+                                            "### character.guard\n"
+                                            "name = \"Gate Guard\"\n"
+                                            "nickname = \"\"\n"
+                                            "hunger = 1\n"
+                                            "attribute.charisma = 1\n"
+                                            "skill.persuasion = 0\n"
+                                            "attitude = -1\n"
+                                            "Cited by: scene.gate\n"
+                                            "\n"
+                                            "## Made since the session began\n"
+                                            "(Nothing yet.)\n"
+                                            "\n"
+                                            "## The story so far\n"
+                                            "(Nothing yet: every earlier turn follows in full.)\n"));
 
-    // After the opening block, every earlier turn word for word, then the player's new input.
+    // Before the fresh part, every earlier turn word for word; after it, the player's new input.
     CHECK_EQ(render_turns(sent[7]), std::string("user text: I steady myself.\n"
                                                 "assistant text: Marcus calls on the blood.\n\nThe Beast stirs.\n"
                                                 "user text: I glare.\n"
@@ -208,9 +238,10 @@ void d20_state_in_the_same_place() {
     t.s().play_turn(kGoblin, "I attack the goblin.");
     t.s().play_turn(kGoblin, "I wait.");
     const Request& last = t.model.requests().back();
-    CHECK(contains(last.system, "\ncharacter.goblin.hit_points = 7\n"));
-    CHECK(ends_with(opening_of(last), "\n## The state now\ncharacter.goblin.hit_points = 3\n"));
-    CHECK_STARTS(opening_of(last), "## Current scene: scene.crypt\ntitle = \"The Sunken Crypt\"\n\n");
+    CHECK(ends_with(last.system, "\n## The index\n- character.goblin\n- scene.crypt\n"));
+    CHECK_STARTS(fresh_of(last), "## Current scene: scene.crypt\n\n## Present\n"
+                                 "### scene.crypt\ntitle = \"The Sunken Crypt\"\n\n"
+                                 "### character.goblin\nname = \"Goblin\"\nhit_points = 3\narmour = 12\n\n");
 }
 
 // ---- Folding ----
@@ -282,7 +313,7 @@ void folding() {
                                                  "Storyteller: He asks your name.\n");
     const Request& own = sent[before + 1];
     CHECK_EQ(own.max_tokens, 4096);
-    CHECK(contains(opening_of(own), "\n## The story so far\n" + first + "\n\n## The state now\n"));
+    CHECK(ends_with(fresh_of(own), "\n## The story so far\n" + first + "\n"));
     CHECK_EQ(render_turns(own), std::string("user text: I wait.\n"
                                             "assistant text: He lets you wait.\n"
                                             "user text: I wait longer.\n"
@@ -311,7 +342,7 @@ void folding() {
                                                          "Storyteller: He lets you wait.\n"
                                                          "### Turn 4\nPlayer: I wait longer.\n"
                                                          "Storyteller: Nothing happens.\n");
-    CHECK(contains(opening_of(sent[before + 1]), "\n## The story so far\n" + second + "\n\n"));
+    CHECK(ends_with(fresh_of(sent[before + 1]), "\n## The story so far\n" + second + "\n"));
     CHECK_EQ(render_turns(sent[before + 1]), std::string("user text: I knock.\n"
                                                         "assistant text: The gate creaks.\n"
                                                         "user text: I knock again.\n"
@@ -370,7 +401,7 @@ void a_failed_summary() {
         CHECK_EQ(turn.context_estimate, 1140 + est("I knock."));
         const Request& own = t.model.requests().back();
         CHECK(!is_summary_request(own));
-        CHECK(contains(opening_of(own), "\n## The story so far\n" + kNothingYet + "\n"));
+        CHECK(contains(fresh_of(own), "\n## The story so far\n" + kNothingYet + "\n"));
         CHECK_EQ(render_turns(own), std::string("user text: I approach the gate.\n"
                                                 "assistant text: The guard watches.\n"
                                                 "user text: I give my name.\n"
@@ -444,7 +475,7 @@ void a_summary_that_is_not_utf8() {
         CHECK_EQ(turn.narration, std::string("The gate creaks."));
         CHECK_EQ(session.summary(), valid);
     }
-    CHECK(contains(opening_of(model.requests().back()), "\n## The story so far\n" + valid + "\n"));
+    CHECK(contains(fresh_of(model.requests().back()), "\n## The story so far\n" + valid + "\n"));
     std::vector<std::string> summaries;
     for (const LogRecord& r : load_save(dir).records) {
         if (r.type == RecordType::Summary) summaries.push_back(r.text);
@@ -457,11 +488,12 @@ void a_summary_that_is_not_utf8() {
 void the_estimate() {
     Table t("gate", Dice::from_list({}));
     t.model.push(counted(say("The guard watches."), 900, 25));
-    // Turn 2 changes three values, so turn 3's opening block grows; turn 3 puts them back, so turn
-    // 4's shrinks, and a block that shrank adds nothing.
+    // Turn 2 changes three values, so turn 3's fresh part grows, its cards holding the longer values;
+    // turn 3 puts them back, so turn 4's shrinks, and a fresh part that shrank adds nothing.
     t.model.push(counted(ask({call("c1", "engine.set_value", set_args("character.guard", "attitude", "-2")),
                               call("c2", "engine.set_value", set_args("character.marcus", "attitude", "2")),
-                              call("c3", "engine.set_value", set_args("scene.gate", "mood", R"("wary")"))}),
+                              call("c3", "engine.set_value",
+                                   set_args("scene.gate", "mood", R"("wary, with every lamp turned to the gate")"))}),
                          950, 30));
     t.model.push(counted(say("Tempers rise."), 1000, 20));
     t.model.push(counted(ask({call("c4", "engine.set_value", set_args("character.guard", "attitude", "0")),
@@ -477,15 +509,15 @@ void the_estimate() {
     CHECK_EQ(first.context_estimate, first_estimate(sent.at(0)));
     CHECK(first.context_estimate > 0);
 
-    // Later: the last reported figure, the new input, and how much the opening block grew.
+    // Later: the last reported figure, the new input, and how much the fresh part grew.
     const TurnResult second = t.s().play_turn(kGuard, "I argue.");
     CHECK_EQ(second.context_estimate, 925 + est("I argue."));
     const TurnResult third = t.s().play_turn(kGuard, "I apologise.");
-    const std::int64_t grew = est(opening_of(sent.at(3))) - est(opening_of(sent.at(1)));
+    const std::int64_t grew = est(fresh_of(sent.at(3))) - est(fresh_of(sent.at(1)));
     CHECK(grew > 0);
     CHECK_EQ(third.context_estimate, 1020 + est("I apologise.") + grew);
     const TurnResult fourth = t.s().play_turn(kGuard, "I wait.");
-    CHECK(est(opening_of(sent.at(5))) < est(opening_of(sent.at(3))));
+    CHECK(est(fresh_of(sent.at(5))) < est(fresh_of(sent.at(3))));
     CHECK_EQ(fourth.context_estimate, 1120 + est("I wait."));
 
     CHECK_EQ(first.tokens_used, std::int64_t{925});
@@ -529,7 +561,7 @@ private:
 
 // The stage-two long session in small: with figures that follow what is sent, every turn's
 // estimate after folding is within the budget, with no margin, and old turns are folded more than
-// once; the Hunger raised in the first turn is in every later turn's state, exactly.
+// once; the Hunger raised in the first turn is on Marcus's card in every later turn, exactly.
 void a_long_session_stays_within_its_budget() {
     const Game game = load_game("gate");
     MeasuredBackend model;
@@ -551,7 +583,7 @@ void a_long_session_stays_within_its_budget() {
         for (std::size_t i = before; i < model.requests().size(); ++i) {
             const Request& r = model.requests()[i];
             if (is_summary_request(r) || n == 1) continue;
-            CHECK(contains(opening_of(r), "\n## The state now\ncharacter.marcus.hunger = 3\n"));
+            CHECK(contains(card_in(present_of(fresh_of(r)), "character.marcus"), "\nhunger = 3\n"));
             if (n >= 3) CHECK(r.messages.size() >= 5);  // never fewer than the 2 most recent earlier turns
         }
     }
@@ -720,7 +752,7 @@ void options_that_cannot_work() {
 
 // The eight turns of the saved session. Turn 3's reply reports past the budget of 1000, so turn 4
 // folds turn 1; turn 5's does too, so turn 6 folds turns 2 and 3. Turn 5 changes the mood, so the
-// opening block grows between turns 5 and 6, across a resume after turn 5.
+// fresh part grows between turns 5 and 6, across a resume after turn 5.
 const std::vector<std::string> kSavedInputs = {
     "I approach the gate.", "I ask to be let in.", "I wait.",   "I smile.",
     "I insist.",            "I slip away to feed.", "I come back.", "I knock.",
@@ -729,7 +761,7 @@ const std::vector<std::string> kSavedInputs = {
 void push_saved_turn(ScriptedBackend& model, int n) {
     const std::string check = R"(,"pool":["attribute.charisma","skill.persuasion"],"difficulty":2})";
     const std::string attitude = set_args("character.marcus", "attitude", "1");
-    const std::string mood = set_args("scene.gate", "mood", R"("tense")");
+    const std::string mood = set_args("scene.gate", "mood", R"("tense, and the lamps are turned up")");
     switch (n) {
         case 1:
             model.push(counted(ask({call("t1", "action.rouse", "{" + kMarcus + "}")}, "Marcus calls on the blood."),
@@ -805,7 +837,7 @@ void save_and_resume() {
     CHECK(summary_after[5] != summary_after[4]);
 
     // Stop, resume, and play the rest: after turn 5, with one fold in the save and turn 5's change
-    // of mood growing the next opening block across the resume; and after turn 6, with two folds in
+    // of mood growing the next fresh part across the resume; and after turn 6, with two folds in
     // the save, so that the resume must take the summary and the turns it covers from the last.
     for (const int stop : {5, 6}) {
         const fs::path b = tmp / ("b" + std::to_string(stop));

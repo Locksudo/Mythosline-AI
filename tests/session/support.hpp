@@ -124,24 +124,62 @@ inline std::string render(const Request& r) {
     return out;
 }
 
-// The turn's opening block (BRIEF-S2-05): the first text block of the request's first message, or
-// "" if that is not a text block.
-inline std::string opening_of(const Request& r) {
-    if (r.messages.empty() || r.messages[0].blocks.empty()) return "";
-    const auto* t = std::get_if<TextBlock>(&r.messages[0].blocks[0]);
-    return t != nullptr ? t->text : "";
+// The fresh part's heading (BRIEF-S6-06): the part sent fresh each turn begins with it.
+inline constexpr std::string_view kFreshHeading = "## Current scene: ";
+
+// The index of the newest player message (BRIEF-S6-06, choice 5): the one user message whose first
+// block is a text that begins with the fresh part's heading; the messages' count if there is none.
+inline std::size_t fresh_at(const Request& r) {
+    for (std::size_t i = 0; i < r.messages.size(); ++i) {
+        const Message& m = r.messages[i];
+        if (m.role != Role::User || m.blocks.empty()) continue;
+        const auto* t = std::get_if<TextBlock>(&m.blocks[0]);
+        if (t != nullptr && t->text.compare(0, kFreshHeading.size(), kFreshHeading) == 0) return i;
+    }
+    return r.messages.size();
 }
 
-// Every message of the request, one block per line, with the opening block left out: the turns
-// of the window, the player's input, and the exchanges of the turn so far.
+// The part sent fresh each turn (BRIEF-S6-06): the first text block of the newest player message,
+// or "" if the request has none.
+inline std::string fresh_of(const Request& r) {
+    const std::size_t at = fresh_at(r);
+    if (at == r.messages.size()) return "";
+    return std::get<TextBlock>(r.messages[at].blocks[0]).text;
+}
+
+// Every message of the request, one block per line, with the fresh part left out: the turns of the
+// window, the player's input, and the exchanges of the turn so far.
 inline std::string render_turns(const Request& r) {
+    const std::size_t at = fresh_at(r);
     std::string out;
     for (std::size_t i = 0; i < r.messages.size(); ++i) {
         Message m = r.messages[i];
-        if (i == 0 && !m.blocks.empty()) m.blocks.erase(m.blocks.begin());
+        if (i == at) m.blocks.erase(m.blocks.begin());
         out += render(m);
     }
     return out;
+}
+
+// The fresh part's cards of who is present (BRIEF-S6-06): from "## Present\n" up to, not including,
+// "## Made since the session began\n"; "" if it has none.
+inline std::string present_of(const std::string& fresh) {
+    const std::string from = "\n## Present\n";
+    const std::string to = "## Made since the session began\n";
+    const std::size_t a = fresh.find(from);
+    const std::size_t b = fresh.find(to);
+    if (a == std::string::npos || b == std::string::npos || b < a) return "";
+    return fresh.substr(a + from.size(), b - a - from.size());
+}
+
+// The card of `id` in a text of cards (BRIEF-S6-06, choice 1): from "### <id>\n" up to the blank
+// line after it, that line left out; "" if there is none.
+inline std::string card_in(const std::string& cards, const std::string& id) {
+    const std::string heading = "### " + id + "\n";
+    std::size_t a = cards.compare(0, heading.size(), heading) == 0 ? 0 : cards.find("\n" + heading);
+    if (a == std::string::npos) return "";
+    if (a != 0) ++a;
+    const std::size_t b = cards.find("\n\n", a);
+    return cards.substr(a, b == std::string::npos ? std::string::npos : b + 1 - a);
 }
 
 // The text of a message made of one text block, or "" otherwise.

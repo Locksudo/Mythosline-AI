@@ -3,7 +3,9 @@
 // session's ceiling are BRIEF-S2-05's. Telling a listener of the turn as it is played, and the
 // notices' kinds, are BRIEF-S3-04's. The player of each turn, whispers, and the owner of an applied
 // action are BRIEF-S4-04's. The Storyteller's engine.create, telling a listener of made entities,
-// the current scene kept in the store, and turn numbers are BRIEF-S6-04's.
+// the current scene kept in the store, and turn numbers are BRIEF-S6-04's. The new layout (the part
+// sent fresh each turn in the newest player message, after the window) and engine.look are
+// BRIEF-S6-06's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -230,25 +232,27 @@ std::int64_t turn_estimate(const Game& game, const PlayedTurn& turn) {
     return estimate(sent_line(game, turn.player, turn.line)) + estimate(sent_narration(turn.narration));
 }
 
-// The estimate of the whispers an opening block lists for the window that starts at `from`, as it
-// lists them, heading included: 0 when no turn of the window whispered.
+// The estimate of the whispers a fresh part lists for the window that starts at `from`, as it lists
+// them, heading included: 0 when no turn of the window whispered.
 std::int64_t listed_whispers_estimate(const Transcript& transcript, std::size_t from) {
     return estimate(whisper_section(whispers_of(transcript, from, transcript.size())));
 }
 
-// A turn's messages: each turn of the window (`transcript` from `from`) as the player's line and the
-// narration, then `input`, the new line as it is sent, with the opening block as the first text
-// block of the first, so that the messages still alternate user and assistant.
+// A turn's messages (BRIEF-S6-06, choice 6): each turn of the window (`transcript` from `from`) as
+// the player's line and the narration, word for word, then the newest player message: the part
+// sent fresh each turn as its first text block and `input`, the new line as it is sent, as its
+// second. The window's messages are the same from one turn to the next until a fold, so a provider
+// can read them from its cache; everything that changes each turn comes after them.
 std::vector<Message> turn_messages(const Game& game, const Transcript& transcript, std::size_t from,
-                                   const std::string& opening, const std::string& input) {
+                                   const std::string& fresh, const std::string& input) {
     std::vector<Message> messages;
     for (std::size_t i = from; i < transcript.size(); ++i) {
         messages.push_back(text_message(Role::User, sent_line(game, transcript[i].player, transcript[i].line)));
         messages.push_back(text_message(Role::Assistant, sent_narration(transcript[i].narration)));
     }
-    messages.push_back(text_message(Role::User, input));
-    std::vector<Block>& first = messages.front().blocks;
-    first.insert(first.begin(), Block(TextBlock{opening}));
+    Message newest = text_message(Role::User, fresh);
+    newest.blocks.emplace_back(TextBlock{input});
+    messages.push_back(std::move(newest));
     return messages;
 }
 
@@ -391,6 +395,23 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
         ++turn.rejected_calls;
         return result;
     };
+
+    // A look-up changes nothing (BRIEF-S6-06, choice 10): it is neither applied nor rejected, so it
+    // never counts towards the retry limit, and nothing of it is logged or told to the listener. Its
+    // cards are written from the store as it is now, within the turn.
+    if (call.name == kLook) {
+        bool by_id = false;
+        std::string id;
+        std::vector<std::string> words;
+        const std::string reason = read_look(call.args_json, by_id, id, words);
+        if (!reason.empty()) {
+            result.content = rejection_json(reason);
+            result.is_error = true;
+            return result;
+        }
+        result.content = look_json(look_text(c.game, c.store, by_id, id, words));
+        return result;
+    }
 
     if (c.set_value_offered && call.name == kSetValue) {
         Op op;
@@ -694,8 +715,8 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
                         " is not a scene in this experience");
     }
 
-    // The size of the last turn's opening block, which the next turn's estimate grows from, as that
-    // turn built it: the scene and the state as they were when it started (the game's start with
+    // The size of the last turn's fresh part, which the next turn's estimate grows from, as that turn
+    // built it (BRIEF-S6-06, choice 11): the scene and the state as they were when it started (the game's start with
     // every operation logged before its Player record applied), the summary it was played with, and
     // the whispers of the turns in its window (from the summary's last fold up to that turn), so
     // that the estimate is the same as if the session had never stopped. An operation that does not
@@ -703,7 +724,7 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     // Where the store keeps the current scene, each turn was played in the scene its value named
     // when the turn started, or the scene before when it named none (BRIEF-S6-04, choice 7), so the
     // scene is followed from the start scene through every turn up to the last.
-    std::size_t last_prefix_bytes = 0;
+    std::size_t last_fresh_bytes = 0;
     std::string last_scene = saved.header.start_scene;  // the scene the last turn was played in
     if (last_player < records.size()) {
         Store then = initial_store(game);
@@ -715,7 +736,7 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
             }
         }
         const Whispers window = whispers_of(transcript, folded, transcript.size() - 1);
-        last_prefix_bytes = opening_block(game, then, last_scene, summary, window).size();
+        last_fresh_bytes = fresh_part(game, then, last_scene, summary, window).size();
     }
 
     Session session(game, model, std::move(opts), std::move(store), std::move(dice));
@@ -726,7 +747,7 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     session.folded_ = folded;
     session.tokens_total_ = total;
     session.last_reported_ = last_reported;
-    session.last_prefix_bytes_ = last_prefix_bytes;
+    session.last_fresh_bytes_ = last_fresh_bytes;
     session.save_.emplace(SaveWriter::open(save_dir));
     return session;
 }
@@ -761,31 +782,33 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     const auto spent = [&] { return ceiling && tokens_total_ >= *ceiling; };
 
     // The context, assembled once for the turn and the same for every call within it (design
-    // section 14): the system text and the tools never change in a session; the opening block and
-    // the window are built afresh. Outcomes reach the model through tool results, and this turn's
-    // whispers only as its own calls: the opening block lists those of the turns in the window.
+    // section 14): the system text and the tools never change in a session; the window and the
+    // fresh part are built afresh. Outcomes and look-ups reach the model through tool results, and
+    // this turn's whispers only as its own calls: the fresh part lists those of the turns in the
+    // window.
     const std::string line = sent_line(*game_, player, player_input);
     Request request;
     request.system = system_;
     request.tools = tool_defs(*game_);
     request.max_tokens = opts_.max_tokens;
-    std::string opening =
-        opening_block(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
-    request.messages = turn_messages(*game_, transcript_, folded_, opening, line);
+    std::string fresh =
+        fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
+    request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
 
     // The estimate of this turn's context: the last reported figure held the previous turn's whole
-    // context and reply, so only what is new is added to it.
+    // context and reply, its fresh part included, so only what is new is added to it: the new line,
+    // and how much the fresh part grew.
     std::int64_t estimated = 0;
     if (last_reported_) {
-        const std::int64_t growth = std::max<std::int64_t>(0, estimate(opening) - estimate_bytes(last_prefix_bytes_));
+        const std::int64_t growth = std::max<std::int64_t>(0, estimate(fresh) - estimate_bytes(last_fresh_bytes_));
         estimated = plus(plus(*last_reported_, estimate(line)), growth);
     } else {
         estimated = estimate(system_) + estimate(request.messages) + estimate(request.tools);
     }
 
     // Past the budget, the oldest turns of the window are chosen to fold, keeping the 2 most recent.
-    // A chosen turn takes off its line and narration, and its whispers, which leave the opening
-    // block with it, the section's heading with the last of them.
+    // A chosen turn takes off its line and narration, and its whispers, which leave the fresh part
+    // with it, the section's heading with the last of them.
     const std::size_t window = transcript_.size() - folded_;
     std::size_t chosen = 0;
     std::int64_t without = estimated;  // the estimate with the chosen turns left out
@@ -817,15 +840,14 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
             folded_ += chosen;
             turn.folded_turns = static_cast<int>(chosen);
             if (save != nullptr) save->append(summary_record(folded_, summary_));
-            opening = opening_block(*game_, store_, scene_, summary_,
-                                    whispers_of(transcript_, folded_, transcript_.size()));
-            request.messages = turn_messages(*game_, transcript_, folded_, opening, line);
+            fresh = fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
+            request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
         } else {
             add_notice(turn, listener, NoticeKind::SummaryFailed, kNotSummarised);
         }
     }
     turn.context_estimate = estimated;
-    last_prefix_bytes_ = opening.size();
+    last_fresh_bytes_ = fresh.size();
 
     bool set_value_offered = false;
     bool whisper_offered = false;

@@ -54,6 +54,27 @@ const std::string kIlseLine =
     R"({"t":"op","op":"create","entity":"person.ilse","kind":"person","values":{"attitude":0,)"
     R"("epithet":"the ferryman's widow","notes":"","pronoun":"she","voice":"slow and dry"}})";
 
+// The arguments of an engine.look call (BRIEF-S6-06): by an entity's ID, or by words.
+inline std::string look_id(const std::string& id) {
+    return R"({"id":")" + id + R"("})";
+}
+inline std::string look_words(const std::vector<std::string>& words) {
+    std::string out = R"({"words":[)";
+    for (std::size_t i = 0; i < words.size(); ++i) out += (i > 0 ? ",\"" : "\"") + words[i] + "\"";
+    return out + "]}";
+}
+
+// The arguments of an action.swear call: `by` swears `words` to `to`, as promise.<name>.
+inline std::string swear_promise(const std::string& by, const std::string& to, const std::string& name,
+                              const std::string& words) {
+    return R"({"by":")" + by + R"(","to":")" + to + R"(","name":")" + name + R"(","words":")" + words + R"("})";
+}
+
+// The arguments of an engine.set_value call.
+inline std::string set_args(const std::string& entity, const std::string& value, const std::string& to) {
+    return R"({"entity":")" + entity + R"(","value":")" + value + R"(","to":")" + to + R"("})";
+}
+
 inline std::string rejection(const std::string& error) {
     return R"({"ok":false,"error":")" + error + R"("})";
 }

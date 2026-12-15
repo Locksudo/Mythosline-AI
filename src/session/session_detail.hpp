@@ -30,6 +30,10 @@ inline constexpr std::string_view kWhisper = "engine.whisper";
 // offered only when some kind has it (BRIEF-S6-04, D-075).
 inline constexpr std::string_view kCreate = "engine.create";
 
+// The tool the Storyteller uses to read the cards of entities that are not present, by ID or by
+// words; it changes nothing and is always offered, last of all (BRIEF-S6-06, D-077).
+inline constexpr std::string_view kLook = "engine.look";
+
 // Whispers as a turn keeps them: (player, text), in the order made.
 using Whispers = std::vector<std::pair<std::string, std::string>>;
 
@@ -76,21 +80,21 @@ bool is_writable(const ValueDecl& decl);
 // What an earlier turn's narration is sent as when the Storyteller said nothing.
 inline constexpr const char* kNoNarration = "(no narration)";
 
-// The session's system text (BRIEF-S2-05), the same for every call of the session: the game's
-// instructions, every value of every entity as the session began (Game::entities), how to act, and
-// the players (BRIEF-S4-04). Each value that some player may not see is marked with its audience.
-// Every line ends in '\n'.
+// The session's system text (BRIEF-S6-06, choice 4), the same for every call of the session and
+// built from the game alone, so that a continued save sends the same bytes: the game's
+// instructions, how to act, the players (BRIEF-S4-04), and "## The index" with the index line of
+// each of Game::entities that has one. Every line ends in '\n'.
 std::string system_text(const Game& game);
 
-// A turn's opening block, the first text block of its first user message: the scene's values now,
-// the story so far (`summary`, or a placeholder while it is empty), every value in `store` that
-// differs from Game::entities, by ID then value name, and, when there are any, `whispers`: those of
-// the turns in the window (BRIEF-S4-04). Values are marked as in the system text. Every line ends
-// in '\n'.
-std::string opening_block(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
-                          const Whispers& whispers);
+// The part sent fresh each turn (BRIEF-S6-06, choice 5), the first text block of the newest player
+// message: the current scene's ID; the cards of who is present; the index lines of the entities in
+// `store` that are not among Game::entities, or "(Nothing yet.)"; the story so far (`summary`, or a
+// placeholder while it is empty); and, when there are any, `whispers`: those of the turns in the
+// window (BRIEF-S4-04). Every line ends in '\n'.
+std::string fresh_part(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
+                       const Whispers& whispers);
 
-// The end of an opening block that lists `whispers`: "\n## Whispers in the turns below\n", then
+// The end of a fresh part that lists `whispers`: "\n## Whispers in the turns below\n", then
 // "To <player>: <text>" for each, every line ending in '\n'; empty when there are none.
 std::string whisper_section(const Whispers& whispers);
 
@@ -101,9 +105,52 @@ std::string fold_prompt(const Game& game, const std::string& summary, const std:
                         std::size_t from, std::size_t count);
 
 // One tool per action in ID order, then engine.set_value if any value in the schema is writable,
-// then, in group play, engine.whisper, then engine.create if any kind is creatable. engine.create
-// carries an input schema in place of parameters (D-099).
+// then, in group play, engine.whisper, then engine.create if any kind is creatable, then always
+// engine.look. engine.create and engine.look carry an input schema in place of parameters (D-099).
 std::vector<ToolDef> tool_defs(const Game& game);
+
+// ---- Cards, who is present, the index and the look-up (cards.cpp; BRIEF-S6-06, D-077) ----
+
+// Who cites each entity: an entity's ID -> the IDs of the other entities of `store` that refer to it
+// through a reference value or a list of references, in byte order, each once. An entity no other
+// entity refers to has no entry.
+using Citations = std::map<std::string, std::vector<std::string>>;
+Citations citations_of(const Store& store);
+
+// The card of `e` as `store` holds it (choice 1): "### <ID>"; the value its kind's schema names as
+// `pronoun`, then `voice`, then every other value in the schema's order, as "<name> = <to_display>",
+// each that some player but not every player may see (viewers_of_value) marked with who may; then
+// "Storyteller only:" and the values no player may see, unmarked, in the same order, when there are
+// any; then "Cited by: " and the IDs `cited` holds for it, when it holds any. Every line ends in '\n'.
+std::string card(const Game& game, const Store& store, const Entity& e, const Citations& cited);
+
+// Who is present (choice 2), in order, each once at its first place: `scene`; every entity its
+// reference values and lists of references name, in its schema's order and each list's order; then
+// every player character, in the order of Game::players. An ID that names no entity of `store` is
+// left out, and what a present entity refers to is not present.
+std::vector<std::string> present(const Game& game, const Store& store, const std::string& scene);
+
+// The index line of `e` (choice 3), "- <ID>" or "- <ID>: <text>" and '\n', where the text is the
+// value its kind's schema names as `index`, with line breaks as spaces and cut after its 120th
+// character (code point), with "…" added when it is cut. Empty when its kind has `index = false`,
+// or its `fade` value is true.
+std::string index_line(const Game& game, const Entity& e);
+
+// Checks an engine.look call (choices 8 to 10): exactly one of `id` (a text) and `words` (a list
+// of texts, holding at least one word) may be given, and nothing else. Returns "" and fills `id`
+// or `words`, and `by_id`, or returns the reason the call is rejected.
+std::string read_look(const std::string& args_json, bool& by_id, std::string& id, std::vector<std::string>& words);
+
+// The words of `text` (choice 9): the runs of characters that are not ASCII white space or ASCII
+// punctuation, with the ASCII letters A to Z made a to z.
+std::vector<std::string> words_of(std::string_view text);
+
+// What engine.look finds in `store` (choices 9 and 10): by ID, that entity's card; by words, the
+// cards of every entity whose ID, index value and `alias` values hold every word of `words`, in
+// byte order of ID, at most 20, then "and <N> more". Each card is followed by a blank line. When
+// nothing is found, "nothing found under: " and the ID, or the words joined by spaces.
+std::string look_text(const Game& game, const Store& store, bool by_id, const std::string& id,
+                      const std::vector<std::string>& words);
 
 // ---- Measuring size (prompt.cpp) ----
 //
@@ -149,5 +196,6 @@ std::string outcome_json(const ActionOutcome& outcome);  // {"ok":...,"result" o
 std::string set_value_json();                            // {"ok":true}
 std::string whisper_json();                              // {"ok":true}
 std::string create_json(const std::string& id);          // {"ok":true,"id":...}
+std::string look_json(const std::string& text);          // {"ok":true,"text":...}
 
 }  // namespace engine::session_detail

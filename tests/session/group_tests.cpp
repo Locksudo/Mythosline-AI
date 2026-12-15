@@ -38,34 +38,30 @@ const std::string kGuard = "character.guard";  // the gate fixture's one player 
 const std::string kHowToAct =
     "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
     "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it. The state given at the start of each turn replaces any value above that it names, and the story so "
-    "far is a summary in your own words: where it disagrees with the state, the state is right.\n";
+    "around it. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
+    "every player character, written by the engine from the game's state, so they are exact: where the story so far "
+    "disagrees with a card, the card is right. Everything else is one line of the index, or of the entities made "
+    "since the session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that "
+    "finds nothing means only that nothing was found under those words, not that the thing does not exist.\n";
 
 const std::string kSecretsLine =
     "A value marked \"(seen by ...)\" is a secret from every player the mark does not name: never reveal it in "
     "narration to a player who may not see it.\n";
 
-// The coterie's system text: each value some player may not see is marked, and the players section
-// names both players, says how to keep a secret and how to whisper.
+// The coterie's index (BRIEF-S6-06): no schema names an index value, so each line is an ID alone.
+const std::string kCoterieIndex =
+    "\n"
+    "## The index\n"
+    "- character.ash\n"
+    "- character.marcus\n"
+    "- character.wren\n"
+    "- fact.prince\n"
+    "- scene.alley\n";
+
+// The coterie's system text: the players section names both players, says how to keep a secret
+// and how to whisper; then the index. No value is in it (BRIEF-S6-06).
 const std::string kGroupSystem =
     "You are the Storyteller of a Vampire: The Masquerade chronicle.\n"
-    "\n"
-    "## The setting when the session began\n"
-    "character.ash.attitude = 0 (seen by the Storyteller only)\n"
-    "character.ash.clan = \"Toreador\" (seen by character.ash's player only)\n"
-    "character.ash.hunger = 1\n"
-    "character.ash.name = \"Ash\"\n"
-    "character.marcus.attitude = 0 (seen by the Storyteller only)\n"
-    "character.marcus.clan = \"Ventrue\" (seen by the Storyteller only)\n"
-    "character.marcus.hunger = 1\n"
-    "character.marcus.name = \"Marcus\"\n"
-    "character.wren.attitude = 0 (seen by the Storyteller only)\n"
-    "character.wren.clan = \"Nosferatu\" (seen by character.wren's player only)\n"
-    "character.wren.hunger = 2\n"
-    "character.wren.name = \"Wren\"\n"
-    "fact.prince.text = \"The Prince has fled the city.\" (seen by the Storyteller only)\n"
-    "scene.alley.rumour = \"A hunter has been seen nearby.\" (seen by the Storyteller only)\n"
-    "scene.alley.title = \"The Alley\"\n"
     "\n"
     "## How to act\n" +
     kHowToAct +
@@ -74,73 +70,45 @@ const std::string kGroupSystem =
     "2 players play, one character each: character.wren and character.ash. Each player's line begins with the ID "
     "of the character who speaks it, such as \"character.wren: I wait.\" Everything you narrate is heard by every "
     "player.\n" +
-    kSecretsLine + "To tell one player something privately, call engine.whisper: only that player hears it.\n";
+    kSecretsLine + "To tell one player something privately, call engine.whisper: only that player hears it.\n" +
+    kCoterieIndex;
 
-// The coterie with Wren its only player character: Ash's clan is now no player's to see, Wren's is
-// her own player's, and there is no whisper line.
+// The coterie with Wren its only player character: a value is still seen by the Storyteller only,
+// so the secrets line stays, and there is no whisper line.
 const std::string kSoloSystem =
     "You are the Storyteller of a Vampire: The Masquerade chronicle.\n"
-    "\n"
-    "## The setting when the session began\n"
-    "character.ash.attitude = 0 (seen by the Storyteller only)\n"
-    "character.ash.clan = \"Toreador\" (seen by the Storyteller only)\n"
-    "character.ash.hunger = 1\n"
-    "character.ash.name = \"Ash\"\n"
-    "character.marcus.attitude = 0 (seen by the Storyteller only)\n"
-    "character.marcus.clan = \"Ventrue\" (seen by the Storyteller only)\n"
-    "character.marcus.hunger = 1\n"
-    "character.marcus.name = \"Marcus\"\n"
-    "character.wren.attitude = 0 (seen by the Storyteller only)\n"
-    "character.wren.clan = \"Nosferatu\"\n"
-    "character.wren.hunger = 2\n"
-    "character.wren.name = \"Wren\"\n"
-    "fact.prince.text = \"The Prince has fled the city.\" (seen by the Storyteller only)\n"
-    "scene.alley.rumour = \"A hunter has been seen nearby.\" (seen by the Storyteller only)\n"
-    "scene.alley.title = \"The Alley\"\n"
     "\n"
     "## How to act\n" +
     kHowToAct +
     "\n"
     "## The players\n"
     "One player plays character.wren.\n" +
-    kSecretsLine;
+    kSecretsLine + kCoterieIndex;
 
-// The gate fixture's system text as it was before BRIEF-S4-04 (BRIEF-S2-05's template).
-const std::string kGateSystemBefore =
-    "You are the Storyteller of a Vampire: The Masquerade chronicle.\n"
-    "\n"
-    "## The setting when the session began\n"
-    "attribute.charisma.label = \"Charisma\"\n"
-    "character.guard.attitude = 0\n"
-    "character.guard.attribute.charisma = 1\n"
-    "character.guard.hunger = 1\n"
-    "character.guard.name = \"Gate Guard\"\n"
-    "character.guard.nickname = \"\"\n"
-    "character.guard.skill.persuasion = 0\n"
-    "character.marcus.attitude = 0\n"
-    "character.marcus.attribute.charisma = 3\n"
-    "character.marcus.hunger = 2\n"
-    "character.marcus.name = \"Marcus\"\n"
-    "character.marcus.nickname = \"\"\n"
-    "character.marcus.skill.persuasion = 2\n"
-    "scene.gate.cast = [character.marcus, character.guard]\n"
-    "scene.gate.lit = true\n"
-    "scene.gate.mood = \"calm\"\n"
-    "scene.gate.spotlight = character.marcus\n"
-    "scene.gate.title = \"The Elysium Gate\"\n"
-    "skill.persuasion.label = \"Persuasion\"\n"
-    "\n"
-    "## How to act\n" +
-    kHowToAct;
+// The coterie's scene's card (BRIEF-S6-06, choice 1): its rumour under "Storyteller only".
+const std::string kSceneCard =
+    "### scene.alley\n"
+    "title = \"The Alley\"\n"
+    "Storyteller only:\n"
+    "rumour = \"A hunter has been seen nearby.\"\n";
 
-// The coterie's scene lines in the opening block, the rumour marked.
-const std::string kSceneLines =
-    "## Current scene: scene.alley\n"
-    "rumour = \"A hunter has been seen nearby.\" (seen by the Storyteller only)\n"
-    "title = \"The Alley\"\n";
+// A player character's card in the coterie: its clan marked as its own player's, its attitude under
+// "Storyteller only".
+std::string pc_card(const std::string& id, const std::string& name, int hunger, const std::string& clan,
+                    int attitude = 0) {
+    return "### " + id + "\nname = \"" + name + "\"\nhunger = " + std::to_string(hunger) + "\nclan = \"" + clan +
+           "\" (seen by " + id + "'s player only)\nStoryteller only:\nattitude = " + std::to_string(attitude) + "\n";
+}
+
+// The start of the coterie's fresh part: the scene, and who is present: the scene, then Wren and
+// Ash, who are the player characters (the alley names no one).
+std::string present_start(int wren_hunger, int ash_hunger) {
+    return "## Current scene: scene.alley\n\n## Present\n" + kSceneCard + "\n" +
+           pc_card("character.wren", "Wren", wren_hunger, "Nosferatu") + "\n" +
+           pc_card("character.ash", "Ash", ash_hunger, "Toreador") + "\n" + "## Made since the session began\n(Nothing yet.)\n";
+}
 
 const std::string kNothingYet = "(Nothing yet: every earlier turn follows in full.)";
-const std::string kNothingChanged = "(Nothing has changed since the session began.)";
 const char* const kWhispersHeading = "\n## Whispers in the turns below\n";
 
 // The coterie's tools in group play, as render() writes them.
@@ -156,7 +124,11 @@ const std::string kGroupTools =
     "character.attitude (integer from -3 to 3).\n"
     "engine.whisper (player reference,text text,) Tell one player something privately, such as what only their "
     "character perceives: only the player of the character named in 'player' hears it. Give a player character's "
-    "ID in 'player' and what you tell them in 'text'. The player characters: character.wren and character.ash.\n";
+    "ID in 'player' and what you tell them in 'text'. The player characters: character.wren and character.ash.\n"
+    "engine.look () Read cards: give an entity's ID in 'id' for its card, or words in 'words' for the cards of every "
+    "entity whose ID, index line or aliases hold all of the words, whatever their case (at most 20). Give one or the "
+    "other, not both. A look-up changes nothing. Finding nothing means only that nothing was found under those "
+    "words, not that the thing does not exist.\n";
 
 const std::string kFoldInstructions =
     "Fold the turns below into the story so far. Write the new story so far in a few short paragraphs, in the past "
@@ -382,29 +354,29 @@ void the_request_of_a_group_turn() {
     const Request& third = sent[3];
     CHECK_TEXT(third.system, kGroupSystem);
 
-    const std::string opening = kSceneLines +
-                                "\n"
-                                "## The story so far\n" +
-                                kNothingYet +
-                                "\n"
-                                "\n"
-                                "## The state now\n"
-                                "character.ash.hunger = 2\n"
-                                "character.marcus.attitude = -1 (seen by the Storyteller only)\n"
-                                "\n"
-                                "## Whispers in the turns below\n"
-                                "To character.ash: Marcus is lying.\n";
-    CHECK_TEXT(opening_of(third), opening);
+    // Marcus's attitude, changed in turn 2, is no player's to see; he is not present (the alley names no
+    // one), so it is not in the fresh part: he is one line of the index, and his card is a look-up away.
+    const std::string fresh = present_start(2, 2) +
+                              "\n"
+                              "## The story so far\n" +
+                              kNothingYet +
+                              "\n"
+                              "\n"
+                              "## Whispers in the turns below\n"
+                              "To character.ash: Marcus is lying.\n";
+    CHECK_TEXT(fresh_of(third), fresh);
+    CHECK(!contains(fresh_of(third), "character.marcus"));
+    CHECK(contains(third.system, "\n- character.marcus\n"));
     CHECK_TEXT(render_turns(third), "user text: character.wren: I wait in the alley and watch the door.\n"
                                     "assistant text: Rain drips from the fire escape above you.\n"
                                     "user text: character.ash: I ask Marcus what he knows.\n"
                                     "assistant text: Marcus eyes you coldly.\n"
                                     "user text: character.wren: I follow Marcus.\n");
     CHECK(tool_names(third) == (std::vector<std::string>{"action.rouse", "action.sense", "action.spot",
-                                                         "engine.set_value", "engine.whisper"}));
+                                                         "engine.set_value", "engine.whisper", "engine.look"}));
     CHECK_TEXT(tools_text(third), kGroupTools);
-    if (!third.tools.empty()) {
-        const ToolDef& whisper = third.tools.back();
+    if (third.tools.size() >= 2) {
+        const ToolDef& whisper = third.tools[third.tools.size() - 2];
         CHECK_EQ(whisper.params.size(), std::size_t{2});
         if (whisper.params.size() == 2) {
             CHECK(whisper.params[0].name == "player" && whisper.params[0].kind == ValueKind::Reference);
@@ -412,13 +384,11 @@ void the_request_of_a_group_turn() {
         }
     }
 
-    // The whole request, as render() writes it.
+    // The whole request, as render() writes it: the window, then the newest player message, its fresh
+    // part first.
     CHECK_TEXT(render(third), "system:\n" + kGroupSystem +
                                   "messages:\n"
                                   "--\n"
-                                  "user text: " +
-                                  opening +
-                                  "\n"
                                   "user text: character.wren: I wait in the alley and watch the door.\n"
                                   "--\n"
                                   "assistant text: Rain drips from the fire escape above you.\n"
@@ -427,15 +397,18 @@ void the_request_of_a_group_turn() {
                                   "--\n"
                                   "assistant text: Marcus eyes you coldly.\n"
                                   "--\n"
+                                  "user text: " +
+                                  fresh +
+                                  "\n"
                                   "user text: character.wren: I follow Marcus.\n" +
                                   kGroupTools + "max_tokens: 4096\n");
 
-    // The first turn's opening block: nothing changed, no whisper yet, the scene's rumour marked.
-    CHECK_TEXT(opening_of(sent[0]), kSceneLines + "\n## The story so far\n" + kNothingYet + "\n\n## The state now\n" +
-                                        kNothingChanged + "\n");
+    // The first turn's fresh part: Ash's Hunger as it began, no whisper yet, the scene's rumour under
+    // "Storyteller only".
+    CHECK_TEXT(fresh_of(sent[0]), present_start(2, 1) + "\n## The story so far\n" + kNothingYet + "\n");
 
-    // Three player characters: their IDs are joined as "a, b and c", and Marcus's clan is his own
-    // player's to see.
+    // Three player characters: their IDs are joined as "a, b and c", Marcus is present as one of them,
+    // and his clan is his own player's to see.
     Game three = coterie();
     three.players = {kWren, kAsh, "character.marcus"};
     Coterie t(std::move(three), Dice::from_list({}));
@@ -448,10 +421,10 @@ void the_request_of_a_group_turn() {
                                     "character.ash and character.marcus. Each player's line begins with the ID of "
                                     "the character who speaks it, such as \"character.wren: I wait.\" Everything "
                                     "you narrate is heard by every player.\n"));
-    CHECK(contains(of_three.system,
-                   "\ncharacter.marcus.clan = \"Ventrue\" (seen by character.marcus's player only)\n"));
-    CHECK(!of_three.tools.empty() && of_three.tools.back().name == "engine.whisper" &&
-          ends_with(of_three.tools.back().description,
+    CHECK(contains(card_in(present_of(fresh_of(of_three)), "character.marcus"),
+                   "\nclan = \"Ventrue\" (seen by character.marcus's player only)\n"));
+    CHECK(of_three.tools.size() >= 2 && of_three.tools[of_three.tools.size() - 2].name == "engine.whisper" &&
+          ends_with(of_three.tools[of_three.tools.size() - 2].description,
                     " The player characters: character.wren, character.ash and character.marcus."));
     CHECK_TEXT(render_turns(of_three), "user text: character.marcus: I wait.\n");
 }
@@ -466,31 +439,46 @@ void a_solo_request() {
         t.s().play_turn(kGuard, "I approach the gate.");
         t.s().play_turn(kGuard, "I wait.");
         const Request& last = t.model.requests().back();
-        CHECK_TEXT(last.system, kGateSystemBefore + "\n## The players\nOne player plays character.guard.\n");
+        // As before BRIEF-S4-04: one player, no secrets line, no whisper line, nothing marked.
+        CHECK(contains(last.system, "\n## How to act\n" + kHowToAct +
+                                        "\n## The players\nOne player plays character.guard.\n\n## The index\n"));
         CHECK(!contains(last.system, "(seen by"));
-        CHECK(!contains(opening_of(last), "(seen by"));
-        CHECK(!contains(opening_of(last), "## Whispers"));
+        CHECK(!contains(last.system, "engine.whisper"));
+        CHECK(!contains(fresh_of(last), "(seen by"));
+        CHECK(!contains(fresh_of(last), "Storyteller only:"));
+        CHECK(!contains(fresh_of(last), "## Whispers"));
         CHECK(tool_names(last) == (std::vector<std::string>{"action.check", "action.feed", "action.nickname",
-                                                            "action.ritual", "action.rouse", "engine.set_value"}));
+                                                            "action.ritual", "action.rouse", "engine.set_value",
+                                                            "engine.look"}));
         CHECK_TEXT(render_turns(last), "user text: I approach the gate.\n"
                                        "assistant text: The guard watches.\n"
                                        "user text: I wait.\n");
     }
     {
-        // A solo game with secrets: the coterie with Wren alone.
+        // A solo game with secrets: the coterie with Wren alone. Her clan is her own player's, the one
+        // player, so it is not marked; Ash is no player character now, so his clan is no player's to
+        // see, and a look-up shows it under "Storyteller only".
         Coterie c(solo_coterie(), Dice::from_list({}));
-        c.model.push(ask({call("c1", "engine.set_value", set_args("character.ash", "attitude", "2"))}));
+        c.model.push(ask({call("c1", "engine.set_value", set_args("character.wren", "attitude", "2")),
+                          call("c2", "engine.look", R"({"id":"character.ash"})")}));
         c.model.push(say("Rain falls."));
         c.model.push(say("Nothing stirs."));
-        c.s().play_turn(kWren, "I wait in the alley.");
+        const TurnResult first = c.s().play_turn(kWren, "I wait in the alley.");
         c.s().play_turn(kWren, "I look around.");
+        CHECK(first.call_results ==
+              (std::vector<std::string>{R"({"ok":true})",
+                                        R"({"ok":true,"text":"### character.ash\nname = \"Ash\"\nhunger = 1\n)"
+                                        R"(Storyteller only:\nclan = \"Toreador\"\nattitude = 0\n\n"})"}));
         const Request& last = c.model.requests().back();
         CHECK_TEXT(last.system, kSoloSystem);
-        CHECK_TEXT(opening_of(last), kSceneLines + "\n## The story so far\n" + kNothingYet +
-                                         "\n\n## The state now\n"
-                                         "character.ash.attitude = 2 (seen by the Storyteller only)\n");
-        CHECK(tool_names(last) ==
-              (std::vector<std::string>{"action.rouse", "action.sense", "action.spot", "engine.set_value"}));
+        CHECK_TEXT(fresh_of(last), "## Current scene: scene.alley\n\n## Present\n" + kSceneCard +
+                                       "\n### character.wren\nname = \"Wren\"\nhunger = 2\nclan = \"Nosferatu\"\n"
+                                       "Storyteller only:\nattitude = 2\n\n"
+                                       "## Made since the session began\n(Nothing yet.)\n"
+                                       "\n## The story so far\n" +
+                                       kNothingYet + "\n");
+        CHECK(tool_names(last) == (std::vector<std::string>{"action.rouse", "action.sense", "action.spot",
+                                                            "engine.set_value", "engine.look"}));
         CHECK_TEXT(render_turns(last), "user text: I wait in the alley.\n"
                                        "assistant text: Rain falls.\n"
                                        "user text: I look around.\n");
@@ -537,7 +525,7 @@ void a_whisper() {
             const std::vector<ToolResult> results = results_in(second.messages.back());
             CHECK(results.size() == 2 && results[1].call_id == "c2" && !results[1].is_error &&
                   results[1].content == R"({"ok":true})");
-            CHECK(!contains(opening_of(second), "## Whispers"));
+            CHECK(!contains(fresh_of(second), "## Whispers"));
         }
 
         c.model.push(say("Rain falls."));
@@ -559,11 +547,13 @@ void a_whisper() {
                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                        R"({"t":"narration","text":"Rain falls."})"}));
 
-    // The next turn lists the whisper after the state, and never as the model's own narration.
+    // The next turn lists the whisper after the story so far, and never as the model's own narration;
+    // Ash's card holds his Hunger as it is now.
     CHECK_EQ(sent.size(), std::size_t{3});
     if (sent.size() != 3) return;
-    CHECK(ends_with(opening_of(sent[2]), "\n## The state now\ncharacter.ash.hunger = 2\n"
-                                         "\n## Whispers in the turns below\nTo character.ash: " + secret + "\n"));
+    CHECK(contains(card_in(present_of(fresh_of(sent[2])), kAsh), "\nhunger = 2\n"));
+    CHECK(ends_with(fresh_of(sent[2]), "\n## The story so far\n" + kNothingYet +
+                                           "\n\n## Whispers in the turns below\nTo character.ash: " + secret + "\n"));
     for (const Message& m : sent[2].messages) {
         if (m.role == Role::Assistant) CHECK(!contains(render(m), secret));
     }
@@ -874,7 +864,7 @@ void save_and_continue() {
         CHECK_EQ(read_bytes(b / "snapshot.json"), read_bytes(a / "snapshot.json"));
         if (!model.requests().empty()) {
             const Request& r = model.requests().back();
-            CHECK(ends_with(opening_of(r), "\n## Whispers in the turns below\n"
+            CHECK(ends_with(fresh_of(r), "\n## Whispers in the turns below\n"
                                            "To character.ash: Marcus smells of blood.\n"
                                            "To character.wren: You hear two voices.\n"));
             CHECK_STARTS(render_turns(r), "user text: character.wren: I wait in the alley.\n");
@@ -952,7 +942,7 @@ void saves_that_do_not_replay() {
     Session resumed = Session::resume(game, model, dir);
     model.push(say("Still raining."));
     resumed.play_turn(kWren, "I wait too.");
-    CHECK(ends_with(opening_of(model.requests().back()),
+    CHECK(ends_with(fresh_of(model.requests().back()),
                     "\n## Whispers in the turns below\nTo character.ash: Psst.\n"));
 }
 
@@ -988,11 +978,11 @@ void push_fold_turn(ScriptedBackend& model, int n) {
             model.push(counted(say("Nothing happens."), 1100, 40));
             break;
         case 5:
-            // After the summary, a change that grows the sixth turn's opening block, so that the
-            // sixth turn's estimate shows which whispers the fifth's opening block held.
+            // After the summary, a whisper that grows the sixth turn's fresh part, so that the sixth
+            // turn's estimate shows which whispers the fifth's fresh part held.
             model.push(counted(say(kFoldedStory), 600, 15));
-            model.push(counted(ask({call("f5", "engine.set_value", set_args("character.marcus", "attitude", "1"))}),
-                               650, 10));
+            model.push(counted(ask({call("f5", "engine.whisper", whisper_args(kAsh, "The latch is loose."))}), 650,
+                               10));
             model.push(counted(say("The door creaks."), 700, 30));
             break;
         case 6:
@@ -1050,7 +1040,7 @@ void folding_in_group_play() {
     if (sent.size() != before + 3) return;
 
     // Each line counts as it is sent, its player's ID included, both in the estimate and in what
-    // folding a turn takes off it; and so do the whispers the opening block lists. Before the fold it
+    // folding a turn takes off it; and so do the whispers the fresh part lists. Before the fold it
     // lists those of turns 1 to 3, as the fourth turn's request did (turn 4 whispered nothing): the
     // heading (32 bytes) and four lines (42, 39, 41 and 36), 190 bytes, an estimate of 64. After it,
     // the heading and turn 3's line, 68 bytes, an estimate of 23: the fold takes 41 off. With the
@@ -1061,7 +1051,7 @@ void folding_in_group_play() {
                                       "To character.wren: You feel eyes on Ash.\n" +
                                       "To character.wren: Footsteps above.\n";
     const std::string listed_after = std::string(kWhispersHeading) + "To character.wren: Footsteps above.\n";
-    CHECK(ends_with(opening_of(sent[before - 1]), listed_before));
+    CHECK(ends_with(fresh_of(sent[before - 1]), listed_before));
     CHECK_EQ(fifth.context_estimate, 1140 + est("character.wren: I knock.") - est("character.wren: I wait.") -
                                          est("Rain falls.") - est("character.ash: I look around.") -
                                          est("The street is empty.") - (est(listed_before) - est(listed_after)) +
@@ -1073,11 +1063,10 @@ void folding_in_group_play() {
 
     // After the fold, the window holds turns 3 and 4, and lists turn 3's whisper alone.
     const Request& own = sent[before + 1];
-    CHECK_TEXT(opening_of(own), kSceneLines + "\n## The story so far\n" + kFoldedStory + "\n\n## The state now\n" +
-                                    kNothingChanged +
-                                    "\n"
-                                    "\n## Whispers in the turns below\n"
-                                    "To character.wren: Footsteps above.\n");
+    CHECK_TEXT(fresh_of(own), present_start(2, 1) + "\n## The story so far\n" + kFoldedStory +
+                                  "\n"
+                                  "\n## Whispers in the turns below\n"
+                                  "To character.wren: Footsteps above.\n");
     CHECK_TEXT(render_turns(own), "user text: character.wren: I listen.\n"
                                   "assistant text: Silence.\n"
                                   "user text: character.ash: I wait longer.\n"
@@ -1087,12 +1076,12 @@ void folding_in_group_play() {
     const std::size_t after_five = whole_model.requests().size();
     const TurnResult sixth = play_fold(whole, whole_model, 6, 6).front();
     CHECK(!sixth.summary_call);
-    // From the fifth turn's last figure, the new line and the growth of the opening block by the
-    // line of Marcus's attitude: the whispers of turns 1 and 2 left the fifth turn's block with the fold.
+    // From the fifth turn's last figure, the new line and the growth of the fresh part by the fifth
+    // turn's whisper: the whispers of turns 1 and 2 left the fifth turn's fresh part with the fold.
     CHECK_EQ(sixth.context_estimate,
-             730 + est("character.ash: I go in.") + est(opening_of(whole_model.requests().back())) -
-                 est(opening_of(own)));
-    CHECK(est(opening_of(whole_model.requests().back())) > est(opening_of(own)));
+             730 + est("character.ash: I go in.") + est(fresh_of(whole_model.requests().back())) -
+                 est(fresh_of(own)));
+    CHECK(est(fresh_of(whole_model.requests().back())) > est(fresh_of(own)));
 
     // Continued from its save after the fifth turn, the sixth sends the same request.
     {
@@ -1110,8 +1099,8 @@ void folding_in_group_play() {
     CHECK_EQ(again.summary_call, sixth.summary_call);
     CHECK_EQ(read_bytes(b / "log.jsonl"), read_bytes(a / "log.jsonl"));
     if (!model.requests().empty()) {
-        CHECK(ends_with(opening_of(model.requests()[0]),
-                        "\n## Whispers in the turns below\nTo character.wren: Footsteps above.\n"));
+        CHECK(ends_with(fresh_of(model.requests()[0]), "\n## Whispers in the turns below\nTo character.wren: "
+                                                       "Footsteps above.\nTo character.ash: The latch is loose.\n"));
     }
 }
 
@@ -1176,7 +1165,7 @@ void a_fold_counts_whispers() {
     const std::vector<Request>& sent = t.model.requests();
     CHECK_EQ(sent.size(), std::size_t{7});
     if (sent.size() != 7) return;
-    CHECK(ends_with(opening_of(sent[4]), listed));
+    CHECK(ends_with(fresh_of(sent[4]), listed));
 
     // The fifth turn's estimate is the 1010 reported by turn 4 and the new line (24 bytes, 8): 1018,
     // past the budget of 1000, so turns are folded until the estimate is 750 (three quarters of the
@@ -1197,7 +1186,7 @@ void a_fold_counts_whispers() {
     CHECK(is_summary_request(sent[5]));
     CHECK(contains(only_text(sent[5].messages.at(0)), "### Turn 1\n"));
     CHECK(!contains(only_text(sent[5].messages.at(0)), "### Turn 2\n"));
-    CHECK(!contains(opening_of(sent[6]), "## Whispers"));
+    CHECK(!contains(fresh_of(sent[6]), "## Whispers"));
     CHECK_STARTS(render_turns(sent[6]), "user text: character.ash: I look around.\n");
 }
 
@@ -1255,7 +1244,7 @@ void a_second_fold_counts_its_window() {
     // opening block, as the fifth's is before its fold, lists both.
     const std::string psst = "To character.wren: " + kPsst + "\n";
     const std::string blood = "To character.ash: " + kBlood + "\n";
-    CHECK(ends_with(opening_of(sent[5]), kWhispersHeading + psst + blood));
+    CHECK(ends_with(fresh_of(sent[5]), kWhispersHeading + psst + blood));
 
     // The first fold, from a window that starts at turn 1: the 1010 reported by turn 4 and the new
     // line (24 bytes, 8) make 1018, past the budget, so turns are folded until 750 or less is left.
@@ -1269,8 +1258,8 @@ void a_second_fold_counts_its_window() {
     CHECK(is_summary_request(sent[6]));
     // After it the window starts at turn 2 and lists Ash's whisper alone; the sixth turn's opening
     // block is the same until its own fold, as nothing changed and turn 5 whispered nothing.
-    CHECK(ends_with(opening_of(sent[7]), kWhispersHeading + blood));
-    CHECK(!contains(opening_of(sent[7]), psst));
+    CHECK(ends_with(fresh_of(sent[7]), kWhispersHeading + blood));
+    CHECK(!contains(fresh_of(sent[7]), psst));
 
     // The second fold, from a window that starts at turn 2: the 1010 reported by turn 5 and the new
     // line (23 bytes, 8) make 1018, the opening block not having grown. Folding turn 2 takes off its
@@ -1310,7 +1299,7 @@ void a_second_fold_counts_its_window() {
                    kBlood + "\n");
 
     // After it the window holds turns 3 to 5 and lists no whisper.
-    CHECK(!contains(opening_of(sent[9]), "## Whispers"));
+    CHECK(!contains(fresh_of(sent[9]), "## Whispers"));
     CHECK_TEXT(render_turns(sent[9]), "user text: character.wren: I listen.\n"
                                       "assistant text: Silence.\n"
                                       "user text: character.ash: I wait longer.\n"

@@ -1,5 +1,5 @@
 // Checking a tool call's arguments, and writing the content of its result (BRIEF-S1-08). The
-// whisper call is BRIEF-S4-04's, and the create call BRIEF-S6-04's.
+// whisper call is BRIEF-S4-04's, the create call BRIEF-S6-04's, and the look-up's result BRIEF-S6-06's.
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -312,6 +312,13 @@ std::string create_json(const std::string& id) {
     ojson j = ojson::object();
     j["ok"] = true;
     j["id"] = id;
+    return dump(j);
+}
+
+std::string look_json(const std::string& text) {
+    ojson j = ojson::object();
+    j["ok"] = true;
+    j["text"] = text;
     return dump(j);
 }
 

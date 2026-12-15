@@ -17,58 +17,72 @@ namespace {
 const std::string kHowToAct =
     "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
     "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it. The state given at the start of each turn replaces any value above that it names, and the story so "
-    "far is a summary in your own words: where it disagrees with the state, the state is right.\n";
+    "around it. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
+    "every player character, written by the engine from the game's state, so they are exact: where the story so far "
+    "disagrees with a card, the card is right. Everything else is one line of the index, or of the entities made "
+    "since the session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that "
+    "finds nothing means only that nothing was found under those words, not that the thing does not exist.\n";
 
 const std::string kMarcus = R"("character":"character.marcus")";
 const std::string kGuard = "character.guard";  // the gate fixture's one player character
 
-// The gate fixture's system text, from the template in BRIEF-S2-05 with the players section of
-// BRIEF-S4-04: the same for the whole session. Nothing in it is marked.
+// The gate fixture's system text, from BRIEF-S6-06's choice 4 with the players section of
+// BRIEF-S4-04: the same for the whole session. No schema names an index value, so each line of the
+// index is an ID alone.
 const std::string kGateSystem =
     "You are the Storyteller of a Vampire: The Masquerade chronicle.\n"
-    "\n"
-    "## The setting when the session began\n"
-    "attribute.charisma.label = \"Charisma\"\n"
-    "character.guard.attitude = 0\n"  // "atti" sorts before "attr"
-    "character.guard.attribute.charisma = 1\n"
-    "character.guard.hunger = 1\n"
-    "character.guard.name = \"Gate Guard\"\n"
-    "character.guard.nickname = \"\"\n"
-    "character.guard.skill.persuasion = 0\n"
-    "character.marcus.attitude = 0\n"
-    "character.marcus.attribute.charisma = 3\n"
-    "character.marcus.hunger = 2\n"
-    "character.marcus.name = \"Marcus\"\n"
-    "character.marcus.nickname = \"\"\n"
-    "character.marcus.skill.persuasion = 2\n"
-    "scene.gate.cast = [character.marcus, character.guard]\n"
-    "scene.gate.lit = true\n"
-    "scene.gate.mood = \"calm\"\n"
-    "scene.gate.spotlight = character.marcus\n"
-    "scene.gate.title = \"The Elysium Gate\"\n"
-    "skill.persuasion.label = \"Persuasion\"\n"
     "\n"
     "## How to act\n" +
     kHowToAct +
     "\n"
     "## The players\n"
-    "One player plays character.guard.\n";
+    "One player plays character.guard.\n"
+    "\n"
+    "## The index\n"
+    "- attribute.charisma\n"
+    "- character.guard\n"
+    "- character.marcus\n"
+    "- scene.gate\n"
+    "- skill.persuasion\n";
 
-// The gate fixture's opening block on the first turn, before anything has changed.
-const std::string kGateOpening =
+// The gate fixture's part sent fresh on the first turn (BRIEF-S6-06, choice 5): the scene's card,
+// those of the two characters its cast names, each once (Marcus is its spotlight too, and the guard
+// is the player character), each with its values in schema order; nothing made; no summary yet.
+// Nothing is marked: every value is seen by the one player.
+const std::string kGateFresh =
     "## Current scene: scene.gate\n"
+    "\n"
+    "## Present\n"
+    "### scene.gate\n"
+    "title = \"The Elysium Gate\"\n"
     "cast = [character.marcus, character.guard]\n"
     "lit = true\n"
     "mood = \"calm\"\n"
     "spotlight = character.marcus\n"
-    "title = \"The Elysium Gate\"\n"
+    "\n"
+    "### character.marcus\n"
+    "name = \"Marcus\"\n"
+    "nickname = \"\"\n"
+    "hunger = 2\n"
+    "attribute.charisma = 3\n"
+    "skill.persuasion = 2\n"
+    "attitude = 0\n"
+    "Cited by: scene.gate\n"
+    "\n"
+    "### character.guard\n"
+    "name = \"Gate Guard\"\n"
+    "nickname = \"\"\n"
+    "hunger = 1\n"
+    "attribute.charisma = 1\n"
+    "skill.persuasion = 0\n"
+    "attitude = 0\n"
+    "Cited by: scene.gate\n"
+    "\n"
+    "## Made since the session began\n"
+    "(Nothing yet.)\n"
     "\n"
     "## The story so far\n"
-    "(Nothing yet: every earlier turn follows in full.)\n"
-    "\n"
-    "## The state now\n"
-    "(Nothing has changed since the session began.)\n";
+    "(Nothing yet: every earlier turn follows in full.)\n";
 
 std::string rejection(const std::string& error) {
     return R"({"ok":false,"error":")" + error + R"("})";
@@ -94,13 +108,13 @@ void valid_call_then_narration() {
     const std::vector<Request>& sent = t.model.requests();
     CHECK_EQ(sent.size(), std::size_t{2});
     if (sent.size() != 2) return;
-    // The opening block is built once for the turn: the second call still shows no change, though
-    // Hunger is now 3.
+    // The fresh part is built once for the turn: the second call still shows Marcus's Hunger as 2,
+    // though it is now 3.
     CHECK_EQ(sent[0].system, kGateSystem);
     CHECK_EQ(sent[1].system, sent[0].system);
     CHECK_EQ(sent[0].max_tokens, 4096);
     CHECK_EQ(sent[0].messages.size(), std::size_t{1});
-    CHECK_EQ(render(sent[0].messages[0]), "user text: " + kGateOpening + "\nuser text: I steady myself.\n");
+    CHECK_EQ(render(sent[0].messages[0]), "user text: " + kGateFresh + "\nuser text: I steady myself.\n");
     CHECK_EQ(render(sent[1].messages[0]), render(sent[0].messages[0]));
 
     CHECK_EQ(sent[1].messages.size(), std::size_t{3});
@@ -124,8 +138,8 @@ void tools_offered() {
     std::vector<std::string> names;
     for (const ToolDef& tool : tools) names.push_back(tool.name);
     CHECK(names == (std::vector<std::string>{"action.check", "action.feed", "action.nickname", "action.ritual",
-                                             "action.rouse", "engine.set_value"}));
-    if (tools.size() != 6) return;
+                                             "action.rouse", "engine.set_value", "engine.look"}));
+    if (tools.size() != 7) return;
 
     CHECK_EQ(tools[0].description,
              std::string("Roll a V5 dice pool: the character's ratings in the named traits, against a difficulty."));
@@ -695,11 +709,11 @@ void d20_attack() {
     CHECK_EQ(turn.call_results[0],
              std::string(R"({"ok":true,"result":{"damage":4,"hit":true,"total":17},"rolls":[{"sides":20,"tag":"attack",)"
                          R"("dice":[15]},{"sides":6,"tag":"damage","dice":[4]}]})"));
-    // No value of this game is writable, so engine.set_value is not offered.
+    // No value of this game is writable, so engine.set_value is not offered; engine.look always is.
     CHECK_EQ(turn.call_results[1], rejection("unknown action 'engine.set_value'"));
     CHECK_EQ(integer_of(t.store(), "character.goblin", "hit_points"), 3);
     const std::vector<ToolDef>& tools = t.model.requests().at(0).tools;
-    CHECK(tools.size() == 1 && tools[0].name == "action.attack");
+    CHECK(tools.size() == 2 && tools[0].name == "action.attack" && tools[1].name == "engine.look");
 }
 
 }  // namespace

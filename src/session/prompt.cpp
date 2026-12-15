@@ -1,7 +1,8 @@
-// What the model is sent besides the conversation (the system text, the tools and a turn's opening
-// block), what a summary call is sent, and the cautious estimate of their size (BRIEF-S2-05). The
-// players, the marks on values some player may not see, and whispers are BRIEF-S4-04's; the
-// engine.create tool is BRIEF-S6-04's.
+// What the model is sent besides the conversation (the system text, the tools and the part sent
+// fresh each turn), what a summary call is sent, and the cautious estimate of their size
+// (BRIEF-S2-05). The players, the marks on values some player may not see, and whispers are
+// BRIEF-S4-04's; the engine.create tool is BRIEF-S6-04's; the index in the system text, the cards
+// and the index lines in the fresh part, and the engine.look tool are BRIEF-S6-06's.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -24,13 +25,17 @@ const char* const kHowToAct =
     "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
     "around it.";
 
-// Follows kHowToAct (D-034): the state now replaces the start, and both win over the summary.
-const char* const kStateWins =
-    " The state given at the start of each turn replaces any value above that it names, and the story so far is a "
-    "summary in your own words: where it disagrees with the state, the state is right.";
+// Follows kHowToAct after a space (BRIEF-S6-06, choice 7; D-077): the cards win over the summary,
+// and the rest is found by look-up.
+const char* const kCardsWin =
+    "Each turn begins with the cards of the current scene, of everyone and everything it names, and of every player "
+    "character, written by the engine from the game's state, so they are exact: where the story so far disagrees "
+    "with a card, the card is right. Everything else is one line of the index, or of the entities made since the "
+    "session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that finds "
+    "nothing means only that nothing was found under those words, not that the thing does not exist.";
 
 const char* const kNothingYet = "(Nothing yet: every earlier turn follows in full.)";
-const char* const kNothingChanged = "(Nothing has changed since the session began.)";
+const char* const kNothingMade = "(Nothing yet.)";
 
 const char* const kFoldInstructions =
     "Fold the turns below into the story so far. Write the new story so far in a few short paragraphs, in the past "
@@ -60,6 +65,12 @@ const char* const kCreateIntro =
     "the value, such as 2, true, a text, an entity's ID or a list of these. A value left out takes its default; one "
     "marked \"must be given\" has no default. The kinds you may make, with their values: ";
 
+const char* const kLookIntro =
+    "Read cards: give an entity's ID in 'id' for its card, or words in 'words' for the cards of every entity whose "
+    "ID, index line or aliases hold all of the words, whatever their case (at most 20). Give one or the other, not "
+    "both. A look-up changes nothing. Finding nothing means only that nothing was found under those words, not that "
+    "the thing does not exist.";
+
 // The players section of the system text (design sections 16 and 17). In group play the players
 // line is "<n> players play, one character each: <IDs>" + kLinesBegin + <first ID> + kHeardByAll.
 const char* const kLinesBegin = ". Each player's line begins with the ID of the character who speaks it, such as \"";
@@ -80,43 +91,14 @@ std::string ids_text(const std::vector<std::string>& ids) {
     return out;
 }
 
-// The mark of the value `name` of `e` (design section 17): "" when every player character's player
-// may see it, or when it has no declaration; else who may.
-std::string mark_of(const Game& game, const Entity& e, const std::string& name) {
-    const ValueDecl* decl = game.schema.find(e.kind, name);
-    if (decl == nullptr) return "";
-    const std::vector<std::string> viewers = viewers_of(game, decl->audience, e.id);
-    if (viewers.size() >= game.players.size()) return "";
-    if (viewers.empty()) return "(seen by the Storyteller only)";
-    if (viewers.size() == 1) return "(seen by " + viewers.front() + "'s player only)";
-    return "(seen by the players of " + ids_text(viewers) + " only)";
-}
-
-// "<prefix><name> = <to_display>\n" for the value `name` of `e`, with its mark, if any, after a space.
-void append_value(std::string& out, const Game& game, const std::string& prefix, const Entity& e,
-                  const std::string& name, const Value& value) {
-    out += prefix;
-    out += name;
-    out += " = ";
-    out += to_display(value);
-    const std::string mark = mark_of(game, e, name);
-    if (!mark.empty()) {
-        out += ' ';
-        out += mark;
-    }
-    out += '\n';
-}
-
-// Every value of `e`, in name order, as append_value writes it.
-void append_values(std::string& out, const Game& game, const std::string& prefix, const Entity& e) {
-    for (const auto& [name, value] : e.values) append_value(out, game, prefix, e, name, value);
-}
-
-// Whether any value of Game::entities is marked.
+// Whether some value of Game::entities is one that some player may not see by its audience (design
+// section 17): when one is, the players section says how to keep a secret, as it has from stage four.
 bool any_marked(const Game& game) {
     for (const Entity& e : game.entities) {
         for (const auto& [name, value] : e.values) {
-            if (!mark_of(game, e, name).empty()) return true;
+            const ValueDecl* decl = game.schema.find(e.kind, name);
+            if (decl == nullptr) continue;
+            if (viewers_of(game, decl->audience, e.id).size() < game.players.size()) return true;
         }
     }
     return false;
@@ -128,11 +110,12 @@ void append_body(std::string& out, const std::string& text) {
     if (text.empty() || text.back() != '\n') out += '\n';
 }
 
-// The entity of Game::entities (sorted by ID) with this ID, or null.
-const Entity* initial_entity(const Game& game, const std::string& id) {
+// Whether `id` is one of Game::entities (sorted by ID): an entity the session began with, as phase 2
+// counts a session (D-099), rather than one made in play since.
+bool is_initial(const Game& game, const std::string& id) {
     const auto at = std::lower_bound(game.entities.begin(), game.entities.end(), id,
                                      [](const Entity& e, const std::string& key) { return e.id < key; });
-    return at != game.entities.end() && at->id == id ? &*at : nullptr;
+    return at != game.entities.end() && at->id == id;
 }
 
 // "integer from -3 to 3", "integer, at least 0", "boolean" and so on.
@@ -155,6 +138,27 @@ std::string describe_made(const ValueDecl& decl) {
     if (decl.max_items) out += ", at most " + std::to_string(*decl.max_items) + " items";
     if (!decl.default_value) out += ", must be given";
     return out;
+}
+
+// engine.look's input schema (BRIEF-S6-06, choice 8): `id`, a string, or `words`, an array of
+// strings; neither is required, and nothing else is allowed.
+std::string look_schema() {
+    using ojson = nlohmann::ordered_json;
+    ojson id = ojson::object();
+    id["type"] = "string";
+    ojson item = ojson::object();
+    item["type"] = "string";
+    ojson words = ojson::object();
+    words["type"] = "array";
+    words["items"] = std::move(item);
+    ojson properties = ojson::object();
+    properties["id"] = std::move(id);
+    properties["words"] = std::move(words);
+    ojson schema = ojson::object();
+    schema["type"] = "object";
+    schema["properties"] = std::move(properties);
+    schema["additionalProperties"] = false;
+    return schema.dump();
 }
 
 // engine.create's input schema (D-099): `kind`, one of the creatable kinds in byte order; `name`;
@@ -214,11 +218,10 @@ Whispers whispers_of(const std::vector<PlayedTurn>& transcript, std::size_t from
 
 std::string system_text(const Game& game) {
     std::string out = game.storyteller;
-    out += "\n\n## The setting when the session began\n";
-    for (const Entity& e : game.entities) append_values(out, game, e.id + ".", e);
-    out += "\n## How to act\n";
+    out += "\n\n## How to act\n";
     out += kHowToAct;
-    out += kStateWins;
+    out += ' ';
+    out += kCardsWin;
     out += '\n';
 
     out += "\n## The players\n";
@@ -243,36 +246,32 @@ std::string system_text(const Game& game) {
         out += kWhisperLine;
         out += '\n';
     }
+
+    // The index as the session began (D-099: the whole save is one session until phase 4).
+    out += "\n## The index\n";
+    for (const Entity& e : game.entities) out += index_line(game, e);
     return out;
 }
 
-std::string opening_block(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
-                          const Whispers& whispers) {
+std::string fresh_part(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
+                       const Whispers& whispers) {
     std::string out = "## Current scene: ";
     out += scene;
-    out += '\n';
-    if (const Entity* e = store.find(scene)) append_values(out, game, "", *e);
-    out += "\n## The story so far\n";
-    append_body(out, summary.empty() ? std::string(kNothingYet) : summary);
-    out += "\n## The state now\n";
-    bool changed = false;
-    for (const std::string& id : store.ids()) {
-        const Entity* now = store.find(id);
-        if (now == nullptr) continue;
-        const Entity* start = initial_entity(game, id);
-        for (const auto& [name, value] : now->values) {
-            if (start != nullptr) {
-                const auto was = start->values.find(name);
-                if (was != start->values.end() && was->second == value) continue;
-            }
-            append_value(out, game, id + ".", *now, name, value);
-            changed = true;
-        }
-    }
-    if (!changed) {
-        out += kNothingChanged;
+    out += "\n\n## Present\n";
+    const Citations cited = citations_of(store);
+    for (const std::string& id : present(game, store, scene)) {
+        out += card(game, store, *store.find(id), cited);
         out += '\n';
     }
+    out += "## Made since the session began\n";
+    std::string made;
+    for (const std::string& id : store.ids()) {
+        if (is_initial(game, id)) continue;
+        if (const Entity* e = store.find(id)) made += index_line(game, *e);
+    }
+    append_body(out, made.empty() ? std::string(kNothingMade) : made);
+    out += "\n## The story so far\n";
+    append_body(out, summary.empty() ? std::string(kNothingYet) : summary);
     // Never as the model's own earlier narration, so that it does not learn to narrate them.
     out += whisper_section(whispers);
     return out;
@@ -384,6 +383,13 @@ std::vector<ToolDef> tool_defs(const Game& game) {
         tool.input_schema = create_schema(creatable);
         tools.push_back(std::move(tool));
     }
+
+    // Always, and last of all (BRIEF-S6-06, choice 8).
+    ToolDef look;
+    look.name = std::string(kLook);
+    look.description = kLookIntro;
+    look.input_schema = look_schema();
+    tools.push_back(std::move(look));
     return tools;
 }
 

@@ -53,15 +53,16 @@ Request first_request(const Game& game) {
     return model.requests().empty() ? Request{} : model.requests().front();
 }
 
+// Last of the tools offered before stage six's sixth brief, which puts engine.look after it.
 void offered_last_with_its_schema() {
     const Game game = made_game();
     const Request request = first_request(game);
     CHECK(tool_names(request) ==
           (std::vector<std::string>{"action.check", "action.contest", "action.damage", "action.feed", "action.learn",
                                     "action.move", "action.rouse", "action.sense", "action.spot", "action.swear",
-                                    "engine.set_value", "engine.whisper", "engine.create"}));
-    if (request.tools.empty()) return;
-    const ToolDef& create = request.tools.back();
+                                    "engine.set_value", "engine.whisper", "engine.create", "engine.look"}));
+    if (request.tools.size() < 2) return;
+    const ToolDef& create = request.tools[request.tools.size() - 2];
     CHECK_EQ(create.input_schema, kSchema);
     CHECK(create.params.empty());
     CHECK_EQ(create.description, kDescription);
@@ -69,14 +70,15 @@ void offered_last_with_its_schema() {
                              "person.voice"}) {
         CHECK(contains(create.description, name));
     }
-    for (std::size_t i = 0; i + 1 < request.tools.size(); ++i) CHECK(request.tools[i].input_schema.empty());
+    for (std::size_t i = 0; i + 2 < request.tools.size(); ++i) CHECK(request.tools[i].input_schema.empty());
 
     // What the Anthropic backend sends for it: the schema as given, after the name and description.
     const Lines sent = sent_tools(request);
     CHECK_EQ(sent.size(), request.tools.size());
-    if (!sent.empty()) {
-        CHECK_EQ(sent.back(), R"({"name":"engine-create","description":)" + nlohmann::json(kDescription).dump() +
-                                  R"(,"input_schema":)" + kSchema + "}");
+    if (sent.size() >= 2) {
+        CHECK_EQ(sent[sent.size() - 2], R"({"name":"engine-create","description":)" +
+                                            nlohmann::json(kDescription).dump() + R"(,"input_schema":)" + kSchema +
+                                            "}");
     }
 
     // A tool's estimate counts its input schema as text, as it counts its description.
@@ -94,9 +96,9 @@ void every_creatable_kind_listed() {
     lantern.creatable = true;
     game.schema.kinds.emplace("lantern", lantern);
     const std::vector<ToolDef> tools = session_detail::tool_defs(game);
-    CHECK(!tools.empty() && tools.back().name == "engine.create");
-    if (tools.empty()) return;
-    const ToolDef& create = tools.back();
+    CHECK(tools.size() >= 2 && tools[tools.size() - 2].name == "engine.create");
+    if (tools.size() < 2) return;
+    const ToolDef& create = tools[tools.size() - 2];
     CHECK(contains(create.input_schema, R"("enum":["lantern","person","promise"])"));
     CHECK(contains(create.description,
                    "The kinds you may make, with their values: lantern: no values; person: person.attitude "));
@@ -107,16 +109,29 @@ void every_creatable_kind_listed() {
 }
 
 // With no creatable kind, as in both samples, the tools are exactly those main sent before stage six's
-// fourth brief (tests/session/expected/*.jsonl, written by main at cd50510).
+// fourth brief (tests/session/expected/*.jsonl, written by main at cd50510), and then engine.look,
+// which stage six's sixth brief offers always (BRIEF-S6-06, choice 8).
 void samples_send_the_same_tools() {
+    const auto then_look = [](Lines lines, const Game& game) {
+        const std::vector<ToolDef> tools = session_detail::tool_defs(game);
+        Request look;
+        look.system = "A system text, which takes the cache point, as every session's request has one.";
+        if (!tools.empty()) look.tools.push_back(tools.back());
+        const Lines sent = sent_tools(look);
+        lines.insert(lines.end(), sent.begin(), sent.end());
+        return lines;
+    };
     const Game coterie = example_game("v5_coterie");
-    CHECK_LINES(sent_tools(first_request(coterie)), lines_of(read_bytes("expected/coterie_tools.jsonl")));
+    CHECK_LINES(sent_tools(first_request(coterie)),
+                then_look(lines_of(read_bytes("expected/coterie_tools.jsonl")), coterie));
     const Game sample = example_game("v5_sample");
-    CHECK_LINES(sent_tools(first_request(sample)), lines_of(read_bytes("expected/sample_tools.jsonl")));
+    CHECK_LINES(sent_tools(first_request(sample)), then_look(lines_of(read_bytes("expected/sample_tools.jsonl")), sample));
     for (const Game* game : {&coterie, &sample}) {
-        for (const ToolDef& tool : session_detail::tool_defs(*game)) {
-            CHECK(tool.name != "engine.create");
-            CHECK(tool.input_schema.empty());
+        const std::vector<ToolDef> tools = session_detail::tool_defs(*game);
+        CHECK(!tools.empty() && tools.back().name == "engine.look");
+        for (std::size_t i = 0; i + 1 < tools.size(); ++i) {
+            CHECK(tools[i].name != "engine.create");
+            CHECK(tools[i].input_schema.empty());
         }
     }
 }
@@ -164,10 +179,12 @@ void made_by_the_tool() {
         CHECK(r.created[0].values == ilse->values);
     }
 
-    // The next turn's state shows her, as it shows every value that differs from the start.
+    // The next turn lists her among the entities made since the session began, by her epithet
+    // (BRIEF-S6-06).
     model.push(say("The water is still."));
     session.play_turn(kAsh, "I watch her.");
-    CHECK(contains(opening_of(model.requests().back()), "person.ilse.epithet = \"the ferryman's widow\"\n"));
+    CHECK(contains(fresh_of(model.requests().back()),
+                   "\n## Made since the session began\n- person.ilse: the ferryman's widow\n"));
 }
 
 }  // namespace

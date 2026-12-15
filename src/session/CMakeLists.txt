@@ -1,5 +1,6 @@
 # The session and turn loop (BRIEF-S1-08). nlohmann/json is private: only .cpp files include it.
 add_library(engine_session STATIC
+    cards.cpp
     prompt.cpp
     session.cpp
     tool_calls.cpp

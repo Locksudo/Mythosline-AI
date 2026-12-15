@@ -37,3 +37,16 @@ foreach(test session_create_tool session_create_refused session_create_by_script
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage six's second phase (BRIEF-S6-06): cards, who is present, the index, engine.look, the new
+# layout, and a long session over many entities, over tests/session/fixtures/made.
+engine_add_test(session_cards session cards_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+engine_add_test(session_present session present_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+engine_add_test(session_index session index_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+engine_add_test(session_look session look_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+engine_add_test(session_layout session layout_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+engine_add_test(session_long_play session long_play_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+foreach(test session_cards session_present session_index session_look session_layout session_long_play)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

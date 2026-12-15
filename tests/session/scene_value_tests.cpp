@@ -65,15 +65,15 @@ void moved_by_an_action_and_held_by_a_non_scene() {
 
     play(session, model, 1, 1);
     CHECK_EQ(session.scene(), kCourt);
-    CHECK(starts_with(opening_of(model.requests().front()), scene_heading(kGate)));
+    CHECK(starts_with(fresh_of(model.requests().front()), scene_heading(kGate)));
 
     // The value names a character: the next turn stays in the court, and so does scene().
     play(session, model, 2, 2);
-    CHECK(starts_with(opening_of(model.requests().back()), scene_heading(kCourt)));
+    CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
     CHECK_EQ(scene_value(session.store()), std::string("character.wren"));
     CHECK_EQ(session.scene(), kCourt);
     play(session, model, 3, 3);
-    CHECK(starts_with(opening_of(model.requests().back()), scene_heading(kCourt)));
+    CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
     CHECK_EQ(session.scene(), kCourt);
 }
 
@@ -121,7 +121,7 @@ void continued_in_the_scene_the_store_names() {
         Session resumed = Session::resume(game, model, dir);
         CHECK_EQ(resumed.scene(), kCourt);
         const std::vector<TurnResult> rest = play(resumed, model, 4, 4);
-        CHECK(starts_with(opening_of(model.requests().back()), scene_heading(kCourt)));
+        CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
         CHECK_EQ(rest.back().context_estimate, whole.back().context_estimate);
         CHECK_EQ(render(model.requests().back()), whole_request);
     }
@@ -147,7 +147,7 @@ void a_start_scene_given_as_an_option() {
         Recorder r;
         model.push(say("The court murmurs."));
         session.play_turn(kWren, "I look around.", r.listener());
-        CHECK(starts_with(opening_of(model.requests().back()), scene_heading(kCourt)));
+        CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
         CHECK_LINES(r.lines, Lines{});
     }
     CHECK_EQ(log_lines(dir).at(0), kSetCourt);
@@ -156,7 +156,7 @@ void a_start_scene_given_as_an_option() {
     CHECK_EQ(resumed.scene(), kCourt);
     model.push(say("Still the court."));
     resumed.play_turn(kAsh, "I wait.");
-    CHECK(starts_with(opening_of(model.requests().back()), scene_heading(kCourt)));
+    CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
 
     // The same before any turn and with the snapshot of the game's start: the line is replayed.
     TempDir tmp2("scene_value_start_only");
@@ -196,7 +196,7 @@ void no_scene_value_named() {
     CHECK_EQ(scene_value(session.store()), kCourt);
     CHECK_EQ(session.scene(), kGate);
     play(session, model, 4, 4);
-    CHECK(starts_with(opening_of(model.requests().back()), scene_heading(kGate)));
+    CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kGate)));
 
     // Nor is a start scene given as an option written anywhere.
     TempDir tmp("scene_value_none");

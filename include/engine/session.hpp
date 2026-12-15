@@ -177,7 +177,7 @@ private:
     std::size_t folded_ = 0;                // turns of transcript_ the summary covers, from the first
     std::int64_t tokens_total_ = 0;
     std::optional<std::int64_t> last_reported_;  // input + output of the last call that played a turn
-    std::size_t last_prefix_bytes_ = 0;     // size of the last turn's scene, summary and state block
+    std::size_t last_fresh_bytes_ = 0;      // size of the last turn's fresh part (BRIEF-S6-06)
     int latest_turn_ = 0;                   // the latest turn's number; 0 before the first
 };
 
