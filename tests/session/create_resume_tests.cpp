@@ -114,6 +114,7 @@ void snapshot_before_the_create_lines() {
         const std::string initial = read_bytes(c / "snapshot.json");
         play(first, model, 1, 2);
         write_bytes(c / "snapshot.json", initial);
+        fs::remove(c / "snapshot_before.json");  // no snapshot kept before the start (BRIEF-S6-09)
     }
     CHECK(load_save(c).snapshot.entities.count("person.ilse") == 0);
     finish_and_compare(game, c, whole);

@@ -146,7 +146,8 @@ void resume_replays_the_log_after_the_snapshot() {
         Session first(game, model, Dice::seeded(kSeed), {}, c);
         const std::string initial = read_bytes(c / "snapshot.json");
         play(first, model, 1, 3);
-        write_bytes(c / "snapshot.json", initial);  // as if no snapshot had been written since
+        write_bytes(c / "snapshot.json", initial);  // as if no snapshot had been written since,
+        fs::remove(c / "snapshot_before.json");     // so none kept before it either (BRIEF-S6-09)
     }
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, c);  // replays three turns' operations and dice
