@@ -4,10 +4,10 @@
 set(cli_tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp)
 
 # cli_test(<name> <exit code> ARGS <arguments>... [STDOUT <file>] [STDERR <file>] [STDIN <file>]
-#          [ABSENT <path>] [API_KEY <text>] [STATS] [STATS_STDERR] [START_FAILURE])
+#          [ABSENT <path>] [API_KEY <text>] [COPY <from> <to>] [STATS] [STATS_STDERR] [START_FAILURE])
 function(cli_test name exit_code)
     cmake_parse_arguments(PARSE_ARGV 2 arg "STATS;STATS_STDERR;START_FAILURE" "STDOUT;STDERR;STDIN;ABSENT;API_KEY"
-                          "ARGS")
+                          "ARGS;COPY")
     string(REPLACE ";" "|" args "${arg_ARGS}")
     set(command ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DARGS=${args}" -DEXIT=${exit_code}
                 "-DSCRATCH=${cli_tmp}/output/${name}")
@@ -25,6 +25,15 @@ function(cli_test name exit_code)
     endif()
     if(arg_API_KEY)
         list(APPEND command -DAPI_KEY=${arg_API_KEY})
+    endif()
+    if(arg_COPY)
+        list(LENGTH arg_COPY copy_length)
+        if(NOT copy_length EQUAL 2)
+            message(FATAL_ERROR "cli_test(${name}): COPY takes a directory to copy and where to copy it")
+        endif()
+        list(GET arg_COPY 0 copy_from)
+        list(GET arg_COPY 1 copy_to)
+        list(APPEND command -DCOPY_FROM=${CMAKE_CURRENT_SOURCE_DIR}/${copy_from} -DCOPY_TO=${copy_to})
     endif()
     if(arg_STATS)
         list(APPEND command -DSTATS=ON)
@@ -230,6 +239,17 @@ foreach(case pieces action refused fold notices ceiling bad_lines)
 endforeach()
 cli_test(serve_dice_run_out 1 ARGS serve fixtures/serve --scripted fixtures/serve/failing/tests/dice_run_out.toml
          STDIN serve_dice_run_out.jsonl STDOUT serve_dice_run_out.jsonl)
+# Protocol 3 opened (BRIEF-S6-05). fixtures/made is tests/game/fixtures/made byte for byte, with
+# five test cases of its own under scenes/tests/: an entity made by the Storyteller's engine.create
+# and by an action's script, made entities refused, the current scene moved by an action, and a
+# fact seen through Wren's knows once she learns it. Each passes under engine test, and each served
+# run sends a made entity's values to the players who may see them, in its schema's order, and,
+# in learn_reveals, the fact's text to Wren alone straight after the change of her knows.
+cli_test(made_tests 0 ARGS test fixtures/made --only scenes STDOUT made_tests.txt)
+foreach(case made_by_tool made_by_script made_refused scene_move learn_reveals)
+    cli_test(serve_made_${case} 0 ARGS serve fixtures/made --scripted fixtures/made/scenes/tests/${case}.toml
+             STDIN serve_${case}.jsonl STDOUT serve_${case}.jsonl)
+endforeach()
 # Protocol 2 (BRIEF-S4-05). A turn naming its player in a solo session: the one player character
 # plays, named or not, and a turn naming anything else is refused.
 cli_test(serve_named 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/bad_lines.toml
@@ -269,6 +289,16 @@ cli_test(serve_test_case_problems 1 ARGS serve fixtures/budget --scripted fixtur
          STDOUT serve_test_case_problems.jsonl STDERR serve_test_case_problems.txt)
 cli_test(serve_resume 1 ARGS serve fixtures/budget --scripted fixtures/budget/scenes/tests/resume.toml
          STDOUT serve_resume.jsonl STDERR serve_resume.txt)
+if(ENGINE_ANTHROPIC)
+    # A save of format 2 (BRIEF-S6-05): fixtures/format_two_save is fixtures/good saved after one turn
+    # by the engine as it stood before stage six. A copy of it is refused, with the save format's
+    # message, before ready and before any turn, so no model call can be made and the key is never
+    # used; the copy is left as it was. Only with the backend: without it, serve refuses for that
+    # first (serve_no_backend).
+    cli_test(serve_format_two 1 ARGS serve fixtures/good --save ${cli_tmp}/format_two_save API_KEY not-a-real-key
+             STDOUT serve_format_two.jsonl STDERR serve_format_two.txt
+             COPY fixtures/format_two_save ${cli_tmp}/format_two_save)
+endif()
 # A path with a non-ASCII letter: on Windows, where the command line arrives in the ANSI code page,
 # it cannot be made a path at all; elsewhere it names no file. Either way serve cannot start, and
 # says why in its one failed error, which START_FAILURE checks by its form.

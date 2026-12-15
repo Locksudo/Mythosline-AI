@@ -7,9 +7,12 @@
 // session. From stage four it speaks protocol 2: every message but an error is addressed to one
 // player, its viewer, and a message several players may see is sent once to each, in the order of
 // the experience's players; serve filters what the session reports by audience (design section
-// 17), so each player is sent exactly what they may see. It starts no thread: it handles one
-// message at a time, so a line sent while a turn is played waits in the pipe until the turn ends,
-// and nothing cancels a turn.
+// 17), so each player is sent exactly what they may see. From stage six it speaks protocol 3
+// (BRIEF-S6-05): ready, turn_start and turn_end carry turn numbers, an entity made in play reaches
+// each player as one change for each of its values that player may see, and a value seen through a
+// list (seen_through, D-080) reaches a player when their character's list gains its entity. It
+// starts no thread: it handles one message at a time, so a line sent while a turn is played waits
+// in the pipe until the turn ends, and nothing cancels a turn.
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -46,9 +49,10 @@ using ojson = nlohmann::ordered_json;  // fields in the order they are set
 using Clock = std::chrono::steady_clock;
 
 // The version of the message set: it goes up when a change could break a front-end. It was 1 in
-// stage three, and is 2 from stage four, which addresses every message, names the player of every
-// turn and filters the state feed (design section 15).
-constexpr int kProtocol = 2;
+// stage three, 2 from stage four, which addresses every message, names the player of every turn and
+// filters the state feed, and is 3 from stage six, which numbers turns, sends entities made in play
+// and widens the state feed through a list (design section 15).
+constexpr int kProtocol = 3;
 
 const char* const kUnexpected = "the session stopped on an unexpected error";
 
@@ -84,14 +88,9 @@ void send_to(Output& out, ojson& m, const std::vector<std::string>& viewers) {
     }
 }
 
-// The players who may see the value `value` of the entity `entity` (design section 17), by the
-// audience its kind's schema declares, in the order of game.players. Every value in the store is
-// declared; one that were not would be seen by no one.
-std::vector<std::string> value_viewers(const Game& game, const Entity& entity, const std::string& value) {
-    const ValueDecl* decl = game.schema.find(entity.kind, value);
-    if (decl == nullptr) return {};
-    return viewers_of(game, decl->audience, entity.id);
-}
+// Who may see a value (design section 17) is decided everywhere by viewers_of_value: the players
+// its audience gives, widened from stage six through its kind's seen_through list as the store
+// holds it (D-080), in the order of game.players.
 
 bool among(const std::vector<std::string>& viewers, const std::string& viewer) {
     return std::find(viewers.begin(), viewers.end(), viewer) != viewers.end();
@@ -179,12 +178,13 @@ ojson ready_message(const Game& game, const Session& session, bool continued) {
     m["players"] = game.players;
     m["budget"] = budget_json(session);
     m["digest"] = session.store().digest();
+    m["turn"] = session.latest_turn();  // from protocol 3: the latest turn's number, 0 if none
     return m;
 }
 
-// The state feed for `viewer`, filtered by audience (design section 17): every value that player
-// may see, by entity ID in the store's order and by value name in the entity's order, leaving out
-// any entity with none.
+// The state feed for `viewer`, filtered by audience and widened through a list (design section
+// 17): every value that player may see, by entity ID in the store's order and by value name in the
+// entity's order, leaving out any entity with none.
 ojson state_message(const Game& game, const Store& store, const std::string& viewer) {
     ojson entities = ojson::object();
     for (const std::string& id : store.ids()) {
@@ -192,7 +192,7 @@ ojson state_message(const Game& game, const Store& store, const std::string& vie
         if (entity == nullptr) continue;
         ojson values = ojson::object();
         for (const auto& [name, value] : entity->values) {
-            if (among(value_viewers(game, *entity, name), viewer)) values[name] = value_json(value);
+            if (among(viewers_of_value(game, store, *entity, name), viewer)) values[name] = value_json(value);
         }
         if (!values.empty()) entities[id] = std::move(values);
     }
@@ -202,25 +202,77 @@ ojson state_message(const Game& game, const Store& store, const std::string& vie
     return m;
 }
 
-ojson turn_start_message(const std::string& player, const std::string& text) {
+// From protocol 3 turn_start and turn_end carry the turn's number, straight after the viewer.
+ojson turn_start_message(int turn, const std::string& player, const std::string& text) {
     ojson m = addressed("turn_start");
+    m["turn"] = turn;
     m["player"] = player;
     m["text"] = text;
     return m;
 }
 
-ojson turn_end_message(const std::string& narration, const Session& session) {
+ojson turn_end_message(int turn, const std::string& narration, const Session& session) {
     ojson m = addressed("turn_end");
+    m["turn"] = turn;
     m["narration"] = narration;
     m["budget"] = budget_json(session);
     m["digest"] = session.store().digest();
     return m;
 }
 
+// A change of the value `value` of `entity` to `to`, as the state feed sends it.
+ojson change_message(const std::string& entity, const std::string& value, const Value& to) {
+    ojson m = addressed("change");
+    m["entity"] = entity;
+    m["value"] = value;
+    m["to"] = value_json(to);
+    return m;
+}
+
+// How many times the list `list` holds a reference to `id`.
+std::size_t references_to(const Value& list, const std::string& id) {
+    const auto* items = std::get_if<List>(&list.data);
+    if (items == nullptr) return 0;
+    std::size_t n = 0;
+    for (const Value& item : *items) {
+        const auto* ref = std::get_if<Ref>(&item.data);
+        if (ref != nullptr && ref->id == id) ++n;
+    }
+    return n;
+}
+
+// Widening through a list (design section 17, D-080; BRIEF-S6-05, choice 4). `op` has applied and
+// `now` is its value after it. When it is an add that put an entity E into the list of a player
+// character P that E's kind names as its seen_through, and E is in that list once only (so it was
+// not there before), P is sent a change for each value of E that P may now see and that E's
+// audience alone does not show P, in E's schema order, as `store` holds them. Anything else sends
+// nothing.
+void widen(Output& out, const Game& game, const Store& store, const Op& op, const Value& now) {
+    if (op.type != OpType::Add || !among(game.players, op.entity)) return;
+    const auto* ref = std::get_if<Ref>(&op.arg.data);
+    if (ref == nullptr) return;
+    const Entity* seen = store.find(ref->id);
+    if (seen == nullptr) return;  // not reached: the store refuses a reference to no entity
+    const auto kind = game.schema.kinds.find(seen->kind);
+    if (kind == game.schema.kinds.end() || kind->second.seen_through != op.value) return;
+    if (references_to(now, seen->id) != 1) return;
+    const std::string& player = op.entity;
+    for (const std::string& name : kind->second.order) {
+        const auto decl = kind->second.values.find(name);
+        const auto value = seen->values.find(name);
+        if (decl == kind->second.values.end() || value == seen->values.end()) continue;
+        if (among(viewers_of(game, decl->second.audience, seen->id), player)) continue;  // seen already
+        if (!among(viewers_of_value(game, store, *seen, name), player)) continue;
+        ojson m = change_message(seen->id, name, value->second);
+        send_to(out, m, {player});
+    }
+}
+
 // A listener whose members each write their message at once, one copy to each player who may see
 // it, so the front-end sees the turn as it is played. Narration, notices and the budget are every
 // player's; an action goes to its audience, a change to its value's, a whisper to its one player
-// (design section 17). None throws but what writing throws.
+// (design section 17). Who may see a value is decided against the store as the session holds it
+// when the message is sent. None throws but what writing throws.
 TurnListener message_listener(const Game& game, const Session& session, Output& out) {
     TurnListener listener;
     listener.on_summarising = [&game, &out](int turns) {
@@ -263,17 +315,37 @@ TurnListener message_listener(const Game& game, const Session& session, Output& 
         send_to(out, m, viewers);
     };
     listener.on_operation = [&game, &session, &out](const Op& op, const Value& now) {
-        // The state feed, filtered by audience (design section 17): to the players who may see the
-        // value, as state_message holds it.
-        const Entity* entity = session.store().find(op.entity);
+        // The state feed, filtered by audience and widened through a list (design section 17): to
+        // the players who may see the value, as state_message holds it; then, for an add to a
+        // seen_through list, what that list's player now sees of the entity added.
+        const Store& store = session.store();
+        const Entity* entity = store.find(op.entity);
         if (entity == nullptr) return;  // not reached: an operation applies only to an entity there
-        const std::vector<std::string> viewers = value_viewers(game, *entity, op.value);
-        if (viewers.empty()) return;
-        ojson m = addressed("change");
-        m["entity"] = op.entity;
-        m["value"] = op.value;
-        m["to"] = value_json(now);
-        send_to(out, m, viewers);
+        const std::vector<std::string> viewers = viewers_of_value(game, store, *entity, op.value);
+        if (!viewers.empty()) {
+            ojson m = change_message(op.entity, op.value, now);
+            send_to(out, m, viewers);
+        }
+        widen(out, game, store, op, now);
+    };
+    listener.on_create = [&game, &session, &out](const Op& op) {
+        // An entity made in play (design section 15; BRIEF-S6-05, choice 3): one change for each of
+        // its values, in the order its schema declares them, to the players who may see that
+        // value; a value no player may see is not sent. A front-end learns of the entity from a
+        // change naming an ID it has not seen.
+        const auto kind = game.schema.kinds.find(op.kind);
+        if (kind == game.schema.kinds.end()) return;  // not reached: the store makes only declared kinds
+        const Store& store = session.store();
+        const Entity* made = store.find(op.entity);
+        if (made == nullptr) return;  // not reached: on_create is called once the create has applied
+        for (const std::string& name : kind->second.order) {
+            const auto value = op.values.find(name);
+            if (value == op.values.end()) continue;  // not reached: a create holds every declared value
+            const std::vector<std::string> viewers = viewers_of_value(game, store, *made, name);
+            if (viewers.empty()) continue;
+            ojson m = change_message(op.entity, name, value->second);
+            send_to(out, m, viewers);
+        }
     };
     listener.on_notice = [&game, &out](const Notice& notice) {
         ojson m = addressed("notice");
@@ -386,10 +458,11 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
         bool failed = false;
         try {
             // Every player hears the line, before anything the turn does, a summary call included.
-            ojson turn_start = turn_start_message(player, text);
+            // The turn will be numbered one more than the latest (Session::play_turn).
+            ojson turn_start = turn_start_message(session.latest_turn() + 1, player, text);
             send_to(out, turn_start, game.players);
             const TurnResult turn = session.play_turn(player, text, listener);
-            ojson turn_end = turn_end_message(turn.narration, session);
+            ojson turn_end = turn_end_message(turn.turn, turn.narration, session);
             send_to(out, turn_end, game.players);
         } catch (const std::invalid_argument& e) {
             // A guard: play_turn refuses, before it logs or sends anything, a player who is not a

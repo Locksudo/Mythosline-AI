@@ -4,6 +4,10 @@
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
 // public headers (Node, ValueDecl, check_value). Keep the two alike.
+//
+// From stage six (BRIEF-S6-05) [expect] may name an entity made in play: an ID no file of the
+// experience has is accepted, as an expected entity or as a reference expected there, when its kind
+// is declared in the schema and its name follows the rule for names.
 #include "test_case.hpp"
 
 #include <algorithm>
@@ -108,25 +112,52 @@ std::optional<Value> read_scalar(const Node& node, ValueKind kind, std::vector<P
     return std::nullopt;
 }
 
-// A reference names an existing entity.
-bool reference_exists(const Node& node, const Value& v, const IdSet& ids, std::vector<Problem>& problems) {
+// [a-z][a-z0-9_]*: the rule for names (design section 7), which a made entity's name follows too.
+bool is_valid_name(std::string_view name) {
+    if (name.empty() || name[0] < 'a' || name[0] > 'z') return false;
+    for (char c : name) {
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
+    }
+    return true;
+}
+
+// The loader's words for a name that breaks the rule (src/loader/path_rules.cpp).
+std::string bad_name(std::string_view name) {
+    return "names must use lower-case letters, digits and underscores, starting with a letter: " + in_quotes(name);
+}
+
+// The ID `id` could be an entity made in play: its kind, the part before the first dot, is declared
+// in `schema`, and the rest follows the rule for names.
+bool could_be_made(std::string_view id, const Schema& schema) {
+    const std::size_t dot = id.find('.');
+    if (dot == std::string_view::npos) return false;
+    return schema.kinds.find(std::string(id.substr(0, dot))) != schema.kinds.end() &&
+           is_valid_name(id.substr(dot + 1));
+}
+
+// A reference names an existing entity or, when `made` is given, one that could be made in play
+// (could_be_made).
+bool reference_exists(const Node& node, const Value& v, const IdSet& ids, const Schema* made,
+                      std::vector<Problem>& problems) {
     const auto* ref = std::get_if<Ref>(&v.data);
     if (ref == nullptr || ids.find(ref->id) != ids.end()) return true;
+    if (made != nullptr && could_be_made(ref->id, *made)) return true;
     add(problems, node.pos, "unknown reference " + in_quotes(ref->id));
     return false;
 }
 
 // `node` as a value of `decl`: converted by the declared kind, every reference resolved against
-// `ids`, then check_value for the range, whose reason is prefixed with `prefix`. A problem for
-// each failure, at the node or at the list element; nullopt if there was any.
+// `ids` (or, with `made`, naming an entity that could be made in play), then check_value for the
+// range, whose reason is prefixed with `prefix`. A problem for each failure, at the node or at the
+// list element; nullopt if there was any.
 std::optional<Value> read_value(const Node& node, const ValueDecl& decl, const IdSet& ids, std::string_view prefix,
-                                std::vector<Problem>& problems) {
+                                std::vector<Problem>& problems, const Schema* made = nullptr) {
     Value v;
     bool ok = true;
     if (decl.kind != ValueKind::List) {
         std::optional<Value> scalar = read_scalar(node, decl.kind, problems);
         if (!scalar) return std::nullopt;
-        ok = reference_exists(node, *scalar, ids, problems);
+        ok = reference_exists(node, *scalar, ids, made, problems);
         v = std::move(*scalar);
     } else {
         const auto* array = std::get_if<NodeArray>(&node.data);
@@ -143,7 +174,7 @@ std::optional<Value> read_value(const Node& node, const ValueDecl& decl, const I
                 converted = false;
                 continue;
             }
-            if (!reference_exists(element, *e, ids, problems)) ok = false;
+            if (!reference_exists(element, *e, ids, made, problems)) ok = false;
             items.push_back(std::move(*e));
         }
         if (!converted) return std::nullopt;
@@ -619,7 +650,9 @@ private:
         }
     }
 
-    // "<entity ID>.<value name>" = <value>: the entity ID is the first two dot-separated parts.
+    // "<entity ID>.<value name>" = <value>: the entity ID is the first two dot-separated parts. The
+    // entity is one of the game's, or else one that could be made in play: of a declared kind, with
+    // a name that follows the rule for names (BRIEF-S6-05).
     void read_expect(const Node& node) {
         const auto* table = std::get_if<NodeTable>(&node.data);
         if (table == nullptr) {
@@ -647,18 +680,28 @@ private:
             e.entity = key.substr(0, second);
             e.value = key.substr(second + 1);
             e.pos = value.key_pos;
-            const auto entity = entities_.find(e.entity);
-            if (entity == entities_.end()) {
-                add(problems_, value.key_pos, "unknown entity " + in_quotes(e.entity));
-                continue;
+            const Schema& schema = checked_.game.schema;
+            std::string kind;
+            if (const auto entity = entities_.find(e.entity); entity != entities_.end()) {
+                kind = entity->second->kind;
+            } else {
+                kind = key.substr(0, first);
+                if (schema.kinds.find(kind) == schema.kinds.end()) {
+                    add(problems_, value.key_pos, "unknown entity " + in_quotes(e.entity));
+                    continue;
+                }
+                const std::string name = key.substr(first + 1, second - first - 1);
+                if (!is_valid_name(name)) {
+                    add(problems_, value.key_pos, bad_name(name));
+                    continue;
+                }
             }
-            const std::string& kind = entity->second->kind;
-            const ValueDecl* decl = checked_.game.schema.find(kind, e.value);
+            const ValueDecl* decl = schema.find(kind, e.value);
             if (decl == nullptr) {
                 add(problems_, value.key_pos, in_quotes(e.value) + " is not a value of kind " + in_quotes(kind));
                 continue;
             }
-            if (std::optional<Value> v = read_value(value, *decl, ids_, key + ": ", problems_)) {
+            if (std::optional<Value> v = read_value(value, *decl, ids_, key + ": ", problems_, &schema)) {
                 e.expected = std::move(*v);
                 case_.expect.push_back(std::move(e));
             }

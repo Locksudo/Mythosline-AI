@@ -1,0 +1,54 @@
+{
+  "log_position": 6,
+  "rng": {"state":"c7d82b266275ee31","inc":"000000000000006d"},
+  "entities": {
+    "attribute.charisma": {
+      "kind": "attribute",
+      "values": {
+        "label": "Charisma"
+      }
+    },
+    "character.guard": {
+      "kind": "character",
+      "values": {
+        "attitude": 0,
+        "attribute.charisma": 1,
+        "hunger": 1,
+        "name": "Gate Guard",
+        "skill.persuasion": 0
+      }
+    },
+    "character.marcus": {
+      "kind": "character",
+      "values": {
+        "attitude": 0,
+        "attribute.charisma": 3,
+        "hunger": 2,
+        "name": "Marcus",
+        "skill.persuasion": 2
+      }
+    },
+    "scene.gate": {
+      "kind": "scene",
+      "values": {
+        "cast": [{"ref":"character.marcus"},{"ref":"character.guard"}],
+        "mood": "calm",
+        "title": "The Elysium Gate"
+      }
+    },
+    "scene.haven": {
+      "kind": "scene",
+      "values": {
+        "cast": [{"ref":"character.marcus"}],
+        "mood": "calm",
+        "title": "Marcus's Haven"
+      }
+    },
+    "skill.persuasion": {
+      "kind": "skill",
+      "values": {
+        "label": "Persuasion"
+      }
+    }
+  }
+}

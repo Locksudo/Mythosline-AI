@@ -1,0 +1,34 @@
+# The Storyteller makes a person in play (BRIEF-S6-05): in Wren's turn, engine.create makes
+# person.ilse with her epithet, pronoun and voice, her attitude and notes left to their defaults; in
+# Ash's turn, engine.set_value writes her attitude, which the Storyteller may set. Served through
+# engine serve --scripted, each of her values reaches the players its audience gives, in the order
+# rules/schema/person.toml declares them: her epithet, pronoun and voice to both, and her attitude
+# and notes, seen by the Storyteller only, to neither. No die is rolled.
+dice = []
+
+[[turn]]
+by = "character.wren"
+player = "I ask the woman at the end of the bar who she is."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the archivist at the bar", pronoun = "she", voice = "dry and exact, never hurried" } } },
+  { text = "\"Ilse,\" she says, without looking up from her ledger. \"I keep the Prince's records. Some of them.\"" },
+]
+results = [
+  { ok = true, id = "person.ilse" },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I tell Ilse her ledger is upside down."
+model = [
+  { call = "engine.set_value", args = { entity = "person.ilse", value = "attitude", to = "2" } },
+  { text = "Ilse turns the ledger the right way up, and for the first time she smiles." },
+]
+results = [
+  { ok = true },
+]
+
+[expect]
+"person.ilse.epithet" = "the archivist at the bar"
+"person.ilse.pronoun" = "she"
+"person.ilse.attitude" = 2

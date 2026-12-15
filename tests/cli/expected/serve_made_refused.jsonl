@@ -1,0 +1,72 @@
+{"type":"ready","viewer":"character.wren","protocol":3,"experience":"V5 Coterie: Two at the Gate","scene":"scene.elysium_gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"8e8053d6ffaa4af3","turn":0}
+{"type":"ready","viewer":"character.ash","protocol":3,"experience":"V5 Coterie: Two at the Gate","scene":"scene.elysium_gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"8e8053d6ffaa4af3","turn":0}
+{"type":"state","viewer":"character.wren","entities":{"attribute.charisma":{"description":"How readily others warm to the character, believe them and follow their lead.","label":"Charisma"},"attribute.resolve":{"description":"How well the character keeps their focus and sees a long or tedious task through.","label":"Resolve"},"attribute.wits":{"description":"How quickly the character thinks and reacts when something takes them by surprise.","label":"Wits"},"character.ash":{"attribute.charisma":2,"attribute.resolve":2,"attribute.wits":3,"concept":"An informant who knows the city's back ways","health_aggravated":0,"health_max":7,"health_superficial":0,"hunger":1,"name":"Ash Mercer","skill.awareness":3,"skill.intimidation":2,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":4,"willpower_superficial":0},"character.marcus":{"attribute.charisma":2,"attribute.resolve":3,"attribute.wits":3,"concept":"An old, patient vampire who keeps Elysium's gate for the Prince","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":1,"name":"Marcus","skill.awareness":3,"skill.intimidation":3,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":2},"character.wren":{"attribute.charisma":3,"attribute.resolve":2,"attribute.wits":2,"clan":"Toreador","concept":"A neonate courier carrying a sealed letter that must reach the Prince tonight","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":2,"knows":["fact.prince"],"name":"Wren Castell","skill.awareness":1,"skill.intimidation":1,"skill.persuasion":2,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":0},"chronicle.main":{"night":1,"scene":"scene.elysium_gate"},"fact.prince":{"text":"The city's vampires answer to Prince Cornelius Vey, who has held the title for sixty years from the old Harrow Street opera house. He declared the opera house Elysium: inside it no vampire may harm another, and no one enters without his leave, which his gatekeepers grant or refuse in his name."},"scene.court":{"characters":[],"description":"The opera house's old auditorium, its seats long gone, where the Prince receives the city's vampires beneath a dark chandelier. Petitioners wait along the walls for a word with him, and every one of them is watching every other.","title":"The Prince's Court"},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"},"skill.awareness":{"description":"Noticing what goes on nearby, from a hidden blade to a sudden change of mood.","label":"Awareness"},"skill.intimidation":{"description":"Getting one's way by making someone afraid of what happens if they refuse.","label":"Intimidation"},"skill.persuasion":{"description":"Bringing someone round to a point of view by argument, flattery or appeal.","label":"Persuasion"}}}
+{"type":"state","viewer":"character.ash","entities":{"attribute.charisma":{"description":"How readily others warm to the character, believe them and follow their lead.","label":"Charisma"},"attribute.resolve":{"description":"How well the character keeps their focus and sees a long or tedious task through.","label":"Resolve"},"attribute.wits":{"description":"How quickly the character thinks and reacts when something takes them by surprise.","label":"Wits"},"character.ash":{"attribute.charisma":2,"attribute.resolve":2,"attribute.wits":3,"clan":"Nosferatu","concept":"An informant who knows the city's back ways","health_aggravated":0,"health_max":7,"health_superficial":0,"hunger":1,"knows":["fact.prince"],"name":"Ash Mercer","skill.awareness":3,"skill.intimidation":2,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":4,"willpower_superficial":0},"character.marcus":{"attribute.charisma":2,"attribute.resolve":3,"attribute.wits":3,"concept":"An old, patient vampire who keeps Elysium's gate for the Prince","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":1,"name":"Marcus","skill.awareness":3,"skill.intimidation":3,"skill.persuasion":1,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":2},"character.wren":{"attribute.charisma":3,"attribute.resolve":2,"attribute.wits":2,"concept":"A neonate courier carrying a sealed letter that must reach the Prince tonight","health_aggravated":0,"health_max":6,"health_superficial":0,"hunger":2,"name":"Wren Castell","skill.awareness":1,"skill.intimidation":1,"skill.persuasion":2,"willpower_aggravated":0,"willpower_max":5,"willpower_superficial":0},"chronicle.main":{"night":1,"scene":"scene.elysium_gate"},"fact.prince":{"text":"The city's vampires answer to Prince Cornelius Vey, who has held the title for sixty years from the old Harrow Street opera house. He declared the opera house Elysium: inside it no vampire may harm another, and no one enters without his leave, which his gatekeepers grant or refuse in his name."},"scene.court":{"characters":[],"description":"The opera house's old auditorium, its seats long gone, where the Prince receives the city's vampires beneath a dark chandelier. Petitioners wait along the walls for a word with him, and every one of them is watching every other.","title":"The Prince's Court"},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"},"skill.awareness":{"description":"Noticing what goes on nearby, from a hidden blade to a sudden change of mood.","label":"Awareness"},"skill.intimidation":{"description":"Getting one's way by making someone afraid of what happens if they refuse.","label":"Intimidation"},"skill.persuasion":{"description":"Bringing someone round to a point of view by argument, flattery or appeal.","label":"Persuasion"}}}
+{"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.wren","text":"I ask the woman at the end of the bar who she is."}
+{"type":"turn_start","viewer":"character.ash","turn":1,"player":"character.wren","text":"I ask the woman at the end of the bar who she is."}
+{"type":"change","viewer":"character.wren","entity":"person.ilse","value":"epithet","to":"the archivist at the bar"}
+{"type":"change","viewer":"character.ash","entity":"person.ilse","value":"epithet","to":"the archivist at the bar"}
+{"type":"change","viewer":"character.wren","entity":"person.ilse","value":"pronoun","to":"she"}
+{"type":"change","viewer":"character.ash","entity":"person.ilse","value":"pronoun","to":"she"}
+{"type":"change","viewer":"character.wren","entity":"person.ilse","value":"voice","to":"dry and exact, never hurried"}
+{"type":"change","viewer":"character.ash","entity":"person.ilse","value":"voice","to":"dry and exact, never hurried"}
+{"type":"text","viewer":"character.wren","reply":2,"text":"\"Ilse,\" "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"\"Ilse,\" "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"she "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"she "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"says. "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"says. "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"\"I "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"\"I "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"keep "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"keep "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"Prince's "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"Prince's "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"records.\""}
+{"type":"text","viewer":"character.ash","reply":2,"text":"records.\""}
+{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"\"Ilse,\" she says. \"I keep the Prince's records.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
+{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"\"Ilse,\" she says. \"I keep the Prince's records.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
+{"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.ash","text":"I look around for anyone else worth knowing."}
+{"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.ash","text":"I look around for anyone else worth knowing."}
+{"type":"text","viewer":"character.wren","reply":4,"text":"No "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"No "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"one "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"one "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"else "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"else "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"here "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"here "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"looks "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"looks "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"back "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"back "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"at "}
+{"type":"text","viewer":"character.ash","reply":4,"text":"at "}
+{"type":"text","viewer":"character.wren","reply":4,"text":"Ash."}
+{"type":"text","viewer":"character.ash","reply":4,"text":"Ash."}
+{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"No one else here looks back at Ash.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
+{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"No one else here looks back at Ash.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
+{"type":"turn_start","viewer":"character.wren","turn":3,"player":"character.wren","text":"I swear to Marcus that I will come back for him, and I say it at length."}
+{"type":"turn_start","viewer":"character.ash","turn":3,"player":"character.wren","text":"I swear to Marcus that I will come back for him, and I say it at length."}
+{"type":"text","viewer":"character.wren","reply":2,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"waits "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"waits "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"for "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"for "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"her "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"her "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"to "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"to "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"finish, "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"finish, "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"says "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"says "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"nothing."}
+{"type":"text","viewer":"character.ash","reply":2,"text":"nothing."}
+{"type":"turn_end","viewer":"character.wren","turn":3,"narration":"Marcus waits for her to finish, and says nothing.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
+{"type":"turn_end","viewer":"character.ash","turn":3,"narration":"Marcus waits for her to finish, and says nothing.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}

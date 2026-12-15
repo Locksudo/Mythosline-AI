@@ -1,0 +1,6 @@
+{"t":"player","player":"character.guard","text":"I try to talk my way past the guard."}
+{"t":"usage","call":"turn","input":900,"output":40}
+{"t":"roll","count":3,"sides":10,"tag":"normal","dice":[5,7,6]}
+{"t":"roll","count":2,"sides":10,"tag":"hunger","dice":[10,7]}
+{"t":"usage","call":"turn","input":960,"output":12}
+{"t":"narration","text":"The guard hesitates, then steps aside."}

@@ -1,0 +1,21 @@
+# An action's script makes an entity (BRIEF-S6-05): Wren swears a promise to Marcus through
+# action.swear, whose script makes promise.ferry_debt with her words, Marcus as the one it is owed
+# to, and Wren as its first witness. Every player sees the call and the promise's values. No die
+# is rolled.
+dice = []
+
+[[turn]]
+by = "character.wren"
+player = "I swear to bring Marcus the ledger."
+model = [
+  { call = "action.swear", args = { by = "character.wren", to = "character.marcus", name = "ferry_debt", words = "I will bring you the ferryman's ledger by the next new moon." } },
+  { text = "Marcus nods once. \"The next new moon,\" he says. \"I will remember.\"" },
+]
+results = [
+  { ok = true, result = { promise = "promise.ferry_debt" }, rolls = [] },
+]
+
+[expect]
+"promise.ferry_debt.words" = "I will bring you the ferryman's ledger by the next new moon."
+"promise.ferry_debt.owed_to" = "character.marcus"
+"promise.ferry_debt.witnesses" = ["character.wren"]

@@ -15,7 +15,12 @@
 #                      standard error must be one line, and standard output one error of kind
 #                      failed holding it (BRIEF-S3-05); STDOUT and STDERR are not given with it
 #   -DABSENT=<path>    removed before the run, and must not exist after it
-#   -DAPI_KEY=<text>   ANTHROPIC_API_KEY for the run; only for a build without the Anthropic backend
+#   -DAPI_KEY=<text>   ANTHROPIC_API_KEY for the run; only for a build without the Anthropic backend,
+#                      or for a run that stops before it could call the model (BRIEF-S6-05)
+#   -DCOPY_FROM=<dir> -DCOPY_TO=<dir>
+#                      COPY_TO is replaced by a copy of the files in COPY_FROM before the run, must
+#                      hold exactly those files, each unchanged, after it, and is then removed
+#                      (BRIEF-S6-05: a save the engine must refuse and leave as it was)
 #
 # Output is compared after turning \r\n into \n, as the brief asks, though the program writes \n on
 # Windows too: a carriage return in its raw output is a failure of its own. The output is caught in
@@ -39,6 +44,16 @@ endif()
 
 if(DEFINED ABSENT)
     file(REMOVE_RECURSE "${ABSENT}")
+endif()
+
+if(DEFINED COPY_FROM)
+    file(REMOVE_RECURSE "${COPY_TO}")
+    file(MAKE_DIRECTORY "${COPY_TO}")
+    file(GLOB copied_files RELATIVE "${COPY_FROM}" "${COPY_FROM}/*")
+    list(SORT copied_files)
+    foreach(copied IN LISTS copied_files)
+        file(COPY_FILE "${COPY_FROM}/${copied}" "${COPY_TO}/${copied}")
+    endforeach()
 endif()
 
 if(DEFINED STDIN)
@@ -131,6 +146,25 @@ endif()
 
 if(DEFINED ABSENT AND EXISTS "${ABSENT}")
     string(APPEND failed "${ABSENT} exists after the run\n")
+endif()
+
+if(DEFINED COPY_FROM)
+    file(GLOB left RELATIVE "${COPY_TO}" "${COPY_TO}/*")
+    list(SORT left)
+    if(NOT left STREQUAL copied_files)
+        string(APPEND failed "${COPY_TO} holds ${left} after the run, not ${copied_files}\n")
+    endif()
+    foreach(copied IN LISTS copied_files)
+        file(READ "${COPY_FROM}/${copied}" before HEX)
+        set(after "")
+        if(EXISTS "${COPY_TO}/${copied}")
+            file(READ "${COPY_TO}/${copied}" after HEX)
+        endif()
+        if(NOT after STREQUAL before)
+            string(APPEND failed "${COPY_TO}/${copied} changed in the run\n")
+        endif()
+    endforeach()
+    file(REMOVE_RECURSE "${COPY_TO}")
 endif()
 
 if(NOT failed STREQUAL "")

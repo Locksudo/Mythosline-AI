@@ -2,14 +2,14 @@ FAIL characters/tests/bad_expect.toml
 characters/tests/bad_expect.toml:3:9: unknown reference 'scene.nowhere'
 characters/tests/bad_expect.toml:11:29: character.marcus.hunger: 7 is above the maximum 5
 characters/tests/bad_expect.toml:12:1: 'hunger_level' is not a value of kind 'character'
-characters/tests/bad_expect.toml:13:1: unknown entity 'character.nobody'
+characters/tests/bad_expect.toml:13:1: unknown entity 'spirit.nobody'
 characters/tests/bad_expect.toml:14:1: 'character.marcus' does not name a value; write "<entity ID>.<value name>"
 characters/tests/bad_expect.toml:15:1: 'hunger' does not name a value; write "<entity ID>.<value name>"
 characters/tests/bad_expect.toml:16:1: 'character' is a table; to name a value with a dot, quote the key, as in "character.player.hunger" = 2
 characters/tests/bad_expect.toml:17:27: expected text, got integer
 characters/tests/bad_expect.toml:18:31: expected a whole number
 characters/tests/bad_expect.toml:19:42: expected reference, got integer
-characters/tests/bad_expect.toml:19:45: unknown reference 'character.ghost'
+characters/tests/bad_expect.toml:19:45: unknown reference 'spirit.ghost'
 FAIL characters/tests/structure.toml
 characters/tests/structure.toml:2:9: 'character.marcus' is not a scene
 characters/tests/structure.toml:3:8: seed: -1 is below the minimum 0

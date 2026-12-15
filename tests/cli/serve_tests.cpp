@@ -161,7 +161,7 @@ void one_line_each() {
     CHECK(lines.size() > 2 && starts_with(lines[0], "{\"type\":\"ready\",") &&
           starts_with(lines[1], "{\"type\":\"state\","));
     CHECK(!lines.empty() && starts_with(lines.back(), "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\","
-                                                      "\"narration\":\"Darkness.\","));
+                                                      "\"turn\":2,\"narration\":\"Darkness.\","));
 
     ScriptedBackend again;
     push_all(again);
@@ -250,8 +250,8 @@ void escaping_and_utf8() {
     const std::vector<std::string> lines = out.lines();
     CHECK_EQ(lines.size(), 2u + 1u + 8u + 1u);  // ready, state, turn_start, seven pieces and one, turn_end
     if (lines.size() == 12) {
-        CHECK_EQ(lines[2], "{\"type\":\"turn_start\",\"viewer\":\"character.vesna\",\"player\":\"character.vesna\","
-                           "\"text\":\"I wait.\"}");
+        CHECK_EQ(lines[2], "{\"type\":\"turn_start\",\"viewer\":\"character.vesna\",\"turn\":1,"
+                           "\"player\":\"character.vesna\",\"text\":\"I wait.\"}");
         CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"He \"}");
         CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"said \"}");
         CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\\\"no\\\", \"}");
@@ -262,7 +262,8 @@ void escaping_and_utf8() {
         CHECK_EQ(lines[9],
                  "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xF0\x9F\x98\x80\"}");
         CHECK_EQ(lines[10], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":2,\"text\":\"Done.\"}");
-        CHECK(starts_with(lines[11], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"narration\":\"He said "
+        CHECK(starts_with(lines[11], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"turn\":1,"
+                                     "\"narration\":\"He said "
                                      "\\\"no\\\", \\\\ then\\ttabbed. \xC3\xA9 \xF0\x9F\x98\x80\\n\\nDone.\","
                                      "\"budget\":"));
     }
@@ -282,7 +283,7 @@ void invalid_utf8_reply() {
         CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"Bad \"}");
         CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xEF\xBF\xBD \"}");
         CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"byte.\"}");
-        CHECK(starts_with(lines[6], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\","
+        CHECK(starts_with(lines[6], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"turn\":1,"
                                     "\"narration\":\"Bad \xEF\xBF\xBD byte.\","));
     }
 }
@@ -340,9 +341,10 @@ void continued_from_save() {
         CHECK_EQ(serve_session(c.game, session, continued, lines, out), 0);
         const std::vector<std::string> sent = out.lines();
         CHECK(!sent.empty() &&
-              starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":2,\"experience\":"
+              starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":3,\"experience\":"
                                    "\"Serve Crypt\",\"scene\":\"scene.crypt\",\"continued\":false,\"players\":"
                                    "[\"character.vesna\"],\"budget\":{\"used\":0,\"ceiling\":500000,"));
+        CHECK(!sent.empty() && contains(sent[0], ",\"turn\":0}"));  // no turn played yet
         CHECK(!sent.empty() && contains(sent.back(), "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false}"));
     }
     CHECK(fs::exists(opts.save / "header.json"));
@@ -357,11 +359,12 @@ void continued_from_save() {
     CHECK_EQ(serve_session(c.game, session, continued, lines, out), 0);
     const std::vector<std::string> sent = out.lines();
     CHECK_EQ(sent.size(), 2u);  // ready and state; the end of input ends the session
-    CHECK(!sent.empty() && starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":2,"
+    CHECK(!sent.empty() && starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":3,"
                                                 "\"experience\":\"Serve Crypt\",\"scene\":\"scene.crypt\","
                                                 "\"continued\":true,\"players\":[\"character.vesna\"],"
                                                 "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false},"
                                                 "\"digest\":\""));
+    CHECK(!sent.empty() && contains(sent[0], ",\"turn\":1}"));  // the latest turn, played before the resume
     CHECK(backend.requests().empty());
 }
 

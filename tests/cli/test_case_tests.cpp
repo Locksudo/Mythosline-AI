@@ -8,6 +8,11 @@
 //
 // BRIEF-S4-05's `by`, from fixtures/good (one player character) and fixtures/table (two): the
 // player of each turn as read, and as sent to the model.
+//
+// BRIEF-S6-05's entities made in play, from fixtures/made: [expect] accepts an entity no file has
+// when its kind is declared and its name follows the rule for names, and a reference to one; an
+// undeclared kind, a badly formed name and an undeclared value are refused; and an expected entity
+// that the test case does not make fails it once it has played.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -505,6 +510,116 @@ model = [ { text = "Rain, and nothing else." } ]
     }
 }
 
+// [expect] naming entities made in play (BRIEF-S6-05, choice 5), read from fixtures/made, whose
+// kinds include person (creatable) and promise (made by action.swear), and whose only character
+// kind is character.
+void made_entities() {
+    const CheckedExperience made = check_experience("fixtures/made");
+    CHECK(made.runnable);
+    const std::string path = "scenes/tests/made.toml";
+    // Accepted: a person and a promise no file has, of declared kinds with good names, and a
+    // reference to a made entity in a list.
+    {
+        std::vector<Problem> problems;
+        Document doc;
+        const TestCase test = read_inline(made, path, R"(dice = []
+
+[[turn]]
+by = "character.wren"
+player = "One."
+model = [ { text = "A." } ]
+
+[expect]
+"person.ilse.epithet" = "the archivist"
+"promise.oath.witnesses" = ["character.wren", "person.ilse"]
+"promise.oath.owed_to" = "person.ilse"
+)",
+                                          doc, problems);
+        CHECK(problems.empty());
+        for (const Problem& p : problems) std::cerr << "    " << format_problem(p) << '\n';
+        CHECK_EQ(test.expect.size(), 3u);
+        if (test.expect.size() == 3) {
+            CHECK_EQ(test.expect[0].entity, "person.ilse");
+            CHECK_EQ(test.expect[0].value, "epithet");
+            CHECK_EQ(test.expect[1].entity, "promise.oath");
+            CHECK_EQ(test.expect[2].value, "owed_to");
+        }
+    }
+    // Refused: an undeclared kind as now, a badly formed name with the rule for names, a value the
+    // kind does not declare as now; and references of an undeclared kind or with a bad name.
+    {
+        std::vector<Problem> problems;
+        Document doc;
+        read_inline(made, path, R"(dice = []
+
+[[turn]]
+by = "character.wren"
+player = "One."
+model = [ { text = "A." } ]
+
+[expect]
+"spirit.ilse.epithet" = "a ghost"
+"person.Ilse.epithet" = "the archivist"
+"person.9lives.epithet" = "a cat"
+"person.ilse.mood" = "wary"
+"promise.oath.owed_to" = "spirit.ilse"
+"promise.oath.witnesses" = ["person.Ilse"]
+)",
+                    doc, problems);
+        const std::vector<std::string> want = {
+            "scenes/tests/made.toml:9:1: unknown entity 'spirit.ilse'",
+            "scenes/tests/made.toml:10:1: names must use lower-case letters, digits and underscores, starting with "
+            "a letter: 'Ilse'",
+            "scenes/tests/made.toml:11:1: names must use lower-case letters, digits and underscores, starting with "
+            "a letter: '9lives'",
+            "scenes/tests/made.toml:12:1: 'mood' is not a value of kind 'person'",
+            "scenes/tests/made.toml:13:26: unknown reference 'spirit.ilse'",
+            "scenes/tests/made.toml:14:29: unknown reference 'person.Ilse'",
+        };
+        CHECK_EQ(problems.size(), want.size());
+        for (std::size_t i = 0; i < problems.size() && i < want.size(); ++i) {
+            CHECK_EQ(format_problem(problems[i]), want[i]);
+        }
+    }
+    // Played: an expected value of an entity the store does not hold fails the test case, named as
+    // not made; an expected value of one it made is compared as any other.
+    {
+        std::vector<Problem> problems;
+        Document doc;
+        const TestCase test = read_inline(made, path, R"(dice = []
+
+[[turn]]
+by = "character.wren"
+player = "One."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the archivist" } } },
+  { text = "A." },
+]
+
+[expect]
+"person.ilse.epithet" = "the archivist"
+"person.ilse.attitude" = 0
+"person.vane.epithet" = "the doorman"
+"promise.oath.owed_to" = "person.ilse"
+)",
+                                          doc, problems);
+        CHECK(problems.empty());
+        ScriptedBackend backend;
+        std::vector<Problem> failures;
+        std::string digest;
+        Clock::duration slowest = Clock::duration::zero();
+        run_test_case(made.game, test, path, backend, failures, digest, slowest);
+        const std::vector<std::string> want = {
+            "scenes/tests/made.toml:14:1: expected person.vane.epithet = \"the doorman\", but person.vane was not made",
+            "scenes/tests/made.toml:15:1: expected promise.oath.owed_to = person.ilse, but promise.oath was not made",
+        };
+        CHECK_EQ(failures.size(), want.size());
+        for (std::size_t i = 0; i < failures.size() && i < want.size(); ++i) {
+            CHECK_EQ(format_problem(failures[i]), want[i]);
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -514,6 +629,7 @@ int main() {
     summary_first();
     save_directory();
     turn_player();
+    made_entities();
     std::error_code ignored;
     fs::remove_all(CLI_TEST_TMP, ignored);
     return test_result();

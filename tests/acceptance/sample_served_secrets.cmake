@@ -8,7 +8,7 @@
 #   - it exits 0 with nothing on standard error, and is sent one turn_end for each turn, so the
 #     checks below are made on a session that was played;
 #   - every line but an error names "viewer":"character.player";
-#   - its one `ready` holds "protocol":2 and "players":["character.player"];
+#   - its one `ready` holds "protocol":3 and "players":["character.player"];
 #   - its one `state` holds the player's own clan and knows, and none of Marcus's attitude,
 #     allegiance, clan or knows, nor any entity whose ID begins "fact.". The state is read by
 #     entity and value name with string(JSON), not as substrings, since the player's knows holds
@@ -66,14 +66,14 @@ function(check_served case output turns)
 
         if(type STREQUAL "ready")
             math(EXPR readies "${readies} + 1")
-            # GET gives the text 2 for the string "2" too, so the type is checked as well.
+            # GET gives the text 3 for the string "3" too, so the type is checked as well.
             string(JSON protocol_type ERROR_VARIABLE json_error TYPE "${line}" protocol)
             set(protocol "")
             if(NOT json_error)
                 string(JSON protocol GET "${line}" protocol)
             endif()
-            if(NOT protocol_type STREQUAL "NUMBER" OR NOT protocol STREQUAL "2")
-                string(APPEND why "ready does not hold \"protocol\":2: ${line}\n")
+            if(NOT protocol_type STREQUAL "NUMBER" OR NOT protocol STREQUAL "3")
+                string(APPEND why "ready does not hold \"protocol\":3: ${line}\n")
             endif()
             string(JSON players_type ERROR_VARIABLE json_error TYPE "${line}" players)
             if(json_error OR NOT players_type STREQUAL "ARRAY")

@@ -1,0 +1,7 @@
+# A skill: something a character has learned. Each character rates every skill
+# (rules/schema/character.toml).
+[values.label]
+kind = "text"
+
+[values.description]
+kind = "text"

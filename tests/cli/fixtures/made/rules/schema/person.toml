@@ -1,0 +1,31 @@
+# Someone the Storyteller names in play and makes with engine.create.
+creatable = true
+index = "epithet"
+pronoun = "pronoun"
+voice = "voice"
+
+[values.epithet]
+kind = "text"
+alias = true
+
+[values.pronoun]
+kind = "text"
+default = ""
+
+[values.voice]
+kind = "text"
+default = ""
+
+[values.attitude]
+kind = "integer"
+min = -3
+max = 3
+default = 0
+storyteller = true
+audience = "storyteller"
+
+[values.notes]
+kind = "text"
+default = ""
+max_length = 80
+audience = "storyteller"

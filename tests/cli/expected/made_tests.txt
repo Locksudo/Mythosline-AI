@@ -1,0 +1,6 @@
+PASS scenes/tests/learn_reveals.toml (state b27f92b1bd149bb2)
+PASS scenes/tests/made_by_script.toml (state 6459e923e47fa0ea)
+PASS scenes/tests/made_by_tool.toml (state 8b4af69a0d1c50e0)
+PASS scenes/tests/made_refused.toml (state ad819a914132ea76)
+PASS scenes/tests/scene_move.toml (state 872be06c02617870)
+5 tests: 5 passed, 0 failed

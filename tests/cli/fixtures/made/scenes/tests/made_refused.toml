@@ -1,0 +1,52 @@
+# Making an entity refused, with the reason (BRIEF-S6-05). Wren's turn makes person.ilse, so that a
+# name is taken. In Ash's turn the Storyteller's engine.create is refused three times: for promise,
+# a kind that rules/schema/promise.toml does not make creatable; for person.ilse again, a name now
+# taken, with another epithet and voice; and for person.vane, whose notes are past their
+# max_length of 80. In Wren's next turn action.swear is refused, its run failing, for words past
+# their max_length of 120. Ilse keeps the epithet and voice she was made with, Ash's turn's three
+# rejected calls are within the session's limit, and the state ends as made_by_tool.toml's first
+# turn leaves it. Served through engine serve --scripted, no refused call sends anything: neither a
+# change nor, for the failed run, an action. No die is rolled.
+dice = []
+
+[[turn]]
+by = "character.wren"
+player = "I ask the woman at the end of the bar who she is."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the archivist at the bar", pronoun = "she", voice = "dry and exact, never hurried" } } },
+  { text = "\"Ilse,\" she says. \"I keep the Prince's records.\"" },
+]
+results = [
+  { ok = true, id = "person.ilse" },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I look around for anyone else worth knowing."
+model = [
+  { call = "engine.create", args = { kind = "promise", name = "oath", values = { words = "Safe passage.", owed_to = "character.ash" } } },
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "a stranger in grey", voice = "loud" } } },
+  { call = "engine.create", args = { kind = "person", name = "vane", values = { epithet = "the doorman", notes = "Vane has watched this door for forty years and remembers every face that ever passed it." } } },
+  { text = "No one else here looks back at Ash." },
+]
+results = [
+  { ok = false, error = "kind 'promise' cannot be made with engine.create" },
+  { ok = false, error = "person.ilse: 'person.ilse' is already taken" },
+  { ok = false, error = "person.vane: notes: the text is 88 characters long, above the maximum 80" },
+]
+
+[[turn]]
+by = "character.wren"
+player = "I swear to Marcus that I will come back for him, and I say it at length."
+model = [
+  { call = "action.swear", args = { by = "character.wren", to = "character.marcus", name = "return", words = "I swear by the blood in me and by the Prince's own seal that I will come back for you before dawn, whatever the Baron says." } },
+  { text = "Marcus waits for her to finish, and says nothing." },
+]
+results = [
+  { ok = false, error = "rules/actions/swear.lua:12: promise.return: words: the text is 123 characters long, above the maximum 120" },
+]
+
+[expect]
+"person.ilse.epithet" = "the archivist at the bar"
+"person.ilse.voice" = "dry and exact, never hurried"
+"person.ilse.notes" = ""

@@ -1,0 +1,19 @@
+# An action moves the current scene (BRIEF-S6-05): action.move writes scene.court to the
+# chronicle's scene, the value experience.toml names as the current scene. Served through engine
+# serve --scripted, ready names the start scene, scene.elysium_gate, and the change of
+# chronicle.main's scene reaches both players, as its audience gives. No die is rolled.
+dice = []
+
+[[turn]]
+by = "character.wren"
+player = "Marcus opens the door, and we go through to the Prince's court."
+model = [
+  { call = "action.move", args = { to = "scene.court" } },
+  { text = "Beyond the door the old auditorium opens out under its dark chandelier." },
+]
+results = [
+  { ok = true, result = { scene = "scene.court" }, rolls = [] },
+]
+
+[expect]
+"chronicle.main.scene" = "scene.court"

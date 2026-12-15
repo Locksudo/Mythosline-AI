@@ -10,10 +10,10 @@ model = [ { text = "Good evening." } ]
 [expect]
 "character.marcus.hunger" = 7
 "character.marcus.hunger_level" = 1
-"character.nobody.hunger" = 1
+"spirit.nobody.hunger" = 1
 "character.marcus" = 2
 hunger = 2
 character.guard.name = "Gate Guard"
 "character.marcus.name" = 3
 "character.marcus.attitude" = 1.5
-"scene.gate.cast" = ["character.marcus", 3, "character.ghost"]
+"scene.gate.cast" = ["character.marcus", 3, "spirit.ghost"]

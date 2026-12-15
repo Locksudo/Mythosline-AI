@@ -239,9 +239,16 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
 
     const Store& store = session->store();
     for (const ExpectedValue& e : test.expect) {
+        // read_test_case found the entity in the game, or else accepted it as one that could be made
+        // in play (BRIEF-S6-05).
+        if (store.find(e.entity) == nullptr) {
+            failures.push_back(Problem{e.pos, "expected " + e.key + " = " + to_display(e.expected) + ", but " +
+                                                  e.entity + " was not made"});
+            continue;
+        }
         const Value* actual = store.get(e.entity, e.value);
         if (actual == nullptr) {
-            // read_test_case found it in the game; the store holds every declared value of every entity.
+            // The store holds every declared value of every entity.
             failures.push_back(Problem{e.pos, "unknown value '" + e.key + "'"});
         } else if (!(*actual == e.expected)) {
             failures.push_back(
