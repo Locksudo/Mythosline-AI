@@ -24,3 +24,7 @@ engine_add_test(model_anthropic_window_cache model window_cache_test.cpp LIBS en
 # in place (this test runs from tests/model).
 engine_add_test(model_session_request_layout model session_request_layout_test.cpp
                 LIBS engine_session engine_loader engine_model nlohmann_json)
+
+# The effort (BRIEF-S6-11): AnthropicConfig::effort sent as output_config straight after max_tokens, in
+# the whole request and the streamed one, on every request. No libcurl needed.
+engine_add_test(model_effort model effort_test.cpp LIBS engine_model nlohmann_json)

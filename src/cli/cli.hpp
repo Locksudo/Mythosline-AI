@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <istream>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@
 #include "engine/model.hpp"
 #include "engine/problem.hpp"
 #include "engine/session.hpp"
+#include "roles.hpp"
 
 namespace engine::cli {
 
@@ -108,6 +110,12 @@ std::string format_warning(const Warning& warning);
 // with no note and no warning ends as it always has.
 std::string count_line(std::size_t problems, std::size_t notes, std::size_t warnings = 0);
 
+// The whole program but for its streams (main.cpp gives it standard output and standard error):
+// `args` are the program's arguments without its own name. Prints --help, or a usage error as one
+// line on `err` ("engine: <reason>; usage: <usage>", exit code 2, nothing on `out`), or runs one
+// subcommand (play and serve reading standard input). Returns the exit code.
+int run_command_line(const std::vector<std::string>& args, Output& out, Output& err);
+
 // The subcommands. Each returns the program's exit code. validate's is 1 if it printed a problem,
 // or, with `strict`, a warning (design section 18, D-060); else 0.
 int run_validate(const std::filesystem::path& experience, const std::string& only, Output& out, bool strict = false);
@@ -151,37 +159,54 @@ struct PlayOptions {
     std::filesystem::path save;
     std::string save_text;               // the save directory as given, for the message
     std::optional<std::uint64_t> seed;   // none: a seed from std::random_device
-    std::optional<std::string> model;    // none: AnthropicConfig's default
     // SessionOptions' budget numbers, for a new session and a continued one alike; none: the
     // experience's, else the engine's default.
     std::optional<std::int64_t> context_tokens;  // at least 1000
     std::optional<std::int64_t> session_tokens;  // at least 1
+    // Each role's model, effort and reply limit (BRIEF-S6-11), defaults filled in. The reply limits
+    // become SessionOptions' max_tokens, narrator_max_tokens and summary_max_tokens; the models and
+    // efforts go into each role's AnthropicConfig (RoleBackends).
+    ChosenRoles roles = default_roles();
 };
 // Checks the experience, refuses one with more than one player character (play is for one person at
-// a terminal), makes the Anthropic backend, and runs play_and_report with its tally.
+// a terminal), makes the three Anthropic backends (RoleBackends), and runs play_and_report with their
+// tallies added up.
 int run_play(const PlayOptions& opts, Input& in, Output& out);
 
 // The session play and a live serve run: the one saved in opts.save, continued if
 // <save>/header.json exists (`continued` is then set true), else a new one saved there with
-// opts.seed or a random seed (`continued` set false). The budget numbers of `opts` hold for both.
-// Throws what Session's constructor and Session::resume throw, SaveError above all.
+// opts.seed or a random seed (`continued` set false). The budget numbers and the three reply limits
+// of `opts` hold for both. Throws what Session's constructor and Session::resume throw, SaveError
+// above all.
+Session open_session(const Game& game, ModelRoles roles, const PlayOptions& opts, bool& continued);
+// As above, with `model` playing all three roles.
 Session open_session(const Game& game, ModelBackend& model, const PlayOptions& opts, bool& continued);
 
-// The console itself, once the experience is checked and the backend made: opens or continues the
+// The console itself, once the experience is checked and the backends made: opens or continues the
 // save, then plays a turn for each line the player types, as the one player character. It is only
 // ever given an experience with one. Tests run it with the scripted backend.
+int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, Input& in, Output& out);
+// As above, with `model` playing all three roles.
 int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out);
 
-// play_session, then, whatever came of it, usage_line(usage) on a line of its own if `usage`
-// counts a call. `usage` is read after the session, so it may be a tally that grows as `model`
-// is called. Returns play_session's code.
+// play_session, then, whatever came of it, usage_line(usage()) on a line of its own if it counts a
+// call. `usage` is called after the session, so it may add up tallies that grew as the backends were
+// called. Returns play_session's code.
+int play_and_report(const Game& game, ModelRoles roles, const std::function<AnthropicUsage()>& usage,
+                    const PlayOptions& opts, Input& in, Output& out);
+// As above, with `model` playing all three roles and `usage` read after the session.
 int play_and_report(const Game& game, ModelBackend& model, const AnthropicUsage& usage, const PlayOptions& opts,
                     Input& in, Output& out);
 
 // "Model use: <calls> calls, <input> input tokens (<read> read from the cache, <written> written to it),
 // <output> output tokens." on one line, with "1 call" for one; <input> is the whole prompt, so the sum
-// of the tally's input_tokens, cache_write_tokens and cache_read_tokens.
+// of the tally's input_tokens, cache_write_tokens and cache_read_tokens. For a live session the tally
+// is the three role backends' added up (add_usage).
 std::string usage_line(const AnthropicUsage& usage);
+
+// Two tallies added up, figure by figure, each held at the largest 64-bit count (and calls at the
+// largest int) instead of overflowing, as a backend holds its own.
+AnthropicUsage add_usage(const AnthropicUsage& a, const AnthropicUsage& b);
 
 struct ServeOptions {
     PlayOptions play;                  // the experience, and for a live session its save and options

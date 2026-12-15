@@ -169,6 +169,7 @@ json expected_full_request() {
     json expected = parse(R"({
       "model": "claude-opus-5-5",
       "max_tokens": 2048,
+      "output_config": {"effort": "medium"},
       "system": [{"type": "text", "text": "You are the Storyteller.", "cache_control": {"type": "ephemeral"}}],
       "messages": [
         {"role": "user", "content": [{"type": "text", "text": "I walk up to the gate."}]},
@@ -252,10 +253,12 @@ void test_request_json_minimal() {
     AnthropicConfig cfg;
     cfg.model = "claude-test-model";
     const json got = parse(body_of(req, cfg));
-    // No system text and no tools: both keys are left out. max_tokens is the Request default.
+    // No system text and no tools: both keys are left out. max_tokens is the Request default, and the
+    // effort AnthropicConfig's (BRIEF-S6-11).
     const json expected = parse(R"({
       "model": "claude-test-model",
       "max_tokens": 4096,
+      "output_config": {"effort": "medium"},
       "messages": [{"role": "user", "content": [{"type": "text", "text": "Hello."}]}]
     })");
     CHECK_EQ(got, expected);
@@ -423,8 +426,8 @@ void test_request_cache_marker() {
     CHECK_EQ(got["messages"][1]["content"][0]["cache_control"], cache_marker());
 }
 
-// The exact bytes, so the key order (model, max_tokens, system, messages, tools) and the form of the
-// marked blocks are pinned, not only the parsed object.
+// The exact bytes, so the key order (model, max_tokens, output_config, system, messages, tools) and the
+// form of the marked blocks are pinned, not only the parsed object.
 void test_request_json_bytes() {
     Request req;
     req.system = "You are the Storyteller.";
@@ -432,7 +435,7 @@ void test_request_json_bytes() {
     req.tools.push_back(ToolDef{"action.rest", "Rest until the next night.", {}});
     const AnthropicConfig cfg;
     CHECK_EQ(body_of(req, cfg),
-             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,)"
+             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,"output_config":{"effort":"medium"},)"
                          R"("system":[{"type":"text","text":"You are the Storyteller.",)"
                          R"("cache_control":{"type":"ephemeral"}}],)"
                          R"("messages":[{"role":"user","content":[{"type":"text","text":"Hello."}]}],)"
@@ -442,7 +445,7 @@ void test_request_json_bytes() {
 
     req.system.clear();
     CHECK_EQ(body_of(req, cfg),
-             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,)"
+             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,"output_config":{"effort":"medium"},)"
                          R"("messages":[{"role":"user","content":[{"type":"text","text":"Hello."}]}],)"
                          R"("tools":[{"name":"action-rest","description":"Rest until the next night.",)"
                          R"("input_schema":{"type":"object","properties":{},"required":[],)"

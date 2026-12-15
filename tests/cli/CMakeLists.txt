@@ -373,3 +373,11 @@ target_include_directories(cli_test_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/c
 # numbered one past the thinker's calls, none for the thinker's replies, and engine test's digest.
 engine_add_test(cli_serve_narrator cli serve_narrator_tests.cpp LIBS engine_cli nlohmann_json)
 target_include_directories(cli_serve_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+
+# A model, an effort and a reply limit for each role (BRIEF-S6-11): the settings worked out from
+# --model, --effort and --reply-tokens, defaults filled in; play's and serve's mistakes with them, in
+# their words, and their refusal with --scripted, run in-process through run_command_line; --help; each
+# role's reply limit reaching its calls; and the Model use: line adding up the three backends.
+engine_add_test(cli_role_options cli role_options_tests.cpp LIBS engine_cli)
+target_include_directories(cli_role_options PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_role_options PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_role_options")

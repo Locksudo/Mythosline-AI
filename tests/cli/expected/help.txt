@@ -1,7 +1,7 @@
 usage: engine validate <experience> [--only <directory>] [--strict]
        engine test <experience> [--only <directory>] [--stats]
-       engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>]
-       engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
+       engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]
+       engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
        engine serve <experience> --scripted <test case> [--stats]
        engine snapshot <experience>
        engine owns <experience> --as <owner> [--since <snapshot>]
@@ -30,7 +30,16 @@ owns      report every changed path outside one owner's part of the experience, 
                       serve: write them to standard error when the session ends
 --save <directory>    where the session is saved; a save already there is continued
 --seed <n>            the dice seed of a new session (default: a random one)
---model <id>          the Anthropic model (default: claude-opus-5-5)
+--model [<role>=]<id> the Anthropic model, for every role or for the role named before '='
+                      (default: claude-opus-5-5 for every role)
+--effort [<role>=]<level>
+                      how deeply the model reasons: low, medium, high, xhigh or max, for every
+                      role or for the role named (default: thinker medium, narrator low,
+                      summary medium)
+--reply-tokens [<role>=]<n>
+                      the longest reply in tokens, its reasoning included, from 1 to 1000000, for
+                      every role or for the role named (default: thinker 16000, narrator 16000,
+                      summary 1024)
 --context-tokens <n>  the context budget per model call, in tokens (default: the experience's, else 60000)
 --session-tokens <n>  the most tokens a session may use (default: the experience's, else no limit)
 --scripted <test case>
@@ -39,6 +48,11 @@ owns      report every changed path outside one owner's part of the experience, 
                       owners table names it
 --since <snapshot>    owns: take as changed every file added, removed or changed since this
                       snapshot, instead of reading the paths from standard input
+
+The roles, in play and serve: the thinker plays the turn and calls the tools, the narrator writes
+what the players read, and the summary folds old turns into the session's summary. --model,
+--effort and --reply-tokens may each be given once for every role and once for each role, and a
+role's own value wins.
 
 Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with
 --strict, or a path outside the owner's part, 2 a usage error.

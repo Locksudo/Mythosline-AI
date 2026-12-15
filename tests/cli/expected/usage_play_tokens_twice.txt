@@ -1,1 +1,1 @@
-engine: '--session-tokens' is given twice; usage: engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>]
+engine: '--session-tokens' is given twice; usage: engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]

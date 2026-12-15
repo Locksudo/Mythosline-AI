@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -77,6 +78,17 @@ private:
 
 }  // namespace
 
+AnthropicUsage add_usage(const AnthropicUsage& a, const AnthropicUsage& b) {
+    AnthropicUsage sum;
+    sum.calls = b.calls > 0 && a.calls > std::numeric_limits<int>::max() - b.calls ? std::numeric_limits<int>::max()
+                                                                                    : a.calls + b.calls;
+    sum.input_tokens = plus(a.input_tokens, b.input_tokens);
+    sum.cache_write_tokens = plus(a.cache_write_tokens, b.cache_write_tokens);
+    sum.cache_read_tokens = plus(a.cache_read_tokens, b.cache_read_tokens);
+    sum.output_tokens = plus(a.output_tokens, b.output_tokens);
+    return sum;
+}
+
 std::string usage_line(const AnthropicUsage& usage) {
     const std::int64_t input = plus(plus(usage.input_tokens, usage.cache_write_tokens), usage.cache_read_tokens);
     return "Model use: " + std::to_string(usage.calls) + (usage.calls == 1 ? " call, " : " calls, ") +
@@ -113,27 +125,38 @@ bool StdInput::read_line(std::string& line) {
     return bytes.read_line(line);
 }
 
-Session open_session(const Game& game, ModelBackend& model, const PlayOptions& opts, bool& continued) {
-    // The budget numbers given at launch hold for a continued session too, so a session stopped by
-    // its ceiling plays on when started again with a higher one.
+Session open_session(const Game& game, ModelRoles roles, const PlayOptions& opts, bool& continued) {
+    // The budget numbers and reply limits given at launch hold for a continued session too, so a
+    // session stopped by its ceiling plays on when started again with a higher one.
     SessionOptions session_opts;
     session_opts.context_tokens = opts.context_tokens;
     session_opts.session_tokens = opts.session_tokens;
+    session_opts.max_tokens = opts.roles.thinker.reply_tokens;
+    session_opts.narrator_max_tokens = opts.roles.narrator.reply_tokens;
+    session_opts.summary_max_tokens = opts.roles.summary.reply_tokens;
     std::error_code ec;
     if (std::filesystem::exists(opts.save / "header.json", ec)) {
         continued = true;
-        return Session::resume(game, model, opts.save, session_opts);
+        return Session::resume(game, roles, opts.save, session_opts);
     }
     continued = false;
     const std::uint64_t seed = opts.seed ? *opts.seed : random_seed();
-    return Session(game, model, Dice::seeded(seed), session_opts, opts.save);
+    return Session(game, roles, Dice::seeded(seed), session_opts, opts.save);
+}
+
+Session open_session(const Game& game, ModelBackend& model, const PlayOptions& opts, bool& continued) {
+    return open_session(game, ModelRoles{&model, &model, &model}, opts, continued);
 }
 
 int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts, Input& in, Output& out) {
+    return play_session(game, ModelRoles{&model, &model, &model}, opts, in, out);
+}
+
+int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, Input& in, Output& out) {
     std::optional<Session> session;
     try {
         bool continued = false;
-        session.emplace(open_session(game, model, opts, continued));
+        session.emplace(open_session(game, roles, opts, continued));
         out.line(continued ? std::string("Continuing the saved session.")
                            : "New session saved in " + opts.save_text + ".");
     } catch (const std::exception& e) {  // SaveError above all: a save made from other files, or damaged
@@ -176,8 +199,14 @@ int play_session(const Game& game, ModelBackend& model, const PlayOptions& opts,
 
 int play_and_report(const Game& game, ModelBackend& model, const AnthropicUsage& usage, const PlayOptions& opts,
                     Input& in, Output& out) {
+    return play_and_report(game, ModelRoles{&model, &model, &model}, [&usage] { return usage; }, opts, in, out);
+}
+
+int play_and_report(const Game& game, ModelRoles roles, const std::function<AnthropicUsage()>& tally,
+                    const PlayOptions& opts, Input& in, Output& out) {
     LineWatch watched(out);
-    const int code = play_session(game, model, opts, in, watched);
+    const int code = play_session(game, roles, opts, in, watched);
+    const AnthropicUsage usage = tally();
     if (usage.calls > 0) {
         // After /quit the prompt's line is still open: a console's echo ends it, but a file or
         // pipe does not, and the line of model use must start a line of its own.
@@ -212,13 +241,11 @@ int run_play(const PlayOptions& opts, Input& in, Output& out) {
         out.line("this build has no Anthropic backend (it was built with ENGINE_ANTHROPIC=OFF)");
         return 1;
     }
-    AnthropicConfig config;
-    config.api_key = key;
-    if (opts.model) config.model = *opts.model;
-    AnthropicBackend backend(config);
-    // The provider's own figures, cached tokens included, so a person can see caching work. The
-    // tally is the backend's own, which grows as the session calls it.
-    return play_and_report(checked.game, backend, backend.usage(), opts, in, out);
+    // One backend for each role, each with its role's model and effort (BRIEF-S6-11, choice 4).
+    RoleBackends backends(key, opts.roles);
+    // The provider's own figures, cached tokens included, so a person can see caching work: the three
+    // backends' tallies, which grow as the session calls them, added up once it has ended.
+    return play_and_report(checked.game, backends.roles(), [&backends] { return backends.usage(); }, opts, in, out);
 }
 
 }  // namespace engine::cli

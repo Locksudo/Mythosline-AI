@@ -214,6 +214,11 @@ std::string anthropic_request_json(const Request& req, const AnthropicConfig& cf
     Json body = Json::object();
     body["model"] = cfg.model;
     body["max_tokens"] = req.max_tokens;
+    // The effort, on every request (BRIEF-S6-11, choice 1). Nothing else goes with it: the models this
+    // engine names always reason, so no `thinking` member is sent.
+    Json output_config = Json::object();
+    output_config["effort"] = cfg.effort;
+    body["output_config"] = std::move(output_config);
     if (!req.system.empty()) {
         // An array of one text block, because only a block can carry the cache marker.
         Json text = object_with_type("text");

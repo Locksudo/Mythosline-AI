@@ -25,7 +25,8 @@ const std::string kFresh = "## Current scene: scene.hall\n\nThe hall is quiet.";
 const char* const kThinking =
     R"({"type":"thinking","thinking":"","signature":"EqQBCkYIBRgCKkB0aGlzIGlzIGEgc2lnbmF0dXJl"})";
 
-// The bodies main wrote at ce38fb4, before the second cache point, for one_message() and window().
+// The bodies main wrote at ce38fb4, before the second cache point, for one_message() and window(). From
+// BRIEF-S6-11 every body also carries the effort straight after max_tokens (with_effort).
 const std::string kOneMessageOnMain =
     R"({"model":"claude-opus-5-5","max_tokens":2048,"system":[{"type":"text","text":"You are the Storyteller.",)"
     R"("cache_control":{"type":"ephemeral"}}],"messages":[{"role":"user","content":[{"type":"text","text":)"
@@ -42,6 +43,15 @@ const std::string kWindowOnMain =
     R"({"type":"text","text":"character.wren: I listen."}]}],)"
     R"("tools":[{"name":"action-rest","description":"Rest until the next night.","input_schema":{"type":"object",)"
     R"("properties":{},"required":[],"additionalProperties":false}}]})";
+
+// `body` with the default effort's member put in straight after max_tokens, as BRIEF-S6-11 sends it.
+std::string with_effort(const std::string& body) {
+    const std::string after = R"("max_tokens":2048,)";
+    const std::size_t at = body.find(after);
+    if (at == std::string::npos) return body;
+    return body.substr(0, at + after.size()) + R"("output_config":{"effort":"medium"},)" +
+           body.substr(at + after.size());
+}
 
 Message text_message(Role role, const std::vector<std::string>& texts) {
     Message m{role, {}};
@@ -164,10 +174,10 @@ void check_streamed(const Request& req) {
     CHECK_EQ(marked_in_messages(parse(streamed)), marked_in_messages(parse(plain)));
 }
 
-// A request with one user message: no marker in the messages, and the body is main's.
+// A request with one user message: no marker in the messages, and the body is main's with the effort.
 void one_user_message() {
     const std::string body = body_of(one_message());
-    CHECK_EQ(body, kOneMessageOnMain);
+    CHECK_EQ(body, with_effort(kOneMessageOnMain));
     CHECK_EQ(occurrences(body, kMarker), std::size_t{1});
     CHECK(marked_in_messages(parse(body)).empty());
     check_streamed(one_message());
@@ -177,15 +187,17 @@ void one_user_message() {
 // block of the assistant message before it, and two in the body.
 void window_of_two_turns() {
     const std::string body = body_of(window());
-    CHECK_EQ(body, with_marker_after(kWindowOnMain, R"("text":"The hall is dark.")"));
+    CHECK_EQ(body, with_marker_after(with_effort(kWindowOnMain), R"("text":"The hall is dark.")"));
     CHECK_EQ(occurrences(body, kMarker), std::size_t{2});
     const json got = parse(body);
     CHECK_EQ(marked_in_messages(got), (Places{"3.0"}));
     CHECK_EQ(got["messages"][3]["role"], json("assistant"));
     CHECK_EQ(got["system"][0]["cache_control"], ephemeral());
     CHECK(!got["tools"][0].contains("cache_control"));
+    const std::string window_on_main = with_effort(kWindowOnMain);
     CHECK_EQ(through_window_marker(body),
-             kWindowOnMain.substr(0, kWindowOnMain.find("The hall is dark.")) + "The hall is dark.\"," + kMarker + "}");
+             window_on_main.substr(0, window_on_main.find("The hall is dark.")) + "The hall is dark.\"," + kMarker +
+                 "}");
     check_streamed(window());
 }
 

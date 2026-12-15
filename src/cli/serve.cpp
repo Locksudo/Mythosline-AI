@@ -494,7 +494,7 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
     // Declared before the session, so that the game and the backend outlive it (D-013).
     std::optional<CheckedExperience> checked;
     std::optional<ScriptedRoles> scripted;
-    std::optional<AnthropicBackend> live;
+    std::optional<RoleBackends> live;
     std::optional<Session> session;
     bool continued = false;
     try {
@@ -545,11 +545,9 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
                 return not_started(out, err, {},
                                    "this build has no Anthropic backend (it was built with ENGINE_ANTHROPIC=OFF)");
             }
-            AnthropicConfig config;
-            config.api_key = key;
-            if (opts.play.model) config.model = *opts.play.model;
-            AnthropicBackend& backend = live.emplace(std::move(config));
-            session.emplace(open_session(game, backend, opts.play, continued));
+            // One backend for each role, each with its role's model and effort (BRIEF-S6-11, choice 4).
+            RoleBackends& backends = live.emplace(key, opts.play.roles);
+            session.emplace(open_session(game, backends.roles(), opts.play, continued));
         }
     } catch (const std::exception& e) {
         // The experience is not a readable directory, or the session could not be made: a save that
@@ -569,7 +567,8 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
         quietly([&] { send(out, error_message("failed", kUnexpected)); });
     }
     // A live session that made a call: its model use, the line play prints, whatever the exit code, so
-    // the live check can compare a streamed session's figures with its save. --scripted has no tally.
+    // the live check can compare a streamed session's figures with its save. The three role backends'
+    // tallies are added up. --scripted has no tally.
     if (live && live->usage().calls > 0) {
         quietly([&] {
             err.line(usage_line(live->usage()));

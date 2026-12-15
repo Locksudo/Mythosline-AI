@@ -1,1 +1,1 @@
-engine: '--scripted' cannot be given with '--save'; usage: engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--context-tokens <n>] [--session-tokens <n>] [--stats], or engine serve <experience> --scripted <test case> [--stats]
+engine: '--scripted' cannot be given with '--save'; usage: engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats], or engine serve <experience> --scripted <test case> [--stats]

@@ -14,6 +14,9 @@ struct AnthropicConfig {
     std::string base_url = "https://api.anthropic.com";
     long timeout_seconds = 120;
     int max_retries = 2;                                // for HTTP 429, 500-599 and connection failures
+    // How deeply the model reasons (design section 11): low, medium, high, xhigh or max. Sent on every
+    // request as output_config.effort, so no model runs at a level nobody chose (BRIEF-S6-11).
+    std::string effort = "medium";
 };
 
 // The provider's own figures for the calls a backend has made, for people to read (the live check).
@@ -38,7 +41,8 @@ private:
 };
 
 // The translation on its own, so it can be tested without a network.
-// The POST body. With `stream`, the same body with "stream":true added as its last member.
+// The POST body: model, max_tokens, output_config (cfg.effort), then system, messages and tools. With
+// `stream`, the same body with "stream":true added as its last member.
 std::string anthropic_request_json(const Request& req, const AnthropicConfig& cfg, bool stream = false);
 // If `usage` is not null, the reply's figures are added to it.
 Response anthropic_parse_response(std::string_view body, AnthropicUsage* usage = nullptr);  // throws ModelError
