@@ -2,9 +2,13 @@
 // up, compiles the script and runs its top level (BRIEF-S5-01, D-028). Loads the solo sample's V5
 // check, examples/v5_sample/rules/actions/check.lua (its path comes from CMake as
 // SCRIPT_TEST_CHECK_LUA), and runs it 1,000 times with a fixed pool and seed against a store holding
-// one character, then prints the mean and the slowest run in microseconds. It passes when the
-// slowest run is under 50 ms, the engine's whole budget for one turn (DESIGN.md section 3); the
-// figures are printed to be reported, not checked. Test code may read the clock.
+// one character, then prints the mean and the slowest run in microseconds. It passes when at most
+// one of the 1,000 runs takes 50 ms or more, 50 ms being the engine's whole budget for one turn
+// (DESIGN.md section 3): one run may stall when a shared machine, such as a CI runner, takes the CPU
+// away for a moment, as one Windows run did at 68 ms against a mean of 211 us, but scripts that are
+// really too slow take the budget again and again. The project's owner allowed the one stall
+// (2026-12-15); the budget itself is unchanged. The figures, and how many runs reached the budget,
+// are printed to be reported, not checked. Test code may read the clock.
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -24,6 +28,7 @@ namespace {
 
 constexpr int kRuns = 1000;
 constexpr std::int64_t kBudgetNanoseconds = std::int64_t{50} * 1000 * 1000;  // 50 ms
+constexpr int kStallsAllowed = 1;  // runs that may reach the budget: one stall of a shared machine
 
 std::string read_file(const char* path) {
     std::ifstream in(path, std::ios::binary);
@@ -58,6 +63,7 @@ int main() {
     std::int64_t total_ns = 0;
     std::int64_t slowest_ns = 0;
     int failed = 0;
+    int over_budget = 0;
     for (int i = 0; i < kRuns; ++i) {
         const Clock::time_point start = Clock::now();
         const ActionOutcome out = host.run(path, args, store, dice);
@@ -66,15 +72,17 @@ int main() {
         const std::int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
         total_ns += ns;
         slowest_ns = std::max(slowest_ns, ns);
+        if (ns >= kBudgetNanoseconds) ++over_budget;
     }
     CHECK_EQ(failed, 0);
 
     const double mean_us = static_cast<double>(total_ns) / kRuns / 1000.0;
     const double slowest_us = static_cast<double>(slowest_ns) / 1000.0;
-    char line[160];
-    std::snprintf(line, sizeof line, "script_run_cost: %d runs of %s: mean %.1f us, slowest %.1f us\n", kRuns,
-                  path.c_str(), mean_us, slowest_us);
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "script_run_cost: %d runs of %s: mean %.1f us, slowest %.1f us, %d at 50 ms or more\n", kRuns,
+                  path.c_str(), mean_us, slowest_us, over_budget);
     std::cout << line;
-    CHECK(slowest_ns < kBudgetNanoseconds);
+    CHECK(over_budget <= kStallsAllowed);
     return test_result();
 }
