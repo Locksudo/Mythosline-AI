@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 
 #include "check.hpp"
 #include "cli.hpp"
@@ -48,6 +49,19 @@ Response call_reply(std::string name, std::string args_json) {
     return r;
 }
 
+// The thinker's call to engine.narrate with `beat` (BRIEF-S6-10), which holds no character that JSON
+// escapes; play's single backend then answers the narrator's call with the next reply queued.
+Response narrate_reply(const std::string& beat) {
+    return call_reply("engine.narrate", "{\"beat\":\"" + beat + "\"}");
+}
+
+// A narration as one backend gives it: the thinker's call to engine.narrate, then the narrator's
+// reply, `text` (BRIEF-S6-10, choice 14).
+void push_narration(ScriptedBackend& backend, const std::string& text) {
+    backend.push(narrate_reply(text));
+    backend.push(text_reply(text));
+}
+
 PlayOptions options(const fs::path& save, std::uint64_t seed) {
     PlayOptions o;
     o.experience = "fixtures/good";
@@ -80,7 +94,7 @@ void new_then_continued() {
 
     ScriptedBackend first;
     first.push(call_reply("action.rouse", R"({"character":"character.marcus"})"));
-    first.push(text_reply("The blood stirs."));
+    push_narration(first, "The blood stirs.");
     std::string out;
     const int code = play(c.game, first, options(save, 2026),
                           "\n   \nI call on the blood.\r\n\xC3\x28 is not text\n/quit\nnever read\n", out);
@@ -93,14 +107,14 @@ void new_then_continued() {
              "> [That line was not sent: the player's input is not valid UTF-8 (byte 1).]\n"
              "\n"
              "> ");
-    CHECK_EQ(first.requests().size(), 2u);  // the call, then its narration; the refused line sent nothing
+    CHECK_EQ(first.requests().size(), 3u);  // the call, the brief, the narration; the refused line sent nothing
     CHECK_EQ(first.remaining(), 0u);
     CHECK(fs::exists(save / "header.json"));
 
     // Seed 2026's first die is 5, so the Rouse check raised Marcus's Hunger to 3 (rules/tests/
     // rouse_seeded.toml in the fixture shows the same). A different seed changes nothing now.
     ScriptedBackend second;
-    second.push(text_reply("The night goes on."));
+    push_narration(second, "The night goes on.");
     const int again = play(c.game, second, options(save, 7), "Again.\n", out);
     CHECK_EQ(again, 0);
     CHECK_EQ(out,
@@ -109,8 +123,8 @@ void new_then_continued() {
              "> The night goes on.\n"
              "\n"
              "> \n");
-    CHECK_EQ(second.requests().size(), 1u);
-    if (second.requests().size() == 1) {
+    CHECK_EQ(second.requests().size(), 2u);  // the thinker's, then the narrator's
+    if (second.requests().size() == 2) {
         const Request& r = second.requests()[0];
         CHECK_EQ(r.messages.size(), 3u);  // the first turn's player and narration, then this line
         // Marcus's card, in the part sent fresh each turn before this line (BRIEF-S6-06).
@@ -127,6 +141,7 @@ void notices() {
     const CheckedExperience c = check_experience("fixtures/good");
     const fs::path save = fresh_dir("notices");
     ScriptedBackend backend;
+    backend.push(narrate_reply("Nothing answers."));
     backend.push(text_reply("", StopReason::Refused));
     std::string out;
     const int code = play(c.game, backend, options(save, 1), "Hello.\nHello again.\n", out);
@@ -191,7 +206,8 @@ void session_tokens() {
     o.session_tokens = 100;
 
     ScriptedBackend first;
-    first.push(counted_reply("Time passes.", 90, 20));
+    first.push(narrate_reply("Time passes."));
+    first.push(counted_reply("Time passes.", 90, 20));  // the narrator's call takes the total past 100
     std::string out;
     CHECK_EQ(play(c.game, first, o, "I wait.\nI wait longer.\n", out), 0);
     CHECK_EQ(out, std::string("New session saved in the save.\n"
@@ -202,7 +218,7 @@ void session_tokens() {
                       kSpent +
                       "\n"
                       "> \n");
-    CHECK_EQ(first.requests().size(), 1u);
+    CHECK_EQ(first.requests().size(), 2u);
 
     ScriptedBackend same;
     CHECK_EQ(play(c.game, same, o, "Again.\n", out), 0);
@@ -216,7 +232,7 @@ void session_tokens() {
 
     o.session_tokens = 1000;
     ScriptedBackend higher;
-    higher.push(text_reply("The night goes on."));
+    push_narration(higher, "The night goes on.");
     CHECK_EQ(play(c.game, higher, o, "Again.\n", out), 0);
     CHECK_EQ(out,
              "Continuing the saved session.\n"
@@ -224,7 +240,7 @@ void session_tokens() {
              "> The night goes on.\n"
              "\n"
              "> \n");
-    CHECK_EQ(higher.requests().size(), 1u);
+    CHECK_EQ(higher.requests().size(), 2u);
 }
 
 // --context-tokens reaches a continued session: three turns whose last reply reports 1050 tokens
@@ -237,23 +253,35 @@ void context_tokens() {
     PlayOptions o = options(save, 1);
 
     ScriptedBackend first;
-    first.push(counted_reply("One.", 300, 60));
-    first.push(counted_reply("Two.", 520, 60));
-    first.push(counted_reply("Three.", 900, 150));
+    const std::tuple<const char*, int, int> replies[] = {{"One.", 300, 60}, {"Two.", 520, 60}, {"Three.", 900, 150}};
+    for (const auto& [text, input, output] : replies) {
+        Response narrate = narrate_reply(text);
+        narrate.input_tokens = input;
+        narrate.output_tokens = output;
+        first.push(std::move(narrate));
+        first.push(text_reply(text));
+    }
     std::string out;
     CHECK_EQ(play(c.game, first, o, "I wait.\nI wait longer.\nI listen.\n", out), 0);
-    CHECK_EQ(first.requests().size(), 3u);
+    CHECK_EQ(first.requests().size(), 6u);
 
     ScriptedBackend unchanged;
-    unchanged.push(counted_reply("Four.", 900, 150));
+    Response four = narrate_reply("Four.");
+    four.input_tokens = 900;
+    four.output_tokens = 150;
+    unchanged.push(std::move(four));
+    unchanged.push(text_reply("Four."));
     CHECK_EQ(play(c.game, unchanged, o, "I wait again.\n", out), 0);
-    CHECK_EQ(unchanged.requests().size(), 1u);
-    if (unchanged.requests().size() == 1) CHECK_EQ(unchanged.requests()[0].max_tokens, 4096);
+    CHECK_EQ(unchanged.requests().size(), 2u);
+    if (unchanged.requests().size() == 2) {
+        CHECK_EQ(unchanged.requests()[0].max_tokens, 16000);  // the thinker's limit
+        CHECK_EQ(unchanged.requests()[1].max_tokens, 16000);  // the narrator's
+    }
 
     o.context_tokens = 1000;
     ScriptedBackend folding;
     folding.push(text_reply("You waited at the gate."));
-    folding.push(text_reply("The gate stays shut."));
+    push_narration(folding, "The gate stays shut.");
     CHECK_EQ(play(c.game, folding, o, "I knock.\n", out), 0);
     CHECK_EQ(out,
              "Continuing the saved session.\n"
@@ -261,8 +289,8 @@ void context_tokens() {
              "> The gate stays shut.\n"
              "\n"
              "> \n");
-    CHECK_EQ(folding.requests().size(), 2u);
-    if (folding.requests().size() == 2) {
+    CHECK_EQ(folding.requests().size(), 3u);  // the summary's, the thinker's and the narrator's
+    if (folding.requests().size() == 3) {
         const Request& summary = folding.requests()[0];
         CHECK_EQ(summary.max_tokens, 1024);  // SessionOptions::summary_max_tokens
         CHECK(!summary.messages.empty() && !summary.messages[0].blocks.empty() &&
@@ -327,7 +355,7 @@ void model_use_after_play() {
     const auto report = [&](const fs::path& save, const std::string& input, const AnthropicUsage& usage,
                             std::string& output) {
         ScriptedBackend backend;
-        backend.push(text_reply("Time passes."));
+        push_narration(backend, "Time passes.");
         std::istringstream in(input);
         StreamInput lines(in);
         StringOutput out;

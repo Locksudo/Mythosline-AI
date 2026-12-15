@@ -38,7 +38,7 @@ void numbered_across_the_save() {
         CHECK_EQ(session.latest_turn(), 0);
         const std::vector<std::string> players = {kWren, kAsh, kWren};
         for (int n = 1; n <= 3; ++n) {
-            model.push(say("Rain falls."));
+            push_narration(model, "Rain falls.");
             const TurnResult turn = session.play_turn(players[static_cast<std::size_t>(n - 1)], "I wait.");
             CHECK_EQ(turn.turn, n);
             CHECK_EQ(session.latest_turn(), n);
@@ -51,7 +51,7 @@ void numbered_across_the_save() {
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir);
     CHECK_EQ(resumed.latest_turn(), 3);
-    model.push(say("The door opens."));
+    push_narration(model, "The door opens.");
     const TurnResult fourth = resumed.play_turn(kAsh, "I go in.");
     CHECK_EQ(fourth.turn, 4);
     CHECK_EQ(resumed.latest_turn(), 4);
@@ -63,7 +63,7 @@ void numbered_across_the_save() {
     CHECK_EQ(ERROR_FROM(std::invalid_argument, resumed.play_turn("character.marcus", "I wait.")),
              std::string("'character.marcus' is not a player character of this experience"));
     CHECK_EQ(resumed.latest_turn(), 4);
-    model.push(say("Rain falls."));
+    push_narration(model, "Rain falls.");
     CHECK_EQ(resumed.play_turn(kWren, "I wait.").turn, 5);
 }
 
@@ -78,7 +78,8 @@ void every_turn_takes_its_number() {
     ScriptedBackend model;
     Session session(game, model, Dice::seeded(kSeed), opts, dir);
 
-    model.push(say("No.", StopReason::Refused));
+    model.push(narrate("No."));
+    model.push(say("No.", StopReason::Refused));  // the narrator refuses
     TurnResult turn = session.play_turn(kWren, "Turn one.");
     CHECK_EQ(turn.turn, 1);
     CHECK(turn.notices.size() == 1 && turn.notices[0].kind == NoticeKind::Refused);
@@ -107,7 +108,7 @@ void every_turn_takes_its_number() {
     // A session that is not saved numbers its turns too.
     Table t("made", Dice::seeded(kSeed));
     CHECK_EQ(t.s().latest_turn(), 0);
-    t.model.push(say("Rain falls."));
+    push_narration(t, "Rain falls.");
     CHECK_EQ(t.s().play_turn(kAsh, "I wait.").turn, 1);
     CHECK_EQ(t.s().play_turn(kAsh, "I wait.").turn, 2);
     CHECK_EQ(t.s().latest_turn(), 2);
@@ -121,14 +122,14 @@ void turns_out_of_order_are_refused() {
         ScriptedBackend model;
         Session session(game, model, Dice::seeded(kSeed), {}, dir);
         for (int n = 1; n <= 3; ++n) {
-            model.push(say("Rain falls."));
+            push_narration(model, "Rain falls.");
             session.play_turn(kWren, "I wait.");
         }
     }
     const Lines lines = log_lines(dir);
-    // Player, Usage and Narration for each turn.
-    CHECK_EQ(lines.size(), std::size_t{9});
-    if (lines.size() != 9) return;
+    // Player, Usage, Brief, the narrator's Usage and Narration for each turn.
+    CHECK_EQ(lines.size(), std::size_t{15});
+    if (lines.size() != 15) return;
     const auto refused = [&](const Lines& edited) {
         write_bytes(dir / "log.jsonl", joined_lines(edited));
         ScriptedBackend model;
@@ -136,25 +137,25 @@ void turns_out_of_order_are_refused() {
     };
 
     Lines edited = lines;
-    edited[3] = player_line(3, kWren, "I wait.");
-    CHECK_EQ(refused(edited), std::string("the save does not replay: log line 4: turn 3 follows turn 1"));
+    edited[5] = player_line(3, kWren, "I wait.");
+    CHECK_EQ(refused(edited), std::string("the save does not replay: log line 6: turn 3 follows turn 1"));
 
     edited = lines;
     edited[0] = player_line(2, kWren, "I wait.");
     CHECK_EQ(refused(edited), std::string("the save does not replay: log line 1: turn 2 comes first"));
 
     edited = lines;
-    edited[6] = player_line(2, kWren, "I wait.");
-    CHECK_EQ(refused(edited), std::string("the save does not replay: log line 7: turn 2 follows turn 2"));
+    edited[10] = player_line(2, kWren, "I wait.");
+    CHECK_EQ(refused(edited), std::string("the save does not replay: log line 11: turn 2 follows turn 2"));
 
     edited = lines;
-    edited[6] = player_line(1, kWren, "I wait.");
-    CHECK_EQ(refused(edited), std::string("the save does not replay: log line 7: turn 1 follows turn 2"));
+    edited[10] = player_line(1, kWren, "I wait.");
+    CHECK_EQ(refused(edited), std::string("the save does not replay: log line 11: turn 1 follows turn 2"));
 
     // A line with no number at all is refused by the reader, with the line's number.
     edited = lines;
-    edited[3] = R"({"t":"player","player":"character.wren","text":"I wait."})";
-    CHECK_EQ(refused(edited), std::string("log.jsonl line 4: field 'turn' is missing"));
+    edited[5] = R"({"t":"player","player":"character.wren","text":"I wait."})";
+    CHECK_EQ(refused(edited), std::string("log.jsonl line 6: field 'turn' is missing"));
 
     // As written, the save continues.
     write_bytes(dir / "log.jsonl", joined_lines(lines));

@@ -4,19 +4,23 @@ context_tokens = 1000
 
 [[turn]]
 player = "I step into the hall."
-model = [ { text = "The hall is long and narrow.", input_tokens = 300, output_tokens = 60 } ]
+model = [ { call = "engine.narrate", args = { beat = "The hall is long and narrow." }, input_tokens = 300, output_tokens = 60 } ]
+narrator = "The hall is long and narrow."
 
 [[turn]]
 player = "I look at the portraits."
-model = [ { text = "The portraits are old.", input_tokens = 520, output_tokens = 60 } ]
+model = [ { call = "engine.narrate", args = { beat = "The portraits are old." }, input_tokens = 520, output_tokens = 60 } ]
+narrator = "The portraits are old."
 
 [[turn]]
 player = "I listen at the far door."
-model = [ { text = "Something knocks.", input_tokens = 900, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Something knocks." }, input_tokens = 900, output_tokens = 150 } ]
+narrator = "Something knocks."
 folded = 1
 
 [[turn]]
 player = "I open it."
 summary = { text = "You came into the long hall." }
-model = [ { text = "The door opens onto darkness.", input_tokens = 700, output_tokens = 80 } ]
+model = [ { call = "engine.narrate", args = { beat = "The door opens onto darkness." }, input_tokens = 700, output_tokens = 80 } ]
+narrator = "The door opens onto darkness."
 folded = 2

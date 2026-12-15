@@ -14,8 +14,9 @@ by = "character.wren"
 player = "I knock at the stage door."
 model = [
   { call = "action.rouse", args = { character = "character.wren" } },
-  { text = "The stage door stays shut, and somewhere inside a piano stops." },
+  { call = "engine.narrate", args = { beat = "The stage door stays shut, and somewhere inside a piano stops." } },
 ]
+narrator = "The stage door stays shut, and somewhere inside a piano stops."
 results = [
   { ok = true, result = { die = 3, hunger = 2 }, rolls = [ { sides = 10, tag = "rouse", dice = [3] } ] },
 ]
@@ -26,8 +27,9 @@ player = "I let my senses open and watch the door."
 model = [
   { call = "action.sense", args = { character = "character.ash" } },
   { call = "engine.whisper", args = { player = "character.ash", text = "Someone is watching from the roof." } },
-  { text = "Ash goes very still, and the alley seems to hold its breath." },
+  { call = "engine.narrate", args = { beat = "Ash goes very still, and the alley seems to hold its breath." } },
 ]
+narrator = "Ash goes very still, and the alley seems to hold its breath."
 results = [
   { ok = true, result = { successes = 1, hunger = 3 }, rolls = [ { sides = 10, tag = "senses", dice = [7, 2] } ] },
   { ok = true },
@@ -42,8 +44,9 @@ model = [
   { call = "action.sense", args = { character = "character.marcus" } },
   { call = "engine.whisper", args = { player = "character.marcus", text = "You are seen." } },
   { call = "engine.whisper", args = { player = "character.wren", text = "A figure in a long coat steps back from the edge." } },
-  { text = "Rain runs from the gutters, and Wren keeps looking up as the", stop = "max_tokens" },
+  { call = "engine.narrate", args = { beat = "Rain runs from the gutters, and Wren keeps looking up as the" } },
 ]
+narrator = { text = "Rain runs from the gutters, and Wren keeps looking up as the", stop = "max_tokens" }
 results = [
   { ok = true, result = { die = 8, spotted = true }, rolls = [ { sides = 10, tag = "spot", dice = [8] } ] },
   { ok = true },

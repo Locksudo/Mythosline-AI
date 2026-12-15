@@ -8,8 +8,9 @@ dice = [8, 6, 3]
 player = "I tell Marcus the Prince's steward is expecting me, and that he will vouch for me."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.subterfuge"], difficulty = 2 } },
-  { text = "Marcus weighs the story for a long moment and finds nothing wrong with it." },
+  { call = "engine.narrate", args = { beat = "Marcus weighs the story for a long moment and finds nothing wrong with it." } },
 ]
+narrator = "Marcus weighs the story for a long moment and finds nothing wrong with it."
 results = [
   { ok = true, result = { successes = 2, difficulty = 2, passed = true, normal = [8], hunger = [6, 3] } },
 ]

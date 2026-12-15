@@ -1,33 +1,38 @@
-# Folding under the test case's own context budget of 1000 tokens, which overrides the
-# experience's 20000. The third reply reports 1050 tokens, so the fourth turn's estimate passes the
+# Folding under the test case's own context budget of 1250 tokens, which overrides the
+# experience's 20000. The third reply reports 1250 tokens, so the fourth turn's estimate passes the
 # budget: the oldest turn is folded into the summary, and every turn's estimate, after folding, is
 # within the budget, with no margin.
 seed = 1
-context_tokens = 1000
-context_at_most = 1000
+context_tokens = 1250
+context_at_most = 1250
 
 [[turn]]
 player = "I step into the hall."
-model = [ { text = "The hall is long and narrow, lit by a row of candles that gutter in a draught you cannot feel. Portraits line both walls, their faces turned a little towards the far door, as if they had all been listening to something on the other side of it and had stopped only when you came in. The floor is bare stone, swept clean, and your steps sound louder than they should.", input_tokens = 300, output_tokens = 60 } ]
+model = [ { call = "engine.narrate", args = { beat = "The hall is long and narrow, lit by a row of candles that gutter in a draught you cannot feel. Portraits line both walls, their faces turned a little towards the far door, as if they had all been listening to something on the other side of it and had stopped only when you came in. The floor is bare stone, swept clean, and your steps sound louder than they should." }, input_tokens = 300, output_tokens = 60 } ]
+narrator = "The hall is long and narrow, lit by a row of candles that gutter in a draught you cannot feel. Portraits line both walls, their faces turned a little towards the far door, as if they had all been listening to something on the other side of it and had stopped only when you came in. The floor is bare stone, swept clean, and your steps sound louder than they should."
 folded = 0
 
 [[turn]]
 player = "I look at the portraits."
-model = [ { text = "The portraits are old. Their painters were careful with the eyes and careless with everything else, so that each face swims in a fog of brown varnish except where it looks at you.", input_tokens = 520, output_tokens = 60 } ]
+model = [ { call = "engine.narrate", args = { beat = "The portraits are old. Their painters were careful with the eyes and careless with everything else, so that each face swims in a fog of brown varnish except where it looks at you." }, input_tokens = 520, output_tokens = 60 } ]
+narrator = "The portraits are old. Their painters were careful with the eyes and careless with everything else, so that each face swims in a fog of brown varnish except where it looks at you."
 
 [[turn]]
 player = "I listen at the far door."
-model = [ { text = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's.", input_tokens = 900, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1100, output_tokens = 150 } ]
+narrator = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's."
 folded = 0
 
 [[turn]]
 player = "I open it."
 summary = { text = "You came into the long hall, where candles gutter and the portraits all look towards the far door.", input_tokens = 420, output_tokens = 40 }
 folded = 1
-model = [ { text = "The door opens onto darkness and a smell of wet earth. Nothing comes out.", input_tokens = 700, output_tokens = 80 } ]
+model = [ { call = "engine.narrate", args = { beat = "The door opens onto darkness and a smell of wet earth. Nothing comes out." }, input_tokens = 700, output_tokens = 80 } ]
+narrator = "The door opens onto darkness and a smell of wet earth. Nothing comes out."
 notices = []
 
 [[turn]]
 player = "I wait."
-model = [ { text = "Nothing comes out for a long time." } ]
+model = [ { call = "engine.narrate", args = { beat = "Nothing comes out for a long time." } } ]
+narrator = "Nothing comes out for a long time."
 folded = 0

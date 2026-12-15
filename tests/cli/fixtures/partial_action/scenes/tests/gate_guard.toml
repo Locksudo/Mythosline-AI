@@ -8,8 +8,9 @@ dice = [8, 3, 6, 1, 10]          # used in order by any roll
 player = "I try to talk my way past the guard."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
-  { text = "The guard hesitates, then steps aside." },
+  { call = "engine.narrate", args = { beat = "The guard hesitates, then steps aside." } },
 ]
+narrator = "The guard hesitates, then steps aside."
 results = [
   { ok = true, result = { successes = 3, passed = true }, rolls = [ { tag = "normal", dice = [8, 3, 6] }, { tag = "hunger", dice = [1, 10] } ] },
 ]

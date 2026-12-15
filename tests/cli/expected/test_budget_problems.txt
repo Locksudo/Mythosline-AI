@@ -3,36 +3,36 @@ problems/tests/ranges.toml:2:18: context_tokens: 999 is below the minimum 1000
 problems/tests/ranges.toml:3:18: session_tokens: 0 is below the minimum 1
 problems/tests/ranges.toml:4:19: context_at_most: -1 is below the minimum 0
 problems/tests/ranges.toml:9:1: 'resume' cannot be given on the first turn
-problems/tests/ranges.toml:10:45: input_tokens: -1 is below the minimum 0
-problems/tests/ranges.toml:10:65: output_tokens: 2147483648 is above the maximum 2147483647
-problems/tests/ranges.toml:11:1: 'summary' must be a table
-problems/tests/ranges.toml:12:10: folded: -1 is below the minimum 0
-problems/tests/ranges.toml:14:1: missing key 'model'
-problems/tests/ranges.toml:16:1: 'resume' must be true or a table
-problems/tests/ranges.toml:17:31: unknown key 'call'
-problems/tests/ranges.toml:17:53: unknown key 'args'
-problems/tests/ranges.toml:17:86: input_tokens: 2147483648 is above the maximum 2147483647
-problems/tests/ranges.toml:17:105: unknown stop reason 'done'; expected 'refused', 'paused' or 'max_tokens'
-problems/tests/ranges.toml:18:10: folded: 2147483648 is above the maximum 2147483647
-problems/tests/ranges.toml:19:1: unknown key 'context_tokens'
-problems/tests/ranges.toml:23:29: context_tokens: 999 is below the minimum 1000
-problems/tests/ranges.toml:23:51: session_tokens: 0 is below the minimum 1
-problems/tests/ranges.toml:23:54: unknown key 'seed'
-problems/tests/ranges.toml:24:1: 'model' must hold at least one reply
-problems/tests/ranges.toml:28:1: 'resume' must be true or a table
+problems/tests/ranges.toml:10:81: input_tokens: -1 is below the minimum 0
+problems/tests/ranges.toml:10:101: output_tokens: 2147483648 is above the maximum 2147483647
+problems/tests/ranges.toml:12:1: 'summary' must be a table
+problems/tests/ranges.toml:13:10: folded: -1 is below the minimum 0
+problems/tests/ranges.toml:15:1: missing key 'model'
+problems/tests/ranges.toml:17:1: 'resume' must be true or a table
+problems/tests/ranges.toml:18:31: unknown key 'call'
+problems/tests/ranges.toml:18:53: unknown key 'args'
+problems/tests/ranges.toml:18:86: input_tokens: 2147483648 is above the maximum 2147483647
+problems/tests/ranges.toml:18:105: unknown stop reason 'done'; expected 'refused', 'paused' or 'max_tokens'
+problems/tests/ranges.toml:19:10: folded: 2147483648 is above the maximum 2147483647
+problems/tests/ranges.toml:20:1: unknown key 'context_tokens'
+problems/tests/ranges.toml:24:29: context_tokens: 999 is below the minimum 1000
+problems/tests/ranges.toml:24:51: session_tokens: 0 is below the minimum 1
+problems/tests/ranges.toml:24:54: unknown key 'seed'
+problems/tests/ranges.toml:25:1: 'model' must hold at least one reply
+problems/tests/ranges.toml:29:1: 'resume' must be true or a table
 FAIL problems/tests/resume_dice.toml
-problems/tests/resume_dice.toml:10:1: 'resume' needs 'seed': a save keeps only seeded dice
+problems/tests/resume_dice.toml:11:1: 'resume' needs 'seed': a save keeps only seeded dice
 FAIL problems/tests/types.toml
 problems/tests/types.toml:3:18: expected integer, got string
 problems/tests/types.toml:4:18: expected a whole number
 problems/tests/types.toml:5:19: expected integer, got boolean
-problems/tests/types.toml:9:45: expected a whole number
-problems/tests/types.toml:9:66: expected integer, got string
-problems/tests/types.toml:10:20: expected text, got integer
-problems/tests/types.toml:10:39: expected integer, got boolean
-problems/tests/types.toml:11:10: expected integer, got string
-problems/tests/types.toml:12:16: expected boolean, got integer
-problems/tests/types.toml:13:11: expected list, got string
-problems/tests/types.toml:18:21: expected text, got integer
-problems/tests/types.toml:19:16: expected boolean, got string
+problems/tests/types.toml:9:81: expected a whole number
+problems/tests/types.toml:9:102: expected integer, got string
+problems/tests/types.toml:11:20: expected text, got integer
+problems/tests/types.toml:11:39: expected integer, got boolean
+problems/tests/types.toml:12:10: expected integer, got string
+problems/tests/types.toml:13:16: expected boolean, got integer
+problems/tests/types.toml:14:11: expected list, got string
+problems/tests/types.toml:20:21: expected text, got integer
+problems/tests/types.toml:21:16: expected boolean, got string
 3 tests: 0 passed, 3 failed

@@ -6,8 +6,9 @@ dice = []
 player = "I feed deeply."
 model = [
   { call = "action.feed", args = { character = "character.marcus", amount = 9 } },
-  { text = "You hold yourself back." },
+  { call = "engine.narrate", args = { beat = "You hold yourself back." } },
 ]
+narrator = "You hold yourself back."
 results = [ { ok = false } ]
 
 [expect]

@@ -1,9 +1,10 @@
-// `engine test`: runs every test case of an experience with fixed dice and the scripted backend.
+// `engine test`: runs every test case of an experience with fixed dice and a scripted backend for
+// each role (BRIEF-S6-10): the thinker's, the narrator's and the summary's.
 //
 // A test stops at the first turn that leaves the session somewhere the test does not describe: a
 // summary call made or not made against the test, the session's ceiling spent or not against it,
-// replies left over or missing, a turn that threw, or a session that did not come back from its
-// save as it went in. Its later turns and [expect] are then not checked. A difference in what the
+// the thinker's or the narrator's replies left over or missing, a turn that threw, or a session that
+// did not come back from its save as it went in. Its later turns and [expect] are then not checked. A difference in what the
 // turn folded, its context estimate, its notices or its `results` does not stop it, since the
 // session is still where it should be.
 #include <chrono>
@@ -106,7 +107,7 @@ private:
 
 }  // namespace
 
-void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedBackend& backend,
+void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedRoles& backends,
                    std::vector<Problem>& failures, std::string& digest, Clock::duration& slowest) {
     const SessionOptions opts = session_options(test, TestBudget{});
     bool resumes = false;
@@ -125,14 +126,15 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
     std::optional<Session> session;
     try {
         Dice dice = test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice);
-        session.emplace(game, backend, std::move(dice), opts, save.path());  // no save if the path is empty
+        session.emplace(game, backends.roles(), std::move(dice), opts, save.path());  // no save if the path is empty
     } catch (const std::exception& e) {
         // read_test_case has checked the start scene, and check_experience the scripts.
         failures.push_back(Problem{SourcePos{path, 1, 1}, e.what()});
         return;
     }
 
-    std::size_t pushed = 0;  // replies pushed so far, over every turn, summary replies included
+    std::size_t pushed = 0;           // the thinker's replies pushed so far, over every turn
+    std::size_t narrator_pushed = 0;  // the narrator's
     for (std::size_t k = 1; k <= test.turns.size(); ++k) {
         const TestTurn& turn = test.turns[k - 1];
 
@@ -142,7 +144,8 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
             const std::int64_t total = session->tokens_used();
             session.reset();
             try {
-                session.emplace(Session::resume(game, backend, save.path(), session_options(test, *turn.resume)));
+                session.emplace(
+                    Session::resume(game, backends.roles(), save.path(), session_options(test, *turn.resume)));
             } catch (const std::exception& e) {
                 failures.push_back(Problem{turn.pos, turn_prefix(k) + e.what()});
                 return;
@@ -160,13 +163,14 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
             }
         }
 
-        // The summary call is the turn's first, so its reply goes first.
-        if (turn.summary) {
-            backend.push(*turn.summary);
-            ++pushed;
-        }
-        for (const Response& reply : turn.replies) backend.push(reply);
+        // Each role's replies to its own backend (choice 13).
+        if (turn.summary) backends.summary.push(*turn.summary);
+        for (const Response& reply : turn.replies) backends.thinker.push(reply);
         pushed += turn.replies.size();
+        if (turn.narrator) {
+            backends.narrator.push(*turn.narrator);
+            ++narrator_pushed;
+        }
 
         TurnResult result;
         const Clock::time_point start = Clock::now();
@@ -182,10 +186,10 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         if (took > slowest) slowest = took;
 
         // Checks 1 to 3 each leave the session somewhere the test does not describe; only the first
-        // that fails is reported, since the scripted backend answers in order and a summary call
-        // made or missed shifts every reply after it. The session turns the scripted backend's
-        // "replies exhausted" into a notice and ends the turn, so running out shows as a request
-        // with no reply left to answer it.
+        // that fails is reported, since each scripted backend answers in order and a call made or
+        // missed shifts every reply after it in its queue. The session turns a scripted backend's
+        // "replies exhausted" into a notice and ends the turn (a summary call's into summary_failed),
+        // so running out shows as a request with no reply left to answer it.
         bool stop = true;
         if (turn.summary && !result.summary_call) {
             failures.push_back(Problem{
@@ -198,13 +202,20 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         } else if (!result.budget_spent && turn.budget_spent) {
             failures.push_back(
                 Problem{turn.budget_spent_pos, turn_prefix(k) + "expected the session's model budget to be spent"});
-        } else if (backend.requests().size() > pushed) {
+        } else if (backends.thinker.requests().size() > pushed) {
             failures.push_back(Problem{
                 turn.model_pos, turn_prefix(k) + "the engine asked the model for more replies than the test gives"});
-        } else if (backend.remaining() > 0) {
+        } else if (backends.thinker.remaining() > 0) {
             // The brief's wording for every count, one included: the output is a contract.
-            failures.push_back(Problem{turn.model_pos, turn_prefix(k) + std::to_string(backend.remaining()) +
+            failures.push_back(Problem{turn.model_pos, turn_prefix(k) + std::to_string(backends.thinker.remaining()) +
                                                            " canned replies were not used"});
+        } else if (backends.narrator.requests().size() > narrator_pushed) {
+            failures.push_back(Problem{turn.narrator_pos, turn_prefix(k) +
+                                                              "the engine asked the narrator for more replies than "
+                                                              "the test gives"});
+        } else if (backends.narrator.remaining() > 0) {
+            failures.push_back(Problem{turn.narrator_pos, turn_prefix(k) + std::to_string(backends.narrator.remaining()) +
+                                                              " canned narrator replies were not used"});
         } else {
             stop = false;
         }
@@ -279,8 +290,8 @@ int run_tests(const std::filesystem::path& experience, const std::string& only, 
         std::vector<Problem> failures;
         std::string digest;
         if (problems.empty()) {
-            ScriptedBackend backend;
-            run_test_case(checked.game, test, doc.path, backend, failures, digest, slowest);
+            ScriptedRoles backends;
+            run_test_case(checked.game, test, doc.path, backends, failures, digest, slowest);
         } else {
             sort_problems(problems);
             failures = std::move(problems);

@@ -7,7 +7,8 @@ seed = 1
 [[turn]]
 player = "One."
 resume = true
-model = [ { text = "Hello.", input_tokens = -1, output_tokens = 2147483648 } ]
+model = [ { call = "engine.narrate", args = { beat = "Hello." }, input_tokens = -1, output_tokens = 2147483648 } ]
+narrator = "Hello."
 summary = "Too short."
 folded = -1
 

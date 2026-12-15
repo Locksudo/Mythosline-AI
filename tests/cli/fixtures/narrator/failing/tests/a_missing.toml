@@ -1,0 +1,6 @@
+# The thinker hands over a brief, but the turn gives the narrator no reply.
+seed = 1
+
+[[turn]]
+player = "I wait."
+model = [ { call = "engine.narrate", args = { beat = "Time passes." } } ]

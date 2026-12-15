@@ -1,17 +1,20 @@
-# The first call passes the ceiling of 100 tokens, so the second turn makes no call, which the test
-# does not expect: its reply is left over, but only the first failure is reported, and the test
-# stops before the third turn.
+# The first turn's narrator call passes the ceiling of 100 tokens, so the second turn makes no call,
+# which the test does not expect: its reply is left over, but only the first failure is reported,
+# and the test stops before the third turn.
 seed = 1
 session_tokens = 100
 
 [[turn]]
 player = "I wait."
-model = [ { text = "Time passes.", input_tokens = 200, output_tokens = 20 } ]
+model = [ { call = "engine.narrate", args = { beat = "Time passes." } } ]
+narrator = { text = "Time passes.", input_tokens = 200, output_tokens = 20 }
 
 [[turn]]
 player = "I wait longer."
-model = [ { text = "Never sent." } ]
+model = [ { call = "engine.narrate", args = { beat = "Never sent." } } ]
+narrator = "Never sent."
 
 [[turn]]
 player = "Never played."
-model = [ { text = "Never sent." } ]
+model = [ { call = "engine.narrate", args = { beat = "Never sent." } } ]
+narrator = "Never sent."

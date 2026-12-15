@@ -1,0 +1,9 @@
+# The thinker is cut short before its brief is handled, so the narrator is never called and its
+# reply is left over.
+seed = 1
+
+[[turn]]
+player = "I wait."
+model = [ { call = "engine.narrate", args = { beat = "Time passes." }, stop = "max_tokens" } ]
+narrator = "Time passes."
+notices = ["The Storyteller's reply was cut short."]

@@ -5,7 +5,8 @@ seed = 1
 
 [[turn]]
 player = "Hello."
-model = [ { text = "Good evening." } ]
+model = [ { call = "engine.narrate", args = { beat = "Good evening." } } ]
+narrator = "Good evening."
 
 [expect]
 "character.marcus.hunger" = 7

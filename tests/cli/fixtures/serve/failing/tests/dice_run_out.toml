@@ -7,12 +7,14 @@ dice = [2]
 player = "I call on the blood."
 model = [
   { call = "action.rouse", args = { character = "character.vesna" } },
-  { text = "The blood stirs." },
+  { call = "engine.narrate", args = { beat = "The blood stirs." } },
 ]
+narrator = "The blood stirs."
 
 [[turn]]
 player = "I call on it again."
 model = [
   { call = "action.rouse", args = { character = "character.vesna" } },
-  { text = "Never sent." },
+  { call = "engine.narrate", args = { beat = "Never sent." } },
 ]
+narrator = "Never sent."

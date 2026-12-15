@@ -1,17 +1,17 @@
 PASS scenes/tests/a_passes.toml (state a8e1d16a163c89be)
 FAIL scenes/tests/b_wrong_state.toml
-scenes/tests/b_wrong_state.toml:13:1: expected character.marcus.hunger = 3, got 2
-scenes/tests/b_wrong_state.toml:15:1: expected scene.gate.cast = [character.guard], got [character.marcus, character.guard]
-scenes/tests/b_wrong_state.toml:16:1: expected character.guard.name = "The \"Gate\" Guard", got "Gate Guard"
+scenes/tests/b_wrong_state.toml:14:1: expected character.marcus.hunger = 3, got 2
+scenes/tests/b_wrong_state.toml:16:1: expected scene.gate.cast = [character.guard], got [character.marcus, character.guard]
+scenes/tests/b_wrong_state.toml:17:1: expected character.guard.name = "The \"Gate\" Guard", got "Gate Guard"
 FAIL scenes/tests/c_wrong_results.toml
-scenes/tests/c_wrong_results.toml:14:27: turn 1: result 1: expected result.successes = 1, got 0
-scenes/tests/c_wrong_results.toml:14:42: turn 1: result 1: expected result.passed = true, got false
-scenes/tests/c_wrong_results.toml:14:57: turn 1: result 1: expected result.margin = 0, got nothing
-scenes/tests/c_wrong_results.toml:14:71: turn 1: result 1: expected rolls = [{"tag":"hunger"}], got [{"sides":10,"tag":"normal","dice":[2,3,4]},{"sides":10,"tag":"hunger","dice":[1,5]}]
-scenes/tests/c_wrong_results.toml:15:5: turn 1: result 2: expected ok = true, got nothing
-scenes/tests/c_wrong_results.toml:16:3: turn 1: result 3: expected {}, got nothing
+scenes/tests/c_wrong_results.toml:15:27: turn 1: result 1: expected result.successes = 1, got 0
+scenes/tests/c_wrong_results.toml:15:42: turn 1: result 1: expected result.passed = true, got false
+scenes/tests/c_wrong_results.toml:15:57: turn 1: result 1: expected result.margin = 0, got nothing
+scenes/tests/c_wrong_results.toml:15:71: turn 1: result 1: expected rolls = [{"tag":"hunger"}], got [{"sides":10,"tag":"normal","dice":[2,3,4]},{"sides":10,"tag":"hunger","dice":[1,5]}]
+scenes/tests/c_wrong_results.toml:16:5: turn 1: result 2: expected ok = true, got nothing
+scenes/tests/c_wrong_results.toml:17:3: turn 1: result 3: expected {}, got nothing
 FAIL scenes/tests/d_unused_replies.toml
-scenes/tests/d_unused_replies.toml:7:1: turn 1: 2 canned replies were not used
+scenes/tests/d_unused_replies.toml:8:1: turn 1: 2 canned replies were not used
 FAIL scenes/tests/e_too_few_replies.toml
 scenes/tests/e_too_few_replies.toml:7:1: turn 1: the engine asked the model for more replies than the test gives
 FAIL scenes/tests/g_one_reply_unused.toml

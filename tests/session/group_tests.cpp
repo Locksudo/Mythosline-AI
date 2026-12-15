@@ -1,7 +1,8 @@
 // Group play in the session (BRIEF-S4-04): every turn names its player, the context marks each value
 // some player may not see and begins each line with its player's ID, the Storyteller whispers to one
 // player through engine.whisper, and a continued session reads players and whispers back from its
-// save. The coterie fixture has two player characters; gate has one.
+// save. The coterie fixture has two player characters; gate has one. Since stage six (BRIEF-S6-10)
+// each turn ends with the thinker's call to engine.narrate and the narrator's reply.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -36,9 +37,12 @@ const std::string kAsh = "character.ash";
 const std::string kGuard = "character.guard";  // the gate fixture's one player character
 
 const std::string kHowToAct =
-    "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
-    "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
+    "You run the game, and a narrator writes what the players read. Anything the rules decide, ask the engine for "
+    "with a tool call; never invent dice or results. If a tool call is rejected, read the reason and try again or "
+    "work around it. No player reads your own text. When the turn's other calls are done, call engine.narrate once, "
+    "with the brief: the narrator sees the brief and nothing else, so give it everything the narration needs and "
+    "nothing a player must not learn. Write no rules brackets, asides or status block. Each turn begins with the "
+    "cards of the current scene, of everyone and everything it names, and of "
     "every player character, written by the engine from the game's state, so they are exact: where the story so far "
     "disagrees with a card, the card is right. Everything else is one line of the index, or of the entities made "
     "since the session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that "
@@ -111,6 +115,14 @@ std::string present_start(int wren_hunger, int ash_hunger) {
 const std::string kNothingYet = "(Nothing yet: every earlier turn follows in full.)";
 const char* const kWhispersHeading = "\n## Whispers in the turns below\n";
 
+// engine.narrate as render() writes it, the last of every turn's tools (BRIEF-S6-10, choice 3).
+const std::string kNarrateTool =
+    "engine.narrate () Hand over this turn's brief, once, after every other call of the turn: the narrator writes "
+    "what the players read from the brief alone and sees nothing else. 'beat': what happens, in notes rather than "
+    "prose. 'spoken': each line spoken, as \"Name says: ...\", with what it means and any key phrase to be used word "
+    "for word. 'subtext': what lies under the surface, the only place the narrator may take an interpretation from. "
+    "'never': what the narration must never do or say. Nothing a player must not learn belongs in the brief.\n";
+
 // The coterie's tools in group play, as render() writes them.
 const std::string kGroupTools =
     "tools:\n"
@@ -128,7 +140,8 @@ const std::string kGroupTools =
     "engine.look () Read cards: give an entity's ID in 'id' for its card, or words in 'words' for the cards of every "
     "entity whose ID, index line or aliases hold all of the words, whatever their case (at most 20). Give one or the "
     "other, not both. A look-up changes nothing. Finding nothing means only that nothing was found under those "
-    "words, not that the thing does not exist.\n";
+    "words, not that the thing does not exist.\n" +
+    kNarrateTool;
 
 const std::string kFoldInstructions =
     "Fold the turns below into the story so far. Write the new story so far in a few short paragraphs, in the past "
@@ -138,6 +151,11 @@ const std::string kFoldInstructions =
 
 const std::string kTooManyRejected = "Too many of the Storyteller's requests were refused; the turn has ended.";
 const std::string kRefused = "The Storyteller could not continue this turn.";
+
+// The narrator's Usage line when its reply reports nothing (BRIEF-S6-10, choice 11).
+const std::string kNarratorUsage = R"({"t":"usage","call":"narrator","input":0,"output":0})";
+// What briefs_marked() puts in place of a brief line.
+const std::string kBriefMark = "(brief)";
 
 bool contains(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
@@ -295,16 +313,17 @@ Game solo_coterie() {
     return game;
 }
 
-// A game, a scripted model and a session over them, kept in one place so that the session's
-// pointers stay valid.
+// A game, a scripted model and narrator and a session over them, kept in one place so that the
+// session's pointers stay valid.
 struct Coterie {
     Game game;
     ScriptedBackend model;
+    ScriptedBackend narrator;
     std::optional<Session> session;
 
     explicit Coterie(Game g, Dice dice, SessionOptions opts = {}, const fs::path& save_dir = {})
         : game(std::move(g)) {
-        session.emplace(game, model, std::move(dice), std::move(opts), save_dir);
+        session.emplace(game, roles(model, narrator), std::move(dice), std::move(opts), save_dir);
     }
     Coterie(const Coterie&) = delete;
     Coterie& operator=(const Coterie&) = delete;
@@ -312,8 +331,23 @@ struct Coterie {
     Session& s() { return *session; }
 };
 
+using session_test::push_narration;
+
+void push_narration(Coterie& c, std::string_view text) {
+    push_narration(c.model, c.narrator, text);
+}
+
 Lines log_lines(const fs::path& dir) {
     return lines_of(read_bytes(dir / "log.jsonl"));
+}
+
+// `lines` with each brief line as kBriefMark: its text is the whole brief the engine wrote, which
+// thinker_narrator_tests.cpp checks.
+Lines briefs_marked(Lines lines) {
+    for (std::string& line : lines) {
+        if (line.rfind(R"({"t":"brief",)", 0) == 0) line = kBriefMark;
+    }
+    return lines;
 }
 
 // The lines of a log that record whispers.
@@ -335,14 +369,14 @@ std::vector<std::string> rendered(const std::vector<Request>& requests, std::siz
 
 void the_request_of_a_group_turn() {
     Coterie c(coterie(), Dice::from_list({}));
-    c.model.push(say("Rain drips from the fire escape above you."));
+    push_narration(c, "Rain drips from the fire escape above you.");
     // Ash's turn raises his Hunger, which every player sees, changes Marcus's attitude, which no
     // player sees, and whispers to Ash.
     c.model.push(ask({call("c1", "action.rouse", on(kAsh)),
                       call("c2", "engine.set_value", set_args("character.marcus", "attitude", "-1")),
                       call("c3", "engine.whisper", whisper_args(kAsh, "Marcus is lying."))}));
-    c.model.push(say("Marcus eyes you coldly."));
-    c.model.push(say("He slips away down the alley."));
+    push_narration(c, "Marcus eyes you coldly.");
+    push_narration(c, "He slips away down the alley.");
     c.s().play_turn(kWren, "I wait in the alley and watch the door.");
     c.s().play_turn(kAsh, "I ask Marcus what he knows.");
     c.s().play_turn(kWren, "I follow Marcus.");
@@ -373,10 +407,11 @@ void the_request_of_a_group_turn() {
                                     "assistant text: Marcus eyes you coldly.\n"
                                     "user text: character.wren: I follow Marcus.\n");
     CHECK(tool_names(third) == (std::vector<std::string>{"action.rouse", "action.sense", "action.spot",
-                                                         "engine.set_value", "engine.whisper", "engine.look"}));
+                                                         "engine.set_value", "engine.whisper", "engine.look",
+                                                         "engine.narrate"}));
     CHECK_TEXT(tools_text(third), kGroupTools);
-    if (third.tools.size() >= 2) {
-        const ToolDef& whisper = third.tools[third.tools.size() - 2];
+    if (third.tools.size() >= 3) {
+        const ToolDef& whisper = third.tools[third.tools.size() - 3];
         CHECK_EQ(whisper.params.size(), std::size_t{2});
         if (whisper.params.size() == 2) {
             CHECK(whisper.params[0].name == "player" && whisper.params[0].kind == ValueKind::Reference);
@@ -401,7 +436,7 @@ void the_request_of_a_group_turn() {
                                   fresh +
                                   "\n"
                                   "user text: character.wren: I follow Marcus.\n" +
-                                  kGroupTools + "max_tokens: 4096\n");
+                                  kGroupTools + "max_tokens: 16000\n");
 
     // The first turn's fresh part: Ash's Hunger as it began, no whisper yet, the scene's rumour under
     // "Storyteller only".
@@ -412,7 +447,7 @@ void the_request_of_a_group_turn() {
     Game three = coterie();
     three.players = {kWren, kAsh, "character.marcus"};
     Coterie t(std::move(three), Dice::from_list({}));
-    t.model.push(say("Rain falls."));
+    push_narration(t, "Rain falls.");
     t.s().play_turn("character.marcus", "I wait.");
     CHECK_EQ(t.model.requests().size(), std::size_t{1});
     if (t.model.requests().empty()) return;
@@ -423,8 +458,8 @@ void the_request_of_a_group_turn() {
                                     "you narrate is heard by every player.\n"));
     CHECK(contains(card_in(present_of(fresh_of(of_three)), "character.marcus"),
                    "\nclan = \"Ventrue\" (seen by character.marcus's player only)\n"));
-    CHECK(of_three.tools.size() >= 2 && of_three.tools[of_three.tools.size() - 2].name == "engine.whisper" &&
-          ends_with(of_three.tools[of_three.tools.size() - 2].description,
+    CHECK(of_three.tools.size() >= 3 && of_three.tools[of_three.tools.size() - 3].name == "engine.whisper" &&
+          ends_with(of_three.tools[of_three.tools.size() - 3].description,
                     " The player characters: character.wren, character.ash and character.marcus."));
     CHECK_TEXT(render_turns(of_three), "user text: character.marcus: I wait.\n");
 }
@@ -434,8 +469,8 @@ void the_request_of_a_group_turn() {
 void a_solo_request() {
     {
         Table t("gate", Dice::from_list({}));
-        t.model.push(say("The guard watches."));
-        t.model.push(say("He nods."));
+        push_narration(t, "The guard watches.");
+        push_narration(t, "He nods.");
         t.s().play_turn(kGuard, "I approach the gate.");
         t.s().play_turn(kGuard, "I wait.");
         const Request& last = t.model.requests().back();
@@ -449,7 +484,7 @@ void a_solo_request() {
         CHECK(!contains(fresh_of(last), "## Whispers"));
         CHECK(tool_names(last) == (std::vector<std::string>{"action.check", "action.feed", "action.nickname",
                                                             "action.ritual", "action.rouse", "engine.set_value",
-                                                            "engine.look"}));
+                                                            "engine.look", "engine.narrate"}));
         CHECK_TEXT(render_turns(last), "user text: I approach the gate.\n"
                                        "assistant text: The guard watches.\n"
                                        "user text: I wait.\n");
@@ -461,8 +496,8 @@ void a_solo_request() {
         Coterie c(solo_coterie(), Dice::from_list({}));
         c.model.push(ask({call("c1", "engine.set_value", set_args("character.wren", "attitude", "2")),
                           call("c2", "engine.look", R"({"id":"character.ash"})")}));
-        c.model.push(say("Rain falls."));
-        c.model.push(say("Nothing stirs."));
+        push_narration(c, "Rain falls.");
+        push_narration(c, "Nothing stirs.");
         const TurnResult first = c.s().play_turn(kWren, "I wait in the alley.");
         c.s().play_turn(kWren, "I look around.");
         CHECK(first.call_results ==
@@ -478,7 +513,7 @@ void a_solo_request() {
                                        "\n## The story so far\n" +
                                        kNothingYet + "\n");
         CHECK(tool_names(last) == (std::vector<std::string>{"action.rouse", "action.sense", "action.spot",
-                                                            "engine.set_value", "engine.look"}));
+                                                            "engine.set_value", "engine.look", "engine.narrate"}));
         CHECK_TEXT(render_turns(last), "user text: I wait in the alley.\n"
                                        "assistant text: Rain falls.\n"
                                        "user text: I look around.\n");
@@ -501,14 +536,14 @@ void a_whisper() {
         // The first reply has no text, so that what the listener hears of it is its calls alone.
         c.model.push(
             ask({call("c1", "action.sense", on(kAsh)), call("c2", "engine.whisper", whisper_args(kAsh, secret))}));
-        c.model.push(say("The alley is quiet."));
+        push_narration(c, "The alley is quiet.");
         Recorder r;
         const TurnResult turn = c.s().play_turn(kAsh, "I study Marcus.", r.listener());
         CHECK_LINES(r.lines, (Lines{"action action.sense " + on(kAsh) + R"( {"best":)" + best + "} roll sense 2d10 " +
                                         dice_text(dice) + " owner character.ash",
                                     "operation adjust character.ash.hunger 1 -> 2",
-                                    "whisper character.ash \"" + secret + "\"", R"(text 2 "The ")",
-                                    R"(text 2 "alley ")", R"(text 2 "is ")", R"(text 2 "quiet.")"}));
+                                    "whisper character.ash \"" + secret + "\"", R"(text 3 "The ")",
+                                    R"(text 3 "alley ")", R"(text 3 "is ")", R"(text 3 "quiet.")"}));
         const std::string rolls = R"([{"sides":10,"tag":"sense","dice":[)" + std::to_string(dice.at(0)) + "," +
                                   std::to_string(dice.at(1)) + "]}]";
         CHECK(turn.call_results ==
@@ -528,23 +563,23 @@ void a_whisper() {
             CHECK(!contains(fresh_of(second), "## Whispers"));
         }
 
-        c.model.push(say("Rain falls."));
+        push_narration(c, "Rain falls.");
         c.s().play_turn(kWren, "I wait.");
         sent = c.model.requests();
     }
 
-    // The Whisper record comes after the action's records and before the Narration.
-    CHECK_LINES(log_lines(dir),
+    // The Whisper record comes after the action's records and before the brief and the Narration.
+    CHECK_LINES(briefs_marked(log_lines(dir)),
                 (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I study Marcus."})",
                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                        R"({"t":"roll","count":2,"sides":10,"tag":"sense","dice":[)" + std::to_string(dice.at(0)) +
                            "," + std::to_string(dice.at(1)) + "]}",
                        R"({"t":"op","op":"adjust","entity":"character.ash","value":"hunger","arg":1})",
                        R"({"t":"whisper","player":"character.ash","text":")" + secret + R"("})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})",
+                       R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark, kNarratorUsage,
                        R"({"t":"narration","text":"The alley is quiet."})",
                        R"({"t":"player","turn":2,"player":"character.wren","text":"I wait."})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})",
+                       R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark, kNarratorUsage,
                        R"({"t":"narration","text":"Rain falls."})"}));
 
     // The next turn lists the whisper after the story so far, and never as the model's own narration;
@@ -571,7 +606,7 @@ void expect_whisper_rejected(const Game& game, const std::string& args, const st
     {
         Coterie c(game, Dice::seeded(kSeed), {}, dir);
         c.model.push(ask({call("c1", "engine.whisper", args)}));
-        c.model.push(say("Nothing is said."));
+        push_narration(c, "Nothing is said.");
         Recorder r;
         const TurnResult turn = c.s().play_turn(kWren, "I wait.", r.listener());
         if (turn.call_results != std::vector<std::string>{rejection(reason)}) {
@@ -580,14 +615,15 @@ void expect_whisper_rejected(const Game& game, const std::string& args, const st
         CHECK(turn.call_results == std::vector<std::string>{rejection(reason)});
         CHECK_EQ(turn.rejected_calls, 1);
         CHECK_EQ(turn.applied_calls, 0);
-        CHECK_LINES(r.lines, (Lines{R"(text 2 "Nothing ")", R"(text 2 "is ")", R"(text 2 "said.")"}));
+        CHECK_LINES(r.lines, (Lines{R"(text 3 "Nothing ")", R"(text 3 "is ")", R"(text 3 "said.")"}));
         const std::vector<ToolResult> results = results_in(c.model.requests().back().messages.back());
         CHECK(results.size() == 1 && results[0].is_error && results[0].call_id == "c1");
     }
-    CHECK_LINES(log_lines(dir), (Lines{R"({"t":"player","turn":1,"player":"character.wren","text":"I wait."})",
-                                       R"({"t":"usage","call":"turn","input":0,"output":0})",
-                                       R"({"t":"usage","call":"turn","input":0,"output":0})",
-                                       R"({"t":"narration","text":"Nothing is said."})"}));
+    CHECK_LINES(briefs_marked(log_lines(dir)),
+                (Lines{R"({"t":"player","turn":1,"player":"character.wren","text":"I wait."})",
+                       R"({"t":"usage","call":"turn","input":0,"output":0})",
+                       R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark, kNarratorUsage,
+                       R"({"t":"narration","text":"Nothing is said."})"}));
 }
 
 #define WHISPER_REJECTED(game, args, reason) expect_whisper_rejected((game), (args), (reason), __LINE__)
@@ -600,7 +636,7 @@ void expect_whisper_kept(const std::string& escaped, const std::string& text, in
     {
         Coterie c(coterie(), Dice::seeded(kSeed), {}, dir);
         c.model.push(ask({call("c1", "engine.whisper", whisper_args(kAsh, escaped))}));
-        c.model.push(say("Nothing is said."));
+        push_narration(c, "Nothing is said.");
         Recorder r;
         const TurnResult turn = c.s().play_turn(kWren, "I wait.", r.listener());
         if (turn.call_results != std::vector<std::string>{R"({"ok":true})"}) {
@@ -665,7 +701,7 @@ void rejected_whispers() {
     c.model.push(ask({call("c1", "engine.whisper", "[]"), call("c2", "engine.whisper", whisper_args(kAsh, " ")),
                       call("c3", "engine.whisper", whisper_args("character.marcus", "Psst.")),
                       call("c4", "engine.whisper", R"({"player":"character.ash"})")}));
-    c.model.push(say("Never sent."));
+    c.model.push(narrate("Never sent."));
     Recorder r;
     const TurnResult turn = c.s().play_turn(kAsh, "I wait.", r.listener());
     CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::TooManyRejected, kTooManyRejected}}));
@@ -696,7 +732,7 @@ void a_refused_reply_whispers_nothing() {
     CHECK(turn.call_results.empty());
     CHECK_EQ(turn.applied_calls, 0);
     CHECK(whisper_lines(dir).empty());
-    CHECK_EQ(log_lines(dir).size(), std::size_t{3});  // Player, Usage, Narration
+    CHECK_EQ(log_lines(dir).size(), std::size_t{4});  // Player, Usage, the thinker's empty brief, Narration
 }
 
 // ---- 6. The owner of an action ----
@@ -705,7 +741,7 @@ void the_owner_of_an_action() {
     Coterie c(coterie(), Dice::from_list({4, 7, 2, 3, 8, 1, 9}));
     c.model.push(ask({call("c1", "action.sense", on(kWren)), call("c2", "action.spot", on(kWren)),
                       call("c3", "action.rouse", on(kWren))}));
-    c.model.push(say("The night goes on."));
+    push_narration(c, "The night goes on.");
     Recorder r;
     const TurnResult turn = c.s().play_turn(kWren, "I look about.", r.listener());
     CHECK_EQ(turn.applied_calls, 3);
@@ -724,7 +760,7 @@ void the_owner_of_an_action() {
     // The owner is the character the owner parameter names, not the turn's player, and Marcus, whom
     // no player plays, is still named.
     c.model.push(ask({call("c4", "action.sense", on(kWren)), call("c5", "action.sense", on("character.marcus"))}));
-    c.model.push(say("Ash watches them both."));
+    push_narration(c, "Ash watches them both.");
     Recorder ash;
     const TurnResult second = c.s().play_turn(kAsh, "I watch the others.", ash.listener());
     CHECK_EQ(second.applied_calls, 2);
@@ -743,7 +779,7 @@ void a_line_from_no_player() {
     TempDir tmp("group_no_player");
     const fs::path dir = tmp / "save";
     Coterie c(coterie(), Dice::seeded(kSeed), {}, dir);
-    c.model.push(say("Rain falls."));
+    push_narration(c, "Rain falls.");
     c.s().play_turn(kWren, "I wait.");
     const std::string log = read_bytes(dir / "log.jsonl");
     const std::size_t sent = c.model.requests().size();
@@ -761,7 +797,7 @@ void a_line_from_no_player() {
     CHECK_EQ(c.model.requests().size(), sent);
 
     // The session plays on with no trace of the refused lines.
-    c.model.push(say("Still raining."));
+    push_narration(c, "Still raining.");
     c.s().play_turn(kAsh, "I wait too.");
     CHECK_TEXT(render_turns(c.model.requests().back()), "user text: character.wren: I wait.\n"
                                                         "assistant text: Rain falls.\n"
@@ -784,32 +820,32 @@ const std::vector<std::pair<std::string, std::string>> kGroupInputs = {
     {"character.wren", "I try the handle."},
 };
 
-void push_group_turn(ScriptedBackend& model, int n) {
+void push_group_turn(Scripted& model, int n) {
     switch (n) {
         case 1:
-            model.push(counted(say("Rain falls."), 400, 20));
+            push_narration(model, "Rain falls.", 400, 20);
             break;
         case 2:
             model.push(counted(ask({call("t2a", "action.sense", on(kAsh)),
                                     call("t2b", "engine.whisper", whisper_args(kAsh, "Marcus smells of blood."))}),
                                300, 10));
-            model.push(counted(say("Marcus says nothing."), 450, 20));
+            push_narration(model, "Marcus says nothing.", 450, 20);
             break;
         case 3:
             model.push(counted(ask({call("t3", "engine.whisper", whisper_args(kWren, "You hear two voices."))}), 300,
                                10));
-            model.push(counted(say("The door stays shut."), 500, 20));
+            push_narration(model, "The door stays shut.", 500, 20);
             break;
         case 4:
-            model.push(counted(say("Nobody answers."), 550, 20));
+            push_narration(model, "Nobody answers.", 550, 20);
             break;
         case 5:
-            model.push(counted(say("It is locked."), 600, 20));
+            push_narration(model, "It is locked.", 600, 20);
             break;
     }
 }
 
-std::vector<TurnResult> play_group(Session& session, ScriptedBackend& model, int from, int to) {
+std::vector<TurnResult> play_group(Session& session, Scripted& model, int from, int to) {
     std::vector<TurnResult> out;
     for (int n = from; n <= to; ++n) {
         push_group_turn(model, n);
@@ -824,34 +860,35 @@ void save_and_continue() {
     TempDir tmp("group_save_and_continue");
     const fs::path a = tmp / "a";
 
-    ScriptedBackend whole_model;
-    Session whole(game, whole_model, Dice::seeded(kSeed), {}, a);
+    Scripted whole_model;
+    Session whole(game, whole_model.roles(), Dice::seeded(kSeed), {}, a);
     std::vector<TurnResult> whole_turns;
     std::vector<std::size_t> requests_after;
     for (int n = 1; n <= 5; ++n) {
         whole_turns.push_back(play_group(whole, whole_model, n, n).front());
         requests_after.push_back(whole_model.requests().size());
     }
-    // The estimate grew from turn 4's figure by the new line alone, its player's ID included: turn
-    // 4's opening block held both whispers, as turn 5's does.
-    CHECK_EQ(whole_turns[4].context_estimate, 570 + est("character.wren: I try the handle."));
+    // The estimate grew from turn 4's figure by the new line, its player's ID included, and turn 4's
+    // narration alone: turn 4's opening block held both whispers, as turn 5's does.
+    CHECK_EQ(whole_turns[4].context_estimate, 570 + est("character.wren: I try the handle.") + est("Nobody answers."));
 
     // Ended after four turns, as the brief has it, and after three, whose last turn whispered, so
     // that the opening block it grows from must leave that turn's own whisper out.
     for (const int stop : {4, 3}) {
         const fs::path b = tmp / ("b" + std::to_string(stop));
         {
-            ScriptedBackend model;
-            Session first(game, model, Dice::seeded(kSeed), {}, b);
+            Scripted model;
+            Session first(game, model.roles(), Dice::seeded(kSeed), {}, b);
             play_group(first, model, 1, stop);
         }  // ended
         const std::size_t done = static_cast<std::size_t>(stop);
-        ScriptedBackend model;
-        Session resumed = Session::resume(game, model, b);
+        Scripted model;
+        Session resumed = Session::resume(game, model.roles(), b);
         const std::vector<TurnResult> split = play_group(resumed, model, stop + 1, 5);
 
         // The same requests, system text, messages and tools, and the same estimates.
         CHECK(rendered(model.requests(), 0) == rendered(whole_model.requests(), requests_after[done - 1]));
+        CHECK(rendered(model.narrator.requests(), 0) == rendered(whole_model.narrator.requests(), done));
         CHECK_EQ(split.size(), whole_turns.size() - done);
         for (std::size_t i = 0; i < split.size() && done + i < whole_turns.size(); ++i) {
             CHECK_EQ(split[i].context_estimate, whole_turns[done + i].context_estimate);
@@ -889,25 +926,25 @@ void saves_that_do_not_replay() {
     TempDir tmp("group_no_replay");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         model.push(ask({call("c1", "engine.whisper", whisper_args(kAsh, "Psst."))}));
-        model.push(say("Rain falls."));
+        push_narration(model, "Rain falls.");
         first.play_turn(kAsh, "I wait.");
     }
     const Lines lines = log_lines(dir);
-    CHECK_LINES(lines, (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I wait."})",
-                              R"({"t":"usage","call":"turn","input":0,"output":0})",
-                              R"({"t":"whisper","player":"character.ash","text":"Psst."})",
-                              R"({"t":"usage","call":"turn","input":0,"output":0})",
-                              R"({"t":"narration","text":"Rain falls."})"}));
-    if (lines.size() != 5) return;
+    CHECK_LINES(briefs_marked(lines), (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I wait."})",
+                                             R"({"t":"usage","call":"turn","input":0,"output":0})",
+                                             R"({"t":"whisper","player":"character.ash","text":"Psst."})",
+                                             R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark,
+                                             kNarratorUsage, R"({"t":"narration","text":"Rain falls."})"}));
+    if (lines.size() != 7) return;
     const auto refused = [&](const Lines& edited) {
         std::string log;
         for (const std::string& line : edited) log += line + "\n";
         write_bytes(dir / "log.jsonl", log);
-        ScriptedBackend model;
-        return ERROR_FROM(SaveError, Session::resume(game, model, dir));
+        Scripted model;
+        return ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir));
     };
 
     Lines edited = lines;
@@ -927,7 +964,7 @@ void saves_that_do_not_replay() {
     edited = lines;
     edited.push_back(R"({"t":"whisper","player":"character.ash","text":"Late."})");
     CHECK_EQ(refused(edited),
-             std::string("the save does not replay: log line 6: a whisper with no player input before it"));
+             std::string("the save does not replay: log line 8: a whisper with no player input before it"));
 
     edited = lines;
     edited[2] = replaced(edited[2], kAsh, "character.marcus");
@@ -938,9 +975,9 @@ void saves_that_do_not_replay() {
     std::string log;
     for (const std::string& line : lines) log += line + "\n";
     write_bytes(dir / "log.jsonl", log);
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
-    model.push(say("Still raining."));
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
+    push_narration(model, "Still raining.");
     resumed.play_turn(kWren, "I wait too.");
     CHECK(ends_with(fresh_of(model.requests().back()),
                     "\n## Whispers in the turns below\nTo character.ash: Psst.\n"));
@@ -957,25 +994,25 @@ const std::vector<std::pair<std::string, std::string>> kFoldInputs = {
 
 const std::string kFoldedStory = "Wren and Ash waited in the rain, each told something alone.";
 
-void push_fold_turn(ScriptedBackend& model, int n) {
+void push_fold_turn(Scripted& model, int n) {
     switch (n) {
         case 1:
             model.push(counted(ask({call("f1", "engine.whisper", whisper_args(kWren, "A cold wind finds you."))}), 300,
                                10));
-            model.push(counted(say("Rain falls."), 400, 20));
+            push_narration(model, "Rain falls.", 400, 20);
             break;
         case 2:
             model.push(counted(ask({call("f2a", "engine.whisper", whisper_args(kAsh, "Someone watches you.")),
                                     call("f2b", "engine.whisper", whisper_args(kWren, "You feel eyes on Ash."))}),
                                300, 10));
-            model.push(counted(say("The street is empty."), 420, 20));
+            push_narration(model, "The street is empty.", 420, 20);
             break;
         case 3:
             model.push(counted(ask({call("f3", "engine.whisper", whisper_args(kWren, "Footsteps above."))}), 300, 10));
-            model.push(counted(say("Silence."), 450, 20));
+            push_narration(model, "Silence.", 450, 20);
             break;
         case 4:
-            model.push(counted(say("Nothing happens."), 1100, 40));
+            push_narration(model, "Nothing happens.", 1100, 40);
             break;
         case 5:
             // After the summary, a whisper that grows the sixth turn's fresh part, so that the sixth
@@ -983,15 +1020,15 @@ void push_fold_turn(ScriptedBackend& model, int n) {
             model.push(counted(say(kFoldedStory), 600, 15));
             model.push(counted(ask({call("f5", "engine.whisper", whisper_args(kAsh, "The latch is loose."))}), 650,
                                10));
-            model.push(counted(say("The door creaks."), 700, 30));
+            push_narration(model, "The door creaks.", 700, 30);
             break;
         case 6:
-            model.push(counted(say("It is dark inside."), 750, 20));
+            push_narration(model, "It is dark inside.", 750, 20);
             break;
     }
 }
 
-std::vector<TurnResult> play_fold(Session& session, ScriptedBackend& model, int from, int to) {
+std::vector<TurnResult> play_fold(Session& session, Scripted& model, int from, int to) {
     std::vector<TurnResult> out;
     for (int n = from; n <= to; ++n) {
         push_fold_turn(model, n);
@@ -1026,8 +1063,8 @@ void folding_in_group_play() {
     const fs::path a = tmp / "a";
     const fs::path b = tmp / "b";
 
-    ScriptedBackend whole_model;
-    Session whole(game, whole_model, Dice::seeded(kSeed), budget_of(1000), a);
+    Scripted whole_model;
+    Session whole(game, whole_model.roles(), Dice::seeded(kSeed), budget_of(1000), a);
     play_fold(whole, whole_model, 1, 4);
     const std::size_t before = whole_model.requests().size();
     const TurnResult fifth = play_fold(whole, whole_model, 5, 5).front();
@@ -1044,19 +1081,20 @@ void folding_in_group_play() {
     // lists those of turns 1 to 3, as the fourth turn's request did (turn 4 whispered nothing): the
     // heading (32 bytes) and four lines (42, 39, 41 and 36), 190 bytes, an estimate of 64. After it,
     // the heading and turn 3's line, 68 bytes, an estimate of 23: the fold takes 41 off. With the
-    // 1140 reported by turn 4, the new line (24 bytes, 8), the lines and narrations of turns 1 and 2
-    // (8, 4, 10 and 7) and the story (59 bytes, 20): 1140 + 8 - 8 - 4 - 10 - 7 - 41 + 20 = 1098.
+    // 1140 reported by turn 4, the new line (24 bytes, 8), turn 4's narration, which the thinker did
+    // not write (16 bytes, 6), the lines and narrations of turns 1 and 2 (8, 4, 10 and 7) and the
+    // story (59 bytes, 20): 1140 + 8 + 6 - 8 - 4 - 10 - 7 - 41 + 20 = 1104.
     const std::string listed_before = std::string(kWhispersHeading) + "To character.wren: A cold wind finds you.\n" +
                                       "To character.ash: Someone watches you.\n" +
                                       "To character.wren: You feel eyes on Ash.\n" +
                                       "To character.wren: Footsteps above.\n";
     const std::string listed_after = std::string(kWhispersHeading) + "To character.wren: Footsteps above.\n";
     CHECK(ends_with(fresh_of(sent[before - 1]), listed_before));
-    CHECK_EQ(fifth.context_estimate, 1140 + est("character.wren: I knock.") - est("character.wren: I wait.") -
-                                         est("Rain falls.") - est("character.ash: I look around.") -
-                                         est("The street is empty.") - (est(listed_before) - est(listed_after)) +
-                                         est(kFoldedStory));
-    CHECK_EQ(fifth.context_estimate, 1098);
+    CHECK_EQ(fifth.context_estimate, 1140 + est("character.wren: I knock.") + est("Nothing happens.") -
+                                         est("character.wren: I wait.") - est("Rain falls.") -
+                                         est("character.ash: I look around.") - est("The street is empty.") -
+                                         (est(listed_before) - est(listed_after)) + est(kFoldedStory));
+    CHECK_EQ(fifth.context_estimate, 1104);
     CHECK(is_summary_request(sent[before]));
     CHECK_EQ(sent[before].messages.size(), std::size_t{1});
     CHECK_TEXT(only_text(sent[before].messages.at(0)), kGroupFoldPrompt);
@@ -1076,21 +1114,21 @@ void folding_in_group_play() {
     const std::size_t after_five = whole_model.requests().size();
     const TurnResult sixth = play_fold(whole, whole_model, 6, 6).front();
     CHECK(!sixth.summary_call);
-    // From the fifth turn's last figure, the new line and the growth of the fresh part by the fifth
-    // turn's whisper: the whispers of turns 1 and 2 left the fifth turn's fresh part with the fold.
-    CHECK_EQ(sixth.context_estimate,
-             730 + est("character.ash: I go in.") + est(fresh_of(whole_model.requests().back())) -
-                 est(fresh_of(own)));
+    // From the fifth turn's last figure, the new line, the fifth turn's narration and the growth of
+    // the fresh part by the fifth turn's whisper: the whispers of turns 1 and 2 left the fifth turn's
+    // fresh part with the fold.
+    CHECK_EQ(sixth.context_estimate, 730 + est("character.ash: I go in.") + est("The door creaks.") +
+                                         est(fresh_of(whole_model.requests().back())) - est(fresh_of(own)));
     CHECK(est(fresh_of(whole_model.requests().back())) > est(fresh_of(own)));
 
     // Continued from its save after the fifth turn, the sixth sends the same request.
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), budget_of(1000), b);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), budget_of(1000), b);
         play_fold(first, model, 1, 5);
     }
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, b, budget_of(1000));
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), b, budget_of(1000));
     CHECK_EQ(resumed.summary(), kFoldedStory);
     const TurnResult again = play_fold(resumed, model, 6, 6).front();
     CHECK(rendered(model.requests(), 0) == rendered(whole_model.requests(), after_five));
@@ -1122,37 +1160,39 @@ std::string long_rain() {
     return rain(27);
 }
 
-void push_counted_fold_turn(ScriptedBackend& model, int n) {
+void push_counted_fold_turn(Scripted& model, int n) {
     switch (n) {
         case 1:
             model.push(counted(ask({call("w1", "engine.whisper", whisper_args(kWren, kWatched)),
                                     call("w2", "engine.whisper", whisper_args(kAsh, kBlood))}),
                                90, 10));
-            model.push(counted(say(long_rain()), 100, 10));
+            push_narration(model, long_rain(), 100, 10);
             break;
         case 2:
-            model.push(counted(say("The street is empty."), 100, 10));
+            push_narration(model, "The street is empty.", 100, 10);
             break;
         case 3:
-            model.push(counted(say("Silence."), 100, 10));
+            push_narration(model, "Silence.", 100, 10);
             break;
         case 4:
-            model.push(counted(say("Nothing happens."), 1000, 10));
+            push_narration(model, "Nothing happens.", 994, 10);
             break;
         case 5:
             model.push(counted(say(kWatchedStory), 150, 10));
-            model.push(counted(say("The door creaks."), 160, 10));
+            push_narration(model, "The door creaks.", 160, 10);
             break;
     }
 }
 
 void a_fold_counts_whispers() {
-    Coterie t(coterie(), Dice::seeded(kSeed), budget_of(1000));
+    const Game game = coterie();
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), budget_of(1000));
     std::vector<TurnResult> turns;
     for (int n = 1; n <= 5; ++n) {
-        push_counted_fold_turn(t.model, n);
+        push_counted_fold_turn(model, n);
         const auto& [player, line] = kFoldInputs[static_cast<std::size_t>(n - 1)];
-        turns.push_back(t.s().play_turn(player, line));
+        turns.push_back(session.play_turn(player, line));
     }
     CHECK_EQ(turns.size(), std::size_t{5});
     if (turns.size() != 5) return;
@@ -1162,12 +1202,13 @@ void a_fold_counts_whispers() {
     // the heading (32 bytes) and two lines (98 and 74), 204 bytes, an estimate of 68.
     const std::string listed = std::string(kWhispersHeading) + "To character.wren: " + kWatched + "\n" +
                                "To character.ash: " + kBlood + "\n";
-    const std::vector<Request>& sent = t.model.requests();
+    const std::vector<Request>& sent = model.requests();
     CHECK_EQ(sent.size(), std::size_t{7});
     if (sent.size() != 7) return;
     CHECK(ends_with(fresh_of(sent[4]), listed));
 
-    // The fifth turn's estimate is the 1010 reported by turn 4 and the new line (24 bytes, 8): 1018,
+    // The fifth turn's estimate is the 1004 reported by turn 4, the new line (24 bytes, 8) and turn
+    // 4's narration, which the thinker did not write (16 bytes, 6): 1018,
     // past the budget of 1000, so turns are folded until the estimate is 750 (three quarters of the
     // budget) or less, keeping the last two. Folding turn 1 takes off its line (23 bytes, 8), its
     // narration (674 bytes, 225) and its whispers, which leave the opening block with it, heading and
@@ -1178,8 +1219,9 @@ void a_fold_counts_whispers() {
     CHECK(fifth.summary_call);
     CHECK_EQ(fifth.folded_turns, 1);
     // With the story (40 bytes, 14): 717 + 14 = 731.
-    CHECK_EQ(fifth.context_estimate, 1010 + est("character.wren: I knock.") - est("character.wren: I wait.") -
-                                         est(long_rain()) - est(listed) + est(kWatchedStory));
+    CHECK_EQ(fifth.context_estimate, 1004 + est("character.wren: I knock.") + est("Nothing happens.") -
+                                         est("character.wren: I wait.") - est(long_rain()) - est(listed) +
+                                         est(kWatchedStory));
     CHECK_EQ(fifth.context_estimate, 731);
 
     // The summary call folds turn 1 alone, and the turn's request lists no whisper.
@@ -1198,42 +1240,44 @@ const std::string kPsst = "Psst.";
 const std::string kFirstStory = "Wren waited in the rain and was whispered to.";
 const std::string kSecondStory = "Ash looked around and smelled blood on the wind.";
 
-void push_second_fold_turn(ScriptedBackend& model, int n) {
+void push_second_fold_turn(Scripted& model, int n) {
     switch (n) {
         case 1:
             model.push(counted(ask({call("p1", "engine.whisper", whisper_args(kWren, kPsst))}), 90, 10));
-            model.push(counted(say(rain(32)), 100, 10));
+            push_narration(model, rain(32), 100, 10);
             break;
         case 2:
             model.push(counted(ask({call("p2", "engine.whisper", whisper_args(kAsh, kBlood))}), 90, 10));
-            model.push(counted(say(long_rain()), 100, 10));
+            push_narration(model, long_rain(), 100, 10);
             break;
         case 3:
-            model.push(counted(say("Silence."), 100, 10));
+            push_narration(model, "Silence.", 100, 10);
             break;
         case 4:
-            model.push(counted(say("Nothing happens."), 1000, 10));
+            push_narration(model, "Nothing happens.", 994, 10);
             break;
         case 5:
             model.push(counted(say(kFirstStory), 150, 10));
-            model.push(counted(say("The door creaks."), 1000, 10));
+            push_narration(model, "The door creaks.", 994, 10);
             break;
         case 6:
             model.push(counted(say(kSecondStory), 150, 10));
-            model.push(counted(say("It is dark inside."), 100, 10));
+            push_narration(model, "It is dark inside.", 100, 10);
             break;
     }
 }
 
 void a_second_fold_counts_its_window() {
-    Coterie t(coterie(), Dice::seeded(kSeed), budget_of(1000));
+    const Game game = coterie();
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), budget_of(1000));
     std::vector<TurnResult> turns;
     for (int n = 1; n <= 6; ++n) {
-        push_second_fold_turn(t.model, n);
+        push_second_fold_turn(model, n);
         const auto& [player, line] = kFoldInputs[static_cast<std::size_t>(n - 1)];
-        turns.push_back(t.s().play_turn(player, line));
+        turns.push_back(session.play_turn(player, line));
     }
-    const std::vector<Request>& sent = t.model.requests();
+    const std::vector<Request>& sent = model.requests();
     CHECK_EQ(turns.size(), std::size_t{6});
     CHECK_EQ(sent.size(), std::size_t{10});
     if (turns.size() != 6 || sent.size() != 10) return;
@@ -1246,8 +1290,9 @@ void a_second_fold_counts_its_window() {
     const std::string blood = "To character.ash: " + kBlood + "\n";
     CHECK(ends_with(fresh_of(sent[5]), kWhispersHeading + psst + blood));
 
-    // The first fold, from a window that starts at turn 1: the 1010 reported by turn 4 and the new
-    // line (24 bytes, 8) make 1018, past the budget, so turns are folded until 750 or less is left.
+    // The first fold, from a window that starts at turn 1: the 1004 reported by turn 4, the new line
+    // (24 bytes, 8) and turn 4's narration (16 bytes, 6) make 1018, past the budget, so turns are
+    // folded until 750 or less is left.
     // Folding turn 1 takes off its line (23 bytes, 8), its narration (32 * 24 + 31 = 799 bytes, 267)
     // and its whisper, which leaves the listed whispers at 36 of 44 (8): 1018 - 275 - 8 = 735, so the
     // fold stops after turn 1. With the first story (45 bytes, 15): 750.
@@ -1261,8 +1306,8 @@ void a_second_fold_counts_its_window() {
     CHECK(ends_with(fresh_of(sent[7]), kWhispersHeading + blood));
     CHECK(!contains(fresh_of(sent[7]), psst));
 
-    // The second fold, from a window that starts at turn 2: the 1010 reported by turn 5 and the new
-    // line (23 bytes, 8) make 1018, the opening block not having grown. Folding turn 2 takes off its
+    // The second fold, from a window that starts at turn 2: the 1004 reported by turn 5, the new line
+    // (23 bytes, 8) and turn 5's narration (16 bytes, 6) make 1018, the opening block not having grown. Folding turn 2 takes off its
     // line (29 bytes, 10), its narration (674 bytes, 225) and its whisper, the last listed, which
     // takes the section with it (36): 1018 - 235 - 36 = 747, so this fold too stops after one turn.
     // With the second story (48 bytes, 16) in place of the first (15): 747 + 16 - 15 = 748. Had the
@@ -1272,9 +1317,9 @@ void a_second_fold_counts_its_window() {
     const TurnResult& sixth = turns[5];
     CHECK(sixth.summary_call);
     CHECK_EQ(sixth.folded_turns, 1);
-    CHECK_EQ(sixth.context_estimate, 1010 + est("character.ash: I go in.") - est("character.ash: I look around.") -
-                                         est(long_rain()) - est(kWhispersHeading + blood) + est(kSecondStory) -
-                                         est(kFirstStory));
+    CHECK_EQ(sixth.context_estimate, 1004 + est("character.ash: I go in.") + est("The door creaks.") -
+                                         est("character.ash: I look around.") - est(long_rain()) -
+                                         est(kWhispersHeading + blood) + est(kSecondStory) - est(kFirstStory));
     CHECK_EQ(sixth.context_estimate, 748);
 
     // The second summary call folds turn 2 alone, with its whisper, onto the first story.

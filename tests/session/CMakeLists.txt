@@ -50,3 +50,14 @@ foreach(test session_cards session_present session_index session_look session_la
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage six's third phase (BRIEF-S6-10): the thinker and the narrator, engine.narrate's checks, and a
+# backend for each role.
+engine_add_test(session_thinker_narrator session thinker_narrator_tests.cpp LIBS engine_session engine_loader
+                nlohmann_json)
+engine_add_test(session_narrate_checks session narrate_checks_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_roles session roles_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_thinker_narrator session_narrate_checks session_roles)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

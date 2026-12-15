@@ -103,8 +103,9 @@ void write_copy(const fs::path& to) {
 }
 
 // The replies of turn `n`: every fifth turn moves to the other scene, every third makes someone, and
-// every fourth looks one of the 200 up by ID; then a paragraph of narration.
-void push_turn(ScriptedBackend& model, int n) {
+// every fourth looks one of the 200 up by ID; then a paragraph of narration, handed over through
+// engine.narrate and written by the narrator.
+void push_turn(ScriptedBackend& model, ScriptedBackend& narrator, int n) {
     std::vector<ToolCall> calls;
     if (n % 5 == 0) {
         const std::string to = (n / 5) % 2 == 1 ? "scene.court" : "scene.elysium_gate";
@@ -119,7 +120,7 @@ void push_turn(ScriptedBackend& model, int n) {
         calls.push_back(call("look" + std::to_string(n), "engine.look", look_id("person.p" + number(n * 3))));
     }
     if (!calls.empty()) model.push(ask(calls));
-    model.push(say("Turn " + std::to_string(n) + ": the night goes on, and petitioners come and go."));
+    push_narration(model, narrator, "Turn " + std::to_string(n) + ": the night goes on, and petitioners come and go.");
 }
 
 void a_long_session_with_many_entities() {
@@ -135,15 +136,16 @@ void a_long_session_with_many_entities() {
     if (!problems.empty()) return;
 
     MeasuredBackend model;
+    ScriptedBackend narrator;
     SessionOptions opts;
     opts.context_tokens = kBudget;
-    Session session(game, model, Dice::seeded(kSeed), opts);
+    Session session(game, ModelRoles{&model, &narrator, &model}, Dice::seeded(kSeed), opts);
     int folds = 0;
     std::int64_t most = 0;
     std::int64_t first = 0;
     std::string after_folds;  // the estimate of each turn that folded
     for (int n = 1; n <= kTurns; ++n) {
-        push_turn(model.scripted, n);
+        push_turn(model.scripted, narrator, n);
         const TurnResult turn = session.play_turn(n % 2 == 1 ? kWren : kAsh, "Turn " + std::to_string(n) + ": we wait.");
         CHECK(turn.context_estimate <= kBudget);
         if (turn.context_estimate > kBudget) std::cerr << "    turn " << n << ": " << turn.context_estimate << '\n';
@@ -161,6 +163,7 @@ void a_long_session_with_many_entities() {
     CHECK(folds >= 1);
     CHECK_EQ(model.summaries, folds);
     CHECK_EQ(model.scripted.remaining(), std::size_t{0});
+    CHECK_EQ(narrator.remaining(), std::size_t{0});
     // 20 people were made, and the scene ended where the twelfth move took it.
     CHECK_EQ(session.store().ids().size(), std::size_t{14 + kPeople + kTurns / 3});
     CHECK_EQ(session.scene(), std::string("scene.elysium_gate"));

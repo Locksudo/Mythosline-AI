@@ -7,25 +7,30 @@ context_tokens = 1000
 
 [[turn]]
 player = "I light a candle."
-model = [ { text = "The flame is small.", input_tokens = 300, output_tokens = 60 } ]
+model = [ { call = "engine.narrate", args = { beat = "The flame is small." }, input_tokens = 300, output_tokens = 60 } ]
+narrator = "The flame is small."
 
 [[turn]]
 player = "I read the inscriptions."
-model = [ { text = "The names are worn away.", input_tokens = 520, output_tokens = 60 } ]
+model = [ { call = "engine.narrate", args = { beat = "The names are worn away." }, input_tokens = 520, output_tokens = 60 } ]
+narrator = "The names are worn away."
 
 [[turn]]
 player = "I listen at the wall."
-model = [ { text = "Something scratches.", input_tokens = 900, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Something scratches." }, input_tokens = 900, output_tokens = 150 } ]
+narrator = "Something scratches."
 
 [[turn]]
 player = "I knock on the wall."
 summary = { text = "You lit a candle in the crypt.", input_tokens = 420, output_tokens = 40 }
 folded = 1
-model = [ { text = "The scratching stops.", input_tokens = 900, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "The scratching stops." }, input_tokens = 900, output_tokens = 150 } ]
+narrator = "The scratching stops."
 
 [[turn]]
 player = "I wait."
 summary = { stop = "refused" }
 folded = 0
 notices = ["The story so far could not be summarised; earlier turns are sent in full this turn."]
-model = [ { text = "Nothing happens.", input_tokens = 400, output_tokens = 50 } ]
+model = [ { call = "engine.narrate", args = { beat = "Nothing happens." }, input_tokens = 400, output_tokens = 50 } ]
+narrator = "Nothing happens."

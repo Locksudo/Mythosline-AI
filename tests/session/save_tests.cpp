@@ -27,37 +27,39 @@ const std::vector<std::string> kInputs = {
 
 // The model's replies for turn `n` (1 to 5). Hunger starts at 2 and only a Rouse check raises it,
 // so feeding 1 never fails, whatever the dice.
-void push_turn(ScriptedBackend& model, int n) {
+void push_turn(Scripted& model, int n) {
     const std::string check = R"(,"pool":["attribute.charisma","skill.persuasion"],"difficulty":2})";
     switch (n) {
         case 1:
             model.push(ask({call("t1", "action.rouse", "{" + kMarcus + "}")}, "Marcus calls on the blood."));
-            model.push(say("The Beast stirs."));
+            model.push(narrate("The Beast stirs."));
+            model.narrator.push(say("Marcus calls on the blood.\n\nThe Beast stirs."));  // the narration as it was
             break;
         case 2:
             model.push(ask({call("t2", "action.check", "{" + kMarcus + check)}));
-            model.push(say("The guard hesitates."));
+            push_narration(model, "The guard hesitates.");
             break;
         case 3:
             model.push(ask({call("t3a", "engine.set_value",
                                  R"({"entity":"character.marcus","value":"attitude","to":"1"})"),
                             call("t3b", "action.feed", "{" + kMarcus + R"(,"amount":1})")}));
-            model.push(say("Marcus feeds in the shadows."));
+            push_narration(model, "Marcus feeds in the shadows.");
             break;
         case 4:
             model.push(ask({call("t4", "action.rouse", "{" + kMarcus + "}")}, "The blood answers."));
-            model.push(say("Hunger gnaws."));
+            model.push(narrate("Hunger gnaws."));
+            model.narrator.push(say("The blood answers.\n\nHunger gnaws."));
             break;
         case 5:
             model.push(ask({call("t5a", "action.check", "{" + kMarcus + check),
                             call("t5b", "engine.set_value", R"({"entity":"scene.gate","value":"mood","to":"tense"})")}));
-            model.push(say("The gate opens."));
+            push_narration(model, "The gate opens.");
             break;
     }
 }
 
 // Plays turns `from` to `to` (1-based) and returns their results.
-std::vector<TurnResult> play(Session& session, ScriptedBackend& model, int from, int to) {
+std::vector<TurnResult> play(Session& session, Scripted& model, int from, int to) {
     std::vector<TurnResult> out;
     for (int n = from; n <= to; ++n) {
         push_turn(model, n);
@@ -74,8 +76,8 @@ struct Run {
 
 // Five turns with no stop, saved into `dir`.
 Run uninterrupted(const Game& game, const fs::path& dir) {
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     std::vector<TurnResult> turns = play(session, model, 1, 5);
     Run run;
     run.digest = session.store().digest();
@@ -107,12 +109,12 @@ void save_stop_and_continue() {
     const Run whole = uninterrupted(game, a);
 
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, b);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, b);
         play(first, model, 1, 3);
     }  // the session is gone
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, b);
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), b);
     CHECK_EQ(resumed.scene(), std::string("scene.gate"));
     Run split;
     split.turns = play(resumed, model, 4, 5);
@@ -142,15 +144,15 @@ void resume_replays_the_log_after_the_snapshot() {
     const Run whole = uninterrupted(game, a);
 
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, c);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, c);
         const std::string initial = read_bytes(c / "snapshot.json");
         play(first, model, 1, 3);
         write_bytes(c / "snapshot.json", initial);  // as if no snapshot had been written since,
         fs::remove(c / "snapshot_before.json");     // so none kept before it either (BRIEF-S6-09)
     }
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, c);  // replays three turns' operations and dice
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), c);  // replays three turns' operations and dice
     Run split;
     split.turns = play(resumed, model, 4, 5);
     split.digest = resumed.store().digest();
@@ -163,8 +165,8 @@ void resume_after_a_turn_cut_off() {
     TempDir tmp("turn_cut_off");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         play(first, model, 1, 1);
     }
     // A crash after the Player record of a second turn, and in the middle of a third line.
@@ -174,9 +176,9 @@ void resume_after_a_turn_cut_off() {
                 log + "{\"t\":\"player\",\"turn\":2,\"player\":\"character.guard\",\"text\":\"I wait.\"}\n"
                       "{\"t\":\"pla");
 
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
-    model.push(say("Time passes."));
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
+    push_narration(model, "Time passes.");
     resumed.play_turn(kGuard, "I look around.");
     CHECK_EQ(render_turns(model.requests().back()),
              std::string("user text: I approach the gate.\n"
@@ -185,9 +187,9 @@ void resume_after_a_turn_cut_off() {
                          "assistant text: (no narration)\n"
                          "user text: I look around.\n"));
     // The partial line was cut off before the new turn was appended: the cut-off turn's Player
-    // record, then the new turn's Player, Usage and Narration.
+    // record, then the new turn's Player, Usage, Brief, the narrator's Usage and Narration.
     const LoadedSave saved = load_save(dir);
-    CHECK_EQ(saved.records.size(), lines + 4);
+    CHECK_EQ(saved.records.size(), lines + 6);
     CHECK(saved.records.back().type == RecordType::Narration && saved.records.back().text == "Time passes.");
 }
 
@@ -196,8 +198,8 @@ void resume_after_a_turn_cut_off() {
 // A save of one turn of turn 1 (a Rouse check), with the snapshot put back to the start so that
 // resume replays the turn. Returns the log's lines.
 std::vector<std::string> save_one_rouse(const Game& game, const fs::path& dir) {
-    ScriptedBackend model;
-    Session first(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     const std::string initial = read_bytes(dir / "snapshot.json");
     play(first, model, 1, 1);
     write_bytes(dir / "snapshot.json", initial);
@@ -217,8 +219,8 @@ void changed_experience() {
     save_one_rouse(game, dir);
     Game changed = game;
     changed.content_hash = "ffffffffffffffff";
-    ScriptedBackend model;
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(changed, model, dir)),
+    Scripted model;
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(changed, model.roles(), dir)),
              "the experience has changed since this save was made (save " + game.content_hash +
                  ", experience ffffffffffffffff)");
 }
@@ -238,14 +240,14 @@ void roll_that_no_longer_matches() {
     const std::string other = std::to_string(std::stoi(die) % 10 + 1);
     lines[2] = prefix + other + "]}";
     write_bytes(dir / "log.jsonl", joined_lines(lines));
-    ScriptedBackend model;
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    Scripted model;
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              "the save does not replay: log line 3: re-rolling 1d10 gives [" + die + "], but the log has [" + other +
                  "]");
 
     lines[2] = R"({"t":"roll","count":101,"sides":10,"tag":"rouse","dice":[1]})";
     write_bytes(dir / "log.jsonl", joined_lines(lines));
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              std::string("the save does not replay: log line 3: dice count 101 is outside 0..100"));
 }
 
@@ -254,22 +256,22 @@ void operation_that_no_longer_applies() {
     TempDir tmp("op_mismatch");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         const std::string initial = read_bytes(dir / "snapshot.json");
         model.push(ask({call("c1", "engine.set_value", R"({"entity":"character.marcus","value":"attitude","to":"1"})")}));
-        model.push(say("He warms to you."));
+        push_narration(model, "He warms to you.");
         first.play_turn(kGuard, "I smile.");
         write_bytes(dir / "snapshot.json", initial);
     }
     std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    CHECK(lines.size() == 5);  // Player, Usage, Op, Usage, Narration
-    if (lines.size() != 5) return;
+    CHECK(lines.size() == 7);  // Player, Usage, Op, Usage, Brief, the narrator's Usage, Narration
+    if (lines.size() != 7) return;
     CHECK_EQ(lines[2], std::string(R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})"));
     lines[2] = replaced(lines[2], "\"arg\":1", "\"arg\":7");
     write_bytes(dir / "log.jsonl", joined_lines(lines));
-    ScriptedBackend model;
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    Scripted model;
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              std::string("the save does not replay: log line 3: character.marcus.attitude: 7 is above the maximum 3"));
 }
 
@@ -279,8 +281,8 @@ void narration_with_no_player_input() {
     const fs::path dir = tmp / "save";
     const std::vector<std::string> lines = save_one_rouse(game, dir);
     write_bytes(dir / "log.jsonl", joined_lines(lines) + "{\"t\":\"narration\",\"text\":\"Again.\"}\n");
-    ScriptedBackend model;
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    Scripted model;
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              "the save does not replay: log line " + std::to_string(lines.size() + 1) +
                  ": a narration with no player input before it");
 }
@@ -297,8 +299,8 @@ void dice_state_that_cannot_be_used() {
     if (at == std::string::npos) return;
     const std::string inc = snapshot.substr(at, key.size() + 16);
     write_bytes(dir / "snapshot.json", replaced(snapshot, inc, key + "0000000000000002"));
-    ScriptedBackend model;
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    Scripted model;
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              std::string("the save's dice state cannot be used: dice state inc 0000000000000002 is even; a PCG32 "
                          "stream's inc is always odd"));
 }
@@ -309,31 +311,31 @@ void snapshot_that_cannot_be_used() {
     const fs::path dir = tmp / "save";
     save_one_rouse(game, dir);
     const std::string snapshot = read_bytes(dir / "snapshot.json");
-    ScriptedBackend model;
+    Scripted model;
 
     write_bytes(dir / "snapshot.json", replaced(snapshot, "\"hunger\": 2", "\"hunger\": 9"));
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              std::string("the save's snapshot cannot be used: entity 'character.marcus': hunger: 9 is above the "
                          "maximum 5"));
 
     write_bytes(dir / "snapshot.json", replaced(snapshot, "\"spotlight\": {\"ref\":\"character.marcus\"}",
                                                 "\"spotlight\": {\"ref\":\"character.nobody\"}"));
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              std::string("the save's snapshot cannot be used: entity 'scene.gate': spotlight: unknown reference "
                          "'character.nobody'"));
 
     write_bytes(dir / "snapshot.json", snapshot);
     const std::string header = read_bytes(dir / "header.json");
     write_bytes(dir / "header.json", replaced(header, "\"scene.gate\"", "\"scene.nowhere\""));
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)),
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
              std::string("the save's start scene 'scene.nowhere' is not a scene in this experience"));
 }
 
 void save_that_cannot_be_read() {
     const Game game = load_game("gate");
     TempDir tmp("no_save");
-    ScriptedBackend model;
-    CHECK_STARTS(ERROR_FROM(SaveError, Session::resume(game, model, tmp / "missing")), "header.json: cannot read ");
+    Scripted model;
+    CHECK_STARTS(ERROR_FROM(SaveError, Session::resume(game, model.roles(), tmp / "missing")), "header.json: cannot read ");
 }
 
 // A save made before stage four is refused by its format (BRIEF-S4-04), before its content hash is
@@ -343,19 +345,19 @@ void save_of_format_1() {
     TempDir tmp("format_1");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         play(first, model, 1, 1);
     }
     const std::string header = read_bytes(dir / "header.json");
     const std::string old = replaced(header, "\"format\":3", "\"format\":1");
     const std::string expected =
         "header.json: save format 1 was made before stage four; this engine reads only format 3";
-    ScriptedBackend model;
+    Scripted model;
     write_bytes(dir / "header.json", old);
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)), expected);
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)), expected);
     write_bytes(dir / "header.json", replaced(old, game.content_hash, "ffffffffffffffff"));
-    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model, dir)), expected);
+    CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)), expected);
 }
 
 // ---- What is saved ----
@@ -363,8 +365,8 @@ void save_of_format_1() {
 void a_dice_list_cannot_be_saved() {
     const Game game = load_game("gate");
     TempDir tmp("dice_list");
-    ScriptedBackend model;
-    CHECK_EQ(ERROR_FROM(std::invalid_argument, Session(game, model, Dice::from_list({1}), {}, tmp / "save")),
+    Scripted model;
+    CHECK_EQ(ERROR_FROM(std::invalid_argument, Session(game, model.roles(), Dice::from_list({1}), {}, tmp / "save")),
              std::string("a session can be saved only with seeded dice, not a dice list"));
     CHECK(!fs::exists(tmp / "save"));
 }
@@ -373,8 +375,8 @@ void what_a_turn_writes() {
     const Game game = load_game("gate");
     TempDir tmp("what_a_turn_writes");
     const fs::path dir = tmp / "save";
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     const LoadedSave start = load_save(dir);
     CHECK_EQ(start.header.experience, std::string("Elysium Gate"));
     CHECK_EQ(start.header.content_hash, game.content_hash);
@@ -387,11 +389,12 @@ void what_a_turn_writes() {
     model.push(ask({call("c1", "action.ritual", "{" + kMarcus + "}"),
                     call("c2", "engine.set_value", R"({"entity":"scene.gate","value":"lit","to":false})")},
                    "The circle is drawn."));
-    model.push(say("It fails."));
+    model.push(narrate("It fails."));
+    model.narrator.push(say("The circle is drawn.\n\nIt fails."));
     session.play_turn(kGuard, "I begin the ritual.");
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    CHECK_EQ(lines.size(), std::size_t{6});
-    if (lines.size() != 6) return;
+    CHECK_EQ(lines.size(), std::size_t{8});
+    if (lines.size() != 8) return;
     CHECK_EQ(lines[0],
              std::string(R"({"t":"player","turn":1,"player":"character.guard","text":"I begin the ritual."})"));
     // Each call's Usage record comes before the records of its tool calls (BRIEF-S2-05).
@@ -400,9 +403,15 @@ void what_a_turn_writes() {
     CHECK_STARTS(lines[2], R"({"t":"roll","count":2,"sides":10,"tag":"ritual","dice":[)");
     CHECK_EQ(lines[3], std::string(R"({"t":"op","op":"set","entity":"scene.gate","value":"lit","arg":false})"));
     CHECK_EQ(lines[4], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
-    CHECK_EQ(lines[5], std::string(R"({"t":"narration","text":"The circle is drawn.\n\nIt fails."})"));
+    // Then the Brief record, with the thinker's text, the narrator's Usage record and the Narration
+    // record (BRIEF-S6-10).
+    CHECK_STARTS(lines[5], R"({"t":"brief","text":"Scene: scene.gate)");
+    const std::string brief_end = R"(\n\nBeat:\nIt fails.\n","thinker":"The circle is drawn."})";
+    CHECK_EQ(lines[5].substr(lines[5].size() > brief_end.size() ? lines[5].size() - brief_end.size() : 0), brief_end);
+    CHECK_EQ(lines[6], std::string(R"({"t":"usage","call":"narrator","input":0,"output":0})"));
+    CHECK_EQ(lines[7], std::string(R"({"t":"narration","text":"The circle is drawn.\n\nIt fails."})"));
     const LoadedSave after = load_save(dir);
-    CHECK_EQ(after.snapshot.log_position, std::size_t{6});
+    CHECK_EQ(after.snapshot.log_position, std::size_t{8});
 }
 
 void a_turn_the_model_never_answered() {
@@ -410,16 +419,17 @@ void a_turn_the_model_never_answered() {
     TempDir tmp("never_answered");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;  // no replies
-        Session session(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;  // no replies
+        Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         session.play_turn(kGuard, "Hello?");
     }
     CHECK_EQ(read_bytes(dir / "log.jsonl"),
              std::string("{\"t\":\"player\",\"turn\":1,\"player\":\"character.guard\",\"text\":\"Hello?\"}\n"
+                         "{\"t\":\"brief\",\"text\":\"\",\"thinker\":\"\"}\n"
                          "{\"t\":\"narration\",\"text\":\"\"}\n"));
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
-    model.push(say("Yes?"));
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
+    push_narration(model, "Yes?");
     resumed.play_turn(kGuard, "Is anyone there?");
     CHECK_EQ(render_turns(model.requests().back()),
              std::string("user text: Hello?\nassistant text: (no narration)\nuser text: Is anyone there?\n"));
@@ -430,29 +440,31 @@ void text_that_is_not_utf8_is_never_logged() {
     TempDir tmp("utf8");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;
-        Session session(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;
+        Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         CHECK_EQ(ERROR_FROM(std::invalid_argument, session.play_turn(kGuard, "caf\xe9")),
                  std::string("the player's input is not valid UTF-8 (byte 4)"));
         CHECK_EQ(read_bytes(dir / "log.jsonl"), std::string());  // not even the Player record
 
         model.push(ask({call("c1", "action.nickname", R"({"character":"character.guard","name":"Ærin"})")}));
-        model.push(say("caf\xe9 au lait"));
+        model.push(narrate("caf\xC3\xA9 au lait"));
+        model.narrator.push(say("caf\xe9 au lait"));  // the narrator's text is not valid UTF-8
         const TurnResult turn = session.play_turn(kGuard, "We trade names.");
         CHECK_EQ(turn.narration, std::string("caf\xEF\xBF\xBD au lait"));
         CHECK_EQ(turn.rejected_calls, 1);
     }
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    // Player, Usage, Roll, Usage, Narration: no Op record for the nickname that was not kept.
-    CHECK_EQ(lines.size(), std::size_t{5});
-    if (lines.size() != 5) return;
+    // Player, Usage, Roll, Usage, Brief, the narrator's Usage, Narration: no Op record for the
+    // nickname that was not kept.
+    CHECK_EQ(lines.size(), std::size_t{7});
+    if (lines.size() != 7) return;
     CHECK_STARTS(lines[2], "{\"t\":\"roll\",\"count\":1,\"sides\":10,\"tag\":\"\xEF\xBF\xBD\",\"dice\":[");
-    CHECK_EQ(lines[4], std::string("{\"t\":\"narration\",\"text\":\"caf\xEF\xBF\xBD au lait\"}"));
+    CHECK_EQ(lines[6], std::string("{\"t\":\"narration\",\"text\":\"caf\xEF\xBF\xBD au lait\"}"));
 
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
     CHECK_EQ(display_of(resumed.store(), "character.guard", "nickname"), std::string("\"\""));
-    model.push(say("Oui."));
+    push_narration(model, "Oui.");
     resumed.play_turn(kGuard, "Again.");
     CHECK_EQ(only_text(model.requests().back().messages.at(1)), std::string("caf\xEF\xBF\xBD au lait"));
 }

@@ -11,8 +11,9 @@ by = "character.wren"
 player = "I ask the woman at the end of the bar who she is."
 model = [
   { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the archivist at the bar", pronoun = "she", voice = "dry and exact, never hurried" } } },
-  { text = "\"Ilse,\" she says, without looking up from her ledger. \"I keep the Prince's records. Some of them.\"" },
+  { call = "engine.narrate", args = { beat = "\"Ilse,\" she says, without looking up from her ledger. \"I keep the Prince's records. Some of them.\"" } },
 ]
+narrator = "\"Ilse,\" she says, without looking up from her ledger. \"I keep the Prince's records. Some of them.\""
 results = [
   { ok = true, id = "person.ilse" },
 ]
@@ -22,8 +23,9 @@ by = "character.ash"
 player = "I tell Ilse her ledger is upside down."
 model = [
   { call = "engine.set_value", args = { entity = "person.ilse", value = "attitude", to = "2" } },
-  { text = "Ilse turns the ledger the right way up, and for the first time she smiles." },
+  { call = "engine.narrate", args = { beat = "Ilse turns the ledger the right way up, and for the first time she smiles." } },
 ]
+narrator = "Ilse turns the ledger the right way up, and for the first time she smiles."
 results = [
   { ok = true },
 ]

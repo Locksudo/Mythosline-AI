@@ -14,8 +14,9 @@ by = "character.wren"
 player = "I ask the woman at the end of the bar who she is."
 model = [
   { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the archivist at the bar", pronoun = "she", voice = "dry and exact, never hurried" } } },
-  { text = "\"Ilse,\" she says. \"I keep the Prince's records.\"" },
+  { call = "engine.narrate", args = { beat = "\"Ilse,\" she says. \"I keep the Prince's records.\"" } },
 ]
+narrator = "\"Ilse,\" she says. \"I keep the Prince's records.\""
 results = [
   { ok = true, id = "person.ilse" },
 ]
@@ -27,8 +28,9 @@ model = [
   { call = "engine.create", args = { kind = "promise", name = "oath", values = { words = "Safe passage.", owed_to = "character.ash" } } },
   { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "a stranger in grey", voice = "loud" } } },
   { call = "engine.create", args = { kind = "person", name = "vane", values = { epithet = "the doorman", notes = "Vane has watched this door for forty years and remembers every face that ever passed it." } } },
-  { text = "No one else here looks back at Ash." },
+  { call = "engine.narrate", args = { beat = "No one else here looks back at Ash." } },
 ]
+narrator = "No one else here looks back at Ash."
 results = [
   { ok = false, error = "kind 'promise' cannot be made with engine.create" },
   { ok = false, error = "person.ilse: 'person.ilse' is already taken" },
@@ -40,8 +42,9 @@ by = "character.wren"
 player = "I swear to Marcus that I will come back for him, and I say it at length."
 model = [
   { call = "action.swear", args = { by = "character.wren", to = "character.marcus", name = "return", words = "I swear by the blood in me and by the Prince's own seal that I will come back for you before dawn, whatever the Baron says." } },
-  { text = "Marcus waits for her to finish, and says nothing." },
+  { call = "engine.narrate", args = { beat = "Marcus waits for her to finish, and says nothing." } },
 ]
+narrator = "Marcus waits for her to finish, and says nothing."
 results = [
   { ok = false, error = "rules/actions/swear.lua:12: promise.return: words: the text is 123 characters long, above the maximum 120" },
 ]

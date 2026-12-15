@@ -1,5 +1,5 @@
 FAIL problems/tests/by.toml
 problems/tests/by.toml:7:6: expected reference, got integer
-problems/tests/by.toml:12:6: 'character.marcus' is not a player character of this experience
-problems/tests/by.toml:16:1: missing key 'by': every turn of an experience with more than one player character names its player
+problems/tests/by.toml:13:6: 'character.marcus' is not a player character of this experience
+problems/tests/by.toml:18:1: missing key 'by': every turn of an experience with more than one player character names its player
 1 test: 0 passed, 1 failed

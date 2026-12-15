@@ -23,8 +23,9 @@ dice = [
 player = "I try to charm my way past the gate."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
-  { text = "Marcus almost smiles." },
+  { call = "engine.narrate", args = { beat = "Marcus almost smiles." } },
 ]
+narrator = "Marcus almost smiles."
 results = [
   { ok = true, result = { successes = 3, difficulty = 3, passed = true, normal = [6, 10, 2], hunger = [7, 5] }, rolls = [ { sides = 10, tag = "normal", dice = [6, 10, 2] }, { sides = 10, tag = "hunger", dice = [7, 5] } ] },
 ]
@@ -35,8 +36,9 @@ results = [
 player = "I watch the alley for anyone following me."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.resolve", "skill.awareness"], difficulty = 2 } },
-  { text = "The rain hides everything." },
+  { call = "engine.narrate", args = { beat = "The rain hides everything." } },
 ]
+narrator = "The rain hides everything."
 results = [
   { ok = true, result = { successes = 1, difficulty = 2, passed = false, normal = [5], hunger = [6, 3] } },
 ]
@@ -48,8 +50,9 @@ results = [
 player = "I slip a forged invitation into the stack Marcus is checking."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.wits", "skill.awareness"], difficulty = 4 } },
-  { text = "Marcus does not notice the forgery." },
+  { call = "engine.narrate", args = { beat = "Marcus does not notice the forgery." } },
 ]
+narrator = "Marcus does not notice the forgery."
 results = [
   { ok = true, result = { successes = 3, difficulty = 4, passed = false, bestial = true, normal = [9, 1, 4, 6, 8], hunger = [1] } },
 ]
@@ -60,8 +63,9 @@ results = [
 player = "I lean in and tell him what the Prince will do to him if my letter is late."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["skill.intimidation"], difficulty = 1 } },
-  { text = "Marcus's jaw tightens." },
+  { call = "engine.narrate", args = { beat = "Marcus's jaw tightens." } },
 ]
+narrator = "Marcus's jaw tightens."
 results = [
   { ok = true, result = { successes = 1, difficulty = 1, passed = true, normal = [], hunger = [8] }, rolls = [ { sides = 10, tag = "hunger", dice = [8] } ] },
 ]
@@ -74,8 +78,9 @@ results = [
 player = "I recite what I know of the Prince's history."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "fact.prince"], difficulty = 2 } },
-  { text = "Marcus has heard it all before." },
+  { call = "engine.narrate", args = { beat = "Marcus has heard it all before." } },
 ]
+narrator = "Marcus has heard it all before."
 results = [
   { ok = false, error = "rules/actions/check.lua:53: character.player.fact.prince: 'fact.prince' is not a value of 'character.player'", rolls = [] },
 ]
@@ -87,8 +92,9 @@ results = [
 player = "I tell Marcus whose seal is on my letter, and how the Prince treats those who delay him."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
-  { text = "Marcus bows, very slightly, and reaches for the door." },
+  { call = "engine.narrate", args = { beat = "Marcus bows, very slightly, and reaches for the door." } },
 ]
+narrator = "Marcus bows, very slightly, and reaches for the door."
 results = [
   { ok = true, result = { successes = 5, difficulty = 3, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 3], hunger = [4, 7] } },
 ]
@@ -100,8 +106,9 @@ results = [
 player = "I stop asking. I tell him to open the door."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
-  { text = "Something behind your eyes makes Marcus step back before he knows he has." },
+  { call = "engine.narrate", args = { beat = "Something behind your eyes makes Marcus step back before he knows he has." } },
 ]
+narrator = "Something behind your eyes makes Marcus step back before he knows he has."
 results = [
   { ok = true, result = { successes = 4, difficulty = 4, passed = true, critical = true, messy = true, bestial = false, total_failure = false, normal = [10, 2, 5], hunger = [10, 3] } },
 ]
@@ -112,8 +119,9 @@ results = [
 player = "I keep my temper while he searches my coat."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.resolve", "skill.awareness"], difficulty = 2 } },
-  { text = "Your lip curls back from your fangs before you can stop it." },
+  { call = "engine.narrate", args = { beat = "Your lip curls back from your fangs before you can stop it." } },
 ]
+narrator = "Your lip curls back from your fangs before you can stop it."
 results = [
   { ok = true, result = { successes = 1, difficulty = 2, passed = false, critical = false, messy = false, bestial = true, total_failure = false, normal = [7], hunger = [1, 4] } },
 ]
@@ -124,8 +132,9 @@ results = [
 player = "I try a joke about the weather."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
-  { text = "The silence that follows is very long." },
+  { call = "engine.narrate", args = { beat = "The silence that follows is very long." } },
 ]
+narrator = "The silence that follows is very long."
 results = [
   { ok = true, result = { successes = 0, difficulty = 2, passed = false, critical = false, messy = false, bestial = false, total_failure = true, normal = [1, 3, 5], hunger = [2, 4] } },
 ]
@@ -137,8 +146,9 @@ results = [
 player = "I try to slip past while Marcus is busy with the next guest."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.wits", "skill.awareness"], difficulty = 5 } },
-  { text = "Marcus's hand is on your shoulder before you have taken a step." },
+  { call = "engine.narrate", args = { beat = "Marcus's hand is on your shoulder before you have taken a step." } },
 ]
+narrator = "Marcus's hand is on your shoulder before you have taken a step."
 results = [
   { ok = true, result = { successes = 5, difficulty = 5, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 10, 4, 2], hunger = [3] } },
 ]
@@ -150,8 +160,9 @@ results = [
 player = "I try to read, from his face, whether the Prince is even here tonight."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.resolve", "skill.awareness"], difficulty = 5 } },
-  { text = "You learn a great deal about Marcus, and nothing about the Prince." },
+  { call = "engine.narrate", args = { beat = "You learn a great deal about Marcus, and nothing about the Prince." } },
 ]
+narrator = "You learn a great deal about Marcus, and nothing about the Prince."
 results = [
   { ok = true, result = { successes = 4, difficulty = 5, passed = false, critical = false, messy = false, bestial = false, total_failure = false, normal = [10], hunger = [10, 4] } },
 ]
@@ -164,8 +175,9 @@ results = [
 player = "I hand Marcus the letter and wait, saying nothing at all."
 model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
-  { text = "Marcus reads it twice, and nods." },
+  { call = "engine.narrate", args = { beat = "Marcus reads it twice, and nods." } },
 ]
+narrator = "Marcus reads it twice, and nods."
 results = [
   { ok = true, result = { successes = 3, difficulty = 3, passed = true, critical = false, messy = false, bestial = false, total_failure = false, normal = [6, 7, 2], hunger = [10, 1] } },
 ]
@@ -177,8 +189,9 @@ results = [
 player = "I wait for the next crowd of guests and try to slip past him again."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.wits", "skill.awareness"], difficulty = 5 } },
-  { text = "Marcus does not even turn his head. \"No.\"" },
+  { call = "engine.narrate", args = { beat = "Marcus does not even turn his head. \"No.\"" } },
 ]
+narrator = "Marcus does not even turn his head. \"No.\""
 results = [
   { ok = true, result = { successes = 8, difficulty = 5, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 10, 10, 2], hunger = [3] } },
 ]

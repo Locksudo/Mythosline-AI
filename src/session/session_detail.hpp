@@ -34,6 +34,10 @@ inline constexpr std::string_view kCreate = "engine.create";
 // words; it changes nothing and is always offered, last of all (BRIEF-S6-06, D-077).
 inline constexpr std::string_view kLook = "engine.look";
 
+// The tool the thinker uses to hand over the turn's brief, which ends its part of the turn; always
+// offered, after engine.look (BRIEF-S6-10, D-081).
+inline constexpr std::string_view kNarrate = "engine.narrate";
+
 // Whispers as a turn keeps them: (player, text), in the order made.
 using Whispers = std::vector<std::pair<std::string, std::string>>;
 
@@ -106,8 +110,47 @@ std::string fold_prompt(const Game& game, const std::string& summary, const std:
 
 // One tool per action in ID order, then engine.set_value if any value in the schema is writable,
 // then, in group play, engine.whisper, then engine.create if any kind is creatable, then always
-// engine.look. engine.create and engine.look carry an input schema in place of parameters (D-099).
+// engine.look and, last of all, engine.narrate. engine.create, engine.look and engine.narrate carry
+// an input schema in place of parameters (D-099).
 std::vector<ToolDef> tool_defs(const Game& game);
+
+// ---- The brief and the narrator (narrate.cpp; BRIEF-S6-10, D-081) ----
+
+// The thinker's fields of a brief, as engine.narrate gives them (choice 3). An empty `subtext` or
+// list leaves its section out of the brief.
+struct BriefFields {
+    std::string beat;
+    std::vector<std::string> spoken;
+    std::string subtext;
+    std::vector<std::string> never;
+};
+
+// engine.narrate's tool definition (choice 3): its name, its description and its input schema.
+ToolDef narrate_tool();
+
+// Checks an engine.narrate call (choice 4), in this order: a parameter other than the four; no
+// `beat`; `beat` or `subtext` not a text; `beat` empty once spaces are trimmed; `spoken` or
+// `never` not a list of texts, or holding an item empty once spaces are trimmed. Returns "" and
+// fills `out`, or returns the reason the call is rejected.
+std::string read_narrate(const std::string& args_json, BriefFields& out);
+
+// An action applied in the turn, as the brief's Results lists it: its ID and the result exactly as
+// AppliedAction::result_json holds it ("null" when the script returned nothing).
+using AppliedResults = std::vector<std::pair<std::string, std::string>>;
+
+// The brief (choice 8): the engine's lines (Scene, Present, Player, Results) from `store` as it is
+// now, the turn's `scene`, the player's `line` as the window holds it and the turn's `results`;
+// then a blank line and the thinker's fields under Beat, Spoken, Subtext and Never, each section
+// but the last followed by a blank line and an empty one left out. Every line ends in '\n'.
+std::string brief_text(const Game& game, const Store& store, const std::string& scene, const std::string& line,
+                       const AppliedResults& results, const BriefFields& fields);
+
+// The narrator's system text (choice 9): its built-in instructions, then, when Game::narrator is not
+// empty, a blank line, "## The table's style" and that text.
+std::string narrator_system(const Game& game);
+
+// The message the thinker is sent, once in a turn, after a reply that hands over no brief (choice 6).
+inline constexpr std::string_view kAskForBrief = "Hand over this turn's brief with engine.narrate.";
 
 // ---- Cards, who is present, the index and the look-up (cards.cpp; BRIEF-S6-06, D-077) ----
 
@@ -135,6 +178,12 @@ std::vector<std::string> present(const Game& game, const Store& store, const std
 // character (code point), with "…" added when it is cut. Empty when its kind has `index = false`,
 // or its `fade` value is true.
 std::string index_line(const Game& game, const Entity& e);
+
+// The text of an index line of `e` (choice 3), whether or not its kind is indexed or it has faded:
+// the value its kind's schema names as `index`, with line breaks as spaces and cut after its 120th
+// character, with "…" added when it is cut; empty when its kind names none or the value is empty.
+// The brief's Scene line uses it (BRIEF-S6-10, choice 8).
+std::string index_text(const Game& game, const Entity& e);
 
 // Checks an engine.look call (choices 8 to 10): exactly one of `id` (a text) and `words` (a list
 // of texts, holding at least one word) may be given, and nothing else. Returns "" and fills `id`

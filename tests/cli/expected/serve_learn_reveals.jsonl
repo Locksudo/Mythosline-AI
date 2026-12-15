@@ -6,31 +6,31 @@
 {"type":"turn_start","viewer":"character.ash","turn":1,"player":"character.wren","text":"I ask Marcus who he really answers to."}
 {"type":"change","viewer":"character.wren","entity":"character.wren","value":"knows","to":["fact.prince","fact.marcus_debt"]}
 {"type":"change","viewer":"character.wren","entity":"fact.marcus_debt","value":"text","to":"Marcus, the Prince's gatekeeper, owes a blood debt to Lucien Grey, the Baron of the docks, who wants the Prince's Elysium for himself."}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Marcus "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Marcus "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"says "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"says "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"nothing, "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"nothing, "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"but "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"but "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"his "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"his "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"eyes "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"eyes "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"go "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"go "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"to "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"to "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"docks, "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"docks, "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"and "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"and "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Wren "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Wren "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"understands."}
-{"type":"text","viewer":"character.ash","reply":2,"text":"understands."}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"says "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"says "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"nothing, "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"nothing, "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"but "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"but "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"his "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"his "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"eyes "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"eyes "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"go "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"go "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"to "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"to "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"docks, "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"docks, "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Wren "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Wren "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"understands."}
+{"type":"text","viewer":"character.ash","reply":3,"text":"understands."}
 {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Marcus says nothing, but his eyes go to the docks, and Wren understands.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"b27f92b1bd149bb2"}
 {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Marcus says nothing, but his eyes go to the docks, and Wren understands.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"b27f92b1bd149bb2"}

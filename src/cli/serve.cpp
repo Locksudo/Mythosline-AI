@@ -130,6 +130,8 @@ const char* notice_kind(NoticeKind kind) {
             return "summary_failed";
         case NoticeKind::BudgetSpent:
             return "budget_spent";
+        case NoticeKind::NoBrief:
+            return "no_brief";
     }
     return "unknown";  // not reached: every kind is named above, and -Wswitch reports one that is not
 }
@@ -491,7 +493,7 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
 int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
     // Declared before the session, so that the game and the backend outlive it (D-013).
     std::optional<CheckedExperience> checked;
-    std::optional<ScriptedBackend> scripted;
+    std::optional<ScriptedRoles> scripted;
     std::optional<AnthropicBackend> live;
     std::optional<Session> session;
     bool continued = false;
@@ -524,15 +526,16 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
             session_opts.start_scene = test.start;
             session_opts.context_tokens = test.budget.context_tokens;
             session_opts.session_tokens = test.budget.session_tokens;
-            ScriptedBackend& backend = scripted.emplace();
-            session.emplace(game, backend, test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice),
-                            session_opts);
+            ScriptedRoles& backends = scripted.emplace();
+            session.emplace(game, backends.roles(),
+                            test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice), session_opts);
             // Every canned reply is queued before the first turn and handed to the model calls as
-            // the session makes them, whatever the player types: turn by turn in file order, each
-            // turn's summary reply before its model replies, the order engine test hands them over.
+            // the session makes them, whatever the player types: each role's replies in its own
+            // queue (BRIEF-S6-10, choice 13), turn by turn in file order, as engine test hands them over.
             for (const TestTurn& turn : test.turns) {
-                if (turn.summary) backend.push(*turn.summary);
-                for (const Response& reply : turn.replies) backend.push(reply);
+                if (turn.summary) backends.summary.push(*turn.summary);
+                for (const Response& reply : turn.replies) backends.thinker.push(reply);
+                if (turn.narrator) backends.narrator.push(*turn.narrator);
             }
         } else {
             // As run_play: the one environment variable serve reads.

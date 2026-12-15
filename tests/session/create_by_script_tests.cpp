@@ -23,22 +23,22 @@ void the_fixture_s_swear() {
     const Game game = made_game();
     TempDir tmp("create_by_script");
     const fs::path dir = tmp / "save";
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     model.push(ask({call("c1", "action.swear", swear_args("safe_passage", "I will see you through the gate."))}));
-    model.push(say("Wren gives her word."));
+    push_narration(model, "Wren gives her word.");
     Recorder r;
     const TurnResult turn = session.play_turn(kWren, "I swear it.", r.listener());
 
     CHECK(turn.call_results ==
           std::vector<std::string>{R"({"ok":true,"result":{"promise":"promise.safe_passage"},"rolls":[]})"});
     CHECK_EQ(turn.applied_calls, 1);
-    CHECK_LINES(log_lines(dir),
+    CHECK_LINES(briefs_marked(log_lines(dir)),
                 (Lines{player_line(1, kWren, "I swear it."), kUsage,
                        R"({"t":"op","op":"create","entity":"promise.safe_passage","kind":"promise","values":{)"
                        R"("faded":false,"owed_to":{"ref":"character.marcus"},"witnesses":[{"ref":"character.wren"}],)"
                        R"("words":"I will see you through the gate."}})",
-                       kUsage, narration_line("Wren gives her word.")}));
+                       kUsage, kBriefMark, kNarratorUsage, narration_line("Wren gives her word.")}));
     CHECK_LINES(r.lines, (Lines{"action action.swear",
                                 "create promise.safe_passage (promise) faded=false owed_to=character.marcus "
                                 "witnesses=[character.wren] words=\"I will see you through the gate.\""}));
@@ -60,17 +60,17 @@ void operations_in_the_order_run() {
         "end\n";
     TempDir tmp("create_by_script_order");
     const fs::path dir = tmp / "save";
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     model.push(ask({call("c1", "action.swear", swear_args("oath", "Never again."))}));
-    model.push(say("It is sworn."));
+    push_narration(model, "It is sworn.");
     Recorder r;
     const TurnResult turn = session.play_turn(kWren, "I swear.", r.listener());
     CHECK_EQ(turn.applied_calls, 1);
 
-    const Lines lines = log_lines(dir);
-    CHECK_EQ(lines.size(), std::size_t{9});
-    if (lines.size() != 9) return;
+    const Lines lines = briefs_marked(log_lines(dir));
+    CHECK_EQ(lines.size(), std::size_t{11});
+    if (lines.size() != 11) return;
     CHECK_STARTS(lines[2], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
     CHECK_LINES(Lines(lines.begin() + 3, lines.end()),
                 (Lines{R"({"t":"op","op":"set","entity":"chronicle.main","value":"night","arg":2})",
@@ -80,7 +80,7 @@ void operations_in_the_order_run() {
                        R"({"t":"op","op":"add","entity":"promise.oath","value":"witnesses",)"
                        R"("arg":{"ref":"character.marcus"}})",
                        R"({"t":"op","op":"set","entity":"promise.oath","value":"faded","arg":true})", kUsage,
-                       narration_line("It is sworn.")}));
+                       kBriefMark, kNarratorUsage, narration_line("It is sworn.")}));
     // on_create has the values the promise was made with; the later operations, each value after it.
     CHECK_LINES(r.lines,
                 (Lines{"action action.swear", "op set chronicle.main.night = 2",
@@ -108,11 +108,11 @@ void text_that_is_not_utf8() {
         "end\n";
     TempDir tmp("create_by_script_utf8");
     const fs::path dir = tmp / "save";
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     const std::string digest = session.store().digest();
     model.push(ask({call("c1", "action.swear", swear_args("cut", "Half."))}));
-    model.push(say("The words will not come."));
+    push_narration(model, "The words will not come.");
     Recorder r;
     const TurnResult turn = session.play_turn(kWren, "I swear.", r.listener());
     CHECK_EQ(turn.rejected_calls, 1);
@@ -125,8 +125,8 @@ void text_that_is_not_utf8() {
     CHECK(session.store().find("promise.cut") == nullptr);
     CHECK_EQ(session.store().digest(), digest);
     const Lines lines = log_lines(dir);
-    CHECK_EQ(lines.size(), std::size_t{5});  // Player, Usage, Roll, Usage, Narration
-    if (lines.size() == 5) CHECK_STARTS(lines[2], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
+    CHECK_EQ(lines.size(), std::size_t{7});  // Player, Usage, Roll, Usage, Brief, the narrator's Usage, Narration
+    if (lines.size() == 7) CHECK_STARTS(lines[2], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
 }
 
 }  // namespace

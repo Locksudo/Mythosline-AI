@@ -8,13 +8,15 @@ player = "I rest in my haven."
 model = [
   { text = "The haven is quiet,", stop = "paused" },
   { call = "engine.set_value", args = { entity = "scene.haven", value = "mood", to = "tense" } },
-  { text = "but something feels wrong." },
+  { call = "engine.narrate", args = { beat = "but something feels wrong." } },
 ]
+narrator = "The haven is quiet,\n\nbut something feels wrong."
 results = [ { ok = true } ]
 
 [[turn]]
 player = "I search the haven for what is wrong."
-model = [ { stop = "refused" } ]
+model = [ { call = "engine.narrate", args = { beat = "The search turns up nothing." } } ]
+narrator = { stop = "refused" }
 
 [expect]
 "scene.haven.mood" = "tense"

@@ -26,8 +26,9 @@ dice = [
 player = "I tell Marcus that if my letter is late, it is his name the Prince will hear, not mine."
 model = [
   { call = "action.contest", args = { actor = "character.player", actor_pool = ["attribute.charisma", "skill.persuasion"], target = "character.marcus", target_pool = ["attribute.resolve", "skill.awareness"] } },
-  { text = "Marcus's composure cracks. For a moment he looks very tired, and very old." },
+  { call = "engine.narrate", args = { beat = "Marcus's composure cracks. For a moment he looks very tired, and very old." } },
 ]
+narrator = "Marcus's composure cracks. For a moment he looks very tired, and very old."
 results = [
   { ok = true, result = { actor_successes = 6, target_successes = 2, margin = 4, loser = "character.marcus", willpower_superficial = 4, willpower_aggravated = 1 }, rolls = [ { sides = 10, tag = "actor_normal", dice = [10, 6, 8] }, { sides = 10, tag = "actor_hunger", dice = [10, 2] }, { sides = 10, tag = "target_normal", dice = [3, 4, 6, 2, 5] }, { sides = 10, tag = "target_hunger", dice = [9] } ] },
 ]
@@ -36,8 +37,9 @@ results = [
 player = "I stand my ground while he tells me, slowly, what happens to couriers who make threats."
 model = [
   { call = "action.contest", args = { actor = "character.marcus", actor_pool = ["attribute.charisma", "skill.intimidation"], target = "character.player", target_pool = ["attribute.resolve", "skill.awareness"] } },
-  { text = "Neither of you looks away. The rain fills the silence." },
+  { call = "engine.narrate", args = { beat = "Neither of you looks away. The rain fills the silence." } },
 ]
+narrator = "Neither of you looks away. The rain fills the silence."
 results = [
   { ok = true, result = { actor_successes = 2, target_successes = 2, margin = 0, loser = "", willpower_superficial = 0, willpower_aggravated = 0 }, rolls = [ { sides = 10, tag = "actor_normal", dice = [6, 2, 3, 4] }, { sides = 10, tag = "actor_hunger", dice = [7] }, { sides = 10, tag = "target_normal", dice = [9] }, { sides = 10, tag = "target_hunger", dice = [1, 8] } ] },
 ]
@@ -46,8 +48,9 @@ results = [
 player = "I lose my patience and tell him what I will do to him myself if he keeps me waiting."
 model = [
   { call = "action.contest", args = { actor = "character.player", actor_pool = ["skill.intimidation"], target = "character.marcus", target_pool = ["attribute.resolve", "skill.awareness"] } },
-  { text = "Marcus has found his footing again. The threat slides off him, and you feel the night's strain settle on you." },
+  { call = "engine.narrate", args = { beat = "Marcus has found his footing again. The threat slides off him, and you feel the night's strain settle on you." } },
 ]
+narrator = "Marcus has found his footing again. The threat slides off him, and you feel the night's strain settle on you."
 results = [
   { ok = true, result = { actor_successes = 1, target_successes = 4, margin = -3, loser = "character.player", willpower_superficial = 3, willpower_aggravated = 0 }, rolls = [ { sides = 10, tag = "actor_hunger", dice = [6] }, { sides = 10, tag = "target_normal", dice = [7, 8, 9, 3, 2] }, { sides = 10, tag = "target_hunger", dice = [6] } ] },
 ]

@@ -96,7 +96,7 @@ std::string made_since(const Request& r) {
     return fresh.substr(a + from.size(), b + 1 - a - from.size());
 }
 
-void push_turn(ScriptedBackend& model, int n) {
+void push_turn(ScriptedBackend& model, ScriptedBackend& narrator, int n) {
     switch (n) {
         case 1:
             model.push(ask({call("c1", "engine.create", create_args("person", "ilse", kIlseValues))}));
@@ -111,7 +111,7 @@ void push_turn(ScriptedBackend& model, int n) {
         default:
             break;
     }
-    model.push(say("Turn " + std::to_string(n) + " ends."));
+    push_narration(model, narrator, "Turn " + std::to_string(n) + " ends.");
 }
 
 void the_index() {
@@ -119,12 +119,13 @@ void the_index() {
     TempDir tmp("index");
     const fs::path dir = tmp / "save";
     ScriptedBackend model;
+    ScriptedBackend narrator;
     std::vector<std::size_t> first_call;  // the index of each turn's first request
     {
-        Session session(game, model, Dice::seeded(kSeed), {}, dir);
+        Session session(game, roles(model, narrator), Dice::seeded(kSeed), {}, dir);
         for (int n = 1; n <= 4; ++n) {
             first_call.push_back(model.requests().size());
-            push_turn(model, n);
+            push_turn(model, narrator, n);
             const TurnResult turn = session.play_turn(n % 2 == 1 ? kWren : kAsh, "Turn " + std::to_string(n) + ".");
             CHECK_EQ(turn.rejected_calls, 0);
         }
@@ -152,8 +153,9 @@ void the_index() {
 
     // Continued from its save, the session sends the same system text, byte for byte, and the same list.
     ScriptedBackend again;
-    Session resumed = Session::resume(game, again, dir);
-    again.push(say("Turn 5 ends."));
+    ScriptedBackend again_narrator;
+    Session resumed = Session::resume(game, roles(again, again_narrator), dir);
+    push_narration(again, again_narrator, "Turn 5 ends.");
     resumed.play_turn(kWren, "Turn 5.");
     CHECK_EQ(again.requests().size(), std::size_t{1});
     if (again.requests().empty()) return;

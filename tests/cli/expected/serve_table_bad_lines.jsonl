@@ -9,13 +9,13 @@
 {"type":"error","kind":"bad_message","text":"a turn's text is empty"}
 {"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.wren","text":"I look around."}
 {"type":"turn_start","viewer":"character.ash","turn":1,"player":"character.wren","text":"I look around."}
-{"type":"text","viewer":"character.wren","reply":1,"text":"Rain "}
-{"type":"text","viewer":"character.ash","reply":1,"text":"Rain "}
-{"type":"text","viewer":"character.wren","reply":1,"text":"on "}
-{"type":"text","viewer":"character.ash","reply":1,"text":"on "}
-{"type":"text","viewer":"character.wren","reply":1,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":1,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":1,"text":"cobbles."}
-{"type":"text","viewer":"character.ash","reply":1,"text":"cobbles."}
+{"type":"text","viewer":"character.wren","reply":2,"text":"Rain "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"Rain "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"on "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"on "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"cobbles."}
+{"type":"text","viewer":"character.ash","reply":2,"text":"cobbles."}
 {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}
 {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}

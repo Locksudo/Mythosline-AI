@@ -10,16 +10,18 @@ seed = 1
 by = "character.wren"
 player = "I wait by the stage door while Marcus reads my letter."
 model = [
-  { text = "Marcus reads slowly, his lips moving, while the rain drips from the lamp above him." },
+  { call = "engine.narrate", args = { beat = "Marcus reads slowly, his lips moving, while the rain drips from the lamp above him." } },
 ]
+narrator = "Marcus reads slowly, his lips moving, while the rain drips from the lamp above him."
 
 [[turn]]
 by = "character.ash"
 player = "I keep to the shadows and watch the rooftops."
 model = [
   { call = "engine.whisper", args = { player = "character.ash", text = "Something moves on the roof across the alley." } },
-  { text = "The rooftops are dark against the low clouds, and the rain keeps falling." },
+  { call = "engine.narrate", args = { beat = "The rooftops are dark against the low clouds, and the rain keeps falling." } },
 ]
+narrator = "The rooftops are dark against the low clouds, and the rain keeps falling."
 results = [ { ok = true } ]
 
 [[turn]]
@@ -28,8 +30,9 @@ resume = true
 player = "I ask Marcus whether he means to let us in tonight or not."
 model = [
   { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "-1" } },
-  { text = "Marcus folds the letter and hands it back. \"When I am ready,\" he says, and looks at the door, not at you." },
+  { call = "engine.narrate", args = { beat = "Marcus folds the letter and hands it back. \"When I am ready,\" he says, and looks at the door, not at you." } },
 ]
+narrator = "Marcus folds the letter and hands it back. \"When I am ready,\" he says, and looks at the door, not at you."
 results = [ { ok = true } ]
 
 [expect]

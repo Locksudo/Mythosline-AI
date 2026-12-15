@@ -20,12 +20,21 @@ namespace engine {
 
 struct SessionOptions {
     std::string start_scene;    // empty: the game's start scene
-    int max_tokens = 4096;      // the fixed limit on each model call's reply
+    int max_tokens = 16000;     // the limit on each of the thinker's replies (stage six: 16000, was 4096)
     int retry_limit = 3;        // rejected or failed tool calls allowed in one turn
     int max_model_calls = 8;    // model calls allowed in one turn, not counting a summary call
     std::optional<std::int64_t> context_tokens;  // overrides Game::budget; at least 1000
     std::optional<std::int64_t> session_tokens;  // overrides Game::budget; at least 1
     int summary_max_tokens = 1024;               // the limit on a summary call's reply
+    int narrator_max_tokens = 16000;             // the limit on the narrator's reply (stage six, D-081)
+};
+
+// The backend each role uses (design section 11, D-081). None may be null; two or all three may
+// be the same backend, which then answers their calls in the order the session makes them.
+struct ModelRoles {
+    ModelBackend* thinker = nullptr;   // plays the turn: reads the context, calls tools, hands over the brief
+    ModelBackend* narrator = nullptr;  // writes the narration from the brief alone
+    ModelBackend* summary = nullptr;   // folds old turns into the summary
 };
 
 // What a notice is about (design section 15). A front-end decides what to do by the kind; the
@@ -38,6 +47,7 @@ enum class NoticeKind {
     TooManyCalls,      // the turn reached its limit of model calls
     SummaryFailed,     // the summary call failed, was refused or gave no text
     BudgetSpent,       // the session's ceiling stopped a call
+    NoBrief,           // the thinker handed over no brief, even when asked again; no narration (stage six)
 };
 
 struct Notice {
@@ -64,7 +74,8 @@ struct TurnListener {
     // A summary call is about to be made, folding `turns` earlier turns into the summary.
     std::function<void(int turns)> on_summarising;
     // A piece of the text of reply number `reply` (the model calls that play the turn, from 1).
-    // Never empty and always valid UTF-8; a reply's pieces, joined in order, are its text.
+    // Never empty and always valid UTF-8; a reply's pieces, joined in order, are its text. From
+    // stage six only the narrator's reply is streamed, numbered one past the thinker's calls.
     std::function<void(int reply, std::string_view piece)> on_text;
     // Reply number `reply`, some of whose text was passed to on_text, has been dropped.
     std::function<void(int reply)> on_discard;
@@ -86,18 +97,20 @@ struct TurnListener {
 };
 
 struct TurnResult {
-    std::string narration;                  // for the player
+    std::string narration;                  // for the player: the narrator's reply (stage six)
     std::vector<Notice> notices;            // engine messages for the player, in the order given
     std::vector<std::string> call_results;  // the content of every ToolResult this turn, in order
     int applied_calls = 0;
     int rejected_calls = 0;
-    int model_calls = 0;                    // calls that played the turn, not counting a summary call
+    int model_calls = 0;                    // the thinker's calls, not counting the narrator's or a summary call
     bool summary_call = false;              // a summary call was made at the start of this turn, whatever came of it
     int folded_turns = 0;                   // turns folded into the summary at the start of this turn
     std::int64_t context_estimate = 0;      // the estimate for this turn's context, after any folding
-    std::int64_t tokens_used = 0;           // input plus output of every call this turn, summary call included
+    std::int64_t tokens_used = 0;           // input plus output of every call this turn, the narrator's and a summary call included
     bool budget_spent = false;              // the session's ceiling stopped a call this turn
     int turn = 0;                           // this turn's number, from 1 across the save
+    std::string brief{};                    // the brief the engine wrote for the narrator; empty if none was handed over
+    std::string thinker_text{};             // the thinker's own text: its replies' texts, those not empty, joined by a blank line
 };
 
 // Loads every action's script into `host` and checks that each `run` function's parameter names
@@ -125,13 +138,24 @@ struct PlayedTurn {
 class Session {
 public:
     // A new session. If `save_dir` is not empty, a save is created there (seeded dice only).
-    // Throws std::runtime_error if the game's scripts do not load.
+    // Throws std::runtime_error if the game's scripts do not load. `model` plays all three roles.
     Session(const Game& game, ModelBackend& model, Dice dice, SessionOptions opts = {},
             const std::filesystem::path& save_dir = {});
 
+    // As above, with a backend for each role (D-081). Throws std::invalid_argument ("the <role>'s
+    // backend is missing") if any of them is null.
+    Session(const Game& game, ModelRoles roles, Dice dice, SessionOptions opts = {},
+            const std::filesystem::path& save_dir = {});
+
     // Continues the session saved in `save_dir`. Throws SaveError if the save cannot be read,
-    // was made from different experience files, or does not replay exactly.
+    // was made from different experience files, or does not replay exactly. `model` plays all
+    // three roles.
     static Session resume(const Game& game, ModelBackend& model,
+                          const std::filesystem::path& save_dir, SessionOptions opts = {});
+
+    // As above, with a backend for each role (D-081). Throws std::invalid_argument ("the <role>'s
+    // backend is missing") if any of them is null, before the save is read.
+    static Session resume(const Game& game, ModelRoles roles,
                           const std::filesystem::path& save_dir, SessionOptions opts = {});
 
     // Plays one turn: `player_input`, the line of `player`, one of Game::players. The turn is
@@ -139,7 +163,7 @@ public:
     // and the number is saved on its player line and given in TurnResult::turn. Throws
     // std::invalid_argument, before anything is logged or sent, if `player` is not one of them or
     // the line is not valid UTF-8. `listener` is told of the turn as it is played; the session
-    // streams the model's text only when `listener.on_text` is not empty.
+    // streams the narrator's text only when `listener.on_text` is not empty, and never the thinker's.
     TurnResult play_turn(const std::string& player, const std::string& player_input,
                          const TurnListener& listener = {});
 
@@ -161,10 +185,10 @@ public:
 
 private:
     // Used by resume(): a session over an already rebuilt store and dice, with no save opened yet.
-    Session(const Game& game, ModelBackend& model, SessionOptions opts, Store store, Dice dice);
+    Session(const Game& game, ModelRoles roles, SessionOptions opts, Store store, Dice dice);
 
     const Game* game_;
-    ModelBackend* model_;
+    ModelRoles roles_;                      // none null
     SessionOptions opts_;
     Store store_;
     Dice dice_;
@@ -176,7 +200,7 @@ private:
     std::string summary_;
     std::size_t folded_ = 0;                // turns of transcript_ the summary covers, from the first
     std::int64_t tokens_total_ = 0;
-    std::optional<std::int64_t> last_reported_;  // input + output of the last call that played a turn
+    std::optional<std::int64_t> last_reported_;  // input + output of the thinker's last call
     std::size_t last_fresh_bytes_ = 0;      // size of the last turn's fresh part (BRIEF-S6-06)
     int latest_turn_ = 0;                   // the latest turn's number; 0 before the first
 };

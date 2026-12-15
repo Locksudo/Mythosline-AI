@@ -1,0 +1,10 @@
+# The command-line tests' narrator experience (BRIEF-S6-10): one hall whose mood the Storyteller
+# judges, and a table's style for the narrator. Nothing in it names a rules system. Each directory of
+# test cases is run on its own, with --only: scenes/tests holds runs that pass, with `narrator` as a
+# text and as a table; failing/tests a turn missing its narrator reply and one with a narrator reply
+# left over; and problems/tests the reader's problems with `narrator`.
+name = "Narrator Hall"
+start = "scene.hall"
+storyteller = "You are the Storyteller."
+narrator = "Write in the present tense."
+players = ["scene.hall"]

@@ -10,63 +10,63 @@
 {"type":"change","viewer":"character.ash","entity":"person.ilse","value":"pronoun","to":"she"}
 {"type":"change","viewer":"character.wren","entity":"person.ilse","value":"voice","to":"dry and exact, never hurried"}
 {"type":"change","viewer":"character.ash","entity":"person.ilse","value":"voice","to":"dry and exact, never hurried"}
-{"type":"text","viewer":"character.wren","reply":2,"text":"\"Ilse,\" "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"\"Ilse,\" "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"she "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"she "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"says. "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"says. "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"\"I "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"\"I "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"keep "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"keep "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Prince's "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Prince's "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"records.\""}
-{"type":"text","viewer":"character.ash","reply":2,"text":"records.\""}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"Ilse,\" "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"Ilse,\" "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"she "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"she "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"says. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"says. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"keep "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"keep "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Prince's "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Prince's "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"records.\""}
+{"type":"text","viewer":"character.ash","reply":3,"text":"records.\""}
 {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"\"Ilse,\" she says. \"I keep the Prince's records.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"\"Ilse,\" she says. \"I keep the Prince's records.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.ash","text":"I look around for anyone else worth knowing."}
 {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.ash","text":"I look around for anyone else worth knowing."}
-{"type":"text","viewer":"character.wren","reply":4,"text":"No "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"No "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"one "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"one "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"else "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"else "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"here "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"here "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"looks "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"looks "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"back "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"back "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"at "}
-{"type":"text","viewer":"character.ash","reply":4,"text":"at "}
-{"type":"text","viewer":"character.wren","reply":4,"text":"Ash."}
-{"type":"text","viewer":"character.ash","reply":4,"text":"Ash."}
+{"type":"text","viewer":"character.wren","reply":5,"text":"No "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"No "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"one "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"one "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"else "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"else "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"here "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"here "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"looks "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"looks "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"back "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"back "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"at "}
+{"type":"text","viewer":"character.ash","reply":5,"text":"at "}
+{"type":"text","viewer":"character.wren","reply":5,"text":"Ash."}
+{"type":"text","viewer":"character.ash","reply":5,"text":"Ash."}
 {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"No one else here looks back at Ash.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"No one else here looks back at Ash.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_start","viewer":"character.wren","turn":3,"player":"character.wren","text":"I swear to Marcus that I will come back for him, and I say it at length."}
 {"type":"turn_start","viewer":"character.ash","turn":3,"player":"character.wren","text":"I swear to Marcus that I will come back for him, and I say it at length."}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Marcus "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Marcus "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"waits "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"waits "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"for "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"for "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"her "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"her "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"to "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"to "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"finish, "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"finish, "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"and "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"and "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"says "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"says "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"nothing."}
-{"type":"text","viewer":"character.ash","reply":2,"text":"nothing."}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"waits "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"waits "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"for "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"for "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"her "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"her "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"to "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"to "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"finish, "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"finish, "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"says "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"says "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"nothing."}
+{"type":"text","viewer":"character.ash","reply":3,"text":"nothing."}
 {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"Marcus waits for her to finish, and says nothing.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"Marcus waits for her to finish, and says nothing.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}

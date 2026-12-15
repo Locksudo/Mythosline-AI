@@ -1,17 +1,19 @@
-# The test case's ceiling of 1000 tokens per session. The second turn's call is made, and takes
-# the total to 1050; the third turn makes no call and tells the player, and so does every turn
-# after it, which need no reply.
+# The test case's ceiling of 1000 tokens per session. The second turn's calls are made, and its
+# narrator's takes the total to 1050; the third turn makes no call and tells the player, and so does
+# every turn after it, which need no reply.
 seed = 1
 session_tokens = 1000
 
 [[turn]]
 player = "I wait."
-model = [ { text = "Time passes.", input_tokens = 600, output_tokens = 100 } ]
+model = [ { call = "engine.narrate", args = { beat = "Time passes." }, input_tokens = 600, output_tokens = 100 } ]
+narrator = "Time passes."
 notices = []
 
 [[turn]]
 player = "I wait longer."
-model = [ { text = "More time passes.", input_tokens = 300, output_tokens = 50 } ]
+model = [ { call = "engine.narrate", args = { beat = "More time passes." } } ]
+narrator = { text = "More time passes.", input_tokens = 300, output_tokens = 50 }
 budget_spent = false
 
 [[turn]]

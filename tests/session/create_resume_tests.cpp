@@ -16,30 +16,30 @@ const std::string kSwearArgs =
 
 // The model's replies for turn `n`, 1 to 4: Ilse by the tool, a promise by a script, Tomas by the tool,
 // and a turn that makes nothing.
-void push_turn(ScriptedBackend& model, int n) {
+void push_turn(Scripted& model, int n) {
     switch (n) {
         case 1:
             model.push(ask({call("t1", "engine.create", create_args("person", "ilse", kIlseValues))}));
-            model.push(say("A woman waits by the water."));
+            push_narration(model, "A woman waits by the water.");
             break;
         case 2:
             model.push(ask({call("t2", "action.swear", kSwearArgs)}));
-            model.push(say("Wren gives her word."));
+            push_narration(model, "Wren gives her word.");
             break;
         case 3:
             model.push(ask({call("t3", "engine.create",
                                  create_args("person", "tomas", R"({"epithet":"the ferryman","attitude":-1})"))}));
-            model.push(say("Her brother joins her."));
+            push_narration(model, "Her brother joins her.");
             break;
         default:
-            model.push(say("The river runs on."));
+            push_narration(model, "The river runs on.");
             break;
     }
 }
 
 const std::vector<std::string> kInputs = {"Who is she?", "I swear it.", "Who is he?", "We cross."};
 
-void play(Session& session, ScriptedBackend& model, int from, int to) {
+void play(Session& session, Scripted& model, int from, int to) {
     for (int n = from; n <= to; ++n) {
         push_turn(model, n);
         const TurnResult turn =
@@ -56,8 +56,8 @@ struct Whole {
 };
 
 Whole uninterrupted(const Game& game, const fs::path& dir) {
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, dir);
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, dir);
     Whole w;
     play(session, model, 1, 2);
     w.digest_after_two = session.store().digest();
@@ -70,8 +70,8 @@ Whole uninterrupted(const Game& game, const fs::path& dir) {
 
 // Plays turns 3 and 4 on a continued save and checks it ends as the uninterrupted one did.
 void finish_and_compare(const Game& game, const fs::path& dir, const Whole& whole) {
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
     CHECK_EQ(resumed.store().digest(), whole.digest_after_two);
     CHECK(resumed.store().find("person.ilse") != nullptr);
     CHECK(resumed.store().find("promise.safe_passage") != nullptr);
@@ -90,8 +90,8 @@ void saved_and_continued() {
     // Stopped after two turns: the snapshot holds both made entities.
     const fs::path b = tmp / "b";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, b);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, b);
         play(first, model, 1, 2);
         CHECK_EQ(first.store().digest(), whole.digest_after_two);
     }
@@ -109,8 +109,8 @@ void snapshot_before_the_create_lines() {
     // The snapshot put back to the session's start: both create lines are replayed.
     const fs::path c = tmp / "c";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, c);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, c);
         const std::string initial = read_bytes(c / "snapshot.json");
         play(first, model, 1, 2);
         write_bytes(c / "snapshot.json", initial);
@@ -122,8 +122,8 @@ void snapshot_before_the_create_lines() {
     // The snapshot put back to the end of turn 1: the script's create line is replayed.
     const fs::path d = tmp / "d";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, d);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, d);
         play(first, model, 1, 1);
         const std::string after_one = read_bytes(d / "snapshot.json");
         play(first, model, 2, 2);
@@ -140,16 +140,16 @@ void the_same_name_again() {
     TempDir tmp("create_resume_again");
     const fs::path dir = tmp / "save";
     {
-        ScriptedBackend model;
-        Session first(game, model, Dice::seeded(kSeed), {}, dir);
+        Scripted model;
+        Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
         play(first, model, 1, 2);
     }
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
     const std::string digest = resumed.store().digest();
     model.push(ask({call("c1", "engine.create", create_args("person", "ilse", kIlseValues)),
                     call("c2", "action.swear", kSwearArgs)}));
-    model.push(say("Nothing new."));
+    push_narration(model, "Nothing new.");
     Recorder r;
     const TurnResult turn = resumed.play_turn(kWren, "Again.", r.listener());
     CHECK_EQ(turn.rejected_calls, 2);

@@ -8,8 +8,9 @@ dice = [2, 3, 4, 1, 5]
 player = "I try to talk my way past the guard."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
-  { text = "The guard shakes his head." },
+  { call = "engine.narrate", args = { beat = "The guard shakes his head." } },
 ]
+narrator = "The guard shakes his head."
 results = [
   { ok = true, result = { successes = 1, passed = true, margin = 0 }, rolls = [ { tag = "hunger" } ] },
   { ok = true },

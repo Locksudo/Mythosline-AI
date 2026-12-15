@@ -1,16 +1,13 @@
 {"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527","turn":0}
 {"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
 {"type":"turn_start","viewer":"character.vesna","turn":1,"player":"character.vesna","text":"I call on the blood and speak to the dark."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"The "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"blood "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"stirs."}
 {"type":"action","viewer":"character.vesna","name":"action.rouse","args":{"character":"character.vesna"},"result":{"die":2,"hunger":4},"rolls":[{"sides":10,"tag":"rouse","dice":[2]}]}
 {"type":"change","viewer":"character.vesna","entity":"character.vesna","value":"hunger","to":4}
-{"type":"text","viewer":"character.vesna","reply":2,"text":"Something "}
-{"type":"text","viewer":"character.vesna","reply":2,"text":"answers "}
-{"type":"text","viewer":"character.vesna","reply":2,"text":"from "}
-{"type":"text","viewer":"character.vesna","reply":2,"text":"the "}
-{"type":"text","viewer":"character.vesna","reply":2,"text":"dark"}
-{"type":"discard","viewer":"character.vesna","reply":2}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"Something "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"answers "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"from "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"the "}
+{"type":"text","viewer":"character.vesna","reply":3,"text":"dark"}
+{"type":"discard","viewer":"character.vesna","reply":3}
 {"type":"notice","viewer":"character.vesna","kind":"refused","text":"The Storyteller could not continue this turn."}
-{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"The blood stirs.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}
+{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}

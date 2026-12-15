@@ -29,10 +29,11 @@ Lines present_ids(const Request& r) {
 void at_the_gate_then_at_court() {
     const Game game = made_game();
     ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
+    ScriptedBackend narrator;
+    Session session(game, roles(model, narrator), Dice::seeded(kSeed));
     model.push(ask({call("c1", "action.move", R"({"to":"scene.court"})")}));
-    model.push(say("You are shown into the court."));
-    model.push(say("The Prince is not here yet."));
+    push_narration(model, narrator, "You are shown into the court.");
+    push_narration(model, narrator, "The Prince is not here yet.");
     session.play_turn(kWren, "We ask to be let in.");
     session.play_turn(kAsh, "I look for the Prince.");
 
@@ -71,8 +72,9 @@ void in_schema_order_each_once() {
         }
     }
     ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
-    model.push(say("Rain falls."));
+    ScriptedBackend narrator;
+    Session session(game, roles(model, narrator), Dice::seeded(kSeed));
+    push_narration(model, narrator, "Rain falls.");
     session.play_turn(kWren, "I wait.");
     CHECK_EQ(model.requests().size(), std::size_t{1});
     if (model.requests().empty()) return;

@@ -14,29 +14,29 @@
 {"type":"change","viewer":"character.ash","entity":"promise.ferry_debt","value":"witnesses","to":["character.wren"]}
 {"type":"change","viewer":"character.wren","entity":"promise.ferry_debt","value":"faded","to":false}
 {"type":"change","viewer":"character.ash","entity":"promise.ferry_debt","value":"faded","to":false}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Marcus "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Marcus "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"nods "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"nods "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"once. "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"once. "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"\"The "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"\"The "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"next "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"next "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"new "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"new "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"moon,\" "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"moon,\" "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"he "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"he "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"says. "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"says. "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"\"I "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"\"I "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"will "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"will "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"remember.\""}
-{"type":"text","viewer":"character.ash","reply":2,"text":"remember.\""}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Marcus "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"nods "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"nods "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"once. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"once. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"The "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"The "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"next "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"next "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"new "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"new "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"moon,\" "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"moon,\" "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"he "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"he "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"says. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"says. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"will "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"will "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"remember.\""}
+{"type":"text","viewer":"character.ash","reply":3,"text":"remember.\""}
 {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Marcus nods once. \"The next new moon,\" he says. \"I will remember.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"6459e923e47fa0ea"}
 {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Marcus nods once. \"The next new moon,\" he says. \"I will remember.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"6459e923e47fa0ea"}

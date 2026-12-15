@@ -6,9 +6,11 @@ seed = 1
 [[turn]]
 player = "I step into the hall."
 summary = { text = "Nothing has happened yet." }
-model = [ { text = "The hall is long and narrow." } ]
+model = [ { call = "engine.narrate", args = { beat = "The hall is long and narrow." } } ]
+narrator = "The hall is long and narrow."
 folded = 1
 
 [[turn]]
 player = "Never played."
-model = [ { text = "Never sent." } ]
+model = [ { call = "engine.narrate", args = { beat = "Never sent." } } ]
+narrator = "Never sent."

@@ -11,8 +11,9 @@ by = "character.wren"
 player = "I ask Marcus who he really answers to."
 model = [
   { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
-  { text = "Marcus says nothing, but his eyes go to the docks, and Wren understands." },
+  { call = "engine.narrate", args = { beat = "Marcus says nothing, but his eyes go to the docks, and Wren understands." } },
 ]
+narrator = "Marcus says nothing, but his eyes go to the docks, and Wren understands."
 results = [
   { ok = true, result = { learned = true }, rolls = [] },
 ]

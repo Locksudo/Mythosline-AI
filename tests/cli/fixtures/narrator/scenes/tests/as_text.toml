@@ -1,0 +1,9 @@
+# `narrator` as a text: the narrator's reply to a brief with all four fields.
+seed = 1
+
+[[turn]]
+player = "I wait."
+model = [
+  { call = "engine.narrate", args = { beat = "Time passes.", spoken = ["The steward says: \"Wait.\""], subtext = "He is bored.", never = ["Name the steward."] } },
+]
+narrator = "Time passes in the long hall. \"Wait,\" says the steward."

@@ -12,8 +12,9 @@ model = [
   { call = "action.hunt", args = { character = "character.vesna" } },
   { text = "You stalk the tunnels.", call = "action.hunt", args = { prey = "a rat", character = "character.vesna" } },
   { call = "engine.set_value", args = { entity = "scene.crypt", value = "mood", to = "uneasy" } },
-  { text = "The rat is enough for now." },
+  { call = "engine.narrate", args = { beat = "The rat is enough for now." } },
 ]
+narrator = "You stalk the tunnels.\n\nThe rat is enough for now."
 results = [
   { ok = false, error = "unknown action 'action.fly'" },
   { ok = false, error = "missing parameter 'prey'" },

@@ -43,8 +43,9 @@ player = "I walk up to the gatekeeper and show him the Prince's seal on my lette
 model = [
   { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
   { call = "engine.set_value", args = { entity = "character.marcus", value = "attitude", to = "1" } },
-  { text = "Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. \"Your friend may come out too,\" he says. \"I see well enough in the dark.\"" },
+  { call = "engine.narrate", args = { beat = "Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. \"Your friend may come out too,\" he says. \"I see well enough in the dark.\"" } },
 ]
+narrator = "Marcus turns the letter over and studies the seal under the lamp. Then he looks past Wren, to the shadows by the bins. \"Your friend may come out too,\" he says. \"I see well enough in the dark.\""
 results = [
   { ok = true, result = { successes = 3, difficulty = 2, passed = true, normal = [7, 2, 9], hunger = [6, 4] }, rolls = [ { sides = 10, tag = "normal", dice = [7, 2, 9] }, { sides = 10, tag = "hunger", dice = [6, 4] } ] },
   { ok = true },
@@ -57,8 +58,9 @@ model = [
   { call = "action.sense", args = { character = "character.ash", pool = ["attribute.wits", "skill.awareness"], difficulty = 3 } },
   { call = "engine.whisper", args = { player = "character.marcus", text = "Something stirs in the shadows by the bins." } },
   { call = "engine.whisper", args = { player = "character.ash", text = "Under his calm, Marcus is afraid, and not of you: his eyes keep going to the door behind him." } },
-  { text = "Ash studies the gatekeeper for a long moment, and says nothing." },
+  { call = "engine.narrate", args = { beat = "Ash studies the gatekeeper for a long moment, and says nothing." } },
 ]
+narrator = "Ash studies the gatekeeper for a long moment, and says nothing."
 results = [
   { ok = true, result = { successes = 3, difficulty = 3, passed = true, normal = [9, 6, 3, 8, 2], hunger = [5] }, rolls = [ { sides = 10, tag = "normal", dice = [9, 6, 3, 8, 2] }, { sides = 10, tag = "hunger", dice = [5] } ] },
   { ok = false, error = "parameter 'player': 'character.marcus' is not a player character" },
@@ -72,8 +74,9 @@ model = [
   { call = "action.spot", args = { character = "character.wren", pool = ["attribute.wits", "skill.awareness"], difficulty = 2 } },
   { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
   { call = "engine.whisper", args = { player = "character.wren", text = "A man in a long coat across the street has been watching you since you arrived." } },
-  { text = "Marcus is quiet for a moment too long. \"I wait for whoever the Prince", stop = "max_tokens" },
+  { call = "engine.narrate", args = { beat = "Marcus is quiet for a moment too long. \"I wait for whoever the Prince" } },
 ]
+narrator = { text = "Marcus is quiet for a moment too long. \"I wait for whoever the Prince", stop = "max_tokens" }
 results = [
   { ok = true, result = { successes = 2, difficulty = 2, passed = true, normal = [7], hunger = [6, 2] }, rolls = [ { sides = 10, tag = "normal", dice = [7] }, { sides = 10, tag = "hunger", dice = [6, 2] } ] },
   { ok = true, result = { learned = true }, rolls = [] },
@@ -86,8 +89,9 @@ by = "character.ash"
 player = "I step out of the shadows and tell Wren, loudly, that we are leaving."
 model = [
   { call = "action.contest", args = { actor = "character.ash", actor_pool = ["attribute.charisma", "skill.intimidation"], target = "character.wren", target_pool = ["attribute.resolve", "skill.awareness"] } },
-  { text = "Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you." },
+  { call = "engine.narrate", args = { beat = "Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you." } },
 ]
+narrator = "Wren starts to argue, but the long night is in her, and she gives way. Marcus watches the two of you go back up the alley, and does not call after you."
 results = [
   { ok = true, result = { actor_successes = 2, target_successes = 1, margin = 1, loser = "character.wren", willpower_superficial = 1, willpower_aggravated = 0 }, rolls = [ { sides = 10, tag = "actor_normal", dice = [8, 3, 6] }, { sides = 10, tag = "actor_hunger", dice = [4] }, { sides = 10, tag = "target_normal", dice = [2] }, { sides = 10, tag = "target_hunger", dice = [7, 3] } ] },
 ]

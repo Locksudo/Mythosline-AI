@@ -4,7 +4,8 @@ session_tokens = 100
 
 [[turn]]
 player = "I wait."
-model = [ { text = "Time passes.", input_tokens = 200, output_tokens = 20 } ]
+model = [ { call = "engine.narrate", args = { beat = "Time passes." } } ]
+narrator = { text = "Time passes.", input_tokens = 200, output_tokens = 20 }
 notices = ["The Storyteller is pleased."]
 
 [[turn]]

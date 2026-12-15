@@ -10,15 +10,15 @@
 {"type":"error","kind":"bad_message","text":"a turn needs 'text', a string"}
 {"type":"error","kind":"bad_message","text":"a turn's text is empty"}
 {"type":"turn_start","viewer":"character.vesna","turn":1,"player":"character.vesna","text":"I look around."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"Stone, "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"dust "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"and "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"a "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"candle."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"Stone, "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"dust "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"and "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"a "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"candle."}
 {"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"Stone, dust and a candle.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
 {"type":"error","kind":"bad_message","text":"a turn's text is empty"}
 {"type":"error","kind":"bad_message","text":"the line is not a JSON object"}
 {"type":"turn_start","viewer":"character.vesna","turn":2,"player":"character.vesna","text":"I blow out the candle."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"Darkness."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"Darkness."}
 {"type":"turn_end","viewer":"character.vesna","turn":2,"narration":"Darkness.","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
 {"type":"error","kind":"bad_message","text":"unknown message type 'TURN'"}

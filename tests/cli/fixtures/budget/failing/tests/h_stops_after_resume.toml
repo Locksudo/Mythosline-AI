@@ -4,7 +4,8 @@ seed = 1
 
 [[turn]]
 player = "I wait."
-model = [ { text = "Time passes." } ]
+model = [ { call = "engine.narrate", args = { beat = "Time passes." } } ]
+narrator = "Time passes."
 
 [[turn]]
 player = "I call the mood."
@@ -14,4 +15,5 @@ results = [ { ok = true } ]
 
 [[turn]]
 player = "Never played."
-model = [ { text = "Never sent." } ]
+model = [ { call = "engine.narrate", args = { beat = "Never sent." } } ]
+narrator = "Never sent."

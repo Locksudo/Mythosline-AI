@@ -3,4 +3,5 @@ seed = 1979-05-27
 
 [[turn]]
 player = "Hello."
-model = [ { text = "Good evening." } ]
+model = [ { call = "engine.narrate", args = { beat = "Good evening." } } ]
+narrator = "Good evening."

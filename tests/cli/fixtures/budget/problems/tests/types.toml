@@ -6,7 +6,8 @@ context_at_most = true
 
 [[turn]]
 player = "One."
-model = [ { text = "Hello.", input_tokens = 1.5, output_tokens = "ten" } ]
+model = [ { call = "engine.narrate", args = { beat = "Hello." }, input_tokens = 1.5, output_tokens = "ten" } ]
+narrator = "Hello."
 summary = { text = 3, output_tokens = false }
 folded = "one"
 budget_spent = 1
@@ -14,6 +15,7 @@ notices = "none"
 
 [[turn]]
 player = "Two."
-model = [ { text = "Again." } ]
+model = [ { call = "engine.narrate", args = { beat = "Again." } } ]
+narrator = "Again."
 notices = [ "One.", 2 ]
 budget_spent = "yes"

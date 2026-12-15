@@ -14,9 +14,9 @@ da52bd62bc76483f rules/schema/character.toml
 64c73f1149b05cde rules/schema/scene.toml
 fe6810b7a0cc33d7 rules/schema/skill.toml
 ddeccfbe486ab063 rules/skills/persuasion.toml
-3b6229db86a81c6e rules/tests/bad_arguments.toml
-a24c83462a02b5b9 rules/tests/rouse_seeded.toml
+3aa0d87cfc52cf51 rules/tests/bad_arguments.toml
+f8bf5cf3033e938f rules/tests/rouse_seeded.toml
 84fd91079f26828a scenes/gate.toml
 14f3fc7c6200e51f scenes/haven.toml
-89b209494de4049b scenes/tests/gate_guard.toml
-34ada5f7338fc275 scenes/tests/haven_mood.toml
+b2d2c628dc8dbdbe scenes/tests/gate_guard.toml
+e41680fa749e1e2c scenes/tests/haven_mood.toml

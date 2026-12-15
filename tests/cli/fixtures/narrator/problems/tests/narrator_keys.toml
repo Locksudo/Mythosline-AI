@@ -1,0 +1,19 @@
+# The reader's problems with `narrator`, each at its key: a call and its arguments in it, a narrator
+# on a turn none of whose replies calls engine.narrate, and a narrator that is neither a text nor a
+# table.
+seed = 1
+
+[[turn]]
+player = "One."
+model = [ { call = "engine.narrate", args = { beat = "One." } } ]
+narrator = { text = "One.", call = "engine.look", args = { id = "scene.hall" } }
+
+[[turn]]
+player = "Two."
+model = [ { text = "Two." } ]
+narrator = "Two."
+
+[[turn]]
+player = "Three."
+model = [ { call = "engine.narrate", args = { beat = "Three." } } ]
+narrator = 3

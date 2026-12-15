@@ -1,5 +1,5 @@
-// Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys and
-// BRIEF-S4-05's `by`), and checking a tool result against what it expects.
+// Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys,
+// BRIEF-S4-05's `by` and BRIEF-S6-10's `narrator`), and checking a tool result against what it expects.
 //
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
@@ -38,6 +38,13 @@ using ojson = nlohmann::ordered_json;  // keys in the order they are written
 using IdSet = std::set<std::string, std::less<>>;
 
 const char* const kSceneKind = "scene";
+
+// The built-in tool whose call a turn's `narrator` reply follows (BRIEF-S6-10).
+const char* const kNarrate = "engine.narrate";
+
+// Whose canned reply a table is: one of the thinker's (`model`), which may call a tool; a summary
+// call's, for which `call` and `args` are unknown keys; or the narrator's, which must not hold one.
+enum class ReplyOf { Model, Summary, Narrator };
 
 // The ranges of the budget keys' whole numbers (SessionOptions and Response).
 constexpr std::int64_t kLeastContextTokens = 1000;
@@ -422,6 +429,7 @@ private:
         turn.budget_spent_pos = node.pos;
         turn.by_pos = node.pos;
         bool player = false;
+        const Node* narrator = nullptr;  // the turn's `narrator`, if given
         bool by = false;
         bool model = false;
         const Node* no_reply = nullptr;  // a `model` that is an empty array
@@ -459,6 +467,10 @@ private:
                 }
             } else if (key == "resume") {
                 read_resume(value, k, turn);
+            } else if (key == "narrator") {
+                narrator = &value;
+                turn.narrator_pos = value.key_pos;
+                read_narrator(value, k, turn);
             } else {
                 add(problems_, value.key_pos, "unknown key " + in_quotes(key));
             }
@@ -479,6 +491,12 @@ private:
         if (!turn.budget_spent) {
             if (!model) add(problems_, node.pos, "missing key 'model'");
             if (no_reply != nullptr) add(problems_, no_reply->key_pos, "'model' must hold at least one reply");
+        }
+        // The narrator is called only once the thinker hands over a brief (BRIEF-S6-10, choice 13).
+        if (narrator == nullptr) {
+            turn.narrator_pos = turn.model_pos;
+        } else if (!calls_narrate(turn.replies)) {
+            add(problems_, narrator->key_pos, "'narrator' needs a call to engine.narrate in 'model'");
         }
         case_.turns.push_back(std::move(turn));
     }
@@ -514,7 +532,7 @@ private:
                 add(problems_, item.pos, "'model' must be an array of tables");
                 continue;
             }
-            turn.replies.push_back(read_reply(item, k, n, true));
+            turn.replies.push_back(read_reply(item, k, n, ReplyOf::Model));
         }
         return true;
     }
@@ -525,7 +543,35 @@ private:
             add(problems_, node.key_pos, "'summary' must be a table");
             return;
         }
-        turn.summary = read_reply(node, 0, 0, false);
+        turn.summary = read_reply(node, 0, 0, ReplyOf::Summary);
+    }
+
+    // The narrator's canned reply (BRIEF-S6-10, choice 13): a text, or a table read as a canned reply
+    // of `model` is, but with no `call` or `args`.
+    void read_narrator(const Node& node, int k, TestTurn& turn) {
+        if (const auto* text = std::get_if<std::string>(&node.data)) {
+            Response reply;
+            reply.content.emplace_back(TextBlock{*text});
+            reply.stop = StopReason::Finished;
+            turn.narrator = std::move(reply);
+            return;
+        }
+        if (!std::holds_alternative<NodeTable>(node.data)) {
+            add(problems_, node.key_pos, "'narrator' must be a text or a table");
+            return;
+        }
+        turn.narrator = read_reply(node, k, 0, ReplyOf::Narrator);
+    }
+
+    // Whether one of `replies` calls engine.narrate.
+    static bool calls_narrate(const std::vector<Response>& replies) {
+        for (const Response& reply : replies) {
+            for (const Block& block : reply.content) {
+                const auto* call = std::get_if<ToolCall>(&block);
+                if (call != nullptr && call->name == kNarrate) return true;
+            }
+        }
+        return false;
     }
 
     void read_notices(const Node& node, TestTurn& turn) {
@@ -567,8 +613,10 @@ private:
     }
 
     // One canned reply: a TextBlock if `text` is given, then a ToolCall `call_<k>_<n>` if `call` is.
-    // Without `calls` (a summary reply), `call` and `args` are unknown keys.
-    Response read_reply(const Node& node, int k, int n, bool calls) {
+    // In a summary reply `call` and `args` are unknown keys, and in the narrator's each is a problem
+    // of its own.
+    Response read_reply(const Node& node, int k, int n, ReplyOf of) {
+        const bool calls = of == ReplyOf::Model;
         const NodeTable& table = std::get<NodeTable>(node.data);
         std::optional<std::string> text;
         std::optional<std::string> call;
@@ -580,7 +628,9 @@ private:
             const std::string& key = table.keys[i];
             const Node& value = table.values[i];
             std::string s;
-            if (key == "text") {
+            if (of == ReplyOf::Narrator && (key == "call" || key == "args")) {
+                add(problems_, value.key_pos, "'narrator' must not hold a call");
+            } else if (key == "text") {
                 if (read_text(value, s)) text = std::move(s);
             } else if (key == "call" && calls) {
                 if (read_text(value, s)) call = std::move(s);

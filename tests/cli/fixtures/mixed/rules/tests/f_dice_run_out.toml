@@ -6,12 +6,14 @@ dice = [8, 3, 6, 1, 10]
 player = "I try to talk my way past the guard."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
-  { text = "The guard hesitates, then steps aside." },
+  { call = "engine.narrate", args = { beat = "The guard hesitates, then steps aside." } },
 ]
+narrator = "The guard hesitates, then steps aside."
 
 [[turn]]
 player = "I try again, for luck."
 model = [
   { call = "action.check", args = { character = "character.marcus", pool = ["attribute.charisma"], difficulty = 1 } },
-  { text = "Never reached." },
+  { call = "engine.narrate", args = { beat = "Never reached." } },
 ]
+narrator = "Never reached."

@@ -18,8 +18,9 @@ by = "character.ash"
 player = "The ghoul at the door shoves me back. I let him, and hit the wall hard."
 model = [
   { call = "action.damage", args = { character = "character.ash", tracker = "health", kind = "superficial", amount = 1 } },
-  { text = "Ash strikes the brick with a dull sound. It hurts less than it would have, once." },
+  { call = "engine.narrate", args = { beat = "Ash strikes the brick with a dull sound. It hurts less than it would have, once." } },
 ]
+narrator = "Ash strikes the brick with a dull sound. It hurts less than it would have, once."
 results = [
   { ok = true, result = { tracker = "health", superficial = 1, aggravated = 0, max = 7, impaired = false, overwhelmed = false }, rolls = [] },
 ]
@@ -29,8 +30,9 @@ by = "character.wren"
 player = "I wake the blood and step between Ash and the ghoul."
 model = [
   { call = "action.rouse", args = { character = "character.wren" } },
-  { text = "Wren is there before the ghoul sees her move, and the ache at the back of her throat sharpens." },
+  { call = "engine.narrate", args = { beat = "Wren is there before the ghoul sees her move, and the ache at the back of her throat sharpens." } },
 ]
+narrator = "Wren is there before the ghoul sees her move, and the ache at the back of her throat sharpens."
 results = [
   { ok = true, result = { die = 4, hunger = 3, rose = true, hunger_at_max = false }, rolls = [ { sides = 10, tag = "rouse", dice = [4] } ] },
 ]
@@ -40,8 +42,9 @@ by = "character.wren"
 player = "Later, in the alley, I take a few mouthfuls from a drunk asleep in a doorway."
 model = [
   { call = "action.feed", args = { character = "character.wren", amount = 1 } },
-  { text = "It is not much, but the ache eases. He mutters, and sleeps on." },
+  { call = "engine.narrate", args = { beat = "It is not much, but the ache eases. He mutters, and sleeps on." } },
 ]
+narrator = "It is not much, but the ache eases. He mutters, and sleeps on."
 results = [
   { ok = true, result = { hunger = 2, fell_by = 1 }, rolls = [] },
 ]

@@ -363,3 +363,13 @@ target_compile_definitions(cli_console PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_cons
 engine_add_test(cli_test_case cli test_case_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_case PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_test_case PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_test_case")
+
+# A test case's `narrator` (BRIEF-S6-10): as a text and as a table, its problems at file, line and
+# column, and a narrator reply missing or left over, on fixtures/narrator.
+engine_add_test(cli_test_narrator cli narrator_tests.cpp LIBS engine_cli)
+target_include_directories(cli_test_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+
+# serve --scripted on the samples' converted test cases (BRIEF-S6-10): the narration's text messages
+# numbered one past the thinker's calls, none for the thinker's replies, and engine test's digest.
+engine_add_test(cli_serve_narrator cli serve_narrator_tests.cpp LIBS engine_cli nlohmann_json)
+target_include_directories(cli_serve_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)

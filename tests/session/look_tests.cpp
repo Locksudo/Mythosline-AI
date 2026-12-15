@@ -53,7 +53,8 @@ std::string clerk(int n) {
 void finds_by_id_and_by_words() {
     const Game game = look_game();
     ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
+    ScriptedBackend narrator;
+    Session session(game, roles(model, narrator), Dice::seeded(kSeed));
 
     // Ilse, with an alias list; 25 clerks; a promise to Marcus, marked to fade.
     std::vector<ToolCall> make;
@@ -102,7 +103,7 @@ void finds_by_id_and_by_words() {
         bad.push_back(call("r" + std::to_string(i + 1), "engine.look", refused[i].first));
     }
     model.push(ask(bad));
-    model.push(say("The court is crowded."));
+    push_narration(model, narrator, "The court is crowded.");
 
     const TurnResult turn = session.play_turn(kWren, "Who is here?");
     CHECK_EQ(turn.applied_calls, 28);
@@ -183,7 +184,7 @@ void look_ups_never_count() {
     // The listener heard the notice alone, and the save holds no line of a look-up.
     CHECK_LINES(r.lines, (Lines{"notice " + kTooManyRejected}));
     CHECK_LINES(log_lines(dir),
-                (Lines{player_line(1, kWren, "I look around."), kUsage, kUsage, narration_line("")}));
+                (Lines{player_line(1, kWren, "I look around."), kUsage, kUsage, brief_line("", ""), narration_line("")}));
 }
 
 }  // namespace

@@ -1,0 +1,34 @@
+# `narrator` as a table: its text, its stop and its token figures, read as a canned reply of `model`
+# is. The first turn's thinker sets the mood and then hands over its brief; the narrator's reply
+# counts 340 tokens. The second is cut short, the third paused and the fourth refused, each with its
+# notice, if any.
+seed = 1
+
+[[turn]]
+player = "I wait."
+model = [
+  { text = "The mood should turn.", call = "engine.set_value", args = { entity = "scene.hall", value = "mood", to = "tense" } },
+  { call = "engine.narrate", args = { beat = "The mood in the hall turns tense." } },
+]
+narrator = { text = "The air in the hall grows tense.", input_tokens = 300, output_tokens = 40 }
+results = [ { ok = true } ]
+
+[[turn]]
+player = "I speak."
+model = [ { call = "engine.narrate", args = { beat = "No one answers." } } ]
+narrator = { text = "No one", stop = "max_tokens" }
+notices = ["The Storyteller's reply was cut short."]
+
+[[turn]]
+player = "I listen."
+model = [ { call = "engine.narrate", args = { beat = "Footsteps." } } ]
+narrator = { text = "Footsteps, far off.", stop = "paused" }
+
+[[turn]]
+player = "I shout."
+model = [ { call = "engine.narrate", args = { beat = "Silence." } } ]
+narrator = { text = "Not this.", stop = "refused" }
+notices = ["The Storyteller could not continue this turn."]
+
+[expect]
+"scene.hall.mood" = "tense"

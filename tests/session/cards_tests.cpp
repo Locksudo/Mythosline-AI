@@ -87,13 +87,14 @@ std::string card_of(const Request& r, const std::string& id) {
 void cards() {
     Game game = made_game();
     ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
+    ScriptedBackend narrator;
+    Session session(game, roles(model, narrator), Dice::seeded(kSeed));
 
     // Turn 1: the cards of who is present, and two facts by look-up. Marcus's debt is known to Marcus
     // alone, so its text is no player's to see; the Prince is known to both player characters
     // (seen_through = "knows"), so its text is every player's and not marked.
     model.push(ask({call("c1", "engine.look", look_id(kDebt)), call("c2", "engine.look", look_id("fact.prince"))}));
-    model.push(say("The rain keeps on."));
+    push_narration(model, narrator, "The rain keeps on.");
     const TurnResult first = session.play_turn(kWren, "I look at the gatekeeper.");
     CHECK_EQ(first.call_results.size(), std::size_t{2});
     if (first.call_results.size() == 2) {
@@ -122,7 +123,7 @@ void cards() {
                     call("c5", "action.swear", swear_promise(kWren, kMarcus, "ferry_debt", kFerryWords))}));
     model.push(ask({call("c6", "engine.look", look_id(kDebt)), call("c7", "engine.look", look_id("person.ilse")),
                     call("c8", "engine.look", look_id("promise.ferry_debt"))}));
-    model.push(say("Marcus says nothing."));
+    push_narration(model, narrator, "Marcus says nothing.");
     const TurnResult second = session.play_turn(kWren, "I tell him I know.");
     CHECK_EQ(second.applied_calls, 3);
     CHECK_EQ(second.rejected_calls, 0);
@@ -151,7 +152,7 @@ void cards() {
     }
 
     // Turn 3: the promise is listed on the cards of those it names, in byte order with the scene.
-    model.push(say("The door stays shut."));
+    push_narration(model, narrator, "The door stays shut.");
     session.play_turn(kAsh, "I wait.");
     const Request& turn_three = model.requests().back();
     CHECK_TEXT(card_of(turn_three, kMarcus), marcus_card("Cited by: promise.ferry_debt, scene.elysium_gate\n"));

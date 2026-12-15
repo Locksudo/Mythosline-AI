@@ -45,15 +45,24 @@ inline Game load_game(const std::string& name) {
     return game;
 }
 
+// The backends of a session whose thinker and summary calls `model` answers, in the order made, as
+// one backend answered every call before stage six, and whose narrator calls `narrator` answers
+// (BRIEF-S6-10): so `model`'s requests are the thinker's and the summary calls'.
+inline ModelRoles roles(ScriptedBackend& model, ScriptedBackend& narrator) {
+    return ModelRoles{&model, &narrator, &model};
+}
+
 // A fixture game, a scripted model and a session over them, kept in one place so that the
-// session's pointers to the game and the model stay valid. Push replies before playing a turn.
+// session's pointers to the game and the model stay valid. Push replies before playing a turn:
+// the thinker's and the summary calls' to `model`, the narrator's to `narrator`.
 struct Table {
     Game game;
     ScriptedBackend model;
+    ScriptedBackend narrator;
     std::optional<Session> session;
 
     Table(const std::string& fixture, Dice dice, SessionOptions opts = {}) : game(load_game(fixture)) {
-        session.emplace(game, model, std::move(dice), std::move(opts));
+        session.emplace(game, roles(model, narrator), std::move(dice), std::move(opts));
     }
     Table(const Table&) = delete;
     Table& operator=(const Table&) = delete;
@@ -83,6 +92,84 @@ inline Response ask(std::vector<ToolCall> calls, std::string text = "") {
     for (ToolCall& c : calls) r.content.emplace_back(std::move(c));
     r.stop = StopReason::ToolUse;
     return r;
+}
+
+// `text` as a JSON string, quotes included.
+inline std::string json_text(std::string_view text) {
+    std::string out = "\"";
+    for (const char ch : text) {
+        const auto c = static_cast<unsigned char>(ch);
+        if (ch == '"' || ch == '\\') {
+            out += '\\';
+            out += ch;
+        } else if (ch == '\n') {
+            out += "\\n";
+        } else if (c < 0x20) {
+            const char* const digits = "0123456789abcdef";
+            out += "\\u00";
+            out += digits[c >> 4];
+            out += digits[c & 0xf];
+        } else {
+            out += ch;
+        }
+    }
+    return out + "\"";
+}
+
+// The thinker's reply that hands over a brief of `beat` alone through engine.narrate (BRIEF-S6-10):
+// what a stage-six turn's last reply of the thinker is, where it used to be the narration itself.
+inline Response narrate(std::string_view beat, std::string id = "narrate") {
+    return ask({call(std::move(id), "engine.narrate", "{\"beat\":" + json_text(beat) + "}")});
+}
+
+// A narration (BRIEF-S6-10, choice 14): the thinker's call to engine.narrate with `text` as its
+// beat, queued on `model`, and the narrator's reply, `text`, queued on `narrator`.
+inline void push_narration(ScriptedBackend& model, ScriptedBackend& narrator, std::string_view text) {
+    model.push(narrate(text));
+    narrator.push(say(std::string(text)));
+}
+
+// The same with one backend for every role, which answers the calls in the order made: the
+// narrator's reply is queued straight after the thinker's call to engine.narrate.
+inline void push_narration(ScriptedBackend& backend, std::string_view text) {
+    push_narration(backend, backend, text);
+}
+
+// The same at a Table.
+inline void push_narration(Table& t, std::string_view text) {
+    push_narration(t.model, t.narrator, text);
+}
+
+// A scripted model with a narrator of its own (BRIEF-S6-10): it answers the thinker's and the summary
+// calls, in the order made, as one backend answered every call before stage six, so its requests()
+// are theirs; `narrator` answers the narrator's calls. Give a session roles().
+struct Scripted : ScriptedBackend {
+    ScriptedBackend narrator;
+    ModelRoles roles() { return ModelRoles{this, &narrator, this}; }
+};
+
+// A narration at a Scripted model: the call to engine.narrate on it, the reply on its narrator.
+inline void push_narration(Scripted& model, std::string_view text) {
+    push_narration(model, model.narrator, text);
+}
+
+// A narration whose call to engine.narrate reports `input` and `output` tokens, as the reply it
+// stands for did (BRIEF-S6-10, choice 14); the narrator's reply reports none.
+inline void push_narration(ScriptedBackend& model, ScriptedBackend& narrator, std::string_view text, int input,
+                           int output) {
+    Response r = narrate(text);
+    r.input_tokens = input;
+    r.output_tokens = output;
+    model.push(std::move(r));
+    narrator.push(say(std::string(text)));
+}
+
+inline void push_narration(Table& t, std::string_view text, int input, int output) {
+    push_narration(t.model, t.narrator, text, input, output);
+}
+
+inline void push_narration(Scripted& model, std::string_view text, int input, int output) {
+    push_narration(model, model.narrator, text, input, output);
 }
 
 // ---- What a request held ----

@@ -227,10 +227,18 @@ std::string index_line(const Game& game, const Entity& e) {
         }
     }
     out = "- " + e.id;
-    const std::string* text = schema != nullptr ? text_value(e, schema->index) : nullptr;
-    if (text != nullptr && !text->empty()) out += ": " + cut(on_one_line(*text), kIndexCharacters);
+    const std::string text = index_text(game, e);
+    if (!text.empty()) out += ": " + text;
     out += '\n';
     return out;
+}
+
+std::string index_text(const Game& game, const Entity& e) {
+    const auto kind = game.schema.kinds.find(e.kind);
+    if (kind == game.schema.kinds.end()) return "";
+    const std::string* text = text_value(e, kind->second.index);
+    if (text == nullptr || text->empty()) return "";
+    return cut(on_one_line(*text), kIndexCharacters);
 }
 
 std::vector<std::string> words_of(std::string_view text) {

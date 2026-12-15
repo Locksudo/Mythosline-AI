@@ -1,5 +1,7 @@
 // The session listener and notice kinds (BRIEF-S3-04): what a listener is told as a turn is played,
-// in the order things happen, and that a turn plays exactly the same with no listener.
+// in the order things happen, and that a turn plays exactly the same with no listener. Since stage
+// six (BRIEF-S6-10) only the narrator's reply is streamed, numbered one past the thinker's calls; the
+// thinker's replies are never streamed.
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -42,6 +44,7 @@ const std::string kCutShort = "The Storyteller's reply was cut short.";
 const std::string kUnreachable = "The Storyteller could not be reached: ";
 const std::string kTooManyRejected = "Too many of the Storyteller's requests were refused; the turn has ended.";
 const std::string kTooManyCalls = "The Storyteller made too many requests in one turn; the turn has ended.";
+const std::string kNoBrief = "The Storyteller could not finish this turn.";
 const std::string kSummaryFailed =
     "The story so far could not be summarised; earlier turns are sent in full this turn.";
 const std::string kBudgetSpent =
@@ -57,6 +60,7 @@ const char* notice_kind(NoticeKind kind) {
         case NoticeKind::TooManyCalls: return "TooManyCalls";
         case NoticeKind::SummaryFailed: return "SummaryFailed";
         case NoticeKind::BudgetSpent: return "BudgetSpent";
+        case NoticeKind::NoBrief: return "NoBrief";
     }
     return "?";
 }
@@ -205,16 +209,18 @@ private:
     Lines* log_ = nullptr;
 };
 
-// A fixture game, the backend above and a session over them, kept in one place so that the
-// session's pointers stay valid.
+// A fixture game, two of the backends above and a session over them, kept in one place so that the
+// session's pointers stay valid: `model` answers the thinker's and the summary calls, `narrator` the
+// narrator's (BRIEF-S6-10).
 struct Bench {
     Game game;
     Backend model;
+    Backend narrator;
     std::optional<Session> session;
 
     Bench(const std::string& fixture, Dice dice, SessionOptions opts = {}, const fs::path& save_dir = {})
         : game(load_game(fixture)) {
-        session.emplace(game, model, std::move(dice), std::move(opts), save_dir);
+        session.emplace(game, ModelRoles{&model, &narrator, &model}, std::move(dice), std::move(opts), save_dir);
     }
     Bench(const Bench&) = delete;
     Bench& operator=(const Bench&) = delete;
@@ -227,6 +233,28 @@ Response counted(Response r, int input, int output) {
     r.input_tokens = input;
     r.output_tokens = output;
     return r;
+}
+
+// A narration (BRIEF-S6-10, choice 14): the thinker's call to engine.narrate, reporting `input` and
+// `output` tokens as the reply it stands for did, and the narrator's reply `text`, reporting none.
+void push_narration(Bench& b, const std::string& text, int input = 0, int output = 0) {
+    b.model.push(counted(narrate(text), input, output));
+    b.narrator.push(say(text));
+}
+
+// A narrator's reply that stops as `stop` does, after the thinker's call to engine.narrate (choice 14:
+// a refused or cut-short reply moves to the narrator).
+void push_narrator_stop(Bench& b, const std::string& text, StopReason stop) {
+    b.model.push(narrate(text));
+    b.narrator.push(say(text, stop));
+}
+
+// A narrator's call that passes `pieces` and then fails, after the thinker's call to engine.narrate.
+void push_narrator_failure(Bench& b, Lines pieces, std::string error) {
+    std::string beat;
+    for (const std::string& piece : pieces) beat += piece;
+    b.model.push(narrate(beat.empty() ? std::string("Nothing.") : beat));
+    b.narrator.fail(std::move(pieces), std::move(error));
 }
 
 SessionOptions budget_of(std::int64_t context_tokens) {
@@ -243,10 +271,10 @@ std::string set_args(const std::string& entity, const std::string& value, const 
 // window of three, the next turn folds the first (as in context_tests.cpp).
 const Lines kThreeInputs = {"I approach the gate.", "I give my name.", "I wait."};
 
-void push_three_turns(Backend& model) {
-    model.push(counted(say("The guard watches."), 400, 20));
-    model.push(counted(say("He asks your name."), 420, 20));
-    model.push(counted(say("He lets you wait."), 1100, 40));
+void push_three_turns(Bench& b) {
+    push_narration(b, "The guard watches.", 400, 20);
+    push_narration(b, "He asks your name.", 420, 20);
+    push_narration(b, "He lets you wait.", 1100, 40);
 }
 
 void play_three_turns(Session& session) {
@@ -273,29 +301,36 @@ std::map<std::string, std::string> files_in(const fs::path& dir) {
 
 // Seven turns over the gate: a call to an action and a direct write; a refusal; a reply cut short;
 // a fold, then a pause; a failure part-way through a reply; a rejected call; and a spent ceiling.
+// The refusal, the reply cut short and the failure are the narrator's; the sixth turn's narrator
+// call takes the total past the ceiling, so that the seventh is stopped.
 const Lines kSevenInputs = {"I steady myself.", "I bite the guard.", "I wait.",     "I knock.",
                             "I step in.",       "I fly.",            "I wait again."};
 
-void push_seven_turns(Backend& model) {
-    model.push(counted(ask({call("c1", "action.rouse", "{" + kMarcus + "}"),
-                            call("c2", "engine.set_value", set_args("character.guard", "attitude", "-1"))},
-                           "Marcus calls on the blood. "),
-                       300, 10));
-    model.push(counted(say("The Beast stirs."), 400, 20));
-    model.push(counted(say("I will not do that.", StopReason::Refused), 420, 20));
-    model.push(counted(say("The guard begins to", StopReason::MaxTokens), 1100, 40));
-    model.push(counted(say("Marcus came to the gate."), 300, 5));  // the summary
-    model.push(counted(say("Let me think. ", StopReason::Paused), 500, 10));
-    model.push(counted(say("The gate opens."), 600, 20));
-    model.fail({"The ", "floor "}, "connection dropped");
-    model.push(counted(ask({call("c3", "action.fly", "{}")}, "He hesitates. "), 1000, 5));
-    model.push(counted(say("Night falls."), 1000, 5));
+void push_seven_turns(Bench& b) {
+    b.model.push(counted(ask({call("c1", "action.rouse", "{" + kMarcus + "}"),
+                              call("c2", "engine.set_value", set_args("character.guard", "attitude", "-1"))},
+                             "Marcus calls on the blood. "),
+                         300, 10));
+    b.model.push(counted(narrate("The Beast stirs."), 400, 20));
+    b.narrator.push(say("Marcus calls on the blood. \n\nThe Beast stirs."));
+    b.model.push(counted(narrate("I will not do that."), 420, 20));
+    b.narrator.push(say("I will not do that.", StopReason::Refused));
+    b.model.push(counted(narrate("The guard begins to"), 1100, 40));
+    b.narrator.push(say("The guard begins to", StopReason::MaxTokens));
+    b.model.push(counted(say("Marcus came to the gate."), 300, 5));  // the summary
+    b.model.push(counted(say("Let me think. ", StopReason::Paused), 500, 10));
+    b.model.push(counted(narrate("The gate opens."), 600, 20));
+    b.narrator.push(say("Let me think. \n\nThe gate opens."));
+    push_narrator_failure(b, {"The ", "floor "}, "connection dropped");
+    b.model.push(counted(ask({call("c3", "action.fly", "{}")}, "He hesitates. "), 1000, 5));
+    b.model.push(narrate("Night falls."));
+    b.narrator.push(counted(say("He hesitates. \n\nNight falls."), 1000, 5));
 }
 
 struct Run {
     std::vector<TurnResult> turns;
     std::string digest;
-    std::vector<std::string> requests;  // each request the model was sent, rendered
+    std::vector<std::string> requests;  // each request the model was sent, then each the narrator was, rendered
     std::map<std::string, std::string> save;
 };
 
@@ -305,14 +340,16 @@ Run play_seven(const fs::path& dir, const TurnListener* listener) {
     Run run;
     {
         Bench b("gate", Dice::seeded(kSeed), opts, dir);
-        push_seven_turns(b.model);
+        push_seven_turns(b);
         for (const std::string& input : kSevenInputs) {
             run.turns.push_back(listener != nullptr ? b.s().play_turn(kGuard, input, *listener)
                                                     : b.s().play_turn(kGuard, input));
         }
         run.digest = b.store().digest();
         for (const Request& r : b.model.requests()) run.requests.push_back(render(r));
+        for (const Request& r : b.narrator.requests()) run.requests.push_back(render(r));
         CHECK_EQ(b.model.remaining(), std::size_t{0});
+        CHECK_EQ(b.narrator.remaining(), std::size_t{0});
     }
     run.save = files_in(dir);  // once the session has closed its log
     return run;
@@ -338,6 +375,8 @@ void nothing_changes_without_a_listener() {
     // The turns are the ones intended, and the listener was told of each kind of thing.
     if (plain.turns.size() == kSevenInputs.size()) {
         CHECK_EQ(plain.turns[0].applied_calls, 2);
+        CHECK_EQ(plain.turns[0].narration, std::string("Marcus calls on the blood. \n\nThe Beast stirs."));
+        CHECK(plain.turns[5].notices.empty());
         CHECK(plain.turns[3].summary_call && plain.turns[3].folded_turns == 1);
         CHECK(plain.turns[4].notices ==
               (std::vector<Notice>{{NoticeKind::ModelUnreachable, kUnreachable + "connection dropped"}}));
@@ -345,7 +384,7 @@ void nothing_changes_without_a_listener() {
         CHECK(plain.turns[6].budget_spent);
     }
     CHECK_LINES(r.starting("summarising"), (Lines{"summarising 1"}));
-    CHECK_LINES(r.starting("discard"), (Lines{"discard 1", "discard 1"}));
+    CHECK_LINES(r.starting("discard"), (Lines{"discard 2", "discard 2"}));
     CHECK_EQ(r.starting("action").size(), std::size_t{1});
     CHECK_EQ(r.starting("operation").size(), std::size_t{2});
     CHECK_LINES(r.starting("notice"),
@@ -358,42 +397,48 @@ void nothing_changes_without_a_listener() {
 
 void pieces() {
     {
+        // The narration is the reply one past the thinker's one call.
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("Marcus turns the letter over."));
+        push_narration(b, "Marcus turns the letter over.");
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I read.", r.listener());
-        CHECK_LINES(r.lines, (Lines{R"(text 1 "Marcus ")", R"(text 1 "turns ")", R"(text 1 "the ")",
-                                    R"(text 1 "letter ")", R"(text 1 "over.")"}));
+        CHECK_LINES(r.lines, (Lines{R"(text 2 "Marcus ")", R"(text 2 "turns ")", R"(text 2 "the ")",
+                                    R"(text 2 "letter ")", R"(text 2 "over.")"}));
         CHECK_EQ(turn.narration, std::string("Marcus turns the letter over."));
-        CHECK(b.model.given() == std::vector<bool>{true});
+        CHECK(b.model.given() == std::vector<bool>{false});
+        CHECK(b.narrator.given() == std::vector<bool>{true});
     }
     {
+        // The thinker's text is not streamed: the action comes first, then the narration.
         Bench b("gate", Dice::from_list({3}));
         b.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "You knock. "));
-        b.model.push(say("The door opens."));
+        b.model.push(narrate("The door opens."));
+        b.narrator.push(say("You knock. \n\nThe door opens."));
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_LINES(r.lines,
-                    (Lines{R"(text 1 "You ")", R"(text 1 "knock. ")", kRouse,
-                           "operation adjust character.marcus.hunger 1 -> 3", R"(text 2 "The ")", R"(text 2 "door ")",
-                           R"(text 2 "opens.")"}));
+                    (Lines{kRouse, "operation adjust character.marcus.hunger 1 -> 3", R"(text 3 "You ")",
+                           R"(text 3 "knock. ")", "text 3 \"\n\nThe \"", R"(text 3 "door ")", R"(text 3 "opens.")"}));
         CHECK_EQ(turn.narration, std::string("You knock. \n\nThe door opens."));
-        CHECK(b.model.given() == (std::vector<bool>{true, true}));
+        CHECK_EQ(turn.thinker_text, std::string("You knock. "));
+        CHECK(b.model.given() == (std::vector<bool>{false, false}));
+        CHECK(b.narrator.given() == std::vector<bool>{true});
     }
     {
         // Each piece is made valid as the narration is, so the pieces still join to the narration;
         // an empty piece is not passed on.
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("caf\xe9 au lait"));
+        b.model.push(narrate("A coffee."));
+        b.narrator.push(say("caf\xe9 au lait"));
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I order.", r.listener());
-        CHECK_LINES(r.lines, (Lines{"text 1 \"caf\xEF\xBF\xBD \"", R"(text 1 "au ")", R"(text 1 "lait")"}));
+        CHECK_LINES(r.lines, (Lines{"text 2 \"caf\xEF\xBF\xBD \"", R"(text 2 "au ")", R"(text 2 "lait")"}));
         CHECK_EQ(turn.narration, std::string("caf\xEF\xBF\xBD au lait"));
 
-        b.model.fail({"", "The ", ""}, "connection dropped");
+        push_narrator_failure(b, {"", "The ", ""}, "connection dropped");
         Recorder again;
         b.s().play_turn(kGuard, "Again.", again.listener());
-        CHECK_LINES(again.lines, (Lines{R"(text 1 "The ")", "discard 1",
+        CHECK_LINES(again.lines, (Lines{R"(text 2 "The ")", "discard 2",
                                         "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
     }
 }
@@ -410,7 +455,7 @@ void order_of_a_full_turn() {
                       call("c3", "action.resist", R"({"character":"character.marcus","difficulty":0})"),
                       call("c4", "action.resist", R"({"character":"character.thrall","difficulty":1})"),
                       call("c5", "engine.set_value", set_args("character.marcus", "attitude", R"("-2")"))}));
-    b.model.push(say("The Beast subsides."));
+    push_narration(b, "The Beast subsides.");
     Recorder r;
     const TurnResult turn = b.s().play_turn("character.marcus", "I hold on.", r.listener());  // vigil's player
     CHECK_LINES(r.lines,
@@ -419,8 +464,8 @@ void order_of_a_full_turn() {
                        "operation adjust character.marcus.willpower -1 -> 4",
                        "operation adjust character.marcus.hunger 1 -> 3",
                        "operation adjust character.marcus.hunger 1 -> 4",
-                       "operation set character.marcus.attitude -2 -> -2", R"(text 2 "The ")", R"(text 2 "Beast ")",
-                       R"(text 2 "subsides.")"}));
+                       "operation set character.marcus.attitude -2 -> -2", R"(text 3 "The ")", R"(text 3 "Beast ")",
+                       R"(text 3 "subsides.")"}));
     CHECK_EQ(turn.applied_calls, 2);
     CHECK_EQ(turn.rejected_calls, 3);
     CHECK_EQ(turn.call_results.size(), std::size_t{5});
@@ -442,11 +487,12 @@ void rejected_calls_send_nothing() {
     b.model.push(ask({call("c1", "action.nickname", R"({"character":"character.guard","name":"Ærin"})"),
                       call("c2", "engine.set_value", set_args("character.marcus", "hunger", R"("0")"))},
                      "Names are traded. "));
-    b.model.push(say("The guard shrugs."));
+    b.model.push(narrate("The guard shrugs."));
+    b.narrator.push(say("Names are traded. \n\nThe guard shrugs."));
     Recorder r;
     const TurnResult turn = b.s().play_turn(kGuard, "We trade names.", r.listener());
-    CHECK_LINES(r.lines, (Lines{R"(text 1 "Names ")", R"(text 1 "are ")", R"(text 1 "traded. ")",
-                                R"(text 2 "The ")", R"(text 2 "guard ")", R"(text 2 "shrugs.")"}));
+    CHECK_LINES(r.lines, (Lines{R"(text 3 "Names ")", R"(text 3 "are ")", R"(text 3 "traded. ")",
+                                "text 3 \"\n\nThe \"", R"(text 3 "guard ")", R"(text 3 "shrugs.")"}));
     CHECK_EQ(turn.rejected_calls, 2);
     CHECK_EQ(turn.applied_calls, 0);
 }
@@ -455,28 +501,31 @@ void rejected_calls_send_nothing() {
 void a_d20_attack() {
     Bench b("crypt", Dice::from_list({15, 4}));
     b.model.push(ask({call("c1", "action.attack", R"({"target":"character.goblin","bonus":2})")}));
-    b.model.push(say("Down it goes."));
+    push_narration(b, "Down it goes.");
     Recorder r;
     b.s().play_turn("character.goblin", "I attack the goblin.", r.listener());  // crypt's player
     CHECK_LINES(r.lines, (Lines{R"(action action.attack {"target":"character.goblin","bonus":2} )"
                                 R"({"damage":4,"hit":true,"total":17} roll attack 1d20 [15] roll damage 1d6 [4])",
-                                "operation adjust character.goblin.hit_points -4 -> 3", R"(text 2 "Down ")",
-                                R"(text 2 "it ")", R"(text 2 "goes.")"}));
+                                "operation adjust character.goblin.hit_points -4 -> 3", R"(text 3 "Down ")",
+                                R"(text 3 "it ")", R"(text 3 "goes.")"}));
 }
 
 // ---- 4. Refused ----
 
 void refused() {
     {
+        // The narrator refuses part way through its reply, which is dropped.
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("I will not.", StopReason::Refused));
+        push_narrator_stop(b, "I will not.", StopReason::Refused);
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I bite the guard.", r.listener());
-        CHECK_LINES(r.lines, (Lines{R"(text 1 "I ")", R"(text 1 "will ")", R"(text 1 "not.")", "discard 1",
+        CHECK_LINES(r.lines, (Lines{R"(text 2 "I ")", R"(text 2 "will ")", R"(text 2 "not.")", "discard 2",
                                     "notice Refused " + kRefused}));
         CHECK_EQ(turn.narration, std::string());
     }
     {
+        // The thinker refuses, with no text and then with some: nothing of it was streamed, so
+        // nothing is discarded, and the narrator is not called.
         Bench b("gate", Dice::from_list({}));
         Response silent;
         silent.stop = StopReason::Refused;
@@ -484,19 +533,27 @@ void refused() {
         Recorder r;
         b.s().play_turn(kGuard, "I bite the guard.", r.listener());
         CHECK_LINES(r.lines, (Lines{"notice Refused " + kRefused}));
+
+        b.model.push(say("I will not.", StopReason::Refused));
+        Recorder again;
+        const TurnResult turn = b.s().play_turn(kGuard, "I bite the guard again.", again.listener());
+        CHECK_LINES(again.lines, (Lines{"notice Refused " + kRefused}));
+        CHECK_EQ(turn.thinker_text, std::string());
+        CHECK(b.narrator.requests().empty());
     }
     {
-        // The second reply is dropped, and the action applied before it stands (D-029).
+        // The narration is dropped, and the action applied before it stands (D-029). The thinker's
+        // text was never narration, so the turn has none.
         Bench b("gate", Dice::from_list({3}));
         b.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains. "));
-        b.model.push(say("No more.", StopReason::Refused));
+        push_narrator_stop(b, "No more.", StopReason::Refused);
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I steady myself.", r.listener());
         CHECK_LINES(r.lines,
-                    (Lines{R"(text 1 "Marcus ")", R"(text 1 "strains. ")", kRouse,
-                           "operation adjust character.marcus.hunger 1 -> 3", R"(text 2 "No ")", R"(text 2 "more.")",
-                           "discard 2", "notice Refused " + kRefused}));
-        CHECK_EQ(turn.narration, std::string("Marcus strains. "));
+                    (Lines{kRouse, "operation adjust character.marcus.hunger 1 -> 3", R"(text 3 "No ")",
+                           R"(text 3 "more.")", "discard 3", "notice Refused " + kRefused}));
+        CHECK_EQ(turn.narration, std::string());
+        CHECK_EQ(turn.thinker_text, std::string("Marcus strains. "));
         CHECK_EQ(integer_of(b.store(), "character.marcus", "hunger"), 3);
     }
 }
@@ -506,16 +563,17 @@ void refused() {
 void failed_part_way() {
     {
         Bench b("gate", Dice::from_list({}));
-        b.model.fail({"The ", "gate "}, "connection dropped");
+        push_narrator_failure(b, {"The ", "gate "}, "connection dropped");
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
-        CHECK_LINES(r.lines, (Lines{R"(text 1 "The ")", R"(text 1 "gate ")", "discard 1",
+        CHECK_LINES(r.lines, (Lines{R"(text 2 "The ")", R"(text 2 "gate ")", "discard 2",
                                     "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
         CHECK(turn.notices ==
               (std::vector<Notice>{{NoticeKind::ModelUnreachable, kUnreachable + "connection dropped"}}));
         CHECK_EQ(turn.narration, std::string());
     }
     {
+        // The thinker's call fails, which is never streamed.
         Bench b("gate", Dice::from_list({}));
         b.model.fail({}, "timed out");
         Recorder r;
@@ -527,7 +585,7 @@ void failed_part_way() {
         CHECK_LINES(exhausted.lines, (Lines{"notice ModelUnreachable " + kExhausted}));
 
         // Only an empty piece before the failure: nothing reached on_text, so nothing is discarded.
-        b.model.fail({""}, "connection dropped");
+        push_narrator_failure(b, {""}, "connection dropped");
         Recorder empty;
         b.s().play_turn(kGuard, "I knock once more.", empty.listener());
         CHECK_LINES(empty.lines, (Lines{"notice ModelUnreachable " + kUnreachable + "connection dropped"}));
@@ -539,21 +597,23 @@ void failed_part_way() {
 void kept_replies() {
     {
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("The guard begins to", StopReason::MaxTokens));
+        push_narrator_stop(b, "The guard begins to", StopReason::MaxTokens);
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I wait.", r.listener());
-        CHECK_LINES(r.lines, (Lines{R"(text 1 "The ")", R"(text 1 "guard ")", R"(text 1 "begins ")",
-                                    R"(text 1 "to")", "notice CutShort " + kCutShort}));
+        CHECK_LINES(r.lines, (Lines{R"(text 2 "The ")", R"(text 2 "guard ")", R"(text 2 "begins ")",
+                                    R"(text 2 "to")", "notice CutShort " + kCutShort}));
         CHECK_EQ(turn.narration, std::string("The guard begins to"));
     }
     {
+        // The thinker pauses and goes on; only the narration is streamed.
         Bench b("gate", Dice::from_list({}));
         b.model.push(say("Let me think. ", StopReason::Paused));
-        b.model.push(say("The guard nods."));
+        b.model.push(narrate("The guard nods."));
+        b.narrator.push(say("Let me think. \n\nThe guard nods."));
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I wait.", r.listener());
-        CHECK_LINES(r.lines, (Lines{R"(text 1 "Let ")", R"(text 1 "me ")", R"(text 1 "think. ")",
-                                    R"(text 2 "The ")", R"(text 2 "guard ")", R"(text 2 "nods.")"}));
+        CHECK_LINES(r.lines, (Lines{R"(text 3 "Let ")", R"(text 3 "me ")", R"(text 3 "think. ")",
+                                    "text 3 \"\n\nThe \"", R"(text 3 "guard ")", R"(text 3 "nods.")"}));
         CHECK_EQ(turn.narration, std::string("Let me think. \n\nThe guard nods."));
         CHECK(turn.notices.empty());
     }
@@ -570,20 +630,22 @@ bool is_summary_request(const Request& r) {
 void the_summary_call() {
     {
         Bench b("gate", Dice::from_list({}), budget_of(1000));
-        push_three_turns(b.model);
+        push_three_turns(b);
         play_three_turns(b.s());
         b.model.push(counted(say("Marcus came to the gate."), 300, 5));
-        b.model.push(counted(say("The gate creaks."), 700, 30));
+        push_narration(b, "The gate creaks.", 700, 30);
         Recorder r;
         b.model.log_to(&r.lines);
+        b.narrator.log_to(&r.lines);
         const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_EQ(turn.folded_turns, 1);
-        // on_summarising comes before the summary call, which is given no function; the call that
-        // plays the turn is given one.
-        CHECK_LINES(r.lines, (Lines{"summarising 1", "call", "call streamed", R"(text 1 "The ")", R"(text 1 "gate ")",
-                                    R"(text 1 "creaks.")"}));
+        // on_summarising comes before the summary call, which is given no function, as the thinker's
+        // call is; the narrator's call is given one.
+        CHECK_LINES(r.lines, (Lines{"summarising 1", "call", "call", "call streamed", R"(text 2 "The ")",
+                                    R"(text 2 "gate ")", R"(text 2 "creaks.")"}));
         // The three turns before were played with no listener.
-        CHECK(b.model.given() == (std::vector<bool>{false, false, false, false, true}));
+        CHECK(b.model.given() == (std::vector<bool>{false, false, false, false, false}));
+        CHECK(b.narrator.given() == (std::vector<bool>{false, false, false, true}));
         CHECK_EQ(b.model.requests().size(), std::size_t{5});
         if (b.model.requests().size() == 5) {
             CHECK(is_summary_request(b.model.requests()[3]));
@@ -593,59 +655,63 @@ void the_summary_call() {
     {
         // A summary call that fails part-way passes nothing, since it is given no function.
         Bench b("gate", Dice::from_list({}), budget_of(1000));
-        push_three_turns(b.model);
+        push_three_turns(b);
         play_three_turns(b.s());
         b.model.fail({"Marcus ", "came "}, "connection dropped");
         b.model.push(counted(ask({call("c1", "engine.set_value", set_args("scene.gate", "mood", R"("tense")"))},
                                  "The gate creaks. "),
                              700, 30));
-        b.model.push(say("Silence."));
+        b.model.push(narrate("Silence."));
+        b.narrator.push(say("The gate creaks. \n\nSilence."));
         Recorder r;
         b.model.log_to(&r.lines);
+        b.narrator.log_to(&r.lines);
         const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK_EQ(turn.folded_turns, 0);
-        CHECK_LINES(r.lines, (Lines{"summarising 1", "call", "notice SummaryFailed " + kSummaryFailed,
-                                    "call streamed", R"(text 1 "The ")", R"(text 1 "gate ")", R"(text 1 "creaks. ")",
-                                    "operation set scene.gate.mood \"tense\" -> \"tense\"", "call streamed",
-                                    R"(text 2 "Silence.")"}));
-        CHECK(b.model.given() == (std::vector<bool>{false, false, false, false, true, true}));
+        CHECK_LINES(r.lines, (Lines{"summarising 1", "call", "notice SummaryFailed " + kSummaryFailed, "call",
+                                    "operation set scene.gate.mood \"tense\" -> \"tense\"", "call", "call streamed",
+                                    R"(text 3 "The ")", R"(text 3 "gate ")", R"(text 3 "creaks. ")",
+                                    "text 3 \"\n\nSilence.\""}));
+        CHECK(b.model.given() == (std::vector<bool>{false, false, false, false, false, false}));
+        CHECK(b.narrator.given() == (std::vector<bool>{false, false, false, true}));
     }
     {
         // The number is the turns chosen for this fold: two at once with none folded before, then
         // two more with two folded already (as in context_tests.cpp's folding()).
         Bench b("gate", Dice::from_list({}), budget_of(1000));
-        b.model.push(counted(say("The guard watches."), 400, 20));
-        b.model.push(counted(say("He asks your name."), 420, 20));
-        b.model.push(counted(say("He lets you wait."), 450, 20));
-        b.model.push(counted(say("Nothing happens."), 1100, 40));
+        push_narration(b, "The guard watches.", 400, 20);
+        push_narration(b, "He asks your name.", 420, 20);
+        push_narration(b, "He lets you wait.", 450, 20);
+        push_narration(b, "Nothing happens.", 1100, 40);
         play_four_turns(b.s());
         b.model.push(counted(say("Marcus came to the gate and gave his name."), 600, 15));
-        b.model.push(counted(say("The gate creaks."), 700, 30));
+        push_narration(b, "The gate creaks.", 700, 30);
         Recorder fifth;
         CHECK_EQ(b.s().play_turn(kGuard, "I knock.", fifth.listener()).folded_turns, 2);
         CHECK_LINES(fifth.lines,
-                    (Lines{"summarising 2", R"(text 1 "The ")", R"(text 1 "gate ")", R"(text 1 "creaks.")"}));
+                    (Lines{"summarising 2", R"(text 2 "The ")", R"(text 2 "gate ")", R"(text 2 "creaks.")"}));
 
-        b.model.push(counted(say("The gate creaks again."), 1100, 30));
+        push_narration(b, "The gate creaks again.", 1100, 30);
         CHECK(!b.s().play_turn(kGuard, "I knock again.").summary_call);
         b.model.push(counted(say("Marcus waited at the gate."), 650, 10));
-        b.model.push(counted(say("Silence."), 700, 10));
+        push_narration(b, "Silence.", 700, 10);
         Recorder seventh;
         CHECK_EQ(b.s().play_turn(kGuard, "I leave.", seventh.listener()).folded_turns, 2);
-        CHECK_LINES(seventh.lines, (Lines{"summarising 2", R"(text 1 "Silence.")"}));
+        CHECK_LINES(seventh.lines, (Lines{"summarising 2", R"(text 2 "Silence.")"}));
         CHECK_EQ(b.model.remaining(), std::size_t{0});
+        CHECK_EQ(b.narrator.remaining(), std::size_t{0});
     }
     {
         // Folding stops at three quarters of the budget, so one turn is chosen though four are in
         // the window (as in context_tests.cpp's folding_stops_at_three_quarters_of_the_budget).
         Bench b("gate", Dice::from_list({}), budget_of(1000));
-        b.model.push(counted(say(std::string(900, 'x')), 400, 300));
-        b.model.push(counted(say("He asks your name."), 720, 20));
-        b.model.push(counted(say("He lets you wait."), 750, 20));
-        b.model.push(counted(say("Nothing happens."), 980, 20));
+        push_narration(b, std::string(900, 'x'), 400, 300);
+        push_narration(b, "He asks your name.", 720, 20);
+        push_narration(b, "He lets you wait.", 750, 20);
+        push_narration(b, "Nothing happens.", 980, 20);
         play_four_turns(b.s());
         b.model.push(counted(say("Marcus came to the gate."), 500, 10));
-        b.model.push(counted(say("The gate creaks."), 600, 20));
+        push_narration(b, "The gate creaks.", 600, 20);
         Recorder r;
         CHECK_EQ(b.s().play_turn(kGuard, "I knock.", r.listener()).folded_turns, 1);
         CHECK_LINES(r.starting("summarising"), (Lines{"summarising 1"}));
@@ -669,13 +735,21 @@ void expect_notices(Bench& b, const std::string& input, const std::vector<Notice
 void every_notice_kind() {
     {
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("No.", StopReason::Refused));
+        push_narrator_stop(b, "No.", StopReason::Refused);
         EXPECT_NOTICES(b, "I bite.", (std::vector<Notice>{{NoticeKind::Refused, kRefused}}));
     }
     {
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("The guard", StopReason::MaxTokens));
+        push_narrator_stop(b, "The guard", StopReason::MaxTokens);
         EXPECT_NOTICES(b, "I wait.", (std::vector<Notice>{{NoticeKind::CutShort, kCutShort}}));
+    }
+    {
+        // Two replies with no call to engine.narrate: the thinker is asked once more, then the turn
+        // ends with no brief.
+        Bench b("gate", Dice::from_list({}));
+        b.model.push(say("The guard waits."));
+        b.model.push(say("Still the guard waits."));
+        EXPECT_NOTICES(b, "I wait.", (std::vector<Notice>{{NoticeKind::NoBrief, kNoBrief}}));
     }
     {
         Bench b("gate", Dice::from_list({}));
@@ -698,22 +772,28 @@ void every_notice_kind() {
     {
         // No replies left after three turns: the summary call and the turn's call both fail.
         Bench b("gate", Dice::from_list({}), budget_of(1000));
-        push_three_turns(b.model);
+        push_three_turns(b);
         play_three_turns(b.s());
         EXPECT_NOTICES(b, "I knock.",
                        (std::vector<Notice>{{NoticeKind::SummaryFailed, kSummaryFailed},
                                             {NoticeKind::ModelUnreachable, kExhausted}}));
     }
     {
-        // The three turns use 2000 tokens, which spends the ceiling of 2000. The next would fold, but
-        // no call is made, not even the summary call, and nothing reaches on_text.
+        // The three turns use 2000 tokens, the third turn's narrator call spending the ceiling of
+        // 2000. The next would fold, but no call is made, not even the summary call, and nothing
+        // reaches on_text.
         SessionOptions opts = budget_of(1000);
         opts.session_tokens = 2000;
         Bench b("gate", Dice::from_list({}), opts);
-        push_three_turns(b.model);
+        push_narration(b, "The guard watches.", 400, 20);
+        push_narration(b, "He asks your name.", 420, 20);
+        b.model.push(counted(narrate("He lets you wait."), 1100, 0));
+        b.narrator.push(counted(say("He lets you wait."), 0, 40));
         play_three_turns(b.s());
-        b.model.push(say("Never sent."));
+        CHECK_EQ(b.s().tokens_used(), 2000);
+        push_narration(b, "Never sent.");
         const std::size_t sent = b.model.requests().size();
+        const std::size_t narrated = b.narrator.requests().size();
         Recorder r;
         const TurnResult turn = b.s().play_turn(kGuard, "I knock.", r.listener());
         CHECK(turn.notices == (std::vector<Notice>{{NoticeKind::BudgetSpent, kBudgetSpent}}));
@@ -721,6 +801,7 @@ void every_notice_kind() {
         CHECK(!turn.summary_call);
         CHECK_LINES(r.lines, (Lines{"notice BudgetSpent " + kBudgetSpent}));
         CHECK_EQ(b.model.requests().size(), sent);
+        CHECK_EQ(b.narrator.requests().size(), narrated);
     }
 }
 
@@ -729,8 +810,8 @@ void every_notice_kind() {
 void no_on_text() {
     Bench b("gate", Dice::from_list({3}));
     b.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains. "));
-    b.model.push(say("No more.", StopReason::Refused));
-    b.model.fail({"The ", "gate "}, "connection dropped");
+    push_narrator_stop(b, "No more.", StopReason::Refused);
+    push_narrator_failure(b, {"The ", "gate "}, "connection dropped");
     Recorder r;
     TurnListener listener = r.listener();
     listener.on_text = nullptr;
@@ -740,14 +821,15 @@ void no_on_text() {
                 (Lines{kRouse, "operation adjust character.marcus.hunger 1 -> 3", "notice Refused " + kRefused,
                        "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
     CHECK(b.model.given() == (std::vector<bool>{false, false, false}));
+    CHECK(b.narrator.given() == (std::vector<bool>{false, false}));
 }
 
 // An empty member is never called: a listener with on_text but no on_discard hears a refused reply
 // and a reply that failed part-way, and each turn plays on to its notice.
 void on_text_without_on_discard() {
     Bench b("gate", Dice::from_list({}));
-    b.model.push(say("I will not.", StopReason::Refused));
-    b.model.fail({"The "}, "connection dropped");
+    push_narrator_stop(b, "I will not.", StopReason::Refused);
+    push_narrator_failure(b, {"The "}, "connection dropped");
     Recorder r;
     const TurnListener full = r.listener();
     TurnListener listener;
@@ -755,14 +837,15 @@ void on_text_without_on_discard() {
     listener.on_notice = full.on_notice;
     const TurnResult refused = b.s().play_turn(kGuard, "I bite the guard.", listener);
     const TurnResult dropped = b.s().play_turn(kGuard, "I knock.", listener);
-    CHECK_LINES(r.lines, (Lines{R"(text 1 "I ")", R"(text 1 "will ")", R"(text 1 "not.")", "notice Refused " + kRefused,
-                                R"(text 1 "The ")", "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
+    CHECK_LINES(r.lines, (Lines{R"(text 2 "I ")", R"(text 2 "will ")", R"(text 2 "not.")", "notice Refused " + kRefused,
+                                R"(text 2 "The ")", "notice ModelUnreachable " + kUnreachable + "connection dropped"}));
     CHECK(refused.notices == (std::vector<Notice>{{NoticeKind::Refused, kRefused}}));
     CHECK(dropped.notices ==
           (std::vector<Notice>{{NoticeKind::ModelUnreachable, kUnreachable + "connection dropped"}}));
     CHECK_EQ(refused.narration, std::string());
     CHECK_EQ(dropped.narration, std::string());
-    CHECK(b.model.given() == (std::vector<bool>{true, true}));
+    CHECK(b.model.given() == (std::vector<bool>{false, false}));
+    CHECK(b.narrator.given() == (std::vector<bool>{true, true}));
 }
 
 // ---- 10. The ceiling in force ----
@@ -788,7 +871,7 @@ void ceiling() {
 void a_listener_that_throws() {
     {
         Bench b("gate", Dice::from_list({}));
-        b.model.push(say("The guard nods."));
+        push_narration(b, "The guard nods.");
         TurnListener listener;
         listener.on_text = [](int, std::string_view) { throw ModelError("the front-end went away"); };
         CHECK_EQ(ERROR_FROM(ModelError, b.s().play_turn(kGuard, "I wait.", listener)),

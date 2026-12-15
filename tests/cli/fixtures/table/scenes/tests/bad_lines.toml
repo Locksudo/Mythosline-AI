@@ -5,4 +5,5 @@ seed = 1
 [[turn]]
 by = "character.wren"
 player = "I look around."
-model = [ { text = "Rain on the cobbles." } ]
+model = [ { call = "engine.narrate", args = { beat = "Rain on the cobbles." } } ]
+narrator = "Rain on the cobbles."

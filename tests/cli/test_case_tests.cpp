@@ -13,6 +13,9 @@
 // when its kind is declared and its name follows the rule for names, and a reference to one; an
 // undeclared kind, a badly formed name and an undeclared value are refused; and an expected entity
 // that the test case does not make fails it once it has played.
+//
+// From BRIEF-S6-10 a test case is run with a scripted backend for each role, so the thinker's
+// requests are those of `backends.thinker` and a summary call's those of `backends.summary`.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -187,15 +190,15 @@ void start_scene() {
         const TestCase test = read_test_case(*doc, c, problems);
         CHECK(problems.empty());
 
-        ScriptedBackend backend;
+        ScriptedRoles backends;
         std::vector<Problem> failures;
         std::string digest;
         std::chrono::steady_clock::duration slowest = std::chrono::steady_clock::duration::zero();
-        run_test_case(c.game, test, doc->path, backend, failures, digest, slowest);
+        run_test_case(c.game, test, doc->path, backends, failures, digest, slowest);
         CHECK(failures.empty());
         CHECK(!digest.empty());
-        CHECK(!backend.requests().empty());
-        for (const Request& r : backend.requests()) {
+        CHECK(!backends.thinker.requests().empty());
+        for (const Request& r : backends.thinker.requests()) {
             CHECK(starts_with(fresh_text(r), std::string("## Current scene: ") + e.scene + "\n"));
         }
     }
@@ -275,8 +278,8 @@ model = [ { input_tokens = 7 } ]
     CHECK_EQ(back.output_tokens, 12);
 }
 
-// Runs the test case at `path` of the checked experience `c` with a fresh scripted backend.
-std::vector<Problem> run(const CheckedExperience& c, std::string_view path, ScriptedBackend& backend) {
+// Runs the test case at `path` of the checked experience `c` with fresh scripted backends.
+std::vector<Problem> run(const CheckedExperience& c, std::string_view path, ScriptedRoles& backends) {
     std::vector<Problem> failures;
     const Document* doc = find_document(c.exp, path);
     CHECK(doc != nullptr);
@@ -286,29 +289,33 @@ std::vector<Problem> run(const CheckedExperience& c, std::string_view path, Scri
     CHECK(problems.empty());
     std::string digest;
     Clock::duration slowest = Clock::duration::zero();
-    run_test_case(c.game, test, doc->path, backend, failures, digest, slowest);
+    run_test_case(c.game, test, doc->path, backends, failures, digest, slowest);
     return failures;
 }
 
-// fold.toml: its fourth turn's summary reply is pushed before the turn's own and answers the
-// summary call, the request made with the summary call's limit and the fold's instructions; the
-// turn's own call then follows.
+// fold.toml: its fourth turn's summary reply answers the summary call, the request made with the
+// summary call's limit and the fold's instructions; the turn's own call then follows.
 void summary_first() {
     const CheckedExperience c = check_experience("fixtures/budget");
     CHECK(c.runnable);
-    ScriptedBackend backend;
-    const std::vector<Problem> failures = run(c, "scenes/tests/fold.toml", backend);
+    ScriptedRoles backends;
+    const std::vector<Problem> failures = run(c, "scenes/tests/fold.toml", backends);
     CHECK(failures.empty());
-    const std::vector<Request>& requests = backend.requests();
-    CHECK_EQ(requests.size(), 6u);  // three turns, the summary call, the fourth turn and the fifth
-    if (requests.size() != 6) return;
+    const std::vector<Request>& summaries = backends.summary.requests();
+    CHECK_EQ(summaries.size(), 1u);
+    if (summaries.size() == 1) {
+        CHECK_EQ(summaries[0].max_tokens, 1024);
+        CHECK(starts_with(first_text(summaries[0]), "Fold the turns below into the story so far."));
+    }
+    const std::vector<Request>& requests = backends.thinker.requests();
+    CHECK_EQ(requests.size(), 5u);  // three turns, the fourth turn and the fifth
+    if (requests.size() != 5) return;
     for (std::size_t i = 0; i < requests.size(); ++i) {
-        const bool summary = i == 3;
-        CHECK_EQ(requests[i].max_tokens, summary ? 1024 : 4096);
-        CHECK_EQ(starts_with(first_text(requests[i]), "Fold the turns below into the story so far."), summary);
+        CHECK_EQ(requests[i].max_tokens, 16000);
+        CHECK(!starts_with(first_text(requests[i]), "Fold the turns below into the story so far."));
     }
     // The turn after the summary call sends the summary its reply gave.
-    CHECK(contains(fresh_text(requests[4]),
+    CHECK(contains(fresh_text(requests[3]),
                    "You came into the long hall, where candles gutter and the portraits all look towards the far door."));
 }
 
@@ -343,28 +350,29 @@ void save_directory() {
     CHECK(!ec && fs::equivalent(now, temp, ec) && !ec);  // else the checks below prove nothing
 
     {
-        ScriptedBackend backend;
-        const std::vector<Problem> failures = run(c, "scenes/tests/resume.toml", backend);
+        ScriptedRoles backends;
+        const std::vector<Problem> failures = run(c, "scenes/tests/resume.toml", backends);
         CHECK(failures.empty());
         for (const Problem& f : failures) std::cerr << "    " << format_problem(f) << '\n';
-        CHECK_EQ(backend.requests().size(), 9u);  // the fifth turn made none, the sixth two, each fold one
+        // The fifth turn made none, the sixth two, each fold one.
+        CHECK_EQ(backends.thinker.requests().size() + backends.summary.requests().size(), 9u);
         CHECK(is_empty_directory(temp));
     }
     {
-        ScriptedBackend backend;
-        const std::vector<Problem> failures = run(c, "failing/tests/h_stops_after_resume.toml", backend);
+        ScriptedRoles backends;
+        const std::vector<Problem> failures = run(c, "failing/tests/h_stops_after_resume.toml", backends);
         CHECK_EQ(failures.size(), 1u);
         if (failures.size() == 1) {
             CHECK_EQ(format_problem(failures[0]),
-                     "failing/tests/h_stops_after_resume.toml:12:1: turn 2: the engine asked the model for more "
+                     "failing/tests/h_stops_after_resume.toml:13:1: turn 2: the engine asked the model for more "
                      "replies than the test gives");
         }
         CHECK(is_empty_directory(temp));
     }
     {
         set_temp_directory(temp / "missing");
-        ScriptedBackend backend;
-        const std::vector<Problem> failures = run(c, "scenes/tests/resume.toml", backend);
+        ScriptedRoles backends;
+        const std::vector<Problem> failures = run(c, "scenes/tests/resume.toml", backends);
         CHECK_EQ(failures.size(), 1u);
         if (failures.size() == 1) {
             CHECK_EQ(failures[0].pos.file, "scenes/tests/resume.toml");
@@ -373,10 +381,10 @@ void save_directory() {
             CHECK(starts_with(failures[0].message, "could not make a save directory for the test: "));
             CHECK(failures[0].message.size() > std::string("could not make a save directory for the test: ").size());
         }
-        CHECK(backend.requests().empty());
+        CHECK(backends.thinker.requests().empty());
         CHECK(!fs::exists(temp / "missing"));
         // A test case that does not resume needs no save directory, so it still runs.
-        CHECK(run(c, "scenes/tests/fold.toml", backend).empty());
+        CHECK(run(c, "scenes/tests/fold.toml", backends).empty());
     }
     set_temp_directory(temp);
 }
@@ -493,27 +501,30 @@ model = [ { text = "B." } ]
 [[turn]]
 by = "character.wren"
 player = "I knock."
-model = [ { text = "Nothing stirs." } ]
+model = [ { call = "engine.narrate", args = { beat = "Nothing stirs." } } ]
+narrator = "Nothing stirs."
 
 [[turn]]
 by = "character.ash"
 player = "I listen."
-model = [ { text = "Rain, and nothing else." } ]
+model = [ { call = "engine.narrate", args = { beat = "Rain, and nothing else." } } ]
+narrator = "Rain, and nothing else."
 )",
                                           doc, problems);
         CHECK(problems.empty());
-        ScriptedBackend backend;
+        ScriptedRoles backends;
         std::vector<Problem> failures;
         std::string digest;
         Clock::duration slowest = Clock::duration::zero();
-        run_test_case(table.game, test, path, backend, failures, digest, slowest);
+        run_test_case(table.game, test, path, backends, failures, digest, slowest);
         CHECK(failures.empty());
         for (const Problem& f : failures) std::cerr << "    " << format_problem(f) << '\n';
-        CHECK_EQ(backend.requests().size(), 2u);
-        if (backend.requests().size() == 2) {
-            CHECK_EQ(last_user_text(backend.requests()[0]), "character.wren: I knock.");
-            CHECK(starts_with(last_user_text(backend.requests()[1]), "character.ash: "));
-            CHECK_EQ(last_user_text(backend.requests()[1]), "character.ash: I listen.");
+        const std::vector<Request>& requests = backends.thinker.requests();
+        CHECK_EQ(requests.size(), 2u);
+        if (requests.size() == 2) {
+            CHECK_EQ(last_user_text(requests[0]), "character.wren: I knock.");
+            CHECK(starts_with(last_user_text(requests[1]), "character.ash: "));
+            CHECK_EQ(last_user_text(requests[1]), "character.ash: I listen.");
         }
     }
 }
@@ -601,8 +612,9 @@ by = "character.wren"
 player = "One."
 model = [
   { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the archivist" } } },
-  { text = "A." },
+  { call = "engine.narrate", args = { beat = "A." } },
 ]
+narrator = "A."
 
 [expect]
 "person.ilse.epithet" = "the archivist"
@@ -612,14 +624,14 @@ model = [
 )",
                                           doc, problems);
         CHECK(problems.empty());
-        ScriptedBackend backend;
+        ScriptedRoles backends;
         std::vector<Problem> failures;
         std::string digest;
         Clock::duration slowest = Clock::duration::zero();
-        run_test_case(made.game, test, path, backend, failures, digest, slowest);
+        run_test_case(made.game, test, path, backends, failures, digest, slowest);
         const std::vector<std::string> want = {
-            "scenes/tests/made.toml:14:1: expected person.vane.epithet = \"the doorman\", but person.vane was not made",
-            "scenes/tests/made.toml:15:1: expected promise.oath.owed_to = person.ilse, but promise.oath was not made",
+            "scenes/tests/made.toml:15:1: expected person.vane.epithet = \"the doorman\", but person.vane was not made",
+            "scenes/tests/made.toml:16:1: expected promise.oath.owed_to = person.ilse, but promise.oath was not made",
         };
         CHECK_EQ(failures.size(), want.size());
         for (std::size_t i = 0; i < failures.size() && i < want.size(); ++i) {

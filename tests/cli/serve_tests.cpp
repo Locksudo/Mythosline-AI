@@ -84,11 +84,17 @@ Response call_reply(std::string name, std::string args_json) {
     return r;
 }
 
-Response counted_reply(std::string text, int input_tokens, int output_tokens) {
-    Response r = text_reply(std::move(text));
-    r.input_tokens = input_tokens;
-    r.output_tokens = output_tokens;
-    return r;
+// The thinker's call to engine.narrate with `beat` (BRIEF-S6-10), which holds no character that JSON
+// escapes; serve's single backend then answers the narrator's call with the next reply queued.
+Response narrate_reply(const std::string& beat) {
+    return call_reply("engine.narrate", "{\"beat\":\"" + beat + "\"}");
+}
+
+// A narration as one backend gives it: the thinker's call to engine.narrate, then the narrator's
+// reply, `text` (BRIEF-S6-10, choice 14).
+void push_narration(ScriptedBackend& backend, const std::string& text) {
+    backend.push(narrate_reply(text));
+    backend.push(text_reply(text));
 }
 
 const CheckedExperience& serve_fixture() {
@@ -143,8 +149,8 @@ void one_line_each() {
     const auto push_all = [](ScriptedBackend& backend) {
         backend.push(call_reply("action.hunt", R"({"prey":"a rat","character":"character.vesna"})"));
         backend.push(call_reply("engine.set_value", R"({"entity":"scene.crypt","value":"mood","to":"uneasy"})"));
-        backend.push(text_reply("The rat is enough for now."));
-        backend.push(text_reply("Darkness."));
+        push_narration(backend, "The rat is enough for now.");
+        push_narration(backend, "Darkness.");
     };
     const std::string input = std::string(kTurn) + "not json\n" + kTurn;
 
@@ -206,8 +212,8 @@ void crlf_input() {
     const CheckedExperience& c = serve_fixture();
     const auto run = [&](const std::string& input) {
         ScriptedBackend backend;
-        backend.push(text_reply("Time passes."));
-        backend.push(text_reply("More time passes."));
+        push_narration(backend, "Time passes.");
+        push_narration(backend, "More time passes.");
         RecordingOutput out;
         CHECK_EQ(serve(c.game, backend, Dice::seeded(1), input, out), 0);
         return out.text();
@@ -222,14 +228,15 @@ void crlf_input() {
     CHECK(lf.find('\r') == std::string::npos);
 }
 
-// A turn's text reaches the model exactly as sent: only the check for an empty turn trims it.
+// A turn's text reaches the model exactly as sent: only the check for an empty turn trims it. The
+// thinker's request is the first; the narrator's, the second, is sent the brief.
 void text_as_sent() {
     const CheckedExperience& c = serve_fixture();
     ScriptedBackend backend;
-    backend.push(text_reply("Time passes."));
+    push_narration(backend, "Time passes.");
     RecordingOutput out;
     CHECK_EQ(serve(c.game, backend, Dice::seeded(1), "{\"type\":\"turn\",\"text\":\"  I wait.\\t \"}\n", out), 0);
-    CHECK_EQ(backend.requests().size(), 1u);
+    CHECK_EQ(backend.requests().size(), 2u);
     const std::vector<Message> none;
     const std::vector<Message>& messages = backend.requests().empty() ? none : backend.requests()[0].messages;
     const bool text_last = !messages.empty() && !messages.back().blocks.empty() &&
@@ -239,30 +246,33 @@ void text_as_sent() {
 }
 
 // A quote, a backslash and a tab in a piece are escaped; a narration holding a blank line is one
-// line, its line feeds escaped; é and an emoji are written as UTF-8, never as \u escapes.
+// line, its line feeds escaped, and so is a piece holding them; é and an emoji are written as UTF-8,
+// never as \u escapes. The narration is the narrator's one reply, numbered 3, one past the thinker's
+// two calls (BRIEF-S6-10).
 void escaping_and_utf8() {
     const CheckedExperience& c = serve_fixture();
+    const std::string narration = "He said \"no\", \\ then\ttabbed. \xC3\xA9 \xF0\x9F\x98\x80\n\nDone.";
     ScriptedBackend backend;
     backend.push(text_reply("He said \"no\", \\ then\ttabbed. \xC3\xA9 \xF0\x9F\x98\x80", StopReason::Paused));
-    backend.push(text_reply("Done."));
+    backend.push(narrate_reply("Done."));
+    backend.push(text_reply(narration));
     RecordingOutput out;
     CHECK_EQ(serve(c.game, backend, Dice::seeded(1), kTurn, out), 0);
     const std::vector<std::string> lines = out.lines();
-    CHECK_EQ(lines.size(), 2u + 1u + 8u + 1u);  // ready, state, turn_start, seven pieces and one, turn_end
-    if (lines.size() == 12) {
+    CHECK_EQ(lines.size(), 2u + 1u + 7u + 1u);  // ready, state, turn_start, seven pieces, turn_end
+    if (lines.size() == 11) {
         CHECK_EQ(lines[2], "{\"type\":\"turn_start\",\"viewer\":\"character.vesna\",\"turn\":1,"
                            "\"player\":\"character.vesna\",\"text\":\"I wait.\"}");
-        CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"He \"}");
-        CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"said \"}");
-        CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\\\"no\\\", \"}");
-        CHECK_EQ(lines[6], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\\\\ \"}");
+        CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,\"text\":\"He \"}");
+        CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,\"text\":\"said \"}");
+        CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,\"text\":\"\\\"no\\\", \"}");
+        CHECK_EQ(lines[6], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,\"text\":\"\\\\ \"}");
         CHECK_EQ(lines[7],
-                 "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"then\\ttabbed. \"}");
-        CHECK_EQ(lines[8], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xC3\xA9 \"}");
-        CHECK_EQ(lines[9],
-                 "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xF0\x9F\x98\x80\"}");
-        CHECK_EQ(lines[10], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":2,\"text\":\"Done.\"}");
-        CHECK(starts_with(lines[11], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"turn\":1,"
+                 "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,\"text\":\"then\\ttabbed. \"}");
+        CHECK_EQ(lines[8], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,\"text\":\"\xC3\xA9 \"}");
+        CHECK_EQ(lines[9], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":3,"
+                           "\"text\":\"\xF0\x9F\x98\x80\\n\\nDone.\"}");
+        CHECK(starts_with(lines[10], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"turn\":1,"
                                      "\"narration\":\"He said "
                                      "\\\"no\\\", \\\\ then\\ttabbed. \xC3\xA9 \xF0\x9F\x98\x80\\n\\nDone.\","
                                      "\"budget\":"));
@@ -270,19 +280,21 @@ void escaping_and_utf8() {
     CHECK(!contains(out.text(), "\\u"));
 }
 
-// A canned reply whose text is not valid UTF-8: the pieces and the narration hold U+FFFD in its place.
+// A canned narrator reply whose text is not valid UTF-8: the pieces and the narration hold U+FFFD in
+// its place. The narration is reply 2, one past the thinker's call.
 void invalid_utf8_reply() {
     const CheckedExperience& c = serve_fixture();
     ScriptedBackend backend;
+    backend.push(narrate_reply("Bad byte."));
     backend.push(text_reply("Bad \xFF byte."));
     RecordingOutput out;
     CHECK_EQ(serve(c.game, backend, Dice::seeded(1), kTurn, out), 0);
     const std::vector<std::string> lines = out.lines();
     CHECK_EQ(lines.size(), 2u + 1u + 3u + 1u);  // ready, state, turn_start, three pieces, turn_end
     if (lines.size() == 7) {
-        CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"Bad \"}");
-        CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"\xEF\xBF\xBD \"}");
-        CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":1,\"text\":\"byte.\"}");
+        CHECK_EQ(lines[3], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":2,\"text\":\"Bad \"}");
+        CHECK_EQ(lines[4], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":2,\"text\":\"\xEF\xBF\xBD \"}");
+        CHECK_EQ(lines[5], "{\"type\":\"text\",\"viewer\":\"character.vesna\",\"reply\":2,\"text\":\"byte.\"}");
         CHECK(starts_with(lines[6], "{\"type\":\"turn_end\",\"viewer\":\"character.vesna\",\"turn\":1,"
                                     "\"narration\":\"Bad \xEF\xBF\xBD byte.\","));
     }
@@ -331,7 +343,11 @@ void continued_from_save() {
 
     {
         ScriptedBackend backend;
-        backend.push(counted_reply("Time passes.", 100, 20));
+        Response narrate = narrate_reply("Time passes.");
+        narrate.input_tokens = 100;
+        narrate.output_tokens = 20;
+        backend.push(std::move(narrate));
+        backend.push(text_reply("Time passes."));
         bool continued = true;
         Session session = open_session(c.game, backend, opts, continued);
         CHECK(!continued);
@@ -419,6 +435,7 @@ void no_secret_leaks() {
     for (const TestTurn& turn : test.turns) {
         if (turn.summary) backend.push(*turn.summary);
         for (const Response& reply : turn.replies) backend.push(reply);
+        if (turn.narrator) backend.push(*turn.narrator);  // one backend answers the narrator's call next
     }
     std::ifstream file("input/serve_table.jsonl", std::ios::binary);
     CHECK(file.good());

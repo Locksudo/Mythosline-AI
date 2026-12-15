@@ -16,8 +16,9 @@ model = [
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 0 } },
   { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasionn"], difficulty = 2 } },
   { call = "action.check", args = { pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
-  { text = "Marcus waits, unmoved, for you to say something worth hearing." },
+  { call = "engine.narrate", args = { beat = "Marcus waits, unmoved, for you to say something worth hearing." } },
 ]
+narrator = "Marcus waits, unmoved, for you to say something worth hearing."
 results = [
   { ok = false, error = "parameter 'difficulty': 0 is below the minimum 1" },
   { ok = false, error = "parameter 'pool': element 2: unknown reference 'skill.persuasionn'" },

@@ -5,7 +5,9 @@
 // action are BRIEF-S4-04's. The Storyteller's engine.create, telling a listener of made entities,
 // the current scene kept in the store, and turn numbers are BRIEF-S6-04's. The new layout (the part
 // sent fresh each turn in the newest player message, after the window) and engine.look are
-// BRIEF-S6-06's.
+// BRIEF-S6-06's. A backend for each role, and each turn played by a thinker, which hands over a
+// brief through engine.narrate, and then a narrator, which writes the narration from the brief
+// alone, are BRIEF-S6-10's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -43,6 +45,20 @@ const char* const kNotSummarised =
     "The story so far could not be summarised; earlier turns are sent in full this turn.";
 const char* const kBudgetSpent =
     "The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.";
+const char* const kNoBrief = "The Storyteller could not finish this turn.";
+
+// The backends of a session, each checked (BRIEF-S6-10, choice 1).
+ModelRoles checked_roles(const ModelRoles& roles) {
+    if (roles.thinker == nullptr) throw std::invalid_argument("the thinker's backend is missing");
+    if (roles.narrator == nullptr) throw std::invalid_argument("the narrator's backend is missing");
+    if (roles.summary == nullptr) throw std::invalid_argument("the summary's backend is missing");
+    return roles;
+}
+
+// One backend for all three roles, as every session had before stage six.
+ModelRoles one_for_all(ModelBackend& model) {
+    return ModelRoles{&model, &model, &model};
+}
 
 std::string in_quotes(std::string_view s) {
     return "'" + std::string(s) + "'";
@@ -101,6 +117,10 @@ void check_options(const SessionOptions& opts) {
     if (opts.summary_max_tokens < 1) {
         throw std::invalid_argument("summary_max_tokens must be at least 1, not " +
                                     std::to_string(opts.summary_max_tokens));
+    }
+    if (opts.narrator_max_tokens < 1) {
+        throw std::invalid_argument("narrator_max_tokens must be at least 1, not " +
+                                    std::to_string(opts.narrator_max_tokens));
     }
 }
 
@@ -196,12 +216,26 @@ LogRecord roll_record(const RollRecord& roll) {
     return r;
 }
 
-LogRecord usage_record(const Response& reply, bool summary_call) {
+// Which call a usage line is for: one of the thinker's, a summary call or the narrator's.
+enum class CallOf { Thinker, Summary, Narrator };
+
+LogRecord usage_record(const Response& reply, CallOf call) {
     LogRecord r;
     r.type = RecordType::Usage;
-    r.summary_call = summary_call;
+    r.summary_call = call == CallOf::Summary;
+    r.narrator_call = call == CallOf::Narrator;
     r.input_tokens = input_of(reply);
     r.output_tokens = output_of(reply);
+    return r;
+}
+
+// The turn's brief line (BRIEF-S6-10, choice 11): the brief, empty when none was handed over, and the
+// thinker's own text.
+LogRecord brief_record(std::string brief, std::string thinker) {
+    LogRecord r;
+    r.type = RecordType::Brief;
+    r.text = std::move(brief);
+    r.thinker = std::move(thinker);
     return r;
 }
 
@@ -263,10 +297,10 @@ void add_notice(TurnResult& turn, const TurnListener& listener, NoticeKind kind,
 }
 
 // Adds what a call used to the session's total and the turn's, and logs it at once.
-void count_tokens(const Response& reply, bool summary_call, std::int64_t& total, TurnResult& turn, SaveWriter* save) {
+void count_tokens(const Response& reply, CallOf call, std::int64_t& total, TurnResult& turn, SaveWriter* save) {
     total = plus(total, tokens_of(reply));
     turn.tokens_used = plus(turn.tokens_used, tokens_of(reply));
-    if (save != nullptr) save->append(usage_record(reply, summary_call));
+    if (save != nullptr) save->append(usage_record(reply, call));
 }
 
 // The reply's text blocks, in order, with nothing between them.
@@ -296,7 +330,7 @@ std::optional<std::string> summarise(ModelBackend& model, const Request& request
     } catch (const ModelError&) {
         return std::nullopt;
     }
-    count_tokens(reply, true, total, turn, save);
+    count_tokens(reply, CallOf::Summary, total, turn, save);
     if (reply.stop == StopReason::Refused) return std::nullopt;
     std::string text = to_valid_utf8(text_of(reply));
     if (text.empty()) return std::nullopt;
@@ -324,6 +358,7 @@ struct CallContext {
     bool whisper_offered;    // engine.whisper is among the tools
     Whispers& whispers;      // the turn's whispers so far
     bool create_offered;     // engine.create is among the tools
+    AppliedResults& results; // the turn's applied calls to actions so far, for the brief
 };
 
 // "<entity>.<value>" of the first operation that holds text that is not valid UTF-8, or "": for a
@@ -359,6 +394,11 @@ std::string owner_of(const ActionDecl& action, const std::map<std::string, Value
     return ref != nullptr ? ref->id : std::string();
 }
 
+// What an applied call's script returned, as AppliedAction::result_json holds it: "null" if nothing.
+std::string result_of(const ActionOutcome& outcome) {
+    return outcome.result_json.empty() ? std::string("null") : outcome.result_json;
+}
+
 // Tells the listener of an applied call to an action, then of each operation it applied, in order:
 // an entity it made through on_create, anything else through on_operation. `before` is the store as
 // it was before the script ran: each operation is applied to it again, so that two operations on
@@ -367,8 +407,7 @@ std::string owner_of(const ActionDecl& action, const std::map<std::string, Value
 void tell_applied(const TurnListener& listener, const ToolCall& call, const ActionOutcome& outcome,
                   const std::string& owner, Store& before) {
     if (listener.on_action) {
-        const std::string result = outcome.result_json.empty() ? std::string("null") : outcome.result_json;
-        listener.on_action(AppliedAction{call.name, call.args_json, result, outcome.rolls, owner});
+        listener.on_action(AppliedAction{call.name, call.args_json, result_of(outcome), outcome.rolls, owner});
     }
     if (!listener.on_operation && !listener.on_create) return;
     for (const Op& op : outcome.ops) {
@@ -482,7 +521,10 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
             for (const Op& op : outcome.ops) c.save->append(op_record(op));
         }
     }
-    if (outcome.ok) tell_applied(c.listener, call, outcome, owner, before);
+    if (outcome.ok) {
+        c.results.emplace_back(call.name, result_of(outcome));
+        tell_applied(c.listener, call, outcome, owner, before);
+    }
     result.content = outcome_json(outcome);
     if (outcome.ok) {
         ++turn.applied_calls;
@@ -550,8 +592,9 @@ std::vector<Problem> load_scripts(const Game& game, ScriptHost& host, const std:
     return problems;
 }
 
-Session::Session(const Game& game, ModelBackend& model, SessionOptions opts, Store store, Dice dice)
-    : game_(&game), model_(&model), opts_(std::move(opts)), store_(std::move(store)), dice_(std::move(dice)) {
+Session::Session(const Game& game, ModelRoles roles, SessionOptions opts, Store store, Dice dice)
+    : game_(&game), roles_(checked_roles(roles)), opts_(std::move(opts)), store_(std::move(store)),
+      dice_(std::move(dice)) {
     check_options(opts_);
     const std::vector<Problem> problems = load_scripts(game, scripts_);
     if (!problems.empty()) {
@@ -563,7 +606,10 @@ Session::Session(const Game& game, ModelBackend& model, SessionOptions opts, Sto
 }
 
 Session::Session(const Game& game, ModelBackend& model, Dice dice, SessionOptions opts, const fs::path& save_dir)
-    : Session(game, model, std::move(opts), initial_store(game), std::move(dice)) {
+    : Session(game, one_for_all(model), std::move(dice), std::move(opts), save_dir) {}
+
+Session::Session(const Game& game, ModelRoles roles, Dice dice, SessionOptions opts, const fs::path& save_dir)
+    : Session(game, checked_roles(roles), std::move(opts), initial_store(game), std::move(dice)) {
     scene_ = opts_.start_scene.empty() ? game.start_scene : opts_.start_scene;
     if (!is_scene(store_, scene_)) {
         throw std::invalid_argument("the start scene " + in_quotes(scene_) + " is not a scene in this game");
@@ -608,6 +654,11 @@ Session::Session(const Game& game, ModelBackend& model, Dice dice, SessionOption
 }
 
 Session Session::resume(const Game& game, ModelBackend& model, const fs::path& save_dir, SessionOptions opts) {
+    return resume(game, one_for_all(model), save_dir, std::move(opts));
+}
+
+Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save_dir, SessionOptions opts) {
+    checked_roles(roles);  // before the save is read
     LoadedSave saved = load_save(save_dir);
     if (saved.header.content_hash != game.content_hash) {
         throw SaveError("the experience has changed since this save was made (save " + saved.header.content_hash +
@@ -664,7 +715,8 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     // between them are its whispers. A turn cut off by a crash has no Narration and keeps an empty
     // one, and keeps its whispers. The turns are numbered 1, 2, 3 and so on, in order (format 3).
     // The last Summary record is the story so far, and the Usage records add up to what the session
-    // has used, so no call is made again.
+    // has used, so no call is made again; the last reported figure is the thinker's last call's, not
+    // a summary call's or the narrator's. Brief lines change nothing here (BRIEF-S6-10, choice 11).
     const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
     Transcript transcript;
     int latest_turn = 0;
@@ -706,7 +758,7 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
         } else if (r.type == RecordType::Usage) {
             const std::int64_t used = plus(r.input_tokens, r.output_tokens);
             total = plus(total, used);
-            if (!r.summary_call) last_reported = used;
+            if (!r.summary_call && !r.narrator_call) last_reported = used;
         }
     }
 
@@ -739,7 +791,7 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
         last_fresh_bytes = fresh_part(game, then, last_scene, summary, window).size();
     }
 
-    Session session(game, model, std::move(opts), std::move(store), std::move(dice));
+    Session session(game, roles, std::move(opts), std::move(store), std::move(dice));
     session.scene_ = scene_after(game, session.store_, last_scene);
     session.latest_turn_ = latest_turn;
     session.transcript_ = std::move(transcript);
@@ -795,13 +847,15 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
         fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
     request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
 
-    // The estimate of this turn's context: the last reported figure held the previous turn's whole
-    // context and reply, its fresh part included, so only what is new is added to it: the new line,
-    // and how much the fresh part grew.
+    // The estimate of this turn's context: the last reported figure held the thinker's whole context
+    // and reply in the previous turn, its fresh part included, so only what is new is added to it: the
+    // new line, how much the fresh part grew, and the previous turn's narration, which the narrator
+    // wrote and the thinker never did (BRIEF-S6-10, choice 10).
     std::int64_t estimated = 0;
     if (last_reported_) {
         const std::int64_t growth = std::max<std::int64_t>(0, estimate(fresh) - estimate_bytes(last_fresh_bytes_));
         estimated = plus(plus(*last_reported_, estimate(line)), growth);
+        if (!transcript_.empty()) estimated = plus(estimated, estimate(sent_narration(transcript_.back().narration)));
     } else {
         estimated = estimate(system_) + estimate(request.messages) + estimate(request.tools);
     }
@@ -832,7 +886,7 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
         fold.messages.push_back(text_message(Role::User, fold_prompt(*game_, summary_, transcript_, folded_, chosen)));
         fold.max_tokens = opts_.summary_max_tokens;
         if (listener.on_summarising) listener.on_summarising(static_cast<int>(chosen));
-        std::optional<std::string> story = summarise(*model_, fold, tokens_total_, turn, save);
+        std::optional<std::string> story = summarise(*roles_.summary, fold, tokens_total_, turn, save);
         if (story) {
             // `without` has taken off the folded turns, their whispers included.
             estimated = plus(without, estimate(*story) - estimate(summary_));
@@ -857,11 +911,17 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
         whisper_offered = whisper_offered || tool.name == kWhisper;
         create_offered = create_offered || tool.name == kCreate;
     }
-    Whispers whispers;  // this turn's, in the order made
+    Whispers whispers;       // this turn's, in the order made
+    AppliedResults results;  // this turn's applied calls to actions, in order, for the brief
     CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener, whisper_offered, whispers,
-                        create_offered};
+                        create_offered, results};
 
-    std::vector<std::string> kept;  // the text of each reply kept as narration
+    // The thinker's part of the turn (design section 10, D-081): it reads the context and makes the
+    // tool calls, until it hands over a brief through engine.narrate. Its replies are never streamed,
+    // since no player sees their text.
+    std::vector<std::string> thinker_texts;  // the text of each of the thinker's replies that was not refused
+    std::optional<BriefFields> brief;        // the thinker's fields, once a call to engine.narrate is accepted
+    bool asked_again = false;                // the thinker has been asked once more for its brief this turn
     for (;;) {
         if (turn.model_calls >= opts_.max_model_calls) {
             add_notice(turn, listener, NoticeKind::TooManyCalls, kTooManyCalls);
@@ -873,12 +933,115 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
             break;
         }
         ++turn.model_calls;
-        const int number = turn.model_calls;  // this reply's number, from 1
-        bool streamed = false;                // some of this reply's text reached on_text
-        bool listener_threw = false;          // on_text threw, so its exception passes on, whatever it is
-        // Each piece is made valid as the narration is, so the pieces of a reply, joined, are its
-        // text as the narration holds it. With no on_text the backend is given no function and
-        // does not stream.
+        Response reply;
+        try {
+            reply = roles_.thinker->complete(request, TextFunction{});
+        } catch (const ModelError& e) {
+            add_notice(turn, listener, NoticeKind::ModelUnreachable, kUnreachable + std::string(e.what()));
+            break;
+        }
+        // Logged before the Roll and Op records of the reply's tool calls.
+        count_tokens(reply, CallOf::Thinker, tokens_total_, turn, save);
+        last_reported_ = tokens_of(reply);
+        if (reply.stop == StopReason::Refused) {
+            // Nothing of it was streamed, so there is nothing to discard.
+            add_notice(turn, listener, NoticeKind::Refused, kRefused);
+            break;
+        }
+        thinker_texts.push_back(text_of(reply));
+        if (reply.stop == StopReason::Paused) {
+            // The provider resumes a paused turn where it left off.
+            request.messages.push_back(Message{Role::Assistant, std::move(reply.content)});
+            continue;
+        }
+        if (reply.stop == StopReason::MaxTokens) {
+            // Its calls are not handled, and the turn ends with no brief (choice 7).
+            add_notice(turn, listener, NoticeKind::CutShort, kCutShort);
+            break;
+        }
+        if (!has_tool_call(reply)) {
+            // A reply with no tool call hands over no brief: the thinker is asked once more, at most
+            // once in a turn (choice 6).
+            if (asked_again) {
+                add_notice(turn, listener, NoticeKind::NoBrief, kNoBrief);
+                break;
+            }
+            asked_again = true;
+            request.messages.push_back(Message{Role::Assistant, std::move(reply.content)});
+            request.messages.push_back(text_message(Role::User, std::string(kAskForBrief)));
+            continue;
+        }
+
+        // The reply's calls in their order, but every call to engine.narrate after all the others
+        // (choice 5). The first one accepted ends the thinker's part of the turn: it gets no tool
+        // result and counts as neither applied nor rejected, and any after it is ignored.
+        Message answers{Role::User, {}};
+        std::vector<const ToolCall*> narrates;
+        for (const Block& block : reply.content) {
+            const auto* call = std::get_if<ToolCall>(&block);
+            if (call == nullptr) continue;
+            if (call->name == kNarrate) {
+                narrates.push_back(call);
+                continue;
+            }
+            ToolResult r = handle_call(context, *call, turn);
+            turn.call_results.push_back(r.content);
+            answers.blocks.emplace_back(std::move(r));
+        }
+        bool too_many = turn.rejected_calls > opts_.retry_limit;
+        for (std::size_t i = 0; i < narrates.size() && !too_many; ++i) {
+            BriefFields fields;
+            const std::string reason = read_narrate(narrates[i]->args_json, fields);
+            if (reason.empty()) {
+                brief = std::move(fields);
+                break;
+            }
+            ToolResult r;
+            r.call_id = narrates[i]->id;
+            r.content = rejection_json(reason);
+            r.is_error = true;
+            ++turn.rejected_calls;
+            turn.call_results.push_back(r.content);
+            answers.blocks.emplace_back(std::move(r));
+            too_many = turn.rejected_calls > opts_.retry_limit;
+        }
+        if (brief) break;
+        request.messages.push_back(Message{Role::Assistant, std::move(reply.content)});
+        request.messages.push_back(std::move(answers));
+        if (too_many) {
+            add_notice(turn, listener, NoticeKind::TooManyRejected, kTooManyRefused);
+            break;
+        }
+    }
+
+    // What the thinker said and the brief, saved whenever the thinker was called, as valid UTF-8 as
+    // everything the session saves is (choice 11). Neither reaches a player.
+    std::vector<std::string> said;
+    for (const std::string& text : thinker_texts) {
+        if (!text.empty()) said.push_back(text);
+    }
+    turn.thinker_text = to_valid_utf8(joined(said, "\n\n"));
+    if (brief) turn.brief = to_valid_utf8(brief_text(*game_, store_, scene_, line, results, *brief));
+    if (save != nullptr && turn.model_calls > 0) save->append(brief_record(turn.brief, turn.thinker_text));
+
+    // The narrator's part (choices 9 and 10): one call, with the brief alone and no tools, whose reply
+    // is the narration, streamed as the reply one past the thinker's calls. It is outside the turn's
+    // limit of model calls, and the next turn's estimate does not grow from its figures.
+    std::string narration;
+    if (brief && spent()) {
+        add_notice(turn, listener, NoticeKind::BudgetSpent, kBudgetSpent);
+        turn.budget_spent = true;
+    } else if (brief) {
+        Request narrate;
+        narrate.system = narrator_system(*game_);
+        narrate.messages.push_back(text_message(Role::User, turn.brief));
+        narrate.max_tokens = opts_.narrator_max_tokens;
+
+        const int number = turn.model_calls + 1;  // this reply's number
+        bool streamed = false;                    // some of its text reached on_text
+        bool listener_threw = false;              // on_text threw, so its exception passes on, whatever it is
+        // Each piece is made valid as the narration is, so the pieces, joined, are the narration. With
+        // no on_text the backend is given no function and does not stream.
         TextFunction on_text;
         if (listener.on_text) {
             on_text = [&listener, number, &streamed, &listener_threw](std::string_view piece) {
@@ -893,71 +1056,31 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
                 }
             };
         }
-        Response reply;
+        std::optional<Response> reply;
         try {
-            reply = model_->complete(request, on_text);
+            reply = roles_.narrator->complete(narrate, on_text);
         } catch (const ModelError& e) {
             if (listener_threw) throw;
             if (streamed && listener.on_discard) listener.on_discard(number);
             add_notice(turn, listener, NoticeKind::ModelUnreachable, kUnreachable + std::string(e.what()));
-            break;
         }
-        // Logged before the Roll and Op records of the reply's tool calls.
-        count_tokens(reply, false, tokens_total_, turn, save);
-        last_reported_ = tokens_of(reply);
-        bool call_again = false;
-        switch (reply.stop) {
-            case StopReason::Refused:
+        if (reply) {
+            count_tokens(*reply, CallOf::Narrator, tokens_total_, turn, save);
+            if (reply->stop == StopReason::Refused) {
                 // The reply is dropped, so a front-end that was shown some of it removes it.
                 if (streamed && listener.on_discard) listener.on_discard(number);
                 add_notice(turn, listener, NoticeKind::Refused, kRefused);
-                break;
-            case StopReason::Paused:
-                // Kept as narration too (Kale, 2026-11-24): the provider resumes a paused turn
-                // where it left off and does not repeat this text, so the player would lose it.
-                kept.push_back(text_of(reply));
-                request.messages.push_back(Message{Role::Assistant, std::move(reply.content)});
-                call_again = true;
-                break;
-            case StopReason::MaxTokens:
-                kept.push_back(text_of(reply));
-                add_notice(turn, listener, NoticeKind::CutShort, kCutShort);
-                break;
-            case StopReason::ToolUse: {
-                kept.push_back(text_of(reply));
-                if (!has_tool_call(reply)) break;  // nothing to answer, so the model is done
-                Message results{Role::User, {}};
-                for (const Block& block : reply.content) {
-                    const auto* call = std::get_if<ToolCall>(&block);
-                    if (call == nullptr) continue;
-                    ToolResult r = handle_call(context, *call, turn);
-                    turn.call_results.push_back(r.content);
-                    results.blocks.emplace_back(std::move(r));
-                }
-                request.messages.push_back(Message{Role::Assistant, std::move(reply.content)});
-                request.messages.push_back(std::move(results));
-                if (turn.rejected_calls > opts_.retry_limit) {
-                    add_notice(turn, listener, NoticeKind::TooManyRejected, kTooManyRefused);
-                } else {
-                    call_again = true;
-                }
-                break;
+            } else {
+                // Finished, paused or cut short; a tool call in it is ignored.
+                narration = text_of(*reply);
+                if (reply->stop == StopReason::MaxTokens) add_notice(turn, listener, NoticeKind::CutShort, kCutShort);
             }
-            case StopReason::Finished:
-            default:
-                kept.push_back(text_of(reply));
-                break;
         }
-        if (!call_again) break;
     }
 
-    std::vector<std::string> texts;
-    for (const std::string& text : kept) {
-        if (!text.empty()) texts.push_back(text);
-    }
-    // What the model said is kept as valid UTF-8, so the log, the transcript and the player all
+    // What the narrator said is kept as valid UTF-8, so the log, the transcript and the player all
     // have the same text.
-    turn.narration = to_valid_utf8(joined(texts, "\n\n"));
+    turn.narration = to_valid_utf8(narration);
     if (save != nullptr) save->append(text_record(RecordType::Narration, turn.narration));
 
     transcript_.push_back(PlayedTurn{player, player_input, turn.narration, std::move(whispers)});

@@ -1,7 +1,7 @@
 // Private to the command-line program: a test case (BRIEF-S1-09's format, with BRIEF-S2-06's
-// budget keys and BRIEF-S4-05's `by`) read from the loader's Node tree, the check of one tool
-// result against what a test case expects, and the run of one test case. nlohmann/json stays in
-// test_case.cpp.
+// budget keys, BRIEF-S4-05's `by` and BRIEF-S6-10's `narrator`) read from the loader's Node tree,
+// the check of one tool result against what a test case expects, and the run of one test case.
+// nlohmann/json stays in test_case.cpp.
 #pragma once
 #include <chrono>
 #include <cstdint>
@@ -15,6 +15,7 @@
 #include "engine/model.hpp"
 #include "engine/problem.hpp"
 #include "engine/scripted_backend.hpp"
+#include "engine/session.hpp"
 #include "engine/value.hpp"
 
 namespace engine::cli {
@@ -58,6 +59,10 @@ struct TestTurn {
     // experience has one player character and the turn names none, that one.
     std::string by;
     SourcePos by_pos;  // its key; the turn's table if it is left out
+    // The narrator's canned reply (BRIEF-S6-10, choice 13): given only on a turn one of whose `model`
+    // replies calls engine.narrate.
+    std::optional<Response> narrator{};
+    SourcePos narrator_pos{};  // its key; the turn's `model` key if it is left out
 };
 
 struct TestCase {
@@ -74,12 +79,22 @@ struct TestCase {
 // the file; the test case may be run only if none were appended.
 TestCase read_test_case(const Document& doc, const CheckedExperience& checked, std::vector<Problem>& problems);
 
-// Runs a test case that read_test_case found no problem in, with `backend` (empty) as the model.
+// A scripted backend for each role (BRIEF-S6-10, choice 13), each with its own queue: the thinker's
+// filled from each turn's `model`, the narrator's from its `narrator`, the summary's from its `summary`.
+struct ScriptedRoles {
+    ScriptedBackend thinker;
+    ScriptedBackend narrator;
+    ScriptedBackend summary;
+
+    ModelRoles roles() { return ModelRoles{&thinker, &narrator, &summary}; }
+};
+
+// Runs a test case that read_test_case found no problem in, with `backends` (empty) as the model.
 // Appends its failures; sets `digest` to the final state's digest if every turn ran; raises
 // `slowest` to the longest play_turn call. The test case's file is `path`. A test case with a
 // `resume` is played with a save, in a new directory under std::filesystem::temp_directory_path()
 // that is removed, with everything in it, before this returns.
-void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedBackend& backend,
+void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedRoles& backends,
                    std::vector<Problem>& failures, std::string& digest, std::chrono::steady_clock::duration& slowest);
 
 // Compares the tool result `actual` (JSON text the session wrote; null if the turn had no such

@@ -167,6 +167,27 @@ inline std::string narration_line(const std::string& text) {
     return R"({"t":"narration","text":")" + text + R"("})";
 }
 
+// The usage line of a narrator's call of the scripted model, which reports no tokens (BRIEF-S6-10).
+const std::string kNarratorUsage = R"({"t":"usage","call":"narrator","input":0,"output":0})";
+
+// The brief line of a turn whose thinker was called (BRIEF-S6-10, choice 11): the brief, empty when
+// none was handed over, and the thinker's text, both as JSON strings without their quotes.
+inline std::string brief_line(const std::string& brief, const std::string& thinker) {
+    return R"({"t":"brief","text":")" + brief + R"(","thinker":")" + thinker + R"("})";
+}
+
+// What briefs_marked() puts in place of a brief line.
+const std::string kBriefMark = "(brief)";
+
+// `lines` with each brief line as kBriefMark: its text is the whole brief the engine wrote, which
+// session_thinker_narrator checks word for word, so a test of something else checks only its place.
+inline Lines briefs_marked(Lines lines) {
+    for (std::string& line : lines) {
+        if (line.rfind(R"({"t":"brief",)", 0) == 0) line = kBriefMark;
+    }
+    return lines;
+}
+
 }  // namespace made_test
 
 #define CHECK_LINES(got, expected) \

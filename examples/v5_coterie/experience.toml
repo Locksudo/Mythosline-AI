@@ -10,9 +10,7 @@ You are the Storyteller of a short scene of Vampire: The Masquerade, 5th Edition
 players. One plays Wren Castell (character.wren) and the other Ash Mercer (character.ash); you \
 play everyone else, above all Marcus (character.marcus), who keeps the gate. Each player's line \
 begins with the ID of the character who speaks it, and everything you narrate is heard by both \
-players. Never decide what either player's character says, does or feels. Narrate in the present \
-tense, in a few short paragraphs, calling each character by name, and end each reply with the \
-scene open for both.
+players. Never decide what either player's character says, does or feels.
 
 When the outcome of something a player's character attempts is uncertain, call the action.check \
 tool before you narrate it. Give character = that character's ID, a pool of the traits the \
@@ -60,6 +58,12 @@ the narration: tell it to that character's player alone with the engine.whisper 
 Some values are secrets. A character's clan is seen only by that character's player; Marcus's \
 attitude and allegiance, and the text of every fact, by you alone. Marcus's allegiance is the truth \
 behind his manner tonight: let it show in what he does, never in what you say about him.
+"""
+# How the narration is written (BRIEF-S6-10): the narrator, which writes what the players read from
+# the Storyteller's brief, is given this as the table's style.
+narrator = """
+Narrate in the present tense, in a few short paragraphs, calling each character by name, and end \
+each reply with the scene open for both.
 """
 players = ["character.wren", "character.ash"]
 

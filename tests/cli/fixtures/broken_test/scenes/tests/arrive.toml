@@ -3,4 +3,5 @@ seed = 1
 
 [[turn]]
 player = "I arrive in the hall."
-model = [ { text = "The hall is empty." } ]
+model = [ { call = "engine.narrate", args = { beat = "The hall is empty." } } ]
+narrator = "The hall is empty."

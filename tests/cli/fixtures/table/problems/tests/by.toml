@@ -6,18 +6,22 @@ seed = 1
 [[turn]]
 by = 7
 player = "One."
-model = [ { text = "Rain." } ]
+model = [ { call = "engine.narrate", args = { beat = "Rain." } } ]
+narrator = "Rain."
 
 [[turn]]
 by = "character.marcus"
 player = "Two."
-model = [ { text = "Rain." } ]
+model = [ { call = "engine.narrate", args = { beat = "Rain." } } ]
+narrator = "Rain."
 
 [[turn]]
 player = "Three."
-model = [ { text = "Rain." } ]
+model = [ { call = "engine.narrate", args = { beat = "Rain." } } ]
+narrator = "Rain."
 
 [[turn]]
 by = "character.ash"
 player = "Four."
-model = [ { text = "Rain." } ]
+model = [ { call = "engine.narrate", args = { beat = "Rain." } } ]
+narrator = "Rain."

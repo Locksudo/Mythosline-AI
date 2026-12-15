@@ -1,31 +1,31 @@
 {"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527","turn":0}
 {"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
 {"type":"turn_start","viewer":"character.vesna","turn":1,"player":"character.vesna","text":"I light a candle."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"The "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"flame "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"is "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"small."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"flame "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"is "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"small."}
 {"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"The flame is small.","budget":{"used":360,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
 {"type":"turn_start","viewer":"character.vesna","turn":2,"player":"character.vesna","text":"I read the inscriptions."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"The "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"names "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"are "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"worn "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"away."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"names "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"are "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"worn "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"away."}
 {"type":"turn_end","viewer":"character.vesna","turn":2,"narration":"The names are worn away.","budget":{"used":940,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
 {"type":"turn_start","viewer":"character.vesna","turn":3,"player":"character.vesna","text":"I listen at the wall."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"Something "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"scratches."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"Something "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"scratches."}
 {"type":"turn_end","viewer":"character.vesna","turn":3,"narration":"Something scratches.","budget":{"used":1990,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
 {"type":"turn_start","viewer":"character.vesna","turn":4,"player":"character.vesna","text":"I knock on the wall."}
 {"type":"summarising","viewer":"character.vesna","turns":1}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"The "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"scratching "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"stops."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"The "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"scratching "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"stops."}
 {"type":"turn_end","viewer":"character.vesna","turn":4,"narration":"The scratching stops.","budget":{"used":3500,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}
 {"type":"turn_start","viewer":"character.vesna","turn":5,"player":"character.vesna","text":"I wait."}
 {"type":"summarising","viewer":"character.vesna","turns":1}
 {"type":"notice","viewer":"character.vesna","kind":"summary_failed","text":"The story so far could not be summarised; earlier turns are sent in full this turn."}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"Nothing "}
-{"type":"text","viewer":"character.vesna","reply":1,"text":"happens."}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"Nothing "}
+{"type":"text","viewer":"character.vesna","reply":2,"text":"happens."}
 {"type":"turn_end","viewer":"character.vesna","turn":5,"narration":"Nothing happens.","budget":{"used":3950,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527"}

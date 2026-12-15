@@ -9,8 +9,9 @@ by = "character.wren"
 player = "I swear to bring Marcus the ledger."
 model = [
   { call = "action.swear", args = { by = "character.wren", to = "character.marcus", name = "ferry_debt", words = "I will bring you the ferryman's ledger by the next new moon." } },
-  { text = "Marcus nods once. \"The next new moon,\" he says. \"I will remember.\"" },
+  { call = "engine.narrate", args = { beat = "Marcus nods once. \"The next new moon,\" he says. \"I will remember.\"" } },
 ]
+narrator = "Marcus nods once. \"The next new moon,\" he says. \"I will remember.\""
 results = [
   { ok = true, result = { promise = "promise.ferry_debt" }, rolls = [] },
 ]

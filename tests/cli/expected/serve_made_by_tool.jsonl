@@ -10,73 +10,73 @@
 {"type":"change","viewer":"character.ash","entity":"person.ilse","value":"pronoun","to":"she"}
 {"type":"change","viewer":"character.wren","entity":"person.ilse","value":"voice","to":"dry and exact, never hurried"}
 {"type":"change","viewer":"character.ash","entity":"person.ilse","value":"voice","to":"dry and exact, never hurried"}
-{"type":"text","viewer":"character.wren","reply":2,"text":"\"Ilse,\" "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"\"Ilse,\" "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"she "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"she "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"says, "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"says, "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"without "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"without "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"looking "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"looking "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"up "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"up "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"from "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"from "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"her "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"her "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"ledger. "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"ledger. "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"\"I "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"\"I "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"keep "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"keep "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Prince's "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Prince's "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"records. "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"records. "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Some "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Some "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"of "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"of "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"them.\""}
-{"type":"text","viewer":"character.ash","reply":2,"text":"them.\""}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"Ilse,\" "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"Ilse,\" "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"she "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"she "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"says, "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"says, "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"without "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"without "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"looking "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"looking "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"up "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"up "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"from "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"from "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"her "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"her "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"ledger. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"ledger. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"\"I "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"keep "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"keep "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Prince's "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Prince's "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"records. "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"records. "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Some "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Some "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"of "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"of "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"them.\""}
+{"type":"text","viewer":"character.ash","reply":3,"text":"them.\""}
 {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"\"Ilse,\" she says, without looking up from her ledger. \"I keep the Prince's records. Some of them.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"\"Ilse,\" she says, without looking up from her ledger. \"I keep the Prince's records. Some of them.\"","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"ad819a914132ea76"}
 {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.ash","text":"I tell Ilse her ledger is upside down."}
 {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.ash","text":"I tell Ilse her ledger is upside down."}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Ilse "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Ilse "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"turns "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"turns "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"ledger "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"ledger "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"right "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"right "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"way "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"way "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"up, "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"up, "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"and "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"and "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"for "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"for "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"first "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"first "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"time "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"time "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"she "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"she "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"smiles."}
-{"type":"text","viewer":"character.ash","reply":2,"text":"smiles."}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Ilse "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Ilse "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"turns "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"turns "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"ledger "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"ledger "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"right "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"right "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"way "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"way "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"up, "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"up, "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"and "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"and "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"for "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"for "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"first "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"first "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"time "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"time "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"she "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"she "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"smiles."}
+{"type":"text","viewer":"character.ash","reply":3,"text":"smiles."}
 {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Ilse turns the ledger the right way up, and for the first time she smiles.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"8b4af69a0d1c50e0"}
 {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Ilse turns the ledger the right way up, and for the first time she smiles.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"8b4af69a0d1c50e0"}

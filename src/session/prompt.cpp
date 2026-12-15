@@ -2,7 +2,8 @@
 // fresh each turn), what a summary call is sent, and the cautious estimate of their size
 // (BRIEF-S2-05). The players, the marks on values some player may not see, and whispers are
 // BRIEF-S4-04's; the engine.create tool is BRIEF-S6-04's; the index in the system text, the cards
-// and the index lines in the fresh part, and the engine.look tool are BRIEF-S6-06's.
+// and the index lines in the fresh part, and the engine.look tool are BRIEF-S6-06's; how the thinker
+// is told to act beside a narrator, and engine.narrate's place last among the tools, are BRIEF-S6-10's.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -20,10 +21,14 @@ namespace engine::session_detail {
 
 namespace {
 
+// The first part of "## How to act" (BRIEF-S6-10, choice 12): the thinker runs the game and a
+// narrator writes what the players read.
 const char* const kHowToAct =
-    "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
-    "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it.";
+    "You run the game, and a narrator writes what the players read. Anything the rules decide, ask the engine for "
+    "with a tool call; never invent dice or results. If a tool call is rejected, read the reason and try again or "
+    "work around it. No player reads your own text. When the turn's other calls are done, call engine.narrate once, "
+    "with the brief: the narrator sees the brief and nothing else, so give it everything the narration needs and "
+    "nothing a player must not learn. Write no rules brackets, asides or status block.";
 
 // Follows kHowToAct after a space (BRIEF-S6-06, choice 7; D-077): the cards win over the summary,
 // and the rest is found by look-up.
@@ -384,12 +389,15 @@ std::vector<ToolDef> tool_defs(const Game& game) {
         tools.push_back(std::move(tool));
     }
 
-    // Always, and last of all (BRIEF-S6-06, choice 8).
+    // Always (BRIEF-S6-06, choice 8).
     ToolDef look;
     look.name = std::string(kLook);
     look.description = kLookIntro;
     look.input_schema = look_schema();
     tools.push_back(std::move(look));
+
+    // Always, and last of all, after engine.look (BRIEF-S6-10, choice 3).
+    tools.push_back(narrate_tool());
     return tools;
 }
 

@@ -27,22 +27,22 @@ std::string scene_heading(const std::string& scene) {
 
 // The model's replies for turn `n`: 1 moves to the court, 2 points the value at a character, 3 makes
 // someone (so that turn 4's state grows from turn 3's), and later turns make no call.
-void push_turn(ScriptedBackend& model, int n) {
+void push_turn(Scripted& model, int n) {
     if (n == 1) {
         model.push(ask({call("t1", "action.move", kMove)}));
-        model.push(say("You are shown into the court."));
+        push_narration(model, "You are shown into the court.");
     } else if (n == 2) {
         model.push(ask({call("t2", "engine.set_value", kToWren)}));
-        model.push(say("All eyes turn to Wren."));
+        push_narration(model, "All eyes turn to Wren.");
     } else if (n == 3) {
         model.push(ask({call("t3", "engine.create", create_args("person", "ilse", kIlseValues))}));
-        model.push(say("A petitioner steps forward."));
+        push_narration(model, "A petitioner steps forward.");
     } else {
-        model.push(say("The court murmurs."));
+        push_narration(model, "The court murmurs.");
     }
 }
 
-std::vector<TurnResult> play(Session& session, ScriptedBackend& model, int from, int to) {
+std::vector<TurnResult> play(Session& session, Scripted& model, int from, int to) {
     std::vector<TurnResult> out;
     for (int n = from; n <= to; ++n) {
         push_turn(model, n);
@@ -59,8 +59,8 @@ std::string scene_value(const Store& store) {
 void moved_by_an_action_and_held_by_a_non_scene() {
     const Game game = made_game();
     TempDir tmp("scene_value");
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed), {}, tmp / "save");
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed), {}, tmp / "save");
     CHECK_EQ(session.scene(), kGate);
 
     play(session, model, 1, 1);
@@ -86,8 +86,8 @@ void continued_in_the_scene_the_store_names() {
     std::vector<TurnResult> whole;
     std::string whole_request;
     {
-        ScriptedBackend model;
-        Session session(game, model, Dice::seeded(kSeed), {}, tmp / "a");
+        Scripted model;
+        Session session(game, model.roles(), Dice::seeded(kSeed), {}, tmp / "a");
         whole = play(session, model, 1, 4);
         whole_request = render(model.requests().back());
     }
@@ -96,13 +96,13 @@ void continued_in_the_scene_the_store_names() {
     {
         const fs::path dir = tmp / "b";
         {
-            ScriptedBackend model;
-            Session first(game, model, Dice::seeded(kSeed), {}, dir);
+            Scripted model;
+            Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
             play(first, model, 1, 1);
         }
         CHECK_EQ(load_save(dir).header.start_scene, kGate);
-        ScriptedBackend model;
-        Session resumed = Session::resume(game, model, dir);
+        Scripted model;
+        Session resumed = Session::resume(game, model.roles(), dir);
         CHECK_EQ(resumed.scene(), kCourt);
         const std::vector<TurnResult> rest = play(resumed, model, 2, 4);
         CHECK_EQ(rest.back().context_estimate, whole.back().context_estimate);
@@ -113,12 +113,12 @@ void continued_in_the_scene_the_store_names() {
     {
         const fs::path dir = tmp / "c";
         {
-            ScriptedBackend model;
-            Session first(game, model, Dice::seeded(kSeed), {}, dir);
+            Scripted model;
+            Session first(game, model.roles(), Dice::seeded(kSeed), {}, dir);
             play(first, model, 1, 3);
         }
-        ScriptedBackend model;
-        Session resumed = Session::resume(game, model, dir);
+        Scripted model;
+        Session resumed = Session::resume(game, model.roles(), dir);
         CHECK_EQ(resumed.scene(), kCourt);
         const std::vector<TurnResult> rest = play(resumed, model, 4, 4);
         CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
@@ -135,8 +135,8 @@ void a_start_scene_given_as_an_option() {
     SessionOptions opts;
     opts.start_scene = kCourt;
     {
-        ScriptedBackend model;
-        Session session(game, model, Dice::seeded(kSeed), opts, dir);
+        Scripted model;
+        Session session(game, model.roles(), Dice::seeded(kSeed), opts, dir);
         CHECK_EQ(session.scene(), kCourt);
         CHECK_EQ(scene_value(session.store()), kCourt);
         const LoadedSave start = load_save(dir);
@@ -145,16 +145,16 @@ void a_start_scene_given_as_an_option() {
         CHECK_LINES(log_lines(dir), (Lines{kSetCourt}));
 
         Recorder r;
-        model.push(say("The court murmurs."));
+        push_narration(model, "The court murmurs.");
         session.play_turn(kWren, "I look around.", r.listener());
         CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
         CHECK_LINES(r.lines, Lines{});
     }
     CHECK_EQ(log_lines(dir).at(0), kSetCourt);
-    ScriptedBackend model;
-    Session resumed = Session::resume(game, model, dir);
+    Scripted model;
+    Session resumed = Session::resume(game, model.roles(), dir);
     CHECK_EQ(resumed.scene(), kCourt);
-    model.push(say("Still the court."));
+    push_narration(model, "Still the court.");
     resumed.play_turn(kAsh, "I wait.");
     CHECK(starts_with(fresh_of(model.requests().back()), scene_heading(kCourt)));
 
@@ -190,8 +190,8 @@ void a_start_scene_given_as_an_option() {
 void no_scene_value_named() {
     Game game = made_game();
     game.scene.reset();
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed));
     play(session, model, 1, 1);
     CHECK_EQ(scene_value(session.store()), kCourt);
     CHECK_EQ(session.scene(), kGate);
@@ -213,9 +213,9 @@ void no_scene_value_named() {
     // The coterie names no scene value either: its one scene throughout.
     const Game coterie = example_game("v5_coterie");
     CHECK(!coterie.scene);
-    ScriptedBackend coterie_model;
-    Session played(coterie, coterie_model, Dice::seeded(kSeed));
-    coterie_model.push(say("Rain falls."));
+    Scripted coterie_model;
+    Session played(coterie, coterie_model.roles(), Dice::seeded(kSeed));
+    push_narration(coterie_model, "Rain falls.");
     played.play_turn(kWren, "I wait.");
     CHECK_EQ(played.scene(), kGate);
 }

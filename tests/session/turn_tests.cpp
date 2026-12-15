@@ -1,5 +1,7 @@
 // The turn loop (BRIEF-S1-08): what the model is sent, how each tool call is checked, run and
-// answered, and how each stop reason and limit ends a turn. No test here saves.
+// answered, and how each stop reason and limit ends a turn. No test here saves. From stage six
+// (BRIEF-S6-10) a turn's last reply of the thinker hands over a brief through engine.narrate and the
+// narrator's reply, from t.narrator, is the narration; t.model answers the thinker's calls.
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -15,9 +17,11 @@ using namespace session_test;
 namespace {
 
 const std::string kHowToAct =
-    "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
-    "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
+    "You run the game, and a narrator writes what the players read. Anything the rules decide, ask the engine for "
+    "with a tool call; never invent dice or results. If a tool call is rejected, read the reason and try again or "
+    "work around it. No player reads your own text. When the turn's other calls are done, call engine.narrate once, "
+    "with the brief: the narrator sees the brief and nothing else, so give it everything the narration needs and "
+    "nothing a player must not learn. Write no rules brackets, asides or status block. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
     "every player character, written by the engine from the game's state, so they are exact: where the story so far "
     "disagrees with a card, the card is right. Everything else is one line of the index, or of the entities made "
     "since the session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that "
@@ -93,7 +97,8 @@ std::string rejection(const std::string& error) {
 void valid_call_then_narration() {
     Table t("gate", Dice::from_list({3}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus calls on the blood."));
-    t.model.push(say("The Beast stirs."));
+    t.model.push(narrate("The Beast stirs."));
+    t.narrator.push(say("Marcus calls on the blood.\n\nThe Beast stirs."));
 
     const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK_EQ(turn.narration, std::string("Marcus calls on the blood.\n\nThe Beast stirs."));
@@ -112,7 +117,7 @@ void valid_call_then_narration() {
     // though it is now 3.
     CHECK_EQ(sent[0].system, kGateSystem);
     CHECK_EQ(sent[1].system, sent[0].system);
-    CHECK_EQ(sent[0].max_tokens, 4096);
+    CHECK_EQ(sent[0].max_tokens, 16000);
     CHECK_EQ(sent[0].messages.size(), std::size_t{1});
     CHECK_EQ(render(sent[0].messages[0]), "user text: " + kGateFresh + "\nuser text: I steady myself.\n");
     CHECK_EQ(render(sent[1].messages[0]), render(sent[0].messages[0]));
@@ -132,14 +137,15 @@ void valid_call_then_narration() {
 
 void tools_offered() {
     Table t("gate", Dice::from_list({}));
-    t.model.push(say("Nothing happens."));
+    t.model.push(narrate("Nothing happens."));
+    t.narrator.push(say("Nothing happens."));
     t.s().play_turn(kGuard, "I wait.");
     const std::vector<ToolDef>& tools = t.model.requests().at(0).tools;
     std::vector<std::string> names;
     for (const ToolDef& tool : tools) names.push_back(tool.name);
     CHECK(names == (std::vector<std::string>{"action.check", "action.feed", "action.nickname", "action.ritual",
-                                             "action.rouse", "engine.set_value", "engine.look"}));
-    if (tools.size() != 7) return;
+                                             "action.rouse", "engine.set_value", "engine.look", "engine.narrate"}));
+    if (tools.size() != 8) return;
 
     CHECK_EQ(tools[0].description,
              std::string("Roll a V5 dice pool: the character's ratings in the named traits, against a difficulty."));
@@ -168,9 +174,12 @@ void earlier_turns_are_plain_text() {
     opts.max_tokens = 512;
     Table t("gate", Dice::from_list({8}), opts);
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus calls on the blood."));
-    t.model.push(say("Nothing stirs."));
-    t.model.push(say("I will not.", StopReason::Refused));  // turn 2: no narration
-    t.model.push(say("The gate creaks."));
+    t.model.push(narrate("Nothing stirs."));
+    t.narrator.push(say("Marcus calls on the blood.\n\nNothing stirs."));
+    t.model.push(narrate("I will not."));
+    t.narrator.push(say("I will not.", StopReason::Refused));  // turn 2: no narration
+    t.model.push(narrate("The gate creaks."));
+    t.narrator.push(say("The gate creaks."));
     t.s().play_turn(kGuard, "I steady myself.");
     t.s().play_turn(kGuard, "I wait.");
     t.s().play_turn(kGuard, "I knock.");
@@ -224,7 +233,8 @@ void options_that_cannot_work() {
 void expect_rejected(const std::string& name, const std::string& args, const std::string& error, int line) {
     Table t("gate", Dice::from_list({}));
     t.model.push(ask({call("c1", name, args)}));
-    t.model.push(say("The guard waits."));
+    t.model.push(narrate("The guard waits."));
+    t.narrator.push(say("The guard waits."));
     const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn(kGuard, "I talk to the guard.");
     if (turn.call_results != std::vector<std::string>{rejection(error)}) {
@@ -295,7 +305,8 @@ void not_an_object_or_not_an_action() {
 void script_fails() {
     Table t("gate", Dice::from_list({7, 2}));
     t.model.push(ask({call("c1", "action.ritual", "{" + kMarcus + "}")}));
-    t.model.push(say("The circle breaks."));
+    t.model.push(narrate("The circle breaks."));
+    t.narrator.push(say("The circle breaks."));
     const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn(kGuard, "I begin the ritual.");
     // The script raised Hunger before failing; the change is not kept, but its dice are reported.
@@ -312,7 +323,8 @@ void script_fails() {
 void schema_refuses_an_operation() {
     Table t("gate", Dice::from_list({8}));
     t.model.push(ask({call("c1", "action.feed", "{" + kMarcus + R"(,"amount":3})")}));
-    t.model.push(say("He finds no one."));
+    t.model.push(narrate("He finds no one."));
+    t.narrator.push(say("He finds no one."));
     const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn(kGuard, "I hunt.");
     CHECK(turn.call_results ==
@@ -327,7 +339,8 @@ void script_writes_text_that_is_not_utf8() {
     Table t("gate", Dice::from_list({6, 4}));
     t.model.push(ask({call("c1", "action.nickname", "{" + kMarcus + R"(,"name":"Marcus"})"),
                       call("c2", "action.nickname", R"({"character":"character.guard","name":"Ærin"})")}));
-    t.model.push(say("Names are given."));
+    t.model.push(narrate("Names are given."));
+    t.narrator.push(say("Names are given."));
     const TurnResult turn = t.s().play_turn(kGuard, "We trade names.");
     CHECK_EQ(turn.call_results.size(), std::size_t{2});
     if (turn.call_results.size() != 2) return;
@@ -362,7 +375,8 @@ void set_value_on_writable_values() {
         call("c6", "engine.set_value", set_args("character.marcus", "attitude", R"("-3")")),
         call("c7", "engine.set_value", set_args("scene.gate", "lit", R"("true")")),
     }));
-    t.model.push(say("The mood shifts."));
+    t.model.push(narrate("The mood shifts."));
+    t.narrator.push(say("The mood shifts."));
     const TurnResult turn = t.s().play_turn(kGuard, "I glare at the guard.");
     CHECK(turn.call_results == std::vector<std::string>(7, R"({"ok":true})"));
     CHECK_EQ(turn.applied_calls, 7);
@@ -424,13 +438,15 @@ void set_value_on_a_list() {
     game.schema.kinds.at("scene").values.at("cast").storyteller = true;
     ScriptedBackend model;
     model.push(ask({call("c1", "engine.set_value", set_args("scene.gate", "cast", R"("character.marcus")"))}));
-    model.push(say("Nothing changes."));
-    Session session(game, model, Dice::from_list({}));
+    model.push(narrate("Nothing changes."));
+    ScriptedBackend narrator;
+    narrator.push(say("Nothing changes."));
+    Session session(game, roles(model, narrator), Dice::from_list({}));
     const TurnResult turn = session.play_turn(kGuard, "I wait.");
     CHECK(turn.call_results ==
           std::vector<std::string>{rejection("'cast' is a list and cannot be set by the Storyteller")});
     // A list is not offered as writable.
-    const std::string& description = model.requests().at(0).tools.back().description;
+    const std::string& description = model.requests().at(0).tools.at(0).description;
     CHECK(description.find("scene.cast") == std::string::npos);
 }
 
@@ -449,7 +465,8 @@ void retry_limit() {
     CHECK_EQ(turn.rejected_calls, 4);
     CHECK_EQ(turn.model_calls, 3);
     CHECK_EQ(turn.call_results.size(), std::size_t{4});
-    CHECK_EQ(turn.narration, std::string("One.\n\nTwo.\n\nThree."));
+    CHECK_EQ(turn.narration, std::string());  // no brief, so no narration (BRIEF-S6-10)
+    CHECK_EQ(turn.thinker_text, std::string("One.\n\nTwo.\n\nThree."));
     CHECK_EQ(t.model.remaining(), std::size_t{1});
 }
 
@@ -480,7 +497,8 @@ void model_call_limit() {
                                "The Storyteller made too many requests in one turn; the turn has ended."}}));
     CHECK_EQ(turn.model_calls, 2);
     CHECK_EQ(turn.applied_calls, 2);
-    CHECK_EQ(turn.narration, std::string("One.\n\nTwo."));
+    CHECK_EQ(turn.narration, std::string());  // no brief, so no narration (BRIEF-S6-10)
+    CHECK_EQ(turn.thinker_text, std::string("One.\n\nTwo."));
     CHECK_EQ(t.model.remaining(), std::size_t{1});
 }
 
@@ -490,7 +508,8 @@ void model_call_limit_reached_by_a_finished_turn() {
     opts.max_model_calls = 2;
     Table t("gate", Dice::from_list({7}), opts);
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "One."));
-    t.model.push(say("Two."));
+    t.model.push(narrate("Two."));
+    t.narrator.push(say("One.\n\nTwo."));
     const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.model_calls, 2);
@@ -501,7 +520,8 @@ void model_call_limit_reached_by_a_finished_turn() {
 
 void refused() {
     Table t("gate", Dice::from_list({}));
-    t.model.push(say("I will not.", StopReason::Refused));
+    t.model.push(narrate("I will not."));
+    t.narrator.push(say("I will not.", StopReason::Refused));
     const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn(kGuard, "I bite the guard.");
     CHECK(turn.notices ==
@@ -514,11 +534,14 @@ void refused() {
 void refused_after_a_call() {
     Table t("gate", Dice::from_list({3}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."));
-    t.model.push(say("No more.", StopReason::Refused));
+    t.model.push(narrate("No more."));
+    t.narrator.push(say("No more.", StopReason::Refused));
     const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::Refused, "The Storyteller could not continue this turn."}}));
-    CHECK_EQ(turn.narration, std::string("Marcus strains."));  // the refused reply is discarded
+    // The narrator's refused reply is discarded, and the thinker's text is its own (BRIEF-S6-10).
+    CHECK_EQ(turn.narration, std::string());
+    CHECK_EQ(turn.thinker_text, std::string("Marcus strains."));
     CHECK_EQ(turn.applied_calls, 1);
     CHECK_EQ(integer_of(t.store(), "character.marcus", "hunger"), 3);
 }
@@ -530,12 +553,14 @@ void paused() {
     pause.content.emplace_back(OpaqueBlock{"anthropic", R"({"type":"thinking","thinking":"hm","signature":"abc"})"});
     pause.stop = StopReason::Paused;
     t.model.push(std::move(pause));
-    t.model.push(say("The guard nods."));
+    t.model.push(narrate("The guard nods."));
+    t.narrator.push(say("Let me think.\n\nThe guard nods."));
     const TurnResult turn = t.s().play_turn(kGuard, "I wait.");
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.model_calls, 2);
-    // A paused reply's text is narrated as well: the provider resumes without repeating it.
+    // A paused reply's text is the thinker's: the provider resumes without repeating it.
     CHECK_EQ(turn.narration, std::string("Let me think.\n\nThe guard nods."));
+    CHECK_EQ(turn.thinker_text, std::string("Let me think."));
     const std::vector<Request>& sent = t.model.requests();
     CHECK_EQ(sent.size(), std::size_t{2});
     if (sent.size() != 2) return;
@@ -562,7 +587,8 @@ void tool_use_hands_back_opaque_blocks() {
     reply.content.emplace_back(call("c2", "action.rouse", "{" + kMarcus + "}"));
     reply.stop = StopReason::ToolUse;
     t.model.push(std::move(reply));
-    t.model.push(say("The Beast stays quiet."));
+    t.model.push(narrate("The Beast stays quiet."));
+    t.narrator.push(say("Marcus calls on the blood.\n\nThe Beast stays quiet."));
     const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK_EQ(turn.narration, std::string("Marcus calls on the blood.\n\nThe Beast stays quiet."));
     CHECK_EQ(turn.applied_calls, 2);
@@ -592,7 +618,8 @@ void max_tokens() {
     const TurnResult turn = t.s().play_turn(kGuard, "I wait.");
     CHECK(turn.notices ==
           (std::vector<Notice>{{NoticeKind::CutShort, "The Storyteller's reply was cut short."}}));
-    CHECK_EQ(turn.narration, std::string("The guard begins to"));
+    CHECK_EQ(turn.narration, std::string());  // the thinker was cut short: no brief (BRIEF-S6-10, choice 7)
+    CHECK_EQ(turn.thinker_text, std::string("The guard begins to"));
     CHECK(turn.call_results.empty());
     CHECK_EQ(turn.applied_calls, 0);
     CHECK_EQ(turn.rejected_calls, 0);
@@ -617,19 +644,23 @@ void model_error_after_a_call() {
     CHECK(turn.notices ==
           (std::vector<Notice>{
               {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
-    CHECK_EQ(turn.narration, std::string("Marcus strains."));
+    CHECK_EQ(turn.narration, std::string());  // no brief, so no narration (BRIEF-S6-10)
+    CHECK_EQ(turn.thinker_text, std::string("Marcus strains."));
     CHECK_EQ(turn.applied_calls, 1);
     CHECK_EQ(turn.model_calls, 2);
 }
 
+// A reply that stops for tool use but holds no call hands over no brief, so the thinker is asked
+// once more (BRIEF-S6-10, choice 6).
 void tool_use_without_calls() {
     Table t("gate", Dice::from_list({}));
     t.model.push(say("Done, really.", StopReason::ToolUse));
-    t.model.push(say("Never sent."));
+    t.model.push(narrate("Done, really."));
+    t.narrator.push(say("Done, really."));
     const TurnResult turn = t.s().play_turn(kGuard, "I wait.");
     CHECK_EQ(turn.narration, std::string("Done, really."));
     CHECK(turn.notices.empty());
-    CHECK_EQ(turn.model_calls, 1);
+    CHECK_EQ(turn.model_calls, 2);
 }
 
 void dice_error_propagates() {
@@ -653,7 +684,8 @@ void player_input_that_is_not_utf8() {
              std::string("the player's input is not valid UTF-8 (byte 3)"));
     CHECK(t.model.requests().empty());  // nothing was sent
 
-    t.model.push(say("Bienvenue."));
+    t.model.push(narrate("Bienvenue."));
+    t.narrator.push(say("Bienvenue."));
     t.s().play_turn(kGuard, "caf\xc3\xa9");  // café, valid
     CHECK_EQ(t.model.requests().size(), std::size_t{1});
     if (t.model.requests().size() == 1) {
@@ -663,8 +695,10 @@ void player_input_that_is_not_utf8() {
 
 void narration_that_is_not_utf8() {
     Table t("gate", Dice::from_list({}));
-    t.model.push(say("caf\xe9 au lait"));
-    t.model.push(say("Oui."));
+    t.model.push(narrate("caf\xc3\xa9 au lait"));  // a call's arguments are JSON, which holds only UTF-8
+    t.narrator.push(say("caf\xe9 au lait"));
+    t.model.push(narrate("Oui."));
+    t.narrator.push(say("Oui."));
     const TurnResult turn = t.s().play_turn(kGuard, "I order.");
     CHECK_EQ(turn.narration, std::string("caf\xEF\xBF\xBD au lait"));
     t.s().play_turn(kGuard, "Again.");
@@ -702,18 +736,21 @@ void d20_attack() {
     Table t("crypt", Dice::from_list({15, 4}));
     t.model.push(ask({call("c1", "action.attack", R"({"target":"character.goblin","bonus":2})"),
                       call("c2", "engine.set_value", set_args("character.goblin", "hit_points", "0"))}));
-    t.model.push(say("Your blade finds the goblin."));
+    t.model.push(narrate("Your blade finds the goblin."));
+    t.narrator.push(say("Your blade finds the goblin."));
     const TurnResult turn = t.s().play_turn("character.goblin", "I attack the goblin.");  // crypt's player
     CHECK_EQ(turn.call_results.size(), std::size_t{2});
     if (turn.call_results.size() != 2) return;
     CHECK_EQ(turn.call_results[0],
              std::string(R"({"ok":true,"result":{"damage":4,"hit":true,"total":17},"rolls":[{"sides":20,"tag":"attack",)"
                          R"("dice":[15]},{"sides":6,"tag":"damage","dice":[4]}]})"));
-    // No value of this game is writable, so engine.set_value is not offered; engine.look always is.
+    // No value of this game is writable, so engine.set_value is not offered; engine.look and
+    // engine.narrate always are.
     CHECK_EQ(turn.call_results[1], rejection("unknown action 'engine.set_value'"));
     CHECK_EQ(integer_of(t.store(), "character.goblin", "hit_points"), 3);
     const std::vector<ToolDef>& tools = t.model.requests().at(0).tools;
-    CHECK(tools.size() == 2 && tools[0].name == "action.attack" && tools[1].name == "engine.look");
+    CHECK(tools.size() == 3 && tools[0].name == "action.attack" && tools[1].name == "engine.look" &&
+          tools[2].name == "engine.narrate");
 }
 
 }  // namespace

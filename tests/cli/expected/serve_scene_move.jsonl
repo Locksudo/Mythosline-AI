@@ -8,29 +8,29 @@
 {"type":"action","viewer":"character.ash","name":"action.move","args":{"to":"scene.court"},"result":{"scene":"scene.court"},"rolls":[]}
 {"type":"change","viewer":"character.wren","entity":"chronicle.main","value":"scene","to":"scene.court"}
 {"type":"change","viewer":"character.ash","entity":"chronicle.main","value":"scene","to":"scene.court"}
-{"type":"text","viewer":"character.wren","reply":2,"text":"Beyond "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"Beyond "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"door "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"door "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"old "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"old "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"auditorium "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"auditorium "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"opens "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"opens "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"out "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"out "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"under "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"under "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"its "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"its "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"dark "}
-{"type":"text","viewer":"character.ash","reply":2,"text":"dark "}
-{"type":"text","viewer":"character.wren","reply":2,"text":"chandelier."}
-{"type":"text","viewer":"character.ash","reply":2,"text":"chandelier."}
+{"type":"text","viewer":"character.wren","reply":3,"text":"Beyond "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"Beyond "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"door "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"door "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"old "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"old "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"auditorium "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"auditorium "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"opens "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"opens "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"out "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"out "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"under "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"under "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"its "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"its "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"dark "}
+{"type":"text","viewer":"character.ash","reply":3,"text":"dark "}
+{"type":"text","viewer":"character.wren","reply":3,"text":"chandelier."}
+{"type":"text","viewer":"character.ash","reply":3,"text":"chandelier."}
 {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Beyond the door the old auditorium opens out under its dark chandelier.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"872be06c02617870"}
 {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Beyond the door the old auditorium opens out under its dark chandelier.","budget":{"used":0,"ceiling":2000000,"spent":false},"digest":"872be06c02617870"}

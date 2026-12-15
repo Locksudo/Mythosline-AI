@@ -1,10 +1,11 @@
-# Fails: the first reply finishes the turn, so the second is never asked for. One reply left over
-# is reported in the same words as several.
+# Fails: the first reply hands over the brief and ends the thinker's part of the turn, so the second
+# is never asked for. One reply left over is reported in the same words as several.
 seed = 1
 
 [[turn]]
 player = "Good evening."
 model = [
-  { text = "The guard nods." },
+  { call = "engine.narrate", args = { beat = "The guard nods." } },
   { text = "Never sent." },
 ]
+narrator = "The guard nods."

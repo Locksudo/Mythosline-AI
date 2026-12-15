@@ -1,14 +1,16 @@
-# One turn of two replies, the first paused by the provider, so both are kept as narration with a
-# blank line between them. Served, each reply's text arrives in pieces split after each space,
-# numbered 1 and 2. The four figures add up to 310 tokens used, against the experience's ceiling.
+# One turn of two replies, the first paused by the provider, and a narration that is both replies'
+# text with a blank line between them. Served, only the narration's text arrives, in pieces split
+# after each space, numbered 3, one past the thinker's two calls. The four figures add up to 310
+# tokens used, against the experience's ceiling.
 seed = 1
 
 [[turn]]
 player = "I wake in the crypt."
 model = [
   { text = "The crypt is cold and still.", stop = "paused", input_tokens = 120, output_tokens = 30 },
-  { text = "A candle gutters.", input_tokens = 140, output_tokens = 20 },
+  { call = "engine.narrate", args = { beat = "A candle gutters." }, input_tokens = 140, output_tokens = 20 },
 ]
+narrator = "The crypt is cold and still.\n\nA candle gutters."
 notices = []
 
 [expect]

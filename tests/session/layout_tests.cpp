@@ -14,9 +14,11 @@ using namespace made_test;
 namespace {
 
 const std::string kHowToAct =
-    "Narrate in your own words. Anything the rules decide, you ask the engine to do with a tool call; "
-    "never invent dice or results. If a tool call is rejected, read the reason and try again or narrate "
-    "around it. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
+    "You run the game, and a narrator writes what the players read. Anything the rules decide, ask the engine for "
+    "with a tool call; never invent dice or results. If a tool call is rejected, read the reason and try again or "
+    "work around it. No player reads your own text. When the turn's other calls are done, call engine.narrate once, "
+    "with the brief: the narrator sees the brief and nothing else, so give it everything the narration needs and "
+    "nothing a player must not learn. Write no rules brackets, asides or status block. Each turn begins with the cards of the current scene, of everyone and everything it names, and of "
     "every player character, written by the engine from the game's state, so they are exact: where the story so far "
     "disagrees with a card, the card is right. Everything else is one line of the index, or of the entities made "
     "since the session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that "
@@ -71,18 +73,20 @@ std::string rendered(const Request& r, std::size_t from, std::size_t to) {
 void the_layout() {
     const Game game = made_game();
     ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
+    ScriptedBackend narrator;
+    Session session(game, roles(model, narrator), Dice::seeded(kSeed));
 
     // Turn 1: a call and its answer; turn 2: a look-up and a whisper, then a second reply; turn 3: no
     // call; turn 4: a call to an action that moves the scene.
     model.push(ask({call("c1", "engine.set_value", set_args("character.marcus", "attitude", "1"))}, "Marcus nods."));
-    model.push(say("He steps aside a little."));
+    model.push(narrate("He steps aside a little."));
+    narrator.push(say("Marcus nods.\n\nHe steps aside a little."));  // the turn's narration as it was
     model.push(ask({call("c2", "engine.look", look_id("fact.prince")),
                     call("c3", "engine.whisper", R"({"player":"character.ash","text":"He is lying."})")}));
-    model.push(say("Ash sees through him."));
-    model.push(say("The door opens."));
+    push_narration(model, narrator, "Ash sees through him.");
+    push_narration(model, narrator, "The door opens.");
     model.push(ask({call("c4", "action.move", R"({"to":"scene.court"})")}));
-    model.push(say("You are inside."));
+    push_narration(model, narrator, "You are inside.");
     const std::vector<std::pair<std::string, std::string>> lines = {
         {kWren, "I show him the seal."}, {kAsh, "I watch his hands."}, {kWren, "We wait."}, {kAsh, "We go in."}};
     std::vector<std::size_t> first;  // the index of each turn's first call
@@ -146,7 +150,7 @@ void the_layout() {
     CHECK_EQ(text_of(sent[first[3]].messages[3], 0), std::string("Ash sees through him."));
     CHECK(ends_with(fresh_of(sent[first[3]]), "\n## Whispers in the turns below\nTo character.ash: He is lying.\n"));
     CHECK_STARTS(fresh_of(sent[first[3]]), "## Current scene: scene.elysium_gate\n");
-    model.push(say("The Prince is not here."));
+    push_narration(model, narrator, "The Prince is not here.");
     session.play_turn(kWren, "I look for him.");
     CHECK_STARTS(fresh_of(model.requests().back()), "## Current scene: scene.court\n");
     CHECK_EQ(fresh_at(model.requests().back()), std::size_t{8});

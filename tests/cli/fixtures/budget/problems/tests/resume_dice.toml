@@ -3,9 +3,11 @@ dice = [1, 2]
 
 [[turn]]
 player = "One."
-model = [ { text = "Hello." } ]
+model = [ { call = "engine.narrate", args = { beat = "Hello." } } ]
+narrator = "Hello."
 
 [[turn]]
 player = "Two."
 resume = { session_tokens = 5000 }
-model = [ { text = "Again." } ]
+model = [ { call = "engine.narrate", args = { beat = "Again." } } ]
+narrator = "Again."

@@ -9,8 +9,9 @@ by = "character.wren"
 player = "Marcus opens the door, and we go through to the Prince's court."
 model = [
   { call = "action.move", args = { to = "scene.court" } },
-  { text = "Beyond the door the old auditorium opens out under its dark chandelier." },
+  { call = "engine.narrate", args = { beat = "Beyond the door the old auditorium opens out under its dark chandelier." } },
 ]
+narrator = "Beyond the door the old auditorium opens out under its dark chandelier."
 results = [
   { ok = true, result = { scene = "scene.court" }, rolls = [] },
 ]

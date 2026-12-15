@@ -4,11 +4,13 @@ seed = 1
 
 [[turn]]
 player = "I look around."
-model = [ { text = "Stone, dust and a candle." } ]
+model = [ { call = "engine.narrate", args = { beat = "Stone, dust and a candle." } } ]
+narrator = "Stone, dust and a candle."
 
 [[turn]]
 player = "I blow out the candle."
-model = [ { text = "Darkness." } ]
+model = [ { call = "engine.narrate", args = { beat = "Darkness." } } ]
+narrator = "Darkness."
 
 [expect]
 "scene.crypt.mood" = "still"

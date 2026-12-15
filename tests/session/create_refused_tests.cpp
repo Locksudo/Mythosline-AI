@@ -13,11 +13,11 @@ namespace {
 
 // A session over `game`, saved, so that each refusal can be shown to leave no line in the log.
 struct Saved {
-    ScriptedBackend model;
+    Scripted model;
     Session session;
     fs::path dir;
 
-    Saved(const Game& game, const fs::path& d) : session(game, model, Dice::seeded(kSeed), {}, d), dir(d) {}
+    Saved(const Game& game, const fs::path& d) : session(game, model.roles(), Dice::seeded(kSeed), {}, d), dir(d) {}
 };
 
 // One turn whose one call is engine.create with `args`, which must be rejected with `reason`.
@@ -25,7 +25,7 @@ void expect_refused(Saved& s, const std::string& args, const std::string& reason
     const std::string digest = s.session.store().digest();
     const std::size_t lines_before = log_lines(s.dir).size();
     s.model.push(ask({call("c1", "engine.create", args)}));
-    s.model.push(say("Nothing comes of it."));
+    push_narration(s.model, "Nothing comes of it.");
     Recorder r;
     const TurnResult turn = s.session.play_turn(kWren, "I wait.", r.listener());
     if (turn.call_results != std::vector<std::string>{rejection(reason)}) {
@@ -39,9 +39,9 @@ void expect_refused(Saved& s, const std::string& args, const std::string& reason
     CHECK_EQ(s.session.store().digest(), digest);
     const std::vector<ToolResult> results = results_in(s.model.requests().back().messages.back());
     CHECK(results.size() == 1 && results[0].is_error && results[0].call_id == "c1");
-    // The turn's Player, two Usage and Narration records, and nothing else.
-    CHECK_LINES(log_lines_from(s.dir, lines_before),
-                (Lines{player_line(turn.turn, kWren, "I wait."), kUsage, kUsage,
+    // The turn's Player, two Usage, Brief, the narrator's Usage and Narration records, and nothing else.
+    CHECK_LINES(briefs_marked(log_lines_from(s.dir, lines_before)),
+                (Lines{player_line(turn.turn, kWren, "I wait."), kUsage, kUsage, kBriefMark, kNarratorUsage,
                        narration_line("Nothing comes of it.")}));
 }
 
@@ -122,7 +122,7 @@ void the_brief_s_reasons() {
     // A text at its limit is accepted; then the same name a second time is taken.
     s.model.push(ask({call("c1", "engine.create",
                            create_args("person", "ilse", R"({"notes":")" + letters(80) + R"(",)" + epithet + "}"))}));
-    s.model.push(say("The boatman nods."));
+    push_narration(s.model, "The boatman nods.");
     const TurnResult made = s.session.play_turn(kWren, "Who rows?");
     CHECK(made.call_results == std::vector<std::string>{R"({"ok":true,"id":"person.ilse"})"});
     REFUSED(s, create_args("person", "ilse", kIlseValues), "person.ilse: 'person.ilse' is already taken");
@@ -160,7 +160,7 @@ void reasons_of_other_kinds() {
     s.model.push(ask({call("c1", "engine.create",
                            create_args("promise", "oath",
                                        R"({"faded":"true","witnesses":["character.ash"],)" + owed + "}"))}));
-    s.model.push(say("The oath is sworn."));
+    push_narration(s.model, "The oath is sworn.");
     const TurnResult made = s.session.play_turn(kWren, "I swear.");
     CHECK(made.call_results == std::vector<std::string>{R"({"ok":true,"id":"promise.oath"})"});
     CHECK_EQ(display_of(s.session.store(), "promise.oath", "faded"), std::string("true"));
@@ -188,10 +188,10 @@ void counts_towards_the_retry_limit() {
 // Where no kind is creatable the tool is not offered, and a call to it is an unknown action.
 void not_offered_without_a_creatable_kind() {
     const Game game = example_game("v5_coterie");
-    ScriptedBackend model;
-    Session session(game, model, Dice::seeded(kSeed));
+    Scripted model;
+    Session session(game, model.roles(), Dice::seeded(kSeed));
     model.push(ask({call("c1", "engine.create", create_args("character", "ilse", "{}"))}));
-    model.push(say("Rain falls."));
+    push_narration(model, "Rain falls.");
     const TurnResult turn = session.play_turn(kWren, "I wait.");
     CHECK(turn.call_results == std::vector<std::string>{rejection("unknown action 'engine.create'")});
     CHECK_EQ(turn.rejected_calls, 1);

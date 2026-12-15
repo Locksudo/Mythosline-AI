@@ -1,25 +1,25 @@
 FAIL failing/tests/a_summary_not_made.toml
 failing/tests/a_summary_not_made.toml:8:1: turn 1: the test gives a summary reply, but the engine made no summary call
-failing/tests/a_summary_not_made.toml:10:1: turn 1: expected 1 turn folded into the summary, got 0
+failing/tests/a_summary_not_made.toml:11:1: turn 1: expected 1 turn folded into the summary, got 0
 FAIL failing/tests/b_summary_not_given.toml
-failing/tests/b_summary_not_given.toml:18:1: turn 4: the engine made a summary call, but the test gives no summary reply
+failing/tests/b_summary_not_given.toml:21:1: turn 4: the engine made a summary call, but the test gives no summary reply
 FAIL failing/tests/c_spent_unexpectedly.toml
-failing/tests/c_spent_unexpectedly.toml:11:1: turn 2: the session's model budget was spent
+failing/tests/c_spent_unexpectedly.toml:12:1: turn 2: the session's model budget was spent
 FAIL failing/tests/d_not_spent.toml
 failing/tests/d_not_spent.toml:7:1: turn 1: expected the session's model budget to be spent
 FAIL failing/tests/e_folded.toml
-failing/tests/e_folded.toml:16:1: turn 3: expected 1 turn folded into the summary, got 0
-failing/tests/e_folded.toml:22:1: turn 4: expected 2 turns folded into the summary, got 1
+failing/tests/e_folded.toml:19:1: turn 3: expected 1 turn folded into the summary, got 0
+failing/tests/e_folded.toml:26:1: turn 4: expected 2 turns folded into the summary, got 1
 FAIL failing/tests/f_context.toml
-failing/tests/f_context.toml:7:1: turn 1: the estimated context is 726 tokens, more than the test's context_at_most of 700
-failing/tests/f_context.toml:19:1: turn 4: the estimated context is 958 tokens, more than the test's context_at_most of 700
-failing/tests/f_context.toml:25:1: turn 5: the estimated context is 783 tokens, more than the test's context_at_most of 700
+failing/tests/f_context.toml:7:1: turn 1: the estimated context is 1139 tokens, more than the test's context_at_most of 700
+failing/tests/f_context.toml:22:1: turn 4: the estimated context is 1216 tokens, more than the test's context_at_most of 700
+failing/tests/f_context.toml:29:1: turn 5: the estimated context is 808 tokens, more than the test's context_at_most of 700
 FAIL failing/tests/g_notices.toml
-failing/tests/g_notices.toml:8:1: turn 1: expected the notices ["The Storyteller is pleased."], got []
-failing/tests/g_notices.toml:13:1: turn 2: expected the notices [], got ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
-failing/tests/g_notices.toml:18:1: turn 3: expected the notices ["The session's budget is spent.","Come back later."], got ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
+failing/tests/g_notices.toml:9:1: turn 1: expected the notices ["The Storyteller is pleased."], got []
+failing/tests/g_notices.toml:14:1: turn 2: expected the notices [], got ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
+failing/tests/g_notices.toml:19:1: turn 3: expected the notices ["The session's budget is spent.","Come back later."], got ["The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."]
 FAIL failing/tests/h_stops_after_resume.toml
-failing/tests/h_stops_after_resume.toml:12:1: turn 2: the engine asked the model for more replies than the test gives
+failing/tests/h_stops_after_resume.toml:13:1: turn 2: the engine asked the model for more replies than the test gives
 FAIL failing/tests/i_summary_while_spent.toml
-failing/tests/i_summary_while_spent.toml:13:1: turn 2: the test gives a summary reply, but the engine made no summary call
+failing/tests/i_summary_while_spent.toml:14:1: turn 2: the test gives a summary reply, but the engine made no summary call
 9 tests: 0 passed, 9 failed

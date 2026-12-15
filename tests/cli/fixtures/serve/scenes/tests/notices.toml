@@ -1,12 +1,13 @@
-# A notice of each kind no other test case shows, one turn each: a reply cut short at the length
-# limit, whose text is kept; four rejected calls, one more than the retry limit of 3; and eight
-# paused replies, the limit of model calls in one turn. Served with one more turn line than this,
+# A notice of each kind no other test case shows, one turn each: a narration cut short at the
+# length limit, whose text is kept; four rejected calls, one more than the retry limit of 3; and
+# eight paused replies, the limit of model calls in one turn. Served with one more turn line than this,
 # that turn's call finds no canned reply left, as an unreachable model fails.
 seed = 1
 
 [[turn]]
 player = "I speak the old words."
-model = [ { text = "The words go on and on", stop = "max_tokens" } ]
+model = [ { call = "engine.narrate", args = { beat = "The words go on and on" } } ]
+narrator = { text = "The words go on and on", stop = "max_tokens" }
 notices = ["The Storyteller's reply was cut short."]
 
 [[turn]]
