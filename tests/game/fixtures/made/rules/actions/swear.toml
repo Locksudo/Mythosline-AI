@@ -1,0 +1,22 @@
+# Swearing a promise: the Storyteller names who swears, to whom, a name for the promise and the words
+# spoken, and swear.lua makes the promise as an entity of its own (rules/schema/promise.toml), with
+# the one who swore as its first witness. Every player sees it.
+description = """
+Record a promise one character makes to another, in the words spoken: by is who swears, to is to \
+whom, name is a short name for the promise in lower-case letters, digits and underscores (such as \
+safe_passage), and words is what was promised, at most 120 characters. No die is rolled. Returns \
+promise, the new promise's ID (promise.<name>). Every player sees this call."""
+script = "swear.lua"
+audience = "everyone"
+
+[params.by]
+kind = "reference"   # the character who swears, such as character.wren
+
+[params.to]
+kind = "reference"   # the character the promise is owed to, such as character.marcus
+
+[params.name]
+kind = "text"        # the promise's name, the second half of its ID, such as safe_passage
+
+[params.words]
+kind = "text"        # what was promised, in the words spoken

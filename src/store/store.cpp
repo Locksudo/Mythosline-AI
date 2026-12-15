@@ -2,8 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
+#include <map>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -36,11 +39,145 @@ std::string check_element(const ValueDecl& list_decl, const Value& e, const Exis
     return "";
 }
 
+// The number of Unicode code points in UTF-8 `text`, as lint.toml's max_length counts them (design
+// section 18): a byte that does not start a valid sequence (or one cut short, overlong, a surrogate
+// or above U+10FFFF) counts as one on its own.
+std::size_t code_points(std::string_view text) {
+    std::size_t count = 0;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const auto b0 = static_cast<unsigned char>(text[i]);
+        std::size_t len = 0;
+        std::uint32_t cp = 0;
+        std::uint32_t least = 0;
+        if (b0 < 0x80) {
+            len = 1;
+            cp = b0;
+        } else if ((b0 & 0xE0) == 0xC0) {
+            len = 2;
+            cp = b0 & 0x1Fu;
+            least = 0x80;
+        } else if ((b0 & 0xF0) == 0xE0) {
+            len = 3;
+            cp = b0 & 0x0Fu;
+            least = 0x800;
+        } else if ((b0 & 0xF8) == 0xF0) {
+            len = 4;
+            cp = b0 & 0x07u;
+            least = 0x10000;
+        }
+        bool ok = len != 0 && i + len <= text.size();
+        for (std::size_t k = 1; ok && k < len; ++k) {
+            const auto b = static_cast<unsigned char>(text[i + k]);
+            if ((b & 0xC0) != 0x80) {
+                ok = false;
+            } else {
+                cp = (cp << 6) | (b & 0x3Fu);
+            }
+        }
+        if (ok && (cp < least || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))) ok = false;
+        ++count;
+        i += ok ? len : 1;
+    }
+    return count;
+}
+
+// [a-z][a-z0-9_]*: section 7's rule for file names, which a made entity's name follows too.
+bool is_plain_name(std::string_view name) {
+    if (name.empty() || name[0] < 'a' || name[0] > 'z') return false;
+    for (char c : name) {
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
+    }
+    return true;
+}
+
+// The loader's words for a name that breaks the rule (src/loader/path_rules.cpp).
+std::string bad_name(std::string_view name) {
+    return "names must use lower-case letters, digits and underscores, starting with a letter: '" +
+           std::string(name) + "'";
+}
+
+std::string over_items(std::size_t n, std::int64_t max, const char* verb) {
+    return std::string("the list ") + verb + " " + std::to_string(n) + " items, above the maximum " +
+           std::to_string(max);
+}
+
 // Whether `a + b` fits in 64 bits, computed without overflowing.
 bool add_fits(std::int64_t a, std::int64_t b) {
     if (b > 0) return a <= std::numeric_limits<std::int64_t>::max() - b;
     if (b < 0) return a >= std::numeric_limits<std::int64_t>::min() - b;
     return true;
+}
+
+// The kind of the entity `id` names: the store's own record of it, or, for an ID the store does not
+// hold, the part before its first dot (IDs are "<kind>.<name>", design section 7).
+std::string kind_of(const std::map<std::string, Entity, std::less<>>& entities, const std::string& id) {
+    const auto it = entities.find(id);
+    if (it != entities.end()) return it->second.kind;
+    return id.substr(0, id.find('.'));
+}
+
+// Whether some kind's `seen_through` names the list value `value` and the entity `id` is of that
+// kind: then a player may have seen it through the list, and it must stay in it (design section 17).
+bool kept_by_list(const Schema& schema, const std::map<std::string, Entity, std::less<>>& entities,
+                  std::string_view value, const std::string& id) {
+    const auto kind = schema.kinds.find(kind_of(entities, id));
+    return kind != schema.kinds.end() && !kind->second.seen_through.empty() && kind->second.seen_through == value;
+}
+
+std::size_t count_of(const List& list, const Value& item) {
+    std::size_t n = 0;
+    for (const Value& v : list) {
+        if (v == item) ++n;
+    }
+    return n;
+}
+
+// The first entity in `now`, in its order, that a list named by its kind's `seen_through` keeps and
+// that `next` holds fewer times than `now` does; nullptr if none.
+const Ref* first_dropped(const Schema& schema, const std::map<std::string, Entity, std::less<>>& entities,
+                         std::string_view value, const List& now, const List& next) {
+    for (const Value& item : now) {
+        const auto* ref = std::get_if<Ref>(&item.data);
+        if (ref == nullptr || !kept_by_list(schema, entities, value, ref->id)) continue;
+        if (count_of(next, item) < count_of(now, item)) return ref;
+    }
+    return nullptr;
+}
+
+std::string kept_reason(const std::string& where, const Op& op, const std::string& id) {
+    return where + "'" + id + "' cannot be taken out of " + op.entity + "." + op.value +
+           ": a player who has seen it through this list keeps it";
+}
+
+// Every check of a Create (design section 8, D-075), in the order the first that applies is given:
+// its kind, its name, whether its ID is taken, an undeclared value, a missing value, and each value
+// against its declaration. `exists` does not yet know the new entity, so a value naming it is an
+// unknown reference.
+std::string create_problem(const Schema& schema, const std::map<std::string, Entity, std::less<>>& entities,
+                           const Exists& exists, const Op& op) {
+    const std::string where = op.entity + ": ";
+    const auto kind = schema.kinds.find(op.kind);
+    if (kind == schema.kinds.end()) return where + "no schema declares kind '" + op.kind + "'";
+    const std::string prefix = op.kind + ".";
+    const std::string_view entity = op.entity;
+    const std::string_view name = entity.starts_with(prefix) ? entity.substr(prefix.size()) : entity;
+    if (!entity.starts_with(prefix) || !is_plain_name(name)) return where + bad_name(name);
+    if (entities.find(op.entity) != entities.end()) return where + "'" + op.entity + "' is already taken";
+    const auto& decls = kind->second.values;
+    for (const auto& [value, v] : op.values) {
+        if (decls.find(value) == decls.end()) {
+            return where + "'" + value + "' is not a value of kind '" + op.kind + "'";
+        }
+    }
+    for (const auto& [value, decl] : decls) {
+        if (op.values.find(value) == op.values.end()) return where + "missing value '" + value + "'";
+    }
+    for (const auto& [value, v] : op.values) {
+        std::string reason = check_value(decls.at(value), v, exists);
+        if (!reason.empty()) return where + value + ": " + reason;
+    }
+    return "";
 }
 
 }  // namespace
@@ -60,6 +197,18 @@ std::string check_value(const ValueDecl& decl, const Value& v, const Exists& exi
         for (std::size_t n = 0; n < list->size(); ++n) {
             std::string reason = check_element(decl, (*list)[n], exists);
             if (!reason.empty()) return "element " + std::to_string(n + 1) + ": " + reason;
+        }
+    }
+    // The size limits, after every other check (D-091, item 5).
+    if (const auto* text = std::get_if<std::string>(&v.data); text != nullptr && decl.max_length) {
+        const auto n = static_cast<std::int64_t>(code_points(*text));
+        if (n > *decl.max_length) {
+            return "the text is " + std::to_string(n) + " characters long, above the maximum " +
+                   std::to_string(*decl.max_length);
+        }
+    } else if (const auto* list = std::get_if<List>(&v.data); list != nullptr && decl.max_items) {
+        if (static_cast<std::int64_t>(list->size()) > *decl.max_items) {
+            return over_items(list->size(), *decl.max_items, "has");
         }
     }
     return "";
@@ -114,7 +263,38 @@ std::vector<std::string> Store::ids() const {
     return out;
 }
 
+std::string Store::make_create(std::string_view kind, std::string_view name,
+                               const std::map<std::string, Value>& given, Op& out) const {
+    Op op;
+    op.type = OpType::Create;
+    op.entity = std::string(kind) + "." + std::string(name);
+    op.kind = std::string(kind);
+    op.values = given;
+    // Every value not given takes its schema default, as an authored entity's does; one with no
+    // default stays missing, and is refused below.
+    if (const auto k = schema_.kinds.find(op.kind); k != schema_.kinds.end()) {
+        for (const auto& [value, decl] : k->second.values) {
+            if (decl.default_value && op.values.find(value) == op.values.end()) {
+                op.values.emplace(value, *decl.default_value);
+            }
+        }
+    }
+    const Exists exists = [this](std::string_view id) { return find(id) != nullptr; };
+    std::string reason = create_problem(schema_, entities_, exists, op);
+    if (!reason.empty()) return reason;
+    out = std::move(op);
+    return "";
+}
+
 std::string Store::apply(const Op& op) {
+    if (op.type == OpType::Create) {
+        const Exists exists = [this](std::string_view id) { return find(id) != nullptr; };
+        std::string reason = create_problem(schema_, entities_, exists, op);
+        if (!reason.empty()) return reason;
+        entities_.emplace(op.entity, Entity{op.entity, op.kind, op.values});
+        if (saved_) pending_.push_back(op);
+        return "";
+    }
     const std::string where = op.entity + "." + op.value + ": ";
     const auto entity = entities_.find(op.entity);
     if (entity == entities_.end()) return where + "unknown entity '" + op.entity + "'";
@@ -131,6 +311,13 @@ std::string Store::apply(const Op& op) {
         case OpType::Set: {
             std::string reason = check_value(*decl, op.arg, exists);
             if (!reason.empty()) return where + reason;
+            const auto* now = std::get_if<List>(&current.data);
+            const auto* next = std::get_if<List>(&op.arg.data);
+            if (now != nullptr && next != nullptr) {
+                if (const Ref* dropped = first_dropped(schema_, entities_, op.value, *now, *next)) {
+                    return kept_reason(where, op, dropped->id);
+                }
+            }
             current = op.arg;
             break;
         }
@@ -160,6 +347,9 @@ std::string Store::apply(const Op& op) {
             }
             std::string reason = check_element(*decl, op.arg, exists);
             if (!reason.empty()) return where + reason;
+            if (decl->max_items && static_cast<std::int64_t>(list->size()) + 1 > *decl->max_items) {
+                return where + over_items(list->size() + 1, *decl->max_items, "would have");
+            }
             list->push_back(op.arg);
             break;
         }
@@ -173,9 +363,15 @@ std::string Store::apply(const Op& op) {
             if (it == list->end()) {
                 return where + "'" + to_display(op.arg) + "' is not in " + op.entity + "." + op.value;
             }
+            const auto* ref = std::get_if<Ref>(&op.arg.data);
+            if (ref != nullptr && kept_by_list(schema_, entities_, op.value, ref->id)) {
+                return kept_reason(where, op, ref->id);
+            }
             list->erase(it);
             break;
         }
+        case OpType::Create:
+            break;  // handled above
     }
     if (saved_) pending_.push_back(op);
     return "";

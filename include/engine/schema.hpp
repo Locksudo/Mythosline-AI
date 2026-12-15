@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "engine/problem.hpp"
 #include "engine/value.hpp"
 
@@ -31,12 +32,25 @@ struct ValueDecl {
     // Values only: who may see the value. Its own `audience`, else its schema file's top-level
     // `audience`, else Everyone. Always Everyone for a parameter.
     Audience audience = Audience::Everyone;
+    // From stage six (design section 8); values only, never set for parameters.
+    bool alias = false;                     // text values and lists of texts: the look-up matches its words
+    std::optional<std::int64_t> max_length{}; // text values: most characters (code points), at least 1
+    std::optional<std::int64_t> max_items{};  // lists: most items, at least 0
 };
 
 // The schema of one kind of entity, from rules/schema/<kind>.toml.
+// From stage six its file's top level may also name some of its own values (design section 8).
 struct KindSchema {
     std::string kind;                         // "character"
     std::map<std::string, ValueDecl> values;  // by value name
+    std::vector<std::string> order{};  // its usable values' names, in the order its file declares them
+    bool creatable = false;          // `creatable = true`: the Storyteller's engine.create may make it
+    bool indexed = true;             // false for `index = false`: no index line at all
+    std::string index{};               // `index = "<value>"`: the text value giving its index line; empty: the ID alone
+    std::string pronoun{};             // `pronoun = "<value>"`: a text value; empty if not named
+    std::string voice{};               // `voice = "<value>"`: a text value; empty if not named
+    std::string fade{};                // `fade = "<value>"`: a boolean value; empty if not named
+    std::string seen_through{};        // `seen_through = "<value>"`: a list of references on player characters; empty if not named
 };
 
 struct Schema {

@@ -13,3 +13,9 @@ engine_add_test(game_warnings game warnings_test.cpp LIBS engine_game engine_loa
 target_compile_definitions(game_warnings PRIVATE GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_warnings")
 # The rule file, lint.toml (BRIEF-S5-07): its rules read, each breach a warning, and its problems.
 engine_add_test(game_lint_rules game lint_rules_test.cpp LIBS engine_game engine_loader)
+# Stage six (BRIEF-S6-01): the fixture `made`, the new schema keys, experience.toml's `scene`, and
+# viewers_of_value.
+engine_add_test(game_made_fixture game made_fixture_test.cpp LIBS engine_game engine_loader engine_store)
+engine_add_test(game_stage_six_keys game stage_six_keys_test.cpp LIBS engine_game engine_loader)
+engine_add_test(game_scene_value game scene_value_test.cpp LIBS engine_game engine_loader)
+engine_add_test(game_viewers_of_value game viewers_of_value_test.cpp LIBS engine_game engine_loader engine_store)

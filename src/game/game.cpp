@@ -22,13 +22,17 @@
 // but a check in another file that needs what it says is not made, and one note takes its place
 // for each pair of files. Files are read in an order in which every file's own problems are known
 // before a check that needs it: experience.toml, schema files, action files, then the other
-// entity files (and scripts last, in load_scripts). The one check here that needs another file's
-// content is an entity's values against its kind's schema file: whether each key is a value of the
-// kind, each value's kind, range and references, and every value missing. With problems in the
-// schema file none of these is made, and the note is at the entity's first key, or at 1:1 if it
-// has none. Everything else needs only IDs: references, `players`, `start`, the kind an ID names,
-// whether a kind has a schema at all, and a value named by an entity ID. (A schema that cannot be
-// read, its file emptied by a syntax error or its `values` not a table, always has problems.)
+// entity files (and scripts last, in load_scripts). The checks here that need another file's
+// content are three. An entity's values against its kind's schema file: whether each key is a
+// value of the kind, each value's kind, range, size and references, and every value missing. With
+// problems in the schema file none of these is made, and the note is at the entity's first key, or
+// at 1:1 if it has none. From stage six, a schema's `seen_through` against the schema file of each
+// player character's kind, made once every schema file is read (the note is at its value); and
+// experience.toml's `scene` against its entity's schema file and then its entity's own file, made
+// once every entity is read (the note is at `value`). Everything else needs only IDs: references,
+// `players`, `start`, `scene`'s `of`, the kind an ID names, whether a kind has a schema at all, and
+// a value named by an entity ID. (A schema that cannot be read, its file emptied by a syntax error
+// or its `values` not a table, always has problems.)
 //
 // lint.toml, the rule file (design section 18, D-060), is read last: it needs only the schemas, to
 // know which value names are declared. A name no schema declares is a problem in it, unless a
@@ -219,6 +223,9 @@ namespace {
 struct KindInfo {
     std::string path;  // the schema file: if it has problems, its kind's entities are not checked
     std::map<std::string, Declared> values;
+    // `seen_through`, when it names a value: checked once every schema file is read, since it needs
+    // the schemas of the player characters' kinds (check_seen_through).
+    const Node* seen_through = nullptr;
 };
 
 // What an action file's `params` declared, usable or not, for checking its `owner` against:
@@ -278,6 +285,8 @@ public:
         for (const auto& [id, doc] : entities) {
             if (doc->kind == schema_kind) read_schema(*doc);
         }
+        // `seen_through` needs the player characters' schema files, whose own problems are known now.
+        check_seen_through(files_with_problems(first));
         for (const auto& [id, doc] : entities) {
             if (doc->kind == action_kind) read_action(*doc);
         }
@@ -286,6 +295,8 @@ public:
         for (const auto& [id, doc] : entities) {
             if (doc->kind != schema_kind && doc->kind != action_kind) read_entity(*doc);
         }
+        // `scene` needs its entity's schema file and its entity's own file, read now.
+        if (scene_of_ != nullptr && scene_value_ != nullptr) check_scene(files_with_problems(first));
         // The rule file needs only the schemas, to know which value names are declared.
         if (lint != nullptr) read_lint(*lint);
 
@@ -305,6 +316,13 @@ public:
 private:
     void add(const SourcePos& pos, std::string message) {
         problems_.push_back(Problem{pos, std::move(message)});
+    }
+
+    // The files with a problem appended since problems_[first].
+    std::set<std::string> files_with_problems(std::size_t first) const {
+        std::set<std::string> files;
+        for (std::size_t i = first; i < problems_.size(); ++i) files.insert(problems_[i].pos.file);
+        return files;
     }
 
     // A check at `pos` that needs `depends_on`, which has problems, is not made. One note for each
@@ -367,6 +385,8 @@ private:
                 read_owners(node);
             } else if (key == "budget") {
                 read_budget(node);
+            } else if (key == "scene") {
+                read_scene(doc, node);
             } else {
                 add(node.key_pos, "unknown key " + in_quotes(key));
             }
@@ -422,6 +442,106 @@ private:
             add(node.pos, "unknown reference " + in_quotes(*id));
         } else if (kind->second != scene_kind) {
             add(node.pos, in_quotes(*id) + " is not a scene");
+        } else {
+            start_ok_ = true;
+        }
+    }
+
+    // `scene = { of = "<entity ID>", value = "<value name>" }` (design section 8, D-076): the
+    // reference value that holds the current scene. What needs only IDs is checked here; that the
+    // value is a reference its kind declares, and that it starts as `start`, once the schemas and
+    // entities are read (check_scene). Game::scene is set when `of` and `value` are both texts.
+    void read_scene(const Document& doc, const Node& node) {
+        const auto* table = std::get_if<NodeTable>(&node.data);
+        if (table == nullptr) {
+            add(node.key_pos, "'scene' must be a table with 'of' and 'value'");
+            return;
+        }
+        const Node* of = nullptr;
+        const Node* value = nullptr;
+        for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
+            const std::string& key = table->keys[i];
+            const Node& v = table->values[i];
+            if (key == "of") {
+                of = &v;
+            } else if (key == "value") {
+                value = &v;
+            } else {
+                add(v.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+        if (!lossy(doc.path)) {
+            if (of == nullptr) add(node.pos, "missing key 'of'");
+            if (value == nullptr) add(node.pos, "missing key 'value'");
+        }
+        const std::string* of_id = nullptr;
+        bool of_ok = false;
+        if (of != nullptr) {
+            of_id = std::get_if<std::string>(&of->data);
+            if (of_id == nullptr) {
+                add(of->pos, expected(kind_name(ValueKind::Reference), *of));
+            } else if (const auto kind = kind_of_.find(*of_id); kind == kind_of_.end()) {
+                add(of->pos, "unknown reference " + in_quotes(*of_id));
+            } else if (kind->second == schema_kind) {
+                add(of->pos, in_quotes(*of_id) + " is a schema, which cannot hold the scene");
+            } else if (kind->second == action_kind) {
+                add(of->pos, in_quotes(*of_id) + " is an action, which cannot hold the scene");
+            } else {
+                of_ok = true;
+            }
+        }
+        const std::string* value_name = nullptr;
+        if (value != nullptr) {
+            value_name = std::get_if<std::string>(&value->data);
+            if (value_name == nullptr) add(value->pos, expected(kind_name(ValueKind::Text), *value));
+        }
+        if (of_id != nullptr && value_name != nullptr) game_.scene = SceneValue{*of_id, *value_name};
+        if (of_ok && value_name != nullptr) {
+            scene_of_ = of;
+            scene_value_ = value;
+        }
+    }
+
+    // The rest of `scene`'s checks, once every schema and entity is read: `value` names a reference
+    // value of its entity's kind, and that value, as the entity's file or its default gives it,
+    // names `start`. `with_problems` holds every file with a problem so far. A check that needs a
+    // file with problems is not made, and a note takes its place, at `value`. Nothing is said of
+    // `start` when `start` itself has a problem.
+    void check_scene(const std::set<std::string>& with_problems) {
+        const std::string& of = std::get<std::string>(scene_of_->data);
+        const std::string& value = std::get<std::string>(scene_value_->data);
+        const std::string& kind = kind_of_.at(of);
+        const auto info = kinds_.find(kind);
+        if (info != kinds_.end() && with_problems.count(info->second.path) != 0) {
+            add_note(scene_value_->pos, info->second.path);
+            return;
+        }
+        const Declared* declared = nullptr;
+        if (info != kinds_.end()) {
+            const auto it = info->second.values.find(value);
+            if (it != info->second.values.end()) declared = &it->second;
+        }
+        if (declared == nullptr || !declared->usable || declared->decl.kind != ValueKind::Reference) {
+            add(scene_value_->pos, "'scene' names " + in_quotes(value) + ", which is not a reference value of kind " +
+                                       in_quotes(kind));
+            return;
+        }
+        if (!start_ok_) return;
+        const Document* doc = exp_.find(of);
+        if (doc != nullptr && with_problems.count(doc->path) != 0) {
+            add_note(scene_value_->pos, doc->path);
+            return;
+        }
+        for (const Entity& entity : game_.entities) {
+            if (entity.id != of) continue;
+            const auto it = entity.values.find(value);
+            if (it == entity.values.end()) return;
+            const auto* ref = std::get_if<Ref>(&it->second.data);
+            if (ref == nullptr || ref->id != game_.start_scene) {
+                add(scene_value_->pos, "the current scene, " + of + "." + value + ", must start as " +
+                                           in_quotes(game_.start_scene) + ", the experience's start");
+            }
+            return;
         }
     }
 
@@ -501,10 +621,17 @@ private:
         if (const Node* audience = doc.root.find("audience")) {
             file_audience = game_detail::read_audience(*audience, problems_);
         }
+        std::vector<std::string> order;  // every value's name, in the order the file declares them
+        std::vector<std::pair<std::string, const Node*>> named;  // stage six's keys, read after the values
         for (std::size_t i = 0; i < doc.root.keys.size() && i < doc.root.values.size(); ++i) {
             const std::string& key = doc.root.keys[i];
             const Node& node = doc.root.values[i];
             if (key == "audience") continue;  // read above
+            if (key == "creatable" || key == "index" || key == "pronoun" || key == "voice" || key == "fade" ||
+                key == "seen_through") {
+                named.emplace_back(key, &node);
+                continue;
+            }
             if (key != "values") {
                 add(node.key_pos, "unknown key " + in_quotes(key));
                 continue;
@@ -521,7 +648,7 @@ private:
                 Declared declared =
                     game_detail::read_decl(name, decl, DeclRole::Value, !lossy(doc.path), ids_, problems_);
                 declared.decl.audience = declared.audience.value_or(file_audience.value_or(Audience::Everyone));
-                info.values.emplace(name, std::move(declared));
+                if (info.values.emplace(name, std::move(declared)).second) order.push_back(name);
             }
         }
 
@@ -530,7 +657,113 @@ private:
         for (const auto& [name, declared] : info.values) {
             if (declared.usable) schema.values.emplace(name, declared.decl);
         }
+        for (const std::string& name : order) {
+            if (info.values.at(name).usable) schema.order.push_back(name);
+        }
+        for (const auto& [key, node] : named) read_kind_key(doc, kind, info, key, *node, schema);
         game_.schema.kinds.emplace(kind, std::move(schema));
+    }
+
+    // One of stage six's keys at the top level of a schema file (design section 8): `creatable`,
+    // `index`, `pronoun`, `voice`, `fade` or `seen_through`. Each that names a value must name one
+    // the file declares, of the right kind; one whose declaration could not be used gets no second
+    // problem. A key with a problem leaves its member of `schema` at its default. `seen_through` is
+    // only noted here, and checked against the player characters' schemas by check_seen_through.
+    void read_kind_key(const Document& doc, const std::string& kind, KindInfo& info, const std::string& key,
+                       const Node& node, KindSchema& schema) {
+        if (key == "creatable") {
+            if (const auto* b = std::get_if<bool>(&node.data)) {
+                schema.creatable = *b;
+            } else {
+                add(node.pos, expected(kind_name(ValueKind::Boolean), node));
+            }
+            return;
+        }
+        if (key == "index") {
+            if (const auto* b = std::get_if<bool>(&node.data); b != nullptr && !*b) {
+                schema.indexed = false;
+            } else if (const auto* name = std::get_if<std::string>(&node.data)) {
+                if (names_value(doc, kind, info, key, *name, node, ValueKind::Text)) schema.index = *name;
+            } else {
+                add(node.pos, "'index' must name a text value or be false");
+            }
+            return;
+        }
+        const auto* name = std::get_if<std::string>(&node.data);
+        if (name == nullptr) {
+            add(node.pos, expected(kind_name(ValueKind::Text), node));
+            return;
+        }
+        if (key == "pronoun") {
+            if (names_value(doc, kind, info, key, *name, node, ValueKind::Text)) schema.pronoun = *name;
+        } else if (key == "voice") {
+            if (names_value(doc, kind, info, key, *name, node, ValueKind::Text)) schema.voice = *name;
+        } else if (key == "fade") {
+            if (names_value(doc, kind, info, key, *name, node, ValueKind::Boolean)) schema.fade = *name;
+        } else {
+            info.seen_through = &node;  // seen_through
+        }
+    }
+
+    // Whether `name`, given by the top-level `key` of kind `kind`'s schema file, names a value the
+    // file declares as `want`; a problem at the key's value if it does not. A file the loader may
+    // have left keys out of gets no problem for a value that looks undeclared.
+    bool names_value(const Document& doc, const std::string& kind, const KindInfo& info, const std::string& key,
+                     const std::string& name, const Node& node, ValueKind want) {
+        const auto it = info.values.find(name);
+        if (it == info.values.end()) {
+            if (!lossy(doc.path)) {
+                add(node.pos, in_quotes(key) + " names " + in_quotes(name) + ", which is not a value of kind " +
+                                  in_quotes(kind));
+            }
+            return false;
+        }
+        if (!it->second.usable) return false;  // its own problem is reported
+        if (it->second.decl.kind != want) {
+            add(node.pos, in_quotes(key) + " names " + in_quotes(name) + ", which is " + a_kind(it->second.decl.kind) +
+                              ", not " + a_kind(want));
+            return false;
+        }
+        return true;
+    }
+
+    // `seen_through = "<value>"` (design section 17, D-080): the value must be a list of references
+    // declared on the schema of every player character's kind. One problem for each such kind that
+    // does not declare it so, in kind order; a note instead when that kind's schema file, if it is
+    // another file, has problems (`with_problems`). KindSchema::seen_through is set when there is
+    // no problem.
+    void check_seen_through(const std::set<std::string>& with_problems) {
+        std::set<std::string> player_kinds;
+        for (const std::string& player : game_.players) {
+            const auto kind = kind_of_.find(player);
+            if (kind != kind_of_.end()) player_kinds.insert(kind->second);
+        }
+        for (const auto& [kind, info] : kinds_) {
+            if (info.seen_through == nullptr) continue;
+            const Node& node = *info.seen_through;
+            const std::string& name = std::get<std::string>(node.data);
+            bool ok = true;
+            for (const std::string& player_kind : player_kinds) {
+                const auto player_info = kinds_.find(player_kind);
+                if (player_info != kinds_.end()) {
+                    const KindInfo& p = player_info->second;
+                    if (p.path != info.path && with_problems.count(p.path) != 0) {
+                        add_note(node.pos, p.path);
+                        continue;
+                    }
+                    const auto value = p.values.find(name);
+                    if (value != p.values.end() && !value->second.usable) continue;  // its own problem is reported
+                    if (value != p.values.end() && value->second.decl.kind == ValueKind::List &&
+                        value->second.decl.items == ValueKind::Reference) {
+                        continue;
+                    }
+                }
+                add(node.pos, "'seen_through' names " + in_quotes(name) +
+                                  ", which is not a list of references in kind " + in_quotes(player_kind));
+                ok = false;
+            }
+            if (ok) game_.schema.kinds[kind].seen_through = name;
+        }
     }
 
     // A plain name, or an entity ID naming an existing entity (a value per trait).
@@ -855,6 +1088,9 @@ private:
     std::set<PosKey> not_flat_;                   // where the loader reported a value as not flat
     std::set<std::string, std::less<>> top_entries_;  // names at the top level of the experience
     std::map<std::string, KindInfo> kinds_;       // by kind
+    bool start_ok_ = false;                       // `start` names a scene
+    const Node* scene_of_ = nullptr;              // `scene`'s `of` and `value`, once what needs only IDs passed
+    const Node* scene_value_ = nullptr;
 };
 
 }  // namespace

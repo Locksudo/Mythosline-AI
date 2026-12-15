@@ -186,6 +186,7 @@ Declared read_decl(const std::string& name, const Node& node, DeclRole role, boo
     bool items_bad = false;
     const Node* min_node = nullptr;
     const Node* default_node = nullptr;
+    const Node* alias_node = nullptr;
     for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
         const std::string& key = table->keys[i];
         const Node& value = table->values[i];
@@ -218,8 +219,36 @@ Declared read_decl(const std::string& name, const Node& node, DeclRole role, boo
             } else {
                 out.decl.items = *items;
             }
-        } else if ((key == "default" || key == "storyteller" || key == "audience") && role == DeclRole::Param) {
+        } else if ((key == "default" || key == "storyteller" || key == "audience" || key == "alias" ||
+                    key == "max_length" || key == "max_items") &&
+                   role == DeclRole::Param) {
             add(problems, value.key_pos, in_quotes(key) + " is not allowed for parameters");
+        } else if (key == "alias") {
+            alias_node = &value;  // checked below: whether it is allowed depends on `items` too
+        } else if (key == "max_length") {
+            if (kind_known && out.decl.kind != ValueKind::Text) {
+                add(problems, value.key_pos, "'max_length' is only allowed for text values");
+                continue;
+            }
+            if (std::optional<std::int64_t> n = read_integer(value, problems)) {
+                if (*n < 1) {
+                    add(problems, value.pos, "'max_length' must be at least 1");
+                } else {
+                    out.decl.max_length = *n;
+                }
+            }
+        } else if (key == "max_items") {
+            if (kind_known && !is_list) {
+                add(problems, value.key_pos, "'max_items' is only allowed for lists");
+                continue;
+            }
+            if (std::optional<std::int64_t> n = read_integer(value, problems)) {
+                if (*n < 0) {
+                    add(problems, value.pos, "'max_items' must be at least 0");
+                } else {
+                    out.decl.max_items = *n;
+                }
+            }
         } else if (key == "audience") {
             out.audience = read_audience(value, problems);  // any kind, and independent of `storyteller`
         } else if (key == "storyteller") {
@@ -235,6 +264,17 @@ Declared read_decl(const std::string& name, const Node& node, DeclRole role, boo
             out.default_given = true;
         } else {
             add(problems, value.key_pos, "unknown key " + in_quotes(key));
+        }
+    }
+
+    // `alias` (from stage six, D-091 item 3): a text value or a list of texts, which the look-up
+    // matches by its words. A list whose items could not be read is not judged.
+    if (alias_node != nullptr) {
+        const bool texts = out.decl.kind == ValueKind::Text || (is_list && out.decl.items == ValueKind::Text);
+        if (kind_known && !(is_list && !out.decl.items) && !texts) {
+            add(problems, alias_node->key_pos, "'alias' is only allowed for text values and lists of texts");
+        } else if (std::optional<Value> v = read_scalar(*alias_node, ValueKind::Boolean, problems)) {
+            out.decl.alias = std::get<bool>(v->data);
         }
     }
 

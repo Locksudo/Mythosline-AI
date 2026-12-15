@@ -1,0 +1,10 @@
+# A fact about the world that more than one file relies on, stated once and cited by its ID.
+
+# No player is sent a fact's text; a player sees only which facts their character knows (knows, in
+# rules/schema/character.toml).
+audience = "storyteller"
+# A player whose character knows a fact (knows, in character.toml) also sees its text.
+seen_through = "knows"
+
+[values.text]
+kind = "text"

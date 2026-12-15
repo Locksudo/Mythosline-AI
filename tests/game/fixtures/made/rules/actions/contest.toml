@@ -1,0 +1,23 @@
+# Social conflict: the Storyteller names who presses, who resists and the traits each draws on;
+# the engine rolls both pools and contest.lua marks the loser's Willpower.
+description = """
+Roll a social contest: the actor presses (persuades, browbeats, deceives) and the target resists, \
+each rolling a pool built like a check's. The margin, the actor's successes minus the target's, \
+is superficial Willpower damage to the loser. Returns both sides' successes, the margin, the \
+loser's ID ("" on a tie, when no one is hurt) and the loser's Willpower damage after it (0 and 0 \
+on a tie)."""
+script = "contest.lua"
+
+[params.actor]
+kind = "reference"   # the character who presses, such as character.player
+
+[params.actor_pool]
+kind = "list"        # the traits the actor's pool draws on, such as attribute.charisma
+items = "reference"
+
+[params.target]
+kind = "reference"   # the character who resists, such as character.marcus
+
+[params.target_pool]
+kind = "list"        # the traits the target's pool draws on, such as attribute.resolve
+items = "reference"

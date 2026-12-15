@@ -83,11 +83,13 @@ private:
     }
 
     // 1. Named by another file as a reference value or an item of a list of references, as `start`,
-    // in `players`, or as the name of a value a schema declares (a trait). A value an entity takes
-    // from its schema's default is named by the schema file, not the entity's own.
+    // in `players`, as the entity `scene` keeps the current scene on (from stage six), or as the name
+    // of a value a schema declares (a trait). A value an entity takes from its schema's default is
+    // named by the schema file, not the entity's own.
     void unreferenced_entities() {
         std::set<std::string> named(game_.players.begin(), game_.players.end());
         named.insert(game_.start_scene);
+        if (game_.scene) named.insert(game_.scene->of);
         for (const auto& [kind, schema] : game_.schema.kinds) {
             for (const auto& [name, decl] : schema.values) {
                 if (name.find('.') != std::string::npos) named.insert(name);

@@ -18,19 +18,24 @@ struct Entity {
     friend bool operator==(const Entity&, const Entity&) = default;
 };
 
-enum class OpType { Set, Adjust, Add, Remove };
+enum class OpType { Set, Adjust, Add, Remove, Create };
 
-// One change to state (design section 8).
+// One change to state (design section 8). A Create (from stage six, D-075) makes a new entity: it
+// holds everything the entity starts with, so replaying it needs no schema defaults.
 struct Op {
     OpType type = OpType::Set;
-    std::string entity;  // entity ID
-    std::string value;   // value name
+    std::string entity;  // entity ID; for Create, the new entity's ID, "<kind>.<name>"
+    std::string value;   // value name; empty for Create
     Value arg;           // Set: the new value; Adjust: an Integer amount; Add/Remove: one list element
+    std::string kind{};                   // Create only: the new entity's kind
+    std::map<std::string, Value> values{};  // Create only: every value it starts with, defaults filled in
     friend bool operator==(const Op&, const Op&) = default;
 };
 
 // Checks `v` against `decl`. Returns "" if it fits, otherwise a reason such as "0 is below the minimum 1".
 // `exists` says whether an entity ID exists; it is used for references and lists of references.
+// After those checks come the size limits (from stage six, D-091 item 5): a text longer than its
+// `max_length`, counted in Unicode code points, and a list with more items than its `max_items`.
 std::string check_value(const ValueDecl& decl, const Value& v,
                         const std::function<bool(std::string_view)>& exists);
 
@@ -49,8 +54,17 @@ public:
     std::vector<std::string> ids() const;                                // sorted
 
     // Checks `op` against the schema and current state. If it fits, applies it and returns "".
-    // Otherwise returns the reason and changes nothing.
+    // Otherwise returns the reason and changes nothing. A Create is checked in full, as make_create
+    // checks one, since one read back from a save never went through make_create. A Remove or a Set
+    // that would take an entity out of a list named by its kind's `seen_through` is refused (design
+    // section 17): what a player has seen through a list stays seen.
     std::string apply(const Op& op);
+
+    // Builds a Create of an entity of `kind` named `name` from the values `given` (by value name),
+    // filling in every value not given from its schema default. Returns "" and fills `out`, or the
+    // reason it cannot be made, as apply would refuse it. Changes nothing.
+    std::string make_create(std::string_view kind, std::string_view name,
+                            const std::map<std::string, Value>& given, Op& out) const;
 
     // Transactions: between begin() and commit()/rollback(), applied operations are recorded.
     // commit() returns them in order; rollback() restores the state at begin(). Not nestable.

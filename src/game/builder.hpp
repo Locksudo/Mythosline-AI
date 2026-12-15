@@ -62,6 +62,8 @@ struct Declared {
 };
 
 // Reads the declaration `node`, named `name`, and appends a problem for everything wrong with it.
+// From stage six a value's declaration may also hold `alias`, `max_length` and `max_items` (design
+// section 8), none of them allowed for a parameter; a default is checked against the size limits.
 // A default is checked like an entity's value (references included), with check_value's reason
 // unprefixed. A value's own `audience` goes into Declared::audience, and decl.audience is left
 // Everyone for the caller to resolve. `report_missing` is false in a file the loader may have left

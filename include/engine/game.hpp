@@ -39,6 +39,12 @@ struct LintRule {
     std::string message;                             // shown with each warning it gives; empty if none
 };
 
+// experience.toml's `scene`: the reference value that holds the current scene (design section 8).
+struct SceneValue {
+    std::string of;     // an entity's ID
+    std::string value;  // the name of one of its reference values
+};
+
 // An experience checked and turned into what a session needs.
 struct Game {
     std::string name;
@@ -57,6 +63,7 @@ struct Game {
     // The rules of lint.toml, in the order they are written; none if there is no lint.toml or it
     // has any problem (design section 18).
     std::vector<LintRule> lint_rules;
+    std::optional<SceneValue> scene;  // empty when experience.toml names none
 };
 
 // A check that could not be made because it needed a file with problems (design section 18).
@@ -119,6 +126,13 @@ std::vector<Warning> find_warnings(const Experience& exp, const Game& game,
 // owner parameter named. Everyone gives all of game.players; Storyteller gives none; Owner gives
 // `holder` alone if it is one of game.players, else none.
 std::vector<std::string> viewers_of(const Game& game, Audience audience, std::string_view holder);
+
+// The player characters whose players may see the value `value` of `entity` as `store` now holds
+// it (design section 17): viewers_of for its audience, and, when that gives none and the entity's
+// kind names a `seen_through` list, each player whose character's list in `store` holds a
+// reference to the entity. In the order of game.players, each once. None for an undeclared value.
+std::vector<std::string> viewers_of_value(const Game& game, const Store& store, const Entity& entity,
+                                          std::string_view value);
 
 // The owner of the file or directory at `path` (relative to the experience root, '/'
 // separators): the owner game.owners names for the first name in the path. Null if none does.
