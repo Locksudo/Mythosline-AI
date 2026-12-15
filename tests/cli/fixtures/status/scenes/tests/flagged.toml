@@ -1,0 +1,28 @@
+# Two turns at a table of two. 1: the Storyteller raises Wren's Hunger from 1 to 2, and the narration
+# names Lisbon, which neither the store, the brief nor a player's line holds, so a flag of kind
+# unrecorded follows the turn. 2: Ash's turn, whose narration names only what the store holds, so no
+# flag follows it.
+seed = 1
+
+[[turn]]
+by = "character.wren"
+player = "I knock at the stage door."
+model = [
+  { call = "engine.set_value", args = { entity = "character.wren", value = "hunger", to = "2" } },
+  { call = "engine.narrate", args = { beat = "The door stays shut." } },
+]
+narrator = "The door stays shut. Somewhere past it, a voice says the boat for Lisbon leaves at dawn."
+results = [ { ok = true } ]
+
+[[turn]]
+by = "character.ash"
+player = "I listen at the door."
+model = [
+  { call = "engine.narrate", args = { beat = "Nothing more is said." } },
+]
+narrator = "Nothing more is said, and Wren and Ash wait in the rain."
+results = []
+
+[expect]
+"character.wren.hunger" = 2
+"character.ash.hunger" = 2

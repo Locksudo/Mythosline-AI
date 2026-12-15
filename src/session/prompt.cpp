@@ -259,7 +259,7 @@ std::string system_text(const Game& game) {
 }
 
 std::string fresh_part(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
-                       const Whispers& whispers) {
+                       const Whispers& whispers, const std::vector<std::string>& told) {
     std::string out = "## Current scene: ";
     out += scene;
     out += "\n\n## Present\n";
@@ -279,6 +279,20 @@ std::string fresh_part(const Game& game, const Store& store, const std::string& 
     append_body(out, summary.empty() ? std::string(kNothingYet) : summary);
     // Never as the model's own earlier narration, so that it does not learn to narrate them.
     out += whisper_section(whispers);
+    // Last, what the Storyteller has not yet been told of: the narration check's flags (BRIEF-S6-12).
+    out += told_section(told);
+    return out;
+}
+
+std::string told_section(const std::vector<std::string>& told) {
+    std::string out;
+    if (told.empty()) return out;
+    out += "\n## Told since the last turn\n";
+    for (const std::string& line : told) {
+        out += "- ";
+        out += line;
+        out += '\n';
+    }
     return out;
 }
 

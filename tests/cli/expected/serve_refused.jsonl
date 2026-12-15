@@ -1,4 +1,4 @@
-{"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527","turn":0}
+{"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527","turn":0,"status":[]}
 {"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
 {"type":"turn_start","viewer":"character.vesna","turn":1,"player":"character.vesna","text":"I call on the blood and speak to the dark."}
 {"type":"action","viewer":"character.vesna","name":"action.rouse","args":{"character":"character.vesna"},"result":{"die":2,"hunger":4},"rolls":[{"sides":10,"tag":"rouse","dice":[2]}]}
@@ -10,4 +10,4 @@
 {"type":"text","viewer":"character.vesna","reply":3,"text":"dark"}
 {"type":"discard","viewer":"character.vesna","reply":3}
 {"type":"notice","viewer":"character.vesna","kind":"refused","text":"The Storyteller could not continue this turn."}
-{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0"}
+{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"","budget":{"used":0,"ceiling":500000,"spent":false},"digest":"34b8a2755212b9a0","status":[]}

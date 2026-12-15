@@ -7,7 +7,8 @@
 // sent fresh each turn in the newest player message, after the window) and engine.look are
 // BRIEF-S6-06's. A backend for each role, and each turn played by a thinker, which hands over a
 // brief through engine.narrate, and then a narrator, which writes the narration from the brief
-// alone, are BRIEF-S6-10's.
+// alone, are BRIEF-S6-10's. The narration check after each turn, its flags saved and told to the
+// Storyteller in the next turn's fresh part, are BRIEF-S6-12's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -236,6 +237,16 @@ LogRecord brief_record(std::string brief, std::string thinker) {
     r.type = RecordType::Brief;
     r.text = std::move(brief);
     r.thinker = std::move(thinker);
+    return r;
+}
+
+// A flag line (BRIEF-S6-12, choice 5): what the narration check found in turn `turn`'s narration.
+LogRecord flag_record(int turn, const NarrationFlag& flag) {
+    LogRecord r;
+    r.type = RecordType::Flag;
+    r.turn = turn;
+    r.flag_kind = flag.kind;
+    r.words = flag.words;
     return r;
 }
 
@@ -726,9 +737,16 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     std::size_t folded = 0;
     std::int64_t total = 0;
     std::optional<std::int64_t> last_reported;
+    // The flag lines written since the latest narration line (BRIEF-S6-12, choice 6): what the next
+    // turn tells the Storyteller, and, as they stood when the last turn began, what it told.
+    std::vector<std::string> told;
+    std::vector<std::string> told_last;
     for (std::size_t i = 0; i < records.size(); ++i) {
         const LogRecord& r = records[i];
-        if (r.type == RecordType::Player) {
+        if (r.type == RecordType::Flag) {
+            told.push_back(told_line(r.turn, r.flag_kind, r.words));
+        } else if (r.type == RecordType::Player) {
+            told_last = told;
             if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
             if (r.turn != latest_turn + 1) {
                 does_not_replay(i + 1, "turn " + std::to_string(r.turn) +
@@ -747,6 +765,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
             if (!open_turn) does_not_replay(i + 1, "a narration with no player input before it");
             transcript.back().narration = r.text;
             open_turn = false;
+            told.clear();
         } else if (r.type == RecordType::Summary) {
             // The reader refuses a count below 1, so the cast keeps the count.
             if (static_cast<std::size_t>(r.folded) > transcript.size()) {
@@ -788,7 +807,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
             }
         }
         const Whispers window = whispers_of(transcript, folded, transcript.size() - 1);
-        last_fresh_bytes = fresh_part(game, then, last_scene, summary, window).size();
+        last_fresh_bytes = fresh_part(game, then, last_scene, summary, window, told_last).size();
     }
 
     Session session(game, roles, std::move(opts), std::move(store), std::move(dice));
@@ -800,6 +819,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     session.tokens_total_ = total;
     session.last_reported_ = last_reported;
     session.last_fresh_bytes_ = last_fresh_bytes;
+    session.told_ = std::move(told);
     session.save_.emplace(SaveWriter::open(save_dir));
     return session;
 }
@@ -844,7 +864,7 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     request.tools = tool_defs(*game_);
     request.max_tokens = opts_.max_tokens;
     std::string fresh =
-        fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
+        fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()), told_);
     request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
 
     // The estimate of this turn's context: the last reported figure held the thinker's whole context
@@ -894,7 +914,8 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
             folded_ += chosen;
             turn.folded_turns = static_cast<int>(chosen);
             if (save != nullptr) save->append(summary_record(folded_, summary_));
-            fresh = fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()));
+            fresh = fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()),
+                               told_);
             request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
         } else {
             add_notice(turn, listener, NoticeKind::SummaryFailed, kNotSummarised);
@@ -1083,6 +1104,24 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     turn.narration = to_valid_utf8(narration);
     if (save != nullptr) save->append(text_record(RecordType::Narration, turn.narration));
 
+    // The narration check (BRIEF-S6-12, choices 3 to 5), with no model call, once the narration is
+    // saved: a turn with no narration or no brief is not checked. The players' lines are every line
+    // played in the save, this turn's included. Each flag is saved, then told to the listener, and
+    // the next turn's fresh part tells the Storyteller of them; a turn with none tells it nothing.
+    told_.clear();
+    if (!turn.narration.empty() && brief) {
+        std::vector<std::string> lines;
+        lines.reserve(transcript_.size() + 1);
+        for (const PlayedTurn& played : transcript_) lines.push_back(played.line);
+        lines.push_back(player_input);
+        turn.flags = check_narration(*game_, store_, turn.narration, turn.brief, lines);
+        for (const NarrationFlag& flag : turn.flags) {
+            if (save != nullptr) save->append(flag_record(number, flag));
+            told_.push_back(told_line(number, flag.kind, flag.words));
+            if (listener.on_flag) listener.on_flag(number, flag.kind, flag.words);
+        }
+    }
+
     transcript_.push_back(PlayedTurn{player, player_input, turn.narration, std::move(whispers)});
     if (save != nullptr) save->write_snapshot(snapshot_of(store_, dice_, save->log_lines()));
     scene_ = scene_after(*game_, store_, scene_);
@@ -1111,6 +1150,18 @@ std::int64_t Session::tokens_used() const {
 
 std::optional<std::int64_t> Session::ceiling() const {
     return session_ceiling(opts_, *game_);
+}
+
+std::vector<StatusLine> visible_status(const Game& game, const Store& store, std::string_view player,
+                                       std::string_view scene) {
+    std::vector<StatusLine> out;
+    for (StatusLine& line : status_lines(game, store, player, scene)) {
+        const Entity* entity = store.find(line.entity);
+        if (entity == nullptr) continue;  // not reached: status_lines leaves out what the store does not hold
+        const std::vector<std::string> viewers = viewers_of_value(game, store, *entity, line.value);
+        if (std::find(viewers.begin(), viewers.end(), player) != viewers.end()) out.push_back(std::move(line));
+    }
+    return out;
 }
 
 Session::Session(Session&&) noexcept = default;

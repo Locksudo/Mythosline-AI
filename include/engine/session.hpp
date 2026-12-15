@@ -94,6 +94,16 @@ struct TurnListener {
     // An entity was made, by engine.create or by an action's script: `op` is the create operation,
     // every value filled in. Called after it is logged; on_operation is never called for a create.
     std::function<void(const Op& op)> on_create;
+    // The narration check found words of `kind` ("possible_leak" or "unrecorded") in the narration
+    // of turn `turn`, in the order found; called once for each kind found, after the narration is saved.
+    std::function<void(int turn, const std::string& kind, const std::vector<std::string>& words)> on_flag;
+};
+
+// What the narration check flagged in a turn's narration (design section 17, D-082).
+struct NarrationFlag {
+    std::string kind;                 // "possible_leak" or "unrecorded"
+    std::vector<std::string> words;   // in the order found
+    friend bool operator==(const NarrationFlag&, const NarrationFlag&) = default;
 };
 
 struct TurnResult {
@@ -111,7 +121,13 @@ struct TurnResult {
     int turn = 0;                           // this turn's number, from 1 across the save
     std::string brief{};                    // the brief the engine wrote for the narrator; empty if none was handed over
     std::string thinker_text{};             // the thinker's own text: its replies' texts, those not empty, joined by a blank line
+    std::vector<NarrationFlag> flags{};     // what the narration check flagged, possible_leak first (stage six)
 };
+
+// The status lines `player` may see (design sections 15 and 17): status_lines (BRIEF-S6-08) for
+// `player` in `scene`, keeping each line whose value viewers_of_value says `player` may see.
+std::vector<StatusLine> visible_status(const Game& game, const Store& store, std::string_view player,
+                                       std::string_view scene);
 
 // Loads every action's script into `host` and checks that each `run` function's parameter names
 // are exactly the action's declared parameter names. Returns problems.
@@ -203,6 +219,9 @@ private:
     std::optional<std::int64_t> last_reported_;  // input + output of the thinker's last call
     std::size_t last_fresh_bytes_ = 0;      // size of the last turn's fresh part (BRIEF-S6-06)
     int latest_turn_ = 0;                   // the latest turn's number; 0 before the first
+    // What the next turn's fresh part tells the Storyteller under "Told since the last turn": the
+    // flag lines written since the latest narration line (BRIEF-S6-12, choice 6), one line each.
+    std::vector<std::string> told_;
 };
 
 }  // namespace engine

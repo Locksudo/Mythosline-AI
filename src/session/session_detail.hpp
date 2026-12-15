@@ -93,10 +93,16 @@ std::string system_text(const Game& game);
 // The part sent fresh each turn (BRIEF-S6-06, choice 5), the first text block of the newest player
 // message: the current scene's ID; the cards of who is present; the index lines of the entities in
 // `store` that are not among Game::entities, or "(Nothing yet.)"; the story so far (`summary`, or a
-// placeholder while it is empty); and, when there are any, `whispers`: those of the turns in the
-// window (BRIEF-S4-04). Every line ends in '\n'.
+// placeholder while it is empty); when there are any, `whispers`: those of the turns in the window
+// (BRIEF-S4-04); and, when there are any, `told`: what the Storyteller has not yet been told of
+// (told_section). Every line ends in '\n'.
 std::string fresh_part(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
-                       const Whispers& whispers);
+                       const Whispers& whispers, const std::vector<std::string>& told = {});
+
+// The end of a fresh part that tells the Storyteller of `told` (BRIEF-S6-12, choice 6):
+// "\n## Told since the last turn\n", then "- <line>" for each, every line ending in '\n'; empty
+// when there are none.
+std::string told_section(const std::vector<std::string>& told);
 
 // The end of a fresh part that lists `whispers`: "\n## Whispers in the turns below\n", then
 // "To <player>: <text>" for each, every line ending in '\n'; empty when there are none.
@@ -200,6 +206,32 @@ std::vector<std::string> words_of(std::string_view text);
 // nothing is found, "nothing found under: " and the ID, or the words joined by spaces.
 std::string look_text(const Game& game, const Store& store, bool by_id, const std::string& id,
                       const std::vector<std::string>& words);
+
+// ---- The narration check (narration_check.cpp; BRIEF-S6-12, D-082) ----
+
+// The words of `text` (choice 1): the maximal runs of characters that are ASCII letters, ASCII
+// digits, or any character above U+007F but the punctuation U+2013, U+2014, U+2018, U+2019, U+201C,
+// U+201D and U+2026. Every other character separates words. A byte that does not begin a well-formed
+// UTF-8 sequence counts as one character above U+007F.
+std::vector<std::string> check_words(std::string_view text);
+
+// The words of `narration` that the check looks at (choice 2), each once, in the order of its first
+// place in the narration where it is checked: names (two characters or more, beginning with an ASCII
+// capital, and not the first word of a sentence or of a quotation) and numbers (ASCII digits only).
+std::vector<std::string> checked_words(std::string_view narration);
+
+// The narration check of one turn (choices 3 and 4): the checked words of `narration` found in a
+// value of `store` that no player may see and in nothing a player may see, as "possible_leak"; then
+// those found in no value of `store`, nowhere in `brief` and in none of `lines` (every player's line
+// played in the save), as "unrecorded". A kind with no word gives no flag. The caller leaves out a
+// turn with no narration or no brief.
+std::vector<NarrationFlag> check_narration(const Game& game, const Store& store, std::string_view narration,
+                                           std::string_view brief, const std::vector<std::string>& lines);
+
+// A flag as the next turn's fresh part tells it (choice 6), without the leading "- ": "Turn <n>: the
+// narration check found words that may reveal a secret: <words>" for "possible_leak", and "... found
+// words recorded nowhere: <words>" for "unrecorded", the words joined by ", ".
+std::string told_line(int turn, const std::string& kind, const std::vector<std::string>& words);
 
 // ---- Measuring size (prompt.cpp) ----
 //

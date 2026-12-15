@@ -1,0 +1,4 @@
+# A player character, second in the experience's list of players.
+name = "Ash"
+clan = "Nosferatu"
+hunger = 2

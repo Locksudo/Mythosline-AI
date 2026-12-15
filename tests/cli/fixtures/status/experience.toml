@@ -1,0 +1,29 @@
+# The command-line tests' status lines and narration flags (BRIEF-S6-12): two player characters at
+# one table, each shown their own status lines, and a test case whose narration names a place that
+# nothing records. Each player character's Hunger and the scene's title are every player's, each
+# clan is its own player's, and Marcus's attitude is no player's, so no player is shown that line.
+# Wren is listed first, though ash sorts first, so that the copies of a message follow this list.
+name = "Status Table"
+start = "scene.alley"
+storyteller = "You are the Storyteller."
+players = ["character.wren", "character.ash"]
+
+[[status]]
+label = "Hunger"
+of = "player"
+value = "hunger"
+
+[[status]]
+label = "Clan"
+of = "player"
+value = "clan"
+
+[[status]]
+label = "Scene"
+of = "scene"
+value = "title"
+
+[[status]]
+label = "Marcus"
+of = "character.marcus"
+value = "attitude"

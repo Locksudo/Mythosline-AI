@@ -381,3 +381,13 @@ target_include_directories(cli_serve_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/
 engine_add_test(cli_role_options cli role_options_tests.cpp LIBS engine_cli)
 target_include_directories(cli_role_options PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_role_options PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_role_options")
+
+# Narration flags and status lines (BRIEF-S6-12): serve --scripted on fixtures/status (a table of
+# two) sends one flag, naming no viewer, after the flagged turn's turn_end copies, and each player's
+# ready and turn_end hold that player's own status lines; play on fixtures/status_solo prints the
+# status line before the first prompt and after each turn, and a line for the host after a flagged one.
+engine_add_test(cli_serve_flags_status cli serve_flags_status_tests.cpp LIBS engine_cli nlohmann_json)
+target_include_directories(cli_serve_flags_status PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+engine_add_test(cli_play_flags_status cli play_flags_status_tests.cpp LIBS engine_cli)
+target_include_directories(cli_play_flags_status PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_play_flags_status PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_play_flags_status")

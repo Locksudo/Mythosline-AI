@@ -1,0 +1,28 @@
+# The command-line tests' status lines for play (BRIEF-S6-12): one player character, shown her own
+# status lines before the first prompt and after each turn. Her Hunger and the scene's title are
+# every player's, her clan is her own, and Marcus's attitude is no player's, so she is never shown
+# that line.
+name = "Status Alone"
+start = "scene.alley"
+storyteller = "You are the Storyteller."
+players = ["character.wren"]
+
+[[status]]
+label = "Hunger"
+of = "player"
+value = "hunger"
+
+[[status]]
+label = "Clan"
+of = "player"
+value = "clan"
+
+[[status]]
+label = "Scene"
+of = "scene"
+value = "title"
+
+[[status]]
+label = "Marcus"
+of = "character.marcus"
+value = "attitude"

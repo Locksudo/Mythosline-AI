@@ -360,7 +360,7 @@ void continued_from_save() {
               starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":3,\"experience\":"
                                    "\"Serve Crypt\",\"scene\":\"scene.crypt\",\"continued\":false,\"players\":"
                                    "[\"character.vesna\"],\"budget\":{\"used\":0,\"ceiling\":500000,"));
-        CHECK(!sent.empty() && contains(sent[0], ",\"turn\":0}"));  // no turn played yet
+        CHECK(!sent.empty() && contains(sent[0], ",\"turn\":0,\"status\":[]}"));  // no turn played yet; no status lines
         CHECK(!sent.empty() && contains(sent.back(), "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false}"));
     }
     CHECK(fs::exists(opts.save / "header.json"));
@@ -380,7 +380,8 @@ void continued_from_save() {
                                                 "\"continued\":true,\"players\":[\"character.vesna\"],"
                                                 "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false},"
                                                 "\"digest\":\""));
-    CHECK(!sent.empty() && contains(sent[0], ",\"turn\":1}"));  // the latest turn, played before the resume
+    // The latest turn, played before the resume; no status lines.
+    CHECK(!sent.empty() && contains(sent[0], ",\"turn\":1,\"status\":[]}"));
     CHECK(backend.requests().empty());
 }
 

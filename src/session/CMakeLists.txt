@@ -2,6 +2,7 @@
 add_library(engine_session STATIC
     cards.cpp
     narrate.cpp
+    narration_check.cpp
     prompt.cpp
     session.cpp
     tool_calls.cpp

@@ -61,3 +61,14 @@ foreach(test session_thinker_narrator session_narrate_checks session_roles)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage six's third phase (BRIEF-S6-12): the narration check, its flags saved and told to the
+# Storyteller in the next turn, over tests/session/fixtures/made; and the status lines each player
+# may see, over tests/game/fixtures/sessions (BRIEF-S6-08), read where it is.
+engine_add_test(session_narration_check session narration_check_tests.cpp LIBS engine_session engine_loader)
+target_include_directories(session_narration_check PRIVATE ${PROJECT_SOURCE_DIR}/src/session)
+engine_add_test(session_status session status_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_narration_check session_status)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

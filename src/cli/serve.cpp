@@ -10,9 +10,11 @@
 // 17), so each player is sent exactly what they may see. From stage six it speaks protocol 3
 // (BRIEF-S6-05): ready, turn_start and turn_end carry turn numbers, an entity made in play reaches
 // each player as one change for each of its values that player may see, and a value seen through a
-// list (seen_through, D-080) reaches a player when their character's list gains its entity. It
-// starts no thread: it handles one message at a time, so a line sent while a turn is played waits
-// in the pipe until the turn ends, and nothing cancels a turn.
+// list (seen_through, D-080) reaches a player when their character's list gains its entity. From
+// BRIEF-S6-12, ready and turn_end carry each player's own status lines, and each narration flag is
+// sent once, naming no viewer, after the turn's turn_end copies. It starts no thread: it handles
+// one message at a time, so a line sent while a turn is played waits in the pipe until the turn
+// ends, and nothing cancels a turn.
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -169,6 +171,39 @@ ojson budget_json(const Session& session) {
     b["ceiling"] = ceiling ? ojson(*ceiling) : ojson(nullptr);
     b["spent"] = ceiling.has_value() && used >= *ceiling;
     return b;
+}
+
+// `viewer`'s own status lines (design section 15, D-085): [{"label":…,"text":…}, …] from
+// visible_status, in experience.toml's order; an empty list when there are none.
+ojson status_json(const Game& game, const Session& session, const std::string& viewer) {
+    ojson lines = ojson::array();
+    for (const StatusLine& line : visible_status(game, session.store(), viewer, session.scene())) {
+        ojson l = ojson::object();
+        l["label"] = line.label;
+        l["text"] = line.text;
+        lines.push_back(std::move(l));
+    }
+    return lines;
+}
+
+// One copy of `m` to each player, in the order of game.players, each holding that player's own
+// status lines as its last field (BRIEF-S6-12, choice 8): as send_to, but for "viewer" and "status".
+void send_with_status(Output& out, ojson& m, const Game& game, const Session& session) {
+    for (const std::string& viewer : game.players) {
+        m["viewer"] = viewer;
+        m["status"] = status_json(game, session, viewer);
+        send(out, m);
+    }
+}
+
+// A narration flag (design section 15, D-082): for whoever runs the session, so like an error it
+// names no viewer and is sent once.
+ojson flag_message(int turn, const NarrationFlag& flag) {
+    ojson m = message("flag");
+    m["turn"] = turn;
+    m["kind"] = flag.kind;
+    m["words"] = flag.words;
+    return m;
 }
 
 ojson ready_message(const Game& game, const Session& session, bool continued) {
@@ -441,7 +476,7 @@ const Document* find_test_case(const CheckedExperience& checked, const std::file
 int serve_session(const Game& game, Session& session, bool continued, Input& in, Output& out,
                   Clock::duration* slowest) {
     ojson ready = ready_message(game, session, continued);
-    send_to(out, ready, game.players);
+    send_with_status(out, ready, game, session);
     // Each player's own state feed, filtered by audience (design section 17), after every ready.
     for (const std::string& viewer : game.players) send(out, state_message(game, session.store(), viewer));
 
@@ -465,7 +500,8 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
             send_to(out, turn_start, game.players);
             const TurnResult turn = session.play_turn(player, text, listener);
             ojson turn_end = turn_end_message(turn.turn, turn.narration, session);
-            send_to(out, turn_end, game.players);
+            send_with_status(out, turn_end, game, session);
+            for (const NarrationFlag& flag : turn.flags) send(out, flag_message(turn.turn, flag));
         } catch (const std::invalid_argument& e) {
             // A guard: play_turn refuses, before it logs or sends anything, a player who is not a
             // player character and text that is not valid UTF-8, but read_turn has checked the

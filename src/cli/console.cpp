@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #include "cli.hpp"
 #include "engine/anthropic_backend.hpp"
@@ -47,9 +48,38 @@ std::string_view trimmed(std::string_view s) {
     return s;
 }
 
-void print_turn(const TurnResult& turn, Output& out) {
+// The player's status lines on one line (BRIEF-S6-12, choice 8): "[<label>: <text> | …]", or
+// nothing when the player may see none.
+void print_status(const Game& game, const Session& session, Output& out) {
+    const std::string& player = game.players.front();  // play plays one player character
+    const std::vector<StatusLine> lines = visible_status(game, session.store(), player, session.scene());
+    if (lines.empty()) return;
+    std::string text = "[";
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (i > 0) text += " | ";
+        text += lines[i].label + ": " + lines[i].text;
+    }
+    out.line(text + "]");
+}
+
+// A narration flag, marked as for whoever runs the session (BRIEF-S6-12, choice 7).
+std::string flag_line(int turn, const NarrationFlag& flag) {
+    std::string words;
+    for (std::size_t i = 0; i < flag.words.size(); ++i) {
+        if (i > 0) words += ", ";
+        words += flag.words[i];
+    }
+    const char* what = flag.kind == "possible_leak" ? "'s narration may reveal a secret: "
+                                                    : "'s narration names what is recorded nowhere: ";
+    return "[For the host: turn " + std::to_string(turn) + what + words + "]";
+}
+
+// The turn's notices, its narration, its flags and then the player's status lines, and a blank line.
+void print_turn(const Game& game, const Session& session, const TurnResult& turn, Output& out) {
     for (const Notice& notice : turn.notices) out.line("[" + notice.text + "]");
     if (!turn.narration.empty()) out.line(turn.narration);
+    for (const NarrationFlag& flag : turn.flags) out.line(flag_line(turn.turn, flag));
+    print_status(game, session, out);
     out.line("");
 }
 
@@ -165,6 +195,7 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
     }
 
     out.line(session->scene());
+    print_status(game, *session, out);  // once before the first prompt
     std::string line;
     for (;;) {
         out.write("> ");
@@ -193,7 +224,7 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
             out.line(e.what());
             return 1;
         }
-        print_turn(turn, out);
+        print_turn(game, *session, turn, out);
     }
 }
 

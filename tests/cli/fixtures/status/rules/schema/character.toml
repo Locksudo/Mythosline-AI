@@ -1,0 +1,26 @@
+# A character: a name and Hunger every player sees, a clan only the character's own player sees, and
+# an attitude only the Storyteller sees. The Storyteller sets Hunger and attitude with
+# engine.set_value, so the fixture needs no script.
+audience = "everyone"
+
+[values.name]
+kind = "text"
+
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+default = 1
+storyteller = true
+
+[values.clan]
+kind = "text"
+audience = "owner"
+
+[values.attitude]
+kind = "integer"
+min = -3
+max = 3
+default = 0
+storyteller = true
+audience = "storyteller"

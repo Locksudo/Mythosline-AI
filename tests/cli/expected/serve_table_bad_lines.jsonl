@@ -1,5 +1,5 @@
-{"type":"ready","viewer":"character.wren","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","turn":0}
-{"type":"ready","viewer":"character.ash","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","turn":0}
+{"type":"ready","viewer":"character.wren","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","turn":0,"status":[]}
+{"type":"ready","viewer":"character.ash","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","turn":0,"status":[]}
 {"type":"state","viewer":"character.wren","entities":{"character.ash":{"hunger":2,"name":"Ash"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"clan":"Toreador","hunger":1,"name":"Wren","sensed":false},"scene.alley":{"mood":"quiet","title":"The Alley"}}}
 {"type":"state","viewer":"character.ash","entities":{"character.ash":{"clan":"Nosferatu","hunger":2,"name":"Ash","sensed":false},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"hunger":1,"name":"Wren"},"scene.alley":{"mood":"quiet","title":"The Alley"}}}
 {"type":"error","kind":"bad_message","text":"a turn needs 'player', a string, when the experience has more than one player character"}
@@ -17,5 +17,5 @@
 {"type":"text","viewer":"character.ash","reply":2,"text":"the "}
 {"type":"text","viewer":"character.wren","reply":2,"text":"cobbles."}
 {"type":"text","viewer":"character.ash","reply":2,"text":"cobbles."}
-{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}
-{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b"}
+{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Rain on the cobbles.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","status":[]}
