@@ -1,0 +1,24 @@
+# Marcus keeps the gate of Elysium. He knows who rules the city (fact.prince) and admits no one
+# without good reason. His attitude to the two player characters, Wren and Ash, starts at the
+# default, 0. It has been a long night at the door: two of his five Willpower boxes already hold
+# superficial damage. His secret is that he truly serves Lucien Grey, to whom he owes a blood debt
+# (fact.marcus_debt, which only he knows at the start): his allegiance and attitude are seen by the
+# Storyteller only, and so is his clan, since he is neither player's character.
+name = "Marcus"
+concept = "An old, patient vampire who keeps Elysium's gate for the Prince"
+clan = "Ventrue"
+allegiance = "Lucien Grey, the Baron of the docks, to whom he owes a blood debt"
+hunger = 1
+"attribute.charisma" = 2
+"attribute.wits" = 3
+"attribute.resolve" = 3
+"skill.persuasion" = 1
+"skill.intimidation" = 3
+"skill.awareness" = 3
+health_max = 6
+health_superficial = 0
+health_aggravated = 0
+willpower_max = 5
+willpower_superficial = 2
+willpower_aggravated = 0
+knows = ["fact.prince", "fact.marcus_debt"]

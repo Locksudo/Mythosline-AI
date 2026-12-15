@@ -234,6 +234,43 @@ std::string to_element(lua_State* L, int idx, const std::optional<ValueKind>& it
     }
 }
 
+std::string to_values(lua_State* L, int idx, const KindSchema& kind, std::map<std::string, Value>& out) {
+    idx = lua_absindex(L, idx);
+    // lua_next visits keys in an order that can follow memory addresses, so every value is
+    // converted on the way and the reasons are kept by key; the first in byte order is given after.
+    std::string bad_key;  // the type of the first key that is not a string, in byte order
+    std::map<std::string, std::string> reasons;
+    std::map<std::string, Value> converted;
+    lua_pushnil(L);
+    while (lua_next(L, idx) != 0) {
+        // The key is at -2 and the value at -1. A key is read as a string only when it is one,
+        // since converting it in place would break lua_next.
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            const char* type = luaL_typename(L, -2);
+            if (bad_key.empty() || bad_key > type) bad_key = type;
+        } else {
+            std::string name = string_at(L, -2);
+            const auto decl = kind.values.find(name);
+            if (decl == kind.values.end()) {
+                reasons.emplace(name, "'" + name + "' is not a value of kind '" + kind.kind + "'");
+            } else {
+                Value v;
+                std::string reason = to_value(L, -1, decl->second, v);
+                if (reason.empty()) {
+                    converted.emplace(std::move(name), std::move(v));
+                } else {
+                    reasons.emplace(name, name + ": " + reason);
+                }
+            }
+        }
+        lua_pop(L, 1);  // the value; the key stays for lua_next
+    }
+    if (!bad_key.empty()) return "the values table's keys must be value names; got " + bad_key;
+    if (!reasons.empty()) return reasons.begin()->second;
+    out = std::move(converted);
+    return "";
+}
+
 bool to_json(lua_State* L, int idx, std::string& out) {
     nlohmann::json j;
     if (!json_of(L, lua_absindex(L, idx), 0, j)) return false;

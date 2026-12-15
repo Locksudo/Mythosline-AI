@@ -1,0 +1,35 @@
+# The coterie's house style (design section 18): checks of its own, beyond the engine's, that
+# engine validate gives as warnings and engine validate --strict fails on. Each rule covers the
+# entity files whose paths match `files`. The first four are the sample's (examples/v5_sample/
+# lint.toml); the last is for a table of two. Owned by the lead agent, with experience.toml.
+
+# The Storyteller reads a character's concept as the one line that says who they are.
+[[rule]]
+files = "characters/*.toml"
+max_length = { concept = 100 }
+message = "A concept is one line: who the character is, in a phrase the Storyteller can repeat."
+
+# What a character knows at the start decides what the Storyteller may let them say, so it is
+# written down on every character, even when it is nothing, and never left to the schema's default.
+[[rule]]
+files = "characters/*.toml"
+require = ["knows"]
+message = "Say which facts the character knows at the start, even if none (knows = [])."
+
+# A fact is stated once and cited by its ID, so it must be short enough to quote whole.
+[[rule]]
+files = "setting/facts/*.toml"
+max_length = { text = 500 }
+message = "A fact is a short statement the Storyteller can quote whole; split a long one into several facts."
+
+# Scenes are named for their place and then the spot in it, so the scenes at one place sort together.
+[[rule]]
+files = "scenes/*.toml"
+name = "*_*"
+message = "Name a scene <place>_<spot>, as elysium_gate is."
+
+# Both players arrive in every scene, and its opening narration has to give each of them room.
+[[rule]]
+files = "scenes/*.toml"
+max_items = { characters = 3 }
+message = "A scene opens with at most three characters besides the players', so that its opening narration leaves room for both players."

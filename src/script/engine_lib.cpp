@@ -1,7 +1,7 @@
-// The `engine` table scripts see (BRIEF-S1-06): get, set, adjust, add, remove and roll, behind a
-// read-only userdata. Each function checks its Lua arguments, does its C++ work in `guarded`
-// (which catches everything and leaves no C++ object alive), and only then pushes results or
-// raises.
+// The `engine` table scripts see (BRIEF-S1-06): get, set, adjust, add, remove and roll, and from
+// stage six create (BRIEF-S6-03), behind a read-only userdata. Each function checks its Lua
+// arguments, does its C++ work in `guarded` (which catches everything and leaves no C++ object
+// alive), and only then pushes results or raises.
 //
 // HostState::in_engine_call is set only for the C++ work, and cleared before any Lua call that can
 // raise: a memory error while pushing a result would otherwise leave it set, and a __close
@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -128,6 +129,10 @@ std::string convert_arg(lua_State* L, const Store& store, Op& op) {
         case OpType::Remove:
             reason = to_element(L, 3, decl->items, op.arg);
             break;
+        case OpType::Create:
+            // Never reached: apply_op serves set, adjust, add and remove only. engine.create
+            // converts its values table and builds its Op itself (l_create).
+            break;
     }
     if (reason.empty()) return "";
     return op.entity + "." + op.value + ": " + reason;
@@ -166,6 +171,43 @@ int l_add(lua_State* L) {
 
 int l_remove(lua_State* L) {
     return apply_op(L, OpType::Remove, "remove");
+}
+
+// engine.create(kind, name, values), from stage six (BRIEF-S6-03, D-075): makes the entity
+// "<kind>.<name>" through the store's create and returns its ID. The kind is checked first, since
+// the values are converted by its declarations; then the values, in byte order of their names
+// (to_values); then everything else, by Store::make_create and Store::apply. Any kind the schema
+// declares may be made: `creatable` governs only the Storyteller's own tool.
+int l_create(lua_State* L) {
+    const std::string_view kind = arg_string(L, 1);
+    const std::string_view name = arg_string(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    HostState& h = enter(L, "create");
+    const bool ok = guarded(h, [&]() -> std::string {
+        const std::string id = std::string(kind) + "." + std::string(name);
+        const auto schema = h.store->schema().kinds.find(std::string(kind));
+        // The store's own wording for an undeclared kind (Store::apply), given before the values
+        // are read.
+        if (schema == h.store->schema().kinds.end()) {
+            return id + ": no schema declares kind '" + std::string(kind) + "'";
+        }
+        std::map<std::string, Value> given;
+        std::string reason = to_values(L, 3, schema->second, given);
+        if (!reason.empty()) return id + ": " + reason;
+        Op op;
+        reason = h.store->make_create(kind, name, given, op);
+        if (!reason.empty()) return reason;
+        return h.store->apply(op);
+    });
+    if (!ok) return raise(L, h);
+    h.in_engine_call = false;
+    // The new ID, "<kind>.<name>", built from the arguments, which stay on the stack: this frame
+    // holds no C++ object while Lua may raise.
+    lua_pushlstring(L, kind.data(), kind.size());
+    lua_pushliteral(L, ".");
+    lua_pushlstring(L, name.data(), name.size());
+    lua_concat(L, 3);
+    return 1;
 }
 
 // Dice::roll's limits, as the comment on Dice::roll in include/engine/dice.hpp (lines 40-41)
@@ -238,8 +280,8 @@ int refuse_assignment(lua_State* L) {
 
 void push_engine_library(lua_State* L) {
     static const luaL_Reg functions[] = {
-        {"get", l_get},       {"set", l_set},       {"adjust", l_adjust}, {"add", l_add},
-        {"remove", l_remove}, {"roll", l_roll},     {nullptr, nullptr},
+        {"get", l_get},       {"set", l_set},   {"adjust", l_adjust}, {"add", l_add},
+        {"remove", l_remove}, {"roll", l_roll}, {"create", l_create}, {nullptr, nullptr},
     };
     // Scripts see a full userdata, not the table: rawget, rawset and setmetatable take only
     // tables, an assignment reaches __newindex, and __metatable hides the metatable, so no

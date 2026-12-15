@@ -1,6 +1,7 @@
 // Private to src/script: conversions between Lua values, engine Values and JSON (BRIEF-S1-06).
 #pragma once
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -29,6 +30,15 @@ std::string to_value(lua_State* L, int idx, const ValueDecl& decl, Value& out);
 
 // One list element of kind `items`; with no kind, the kind follows the Lua type (a string is text).
 std::string to_element(lua_State* L, int idx, const std::optional<ValueKind>& items, Value& out);
+
+// The values table of engine.create (BRIEF-S6-03): the table at `idx`, whose keys name values of
+// `kind`, each converted by its declaration as to_value converts engine.set's argument. Returns ""
+// and fills `out` (by value name), or the first reason, in this order: a key that is not a string
+// ("the values table's keys must be value names; got <type>", naming the first such key's type in
+// byte order, as there is no other order to give them); then, in byte order of the keys, a key
+// `kind` does not declare ("'<value>' is not a value of kind '<kind>'") or a value that does not
+// convert ("<value>: <reason>"). The table's metatable is not consulted.
+std::string to_values(lua_State* L, int idx, const KindSchema& kind, std::map<std::string, Value>& out);
 
 // The script's return value as compact JSON: nil gives null; booleans, integers and strings as
 // themselves; other finite numbers as JSON numbers; a table whose keys are exactly 1..n (an empty

@@ -1,0 +1,22 @@
+# Damage to a V5 tracker: the Storyteller names who is hurt, which tracker takes it, what kind of
+# damage it is and how much; damage.lua marks the boxes by V5's rule for a full tracker.
+description = """
+Mark damage on a character's Health or Willpower tracker: tracker is "health" or "willpower", \
+kind is "superficial" or "aggravated", amount is the points of damage. Returns the tracker's \
+boxes after the damage: impaired means no box is left empty, and overwhelmed means every box \
+holds aggravated damage."""
+script = "damage.lua"
+
+[params.character]
+kind = "reference"   # the character who takes the damage, such as character.player
+
+[params.tracker]
+kind = "text"        # "health" or "willpower"; damage.lua refuses anything else
+
+[params.kind]
+kind = "text"        # "superficial" or "aggravated"; damage.lua refuses anything else
+
+[params.amount]
+kind = "integer"     # the points of damage, applied one at a time
+min = 1
+max = 10
