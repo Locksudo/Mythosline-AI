@@ -113,9 +113,11 @@ void new_then_continued() {
     if (second.requests().size() == 1) {
         const Request& r = second.requests()[0];
         CHECK_EQ(r.messages.size(), 3u);  // the first turn's player and narration, then this line
-        CHECK(!r.messages.empty() && !r.messages[0].blocks.empty() &&
-              std::holds_alternative<TextBlock>(r.messages[0].blocks[0]) &&
-              contains(std::get<TextBlock>(r.messages[0].blocks[0]).text, "\ncharacter.marcus.hunger = 3\n"));
+        // Marcus's card, in the part sent fresh each turn before this line (BRIEF-S6-06).
+        CHECK(!r.messages.empty() && !r.messages.back().blocks.empty() &&
+              std::holds_alternative<TextBlock>(r.messages.back().blocks[0]) &&
+              contains(std::get<TextBlock>(r.messages.back().blocks[0]).text,
+                       "\n### character.marcus\nname = \"Marcus\"\nhunger = 3\n"));
     }
 }
 
@@ -266,10 +268,11 @@ void context_tokens() {
         CHECK(!summary.messages.empty() && !summary.messages[0].blocks.empty() &&
               std::holds_alternative<TextBlock>(summary.messages[0].blocks[0]) &&
               std::get<TextBlock>(summary.messages[0].blocks[0]).text.rfind("Fold the turns below", 0) == 0);
+        // The summary, in the part sent fresh each turn before the line (BRIEF-S6-06).
         const Request& turn = folding.requests()[1];
-        CHECK(!turn.messages.empty() && !turn.messages[0].blocks.empty() &&
-              std::holds_alternative<TextBlock>(turn.messages[0].blocks[0]) &&
-              contains(std::get<TextBlock>(turn.messages[0].blocks[0]).text, "You waited at the gate."));
+        CHECK(!turn.messages.empty() && !turn.messages.back().blocks.empty() &&
+              std::holds_alternative<TextBlock>(turn.messages.back().blocks[0]) &&
+              contains(std::get<TextBlock>(turn.messages.back().blocks[0]).text, "You waited at the gate."));
     }
 }
 

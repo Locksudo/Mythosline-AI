@@ -55,6 +55,17 @@ std::string first_text(const Request& r) {
     return text != nullptr ? text->text : "";
 }
 
+// The part sent fresh each turn (BRIEF-S6-06): the first block of the user message whose first block
+// is a text that begins "## Current scene: ", or "".
+std::string fresh_text(const Request& r) {
+    for (const Message& m : r.messages) {
+        if (m.role != Role::User || m.blocks.empty()) continue;
+        const auto* text = std::get_if<TextBlock>(&m.blocks[0]);
+        if (text != nullptr && starts_with(text->text, "## Current scene: ")) return text->text;
+    }
+    return "";
+}
+
 const Document* find_document(const Experience& exp, std::string_view path) {
     for (const Document& doc : exp.documents) {
         if (doc.path == path) return &doc;
@@ -185,10 +196,7 @@ void start_scene() {
         CHECK(!digest.empty());
         CHECK(!backend.requests().empty());
         for (const Request& r : backend.requests()) {
-            CHECK(!r.messages.empty() && !r.messages[0].blocks.empty() &&
-                  std::holds_alternative<TextBlock>(r.messages[0].blocks[0]) &&
-                  contains(std::get<TextBlock>(r.messages[0].blocks[0]).text,
-                           std::string("## Current scene: ") + e.scene + "\n"));
+            CHECK(starts_with(fresh_text(r), std::string("## Current scene: ") + e.scene + "\n"));
         }
     }
 }
@@ -300,7 +308,7 @@ void summary_first() {
         CHECK_EQ(starts_with(first_text(requests[i]), "Fold the turns below into the story so far."), summary);
     }
     // The turn after the summary call sends the summary its reply gave.
-    CHECK(contains(first_text(requests[4]),
+    CHECK(contains(fresh_text(requests[4]),
                    "You came into the long hall, where candles gutter and the portraits all look towards the far door."));
 }
 
