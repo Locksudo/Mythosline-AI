@@ -18,18 +18,30 @@ namespace {
 
 const std::string kHeader = "header.json";
 const std::string kSnapshot = "snapshot.json";
+const std::string kSnapshotBefore = "snapshot_before.json";  // the snapshot before the latest (stage six)
 const std::string kLog = "log.jsonl";
 
 [[noreturn]] void fail(const std::string& message) {
     throw SaveError(message);
 }
 
-// Writes `<name>.tmp` in `dir` completely, then replaces `<name>` with it.
-void write_replacing(const fs::path& dir, const std::string& name, const std::string& text) {
+// Writes `<name>.tmp` in `dir` completely, then, if `keep_as` is given and `<name>` exists, replaces
+// `<keep_as>` with `<name>`; then replaces `<name>` with `<name>.tmp`. A crash between the two
+// replacements leaves no `<name>`, only `<keep_as>`, which load_save then reads in its place.
+void write_replacing(const fs::path& dir, const std::string& name, const std::string& text,
+                     const std::string& keep_as = "") {
     const fs::path target = dir / name;
     const fs::path tmp = dir / (name + ".tmp");
     save_detail::write_file(tmp, text, name);
     try {
+        if (!keep_as.empty()) {
+            std::error_code ec;
+            const fs::file_status st = fs::status(target, ec);
+            if (ec && st.type() != fs::file_type::not_found) {
+                fail(name + ": cannot write: cannot look for " + path_text(target) + ": " + ec.message());
+            }
+            if (st.type() != fs::file_type::not_found) replace_file(target, dir / keep_as);
+        }
         replace_file(tmp, target);
     } catch (const SaveError&) {
         std::error_code ignored;
@@ -50,6 +62,34 @@ std::string past_the_end(std::size_t position, std::size_t lines) {
 // A snapshot may reflect only lines the log already holds.
 void check_position(const Snapshot& s, std::size_t lines) {
     if (s.log_position > lines) fail(kSnapshot + ": cannot write: " + past_the_end(s.log_position, lines));
+}
+
+// Whether `p` exists; a path that cannot be looked at is taken to exist, so that reading it reports why.
+bool present(const fs::path& p) {
+    std::error_code ec;
+    const fs::file_status st = fs::status(p, ec);
+    return st.type() != fs::file_type::not_found;
+}
+
+Snapshot read_snapshot(const fs::path& dir, const std::string& name) {
+    try {
+        return save_detail::decode_snapshot(save_detail::read_file(dir / name, name));
+    } catch (const FormatError& e) {
+        fail(name + ": " + e.what());
+    }
+}
+
+// `n + 1` in decimal, for any n, the largest std::size_t included.
+std::string plus_one(std::size_t n) {
+    std::string digits = std::to_string(n);
+    for (auto it = digits.rbegin(); it != digits.rend(); ++it) {
+        if (*it != '9') {
+            ++*it;
+            return digits;
+        }
+        *it = '0';
+    }
+    return "1" + digits;
 }
 
 template <typename Encode, typename Data>
@@ -118,7 +158,15 @@ SaveWriter SaveWriter::open(const fs::path& dir) {
 
 void SaveWriter::append(const LogRecord& r) {
     if (!log_) fail(kLog + ": the save is not open for writing");
-    const std::string line = encode(kLog, save_detail::encode_record, r);
+    std::string line = encode(kLog, save_detail::encode_record, r);
+    if (holding_) {
+        held_.push_back(std::move(line));
+        return;
+    }
+    write_line(line);
+}
+
+void SaveWriter::write_line(const std::string& line) {
     int e = 0;
     if (std::fwrite(line.data(), 1, line.size(), log_) != line.size()) e = errno;
     if (std::fflush(log_) != 0 && e == 0) e = errno;
@@ -135,6 +183,14 @@ void SaveWriter::append(const LogRecord& r) {
 
 void SaveWriter::write_snapshot(const Snapshot& s) {
     if (dir_.empty()) fail(kSnapshot + ": the save is not open for writing");
+    if (holding_) fail(kSnapshot + ": lines are held");
+    check_position(s, lines_);
+    write_replacing(dir_, kSnapshot, encode(kSnapshot, save_detail::encode_snapshot, s), kSnapshotBefore);
+}
+
+void SaveWriter::replace_snapshot(const Snapshot& s) {
+    if (dir_.empty()) fail(kSnapshot + ": the save is not open for writing");
+    if (holding_) fail(kSnapshot + ": lines are held");
     check_position(s, lines_);
     write_replacing(dir_, kSnapshot, encode(kSnapshot, save_detail::encode_snapshot, s));
 }
@@ -143,10 +199,37 @@ std::size_t SaveWriter::log_lines() const {
     return lines_;
 }
 
+void SaveWriter::hold() {
+    if (holding_) fail(kLog + ": lines are already held");
+    holding_ = true;
+}
+
+void SaveWriter::release() {
+    // The lines are taken first, so that a line that cannot be written ends the holding with the
+    // rest unwritten, as append() ends the writer.
+    std::vector<std::string> lines = std::exchange(held_, {});
+    holding_ = false;
+    for (const std::string& line : lines) {
+        if (!log_) fail(kLog + ": the save is not open for writing");
+        write_line(line);
+    }
+}
+
+void SaveWriter::drop() {
+    held_.clear();
+    holding_ = false;
+}
+
+bool SaveWriter::holding() const {
+    return holding_;
+}
+
 SaveWriter::SaveWriter(SaveWriter&& other) noexcept
     : dir_(std::move(other.dir_)),
       log_(std::exchange(other.log_, nullptr)),
-      lines_(std::exchange(other.lines_, 0)) {
+      lines_(std::exchange(other.lines_, 0)),
+      holding_(std::exchange(other.holding_, false)),
+      held_(std::exchange(other.held_, {})) {
     other.dir_.clear();
 }
 
@@ -157,11 +240,14 @@ SaveWriter& SaveWriter::operator=(SaveWriter&& other) noexcept {
         other.dir_.clear();
         log_ = std::exchange(other.log_, nullptr);
         lines_ = std::exchange(other.lines_, 0);
+        holding_ = std::exchange(other.holding_, false);
+        held_ = std::exchange(other.held_, {});
     }
     return *this;
 }
 
 SaveWriter::~SaveWriter() {
+    // Held lines are dropped: they were never written.
     if (log_) std::fclose(log_);
 }
 
@@ -175,10 +261,18 @@ LoadedSave load_save(const fs::path& dir) {
         fail(kHeader + ": " + e.what());
     }
 
-    try {
-        out.snapshot = save_detail::decode_snapshot(save_detail::read_file(dir / kSnapshot, kSnapshot));
-    } catch (const FormatError& e) {
-        fail(kSnapshot + ": " + e.what());
+    // Two snapshots from stage six: snapshot.json, and the one before it. With no snapshot.json
+    // but a snapshot_before.json, write_snapshot stopped between its two replacements; the log, which
+    // is never cut, holds everything since, so snapshot_before.json is read as the snapshot.
+    const bool snapshot_missing = !present(dir / kSnapshot) && present(dir / kSnapshotBefore);
+    const std::string& snapshot_name = snapshot_missing ? kSnapshotBefore : kSnapshot;
+    out.snapshot = read_snapshot(dir, snapshot_name);
+    if (!snapshot_missing && present(dir / kSnapshotBefore)) {
+        out.before = read_snapshot(dir, kSnapshotBefore);
+        if (out.before->log_position > out.snapshot.log_position) {
+            fail(kSnapshotBefore + ": log position " + std::to_string(out.before->log_position) +
+                 " is past the snapshot's " + std::to_string(out.snapshot.log_position));
+        }
     }
 
     const std::string log = save_detail::read_file(dir / kLog, kLog);
@@ -195,11 +289,17 @@ LoadedSave load_save(const fs::path& dir) {
         } catch (const FormatError& e) {
             fail(kLog + " line " + std::to_string(line_number) + ": " + e.what());
         }
+        const LogRecord& r = out.records.back();
+        if (r.type == RecordType::Replaced && r.from >= line_number - 1) {
+            // The first line replaced is line from + 1, counted from 1; it must come before this one.
+            fail(kLog + " line " + std::to_string(line_number) + ": the replaced lines start at line " +
+                 plus_one(r.from) + ", which is not before this one");
+        }
         start = end + 1;
     }
 
     if (out.snapshot.log_position > out.records.size()) {
-        fail(kSnapshot + ": " + past_the_end(out.snapshot.log_position, out.records.size()));
+        fail(snapshot_name + ": " + past_the_end(out.snapshot.log_position, out.records.size()));
     }
     return out;
 }

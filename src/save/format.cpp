@@ -6,7 +6,9 @@
 #include <limits>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include <json.hpp>
 
@@ -52,9 +54,24 @@ bool parse_op_name(std::string_view name, OpType& out) {
 // The words a usage record's "call" holds.
 constexpr const char* kSummaryCall = "summary";
 constexpr const char* kTurnCall = "turn";
+constexpr const char* kNarratorCall = "narrator";  // stage six (D-081)
 
-// What a summary, usage or player record may not hold, refused alike when it is written and when it
-// is read.
+// The kinds of narration flag (design section 17, D-082).
+constexpr std::string_view kFlagKinds[] = {"possible_leak", "unrecorded"};
+
+bool known_flag_kind(std::string_view kind) {
+    for (std::string_view k : kFlagKinds) {
+        if (kind == k) return true;
+    }
+    return false;
+}
+
+FormatError unknown_flag_kind(const std::string& kind) {
+    return FormatError("unknown flag kind '" + kind + "'");
+}
+
+// What a summary, usage, player or stage-six record may not hold, refused alike when it is written
+// and when it is read.
 FormatError below_one(const char* name) {
     return FormatError("'" + std::string(name) + "' must be at least 1");
 }
@@ -156,6 +173,34 @@ std::string string_field(const json& obj, const char* name) {
     const json& f = field(obj, name);
     if (!f.is_string()) throw FormatError(field_name(name) + " must be a string");
     return f.get<std::string>();
+}
+
+bool bool_field(const json& obj, const char* name) {
+    const json& f = field(obj, name);
+    if (!f.is_boolean()) throw FormatError(field_name(name) + " must be a boolean");
+    return f.get<bool>();
+}
+
+// A list of strings, in order, empty ones included: what may be in it is the record's to say.
+std::vector<std::string> strings_field(const json& obj, const char* name) {
+    const json& f = field(obj, name);
+    const std::string bad = field_name(name) + " must be an array of strings";
+    if (!f.is_array()) throw FormatError(bad);
+    std::vector<std::string> out;
+    for (const json& e : f) {
+        if (!e.is_string()) throw FormatError(bad);
+        out.push_back(e.get<std::string>());
+    }
+    return out;
+}
+
+// A log position: a whole number of 0 or more, in the words a snapshot's log_position is refused in.
+std::size_t position_field(const json& obj, const char* name) {
+    const json& f = field(obj, name);
+    if (!f.is_number_unsigned() || f.get<std::uint64_t>() > std::numeric_limits<std::size_t>::max()) {
+        throw FormatError(field_name(name) + " must be a non-negative integer");
+    }
+    return static_cast<std::size_t>(f.get<std::uint64_t>());
 }
 
 bool as_int(const json& j, int& out) {
@@ -403,12 +448,55 @@ std::string encode_record(const LogRecord& r) {
             j["text"] = r.text;
             break;
         case RecordType::Usage:
+            if (r.summary_call && r.narrator_call) {
+                throw FormatError("a usage line is for one call: 'summary_call' and 'narrator_call' are both set");
+            }
             if (r.input_tokens < 0) throw negative_tokens("input");
             if (r.output_tokens < 0) throw negative_tokens("output");
             j["t"] = "usage";
-            j["call"] = r.summary_call ? kSummaryCall : kTurnCall;
+            j["call"] = r.summary_call ? kSummaryCall : r.narrator_call ? kNarratorCall : kTurnCall;
             j["input"] = r.input_tokens;
             j["output"] = r.output_tokens;
+            break;
+        // ---- Stage six (design section 9, BRIEF-S6-09) ----
+        case RecordType::Brief:
+            j["t"] = "brief";
+            j["text"] = r.text;
+            j["thinker"] = r.thinker;
+            break;
+        case RecordType::Flag:
+            if (r.turn < 1) throw below_one("turn");
+            if (!known_flag_kind(r.flag_kind)) throw unknown_flag_kind(r.flag_kind);
+            if (r.words.empty()) throw FormatError("'words' must hold at least one word");
+            for (const std::string& w : r.words) {
+                if (w.empty()) throw FormatError("'words' must not hold an empty word");
+            }
+            j["t"] = "flag";
+            j["turn"] = r.turn;
+            j["kind"] = r.flag_kind;
+            j["words"] = r.words;
+            break;
+        case RecordType::Opening:
+        case RecordType::Closing:
+            if (r.turn < 1) throw below_one("turn");
+            j["t"] = r.type == RecordType::Opening ? "opening" : "closing";
+            j["turn"] = r.turn;
+            break;
+        case RecordType::Correction:
+            if (r.turn < 1) throw below_one("turn");
+            if (r.by.empty()) throw FormatError("'by' must not be empty");
+            if (r.note.empty()) throw FormatError("'note' must not be empty");
+            j["t"] = "correction";
+            j["turn"] = r.turn;
+            j["by"] = r.by;
+            j["note"] = r.note;
+            j["rewrite"] = r.rewrite;
+            break;
+        case RecordType::Replaced:
+            if (r.turn < 1) throw below_one("turn");
+            j["t"] = "replaced";
+            j["turn"] = r.turn;
+            j["from"] = static_cast<std::uint64_t>(r.from);
             break;
         default:
             throw FormatError("unknown record type " + std::to_string(static_cast<int>(r.type)));
@@ -550,12 +638,45 @@ LogRecord decode_record(std::string_view line) {
         const std::string call = string_field(j, "call");
         if (call == kSummaryCall) {
             r.summary_call = true;
+        } else if (call == kNarratorCall) {
+            r.narrator_call = true;
         } else if (call != kTurnCall) {
             throw FormatError("unknown call '" + call + "'");
         }
         r.input_tokens = token_field(j, "input");
         r.output_tokens = token_field(j, "output");
         only_fields(j, {"t", "call", "input", "output"});
+    } else if (t == "brief") {
+        r.type = RecordType::Brief;
+        r.text = string_field(j, "text");
+        r.thinker = string_field(j, "thinker");
+        only_fields(j, {"t", "text", "thinker"});
+    } else if (t == "flag") {
+        r.type = RecordType::Flag;
+        r.turn = at_least_one_field(j, "turn");
+        r.flag_kind = string_field(j, "kind");
+        if (!known_flag_kind(r.flag_kind)) throw unknown_flag_kind(r.flag_kind);
+        r.words = strings_field(j, "words");
+        only_fields(j, {"t", "turn", "kind", "words"});
+    } else if (t == "opening" || t == "closing") {
+        r.type = t == "opening" ? RecordType::Opening : RecordType::Closing;
+        r.turn = at_least_one_field(j, "turn");
+        only_fields(j, {"t", "turn"});
+    } else if (t == "correction") {
+        // The player character and the note are stored as written, as a player line's player is:
+        // the session decides what to make of them.
+        r.type = RecordType::Correction;
+        r.turn = at_least_one_field(j, "turn");
+        r.by = string_field(j, "by");
+        r.note = string_field(j, "note");
+        r.rewrite = bool_field(j, "rewrite");
+        only_fields(j, {"t", "turn", "by", "note", "rewrite"});
+    } else if (t == "replaced") {
+        // Whether `from` is before this line is load_save's to check: it alone knows the line's place.
+        r.type = RecordType::Replaced;
+        r.turn = at_least_one_field(j, "turn");
+        r.from = position_field(j, "from");
+        only_fields(j, {"t", "turn", "from"});
     } else {
         throw FormatError("unknown record type '" + t + "'");
     }

@@ -1,5 +1,6 @@
 // Helpers shared by the save tests.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -209,6 +210,63 @@ inline engine::LogRecord usage(bool summary_call, std::int64_t input, std::int64
     r.summary_call = summary_call;
     r.input_tokens = input;
     r.output_tokens = output;
+    return r;
+}
+
+// ---- Stage six's records (BRIEF-S6-09) ----
+
+inline engine::LogRecord narrator_usage(std::int64_t input, std::int64_t output) {
+    engine::LogRecord r = usage(false, input, output);
+    r.narrator_call = true;
+    return r;
+}
+
+inline engine::LogRecord brief(std::string for_narrator, std::string thinker) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Brief;
+    r.text = std::move(for_narrator);
+    r.thinker = std::move(thinker);
+    return r;
+}
+
+inline engine::LogRecord flag(int turn, std::string kind, std::vector<std::string> words) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Flag;
+    r.turn = turn;
+    r.flag_kind = std::move(kind);
+    r.words = std::move(words);
+    return r;
+}
+
+inline engine::LogRecord opening(int turn) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Opening;
+    r.turn = turn;
+    return r;
+}
+
+inline engine::LogRecord closing(int turn) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Closing;
+    r.turn = turn;
+    return r;
+}
+
+inline engine::LogRecord correction(int turn, std::string by, std::string note, bool rewrite) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Correction;
+    r.turn = turn;
+    r.by = std::move(by);
+    r.note = std::move(note);
+    r.rewrite = rewrite;
+    return r;
+}
+
+inline engine::LogRecord replaced(int turn, std::size_t from) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Replaced;
+    r.turn = turn;
+    r.from = from;
     return r;
 }
 

@@ -95,8 +95,10 @@ void test_snapshot_twice() {
     w.write_snapshot(second);
     CHECK(load_save(dir).snapshot == second);
 
-    // No .tmp file is left behind.
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json"}));
+    // No .tmp file is left behind. From stage six the snapshot before the latest is kept beside it
+    // (BRIEF-S6-09), so the second replacement replaced snapshot_before.json too.
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json",
+                                                     "snapshot_before.json"}));
 }
 
 void test_open_after_crash() {
