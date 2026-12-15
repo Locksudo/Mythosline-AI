@@ -16,3 +16,11 @@ if(ENGINE_ANTHROPIC)
 else()
     target_compile_definitions(model_anthropic_backend PRIVATE ENGINE_TEST_ANTHROPIC=0)
 endif()
+
+# The second cache point (BRIEF-S6-07, D-079): the end of the window marked in the request body.
+engine_add_test(model_anthropic_window_cache model window_cache_test.cpp LIBS engine_model nlohmann_json)
+
+# The session's real request, written by the Anthropic backend, over tests/session/fixtures/made read
+# in place (this test runs from tests/model).
+engine_add_test(model_session_request_layout model session_request_layout_test.cpp
+                LIBS engine_session engine_loader engine_model nlohmann_json)

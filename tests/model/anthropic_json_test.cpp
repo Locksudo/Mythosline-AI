@@ -326,7 +326,9 @@ json cache_marker() {
     return parse(R"({"type": "ephemeral"})");
 }
 
-// No marker on any block of any message.
+// No marker on any block of any message: so it is in a request whose newest player message (the last
+// user message holding no tool result) is its first message, as in full_request(), since only the
+// message before that one carries the second cache point (BRIEF-S6-07).
 void check_messages_unmarked(const json& body) {
     for (const json& message : body["messages"])
         for (const json& block : message["content"]) CHECK(!block.contains("cache_control"));
@@ -392,6 +394,33 @@ void test_request_cache_marker() {
     CHECK(!got.contains("system"));
     CHECK(!got.contains("tools"));
     CHECK_EQ(got["messages"], expected_full_request()["messages"]);
+
+    // With a turn before full_request()'s (BRIEF-S6-07): the window's last block, the message straight
+    // before the newest player message, carries a second marker, and nothing after it is marked.
+    Request windowed = full_request();
+    windowed.messages.insert(windowed.messages.begin(),
+                             {Message{Role::User, {TextBlock{"I wait by the gate."}}},
+                              Message{Role::Assistant, {TextBlock{"Rain falls."}}}});
+    const std::string windowed_body = body_of(windowed, cfg);
+    CHECK_EQ(occurrences(windowed_body, "cache_control"), std::size_t{2});
+    got = parse(windowed_body);
+    CHECK_EQ(got["system"][0]["cache_control"], cache_marker());
+    for (const json& tool : got["tools"]) CHECK(!tool.contains("cache_control"));
+    CHECK_EQ(got["messages"].size(), std::size_t{5});
+    if (got["messages"].size() == 5) {
+        CHECK_EQ(got["messages"][1]["content"], parse(R"([{"type": "text", "text": "Rain falls.",
+                                                           "cache_control": {"type": "ephemeral"}}])"));
+        got["messages"].erase(0);
+        got["messages"].erase(0);
+        CHECK_EQ(got["messages"], expected_full_request()["messages"]);
+        check_messages_unmarked(got);
+    }
+
+    // And with no system text: the last tool and the window's last block.
+    windowed.system.clear();
+    got = parse(body_of(windowed, cfg));
+    CHECK_EQ(got["tools"][2]["cache_control"], cache_marker());
+    CHECK_EQ(got["messages"][1]["content"][0]["cache_control"], cache_marker());
 }
 
 // The exact bytes, so the key order (model, max_tokens, system, messages, tools) and the form of the

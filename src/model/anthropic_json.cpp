@@ -2,6 +2,7 @@
 // No libcurl here, so this is built and tested even with ENGINE_ANTHROPIC=OFF.
 #include <algorithm>
 #include <climits>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -54,9 +55,25 @@ Json object_with_type(const char* type) {
 }
 
 // Marks `block` as the end of the prefix the API may cache. The prefix runs tools, then system, so one
-// marker on the system text caches the tool definitions with it (design section 14, D-032).
+// marker on the system text caches the tool definitions with it (design section 14, D-032). The
+// marker is added as the block's last key, so the bytes before it are those of the unmarked block.
 void mark_cacheable(Json& block) {
     block["cache_control"] = object_with_type("ephemeral");
+}
+
+// The index of the newest player message (BRIEF-S6-07, choice 1): the last user message that holds
+// no tool result. Every message after it is a reply of the model or a message of tool results, so
+// it is the same message for every call of a turn. messages.size() when there is none.
+std::size_t newest_player_message(const std::vector<Message>& messages) {
+    for (std::size_t i = messages.size(); i-- > 0;) {
+        const Message& m = messages[i];
+        if (m.role != Role::User) continue;
+        const bool holds_result = std::any_of(m.blocks.begin(), m.blocks.end(), [](const Block& b) {
+            return std::holds_alternative<ToolResult>(b);
+        });
+        if (!holds_result) return i;
+    }
+    return messages.size();
 }
 
 // The JSON schema of one value of a kind that is not a list.
@@ -207,10 +224,26 @@ std::string anthropic_request_json(const Request& req, const AnthropicConfig& cf
         body["system"] = std::move(system);
     }
 
+    // The second cache point (D-079, BRIEF-S6-07): the end of the window of recent turns, which is the
+    // message straight before the newest player message. None when that message is the first, or
+    // there is none; then the messages are written exactly as before.
+    const std::size_t newest = newest_player_message(req.messages);
+    const std::size_t window_end = newest > 0 && newest < req.messages.size() ? newest - 1 : req.messages.size();
+
     Json messages = Json::array();
-    for (const Message& m : req.messages) {
+    for (std::size_t i = 0; i < req.messages.size(); ++i) {
+        const Message& m = req.messages[i];
         Json content = Json::array();
-        for (const Block& b : m.blocks) append_block(content, b);
+        // The last text, tool call or tool result this message writes: never an opaque block (the
+        // provider's own, such as reasoning, which the API does not let carry a marker), nor an empty
+        // text block, which is left out.
+        std::optional<std::size_t> markable;
+        for (const Block& b : m.blocks) {
+            const std::size_t at = content.size();
+            append_block(content, b);
+            if (content.size() > at && !std::holds_alternative<OpaqueBlock>(b)) markable = at;
+        }
+        if (i == window_end && markable) mark_cacheable(content[*markable]);
         Json message = Json::object();
         message["role"] = m.role == Role::User ? "user" : "assistant";
         message["content"] = std::move(content);
