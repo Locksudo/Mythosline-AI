@@ -5,7 +5,7 @@
 #   - it exits 0 with nothing on standard error;
 #   - its standard output is exactly expected_client_gate_guard.txt, whose last line is
 #     `State digest: <d>`, with <d> the digest `engine test` prints for gate_guard.toml;
-#   - in its --log file, the narration, reply 3, came in at least two `text` messages, whose texts
+#   - in its --log file, the narration, reply 4, came in at least two `text` messages, whose texts
 #     joined in order are the narration of the one `turn_end`; and that turn_end's digest is <d>.
 # No network: the replies are the test case's, and ANTHROPIC_API_KEY is removed.
 #   -DENGINE=<path>    the engine executable
@@ -20,7 +20,7 @@ if(NOT DEFINED EXPECTED)
 endif()
 
 set(case scenes/tests/gate_guard.toml)
-set(narration_reply 3)  # the test case's third reply is its narration, after two tool calls
+set(narration_reply 4)  # the narrator's reply, one past the thinker's three: two tool calls, then engine.narrate
 
 engine_test_digests()
 if(NOT DEFINED engine_test_digest_${case})

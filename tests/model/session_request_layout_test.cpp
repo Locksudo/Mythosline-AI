@@ -1,7 +1,9 @@
 // The request a session sends, as the Anthropic backend writes it (BRIEF-S6-07, test 2; design
 // section 14, D-079): the scripted test of the request that stage six's phase 2 asks for. Three turns
 // of the fixture tests/session/fixtures/made (read in place) are played through a backend that
-// records each request and answers with a canned reply; each request is written with
+// records each request and answers with a canned reply, each turn ending with the thinker's call to
+// engine.narrate and a narrator of the same kind writing the narration (BRIEF-S6-10); each of the
+// thinker's requests is written with
 // anthropic_request_json. In the third turn's first request the system text ends with the index, the
 // window's two turns come next, the second cache point is on the second turn's narration, and the
 // newest player message holds the part sent fresh each turn and then the line. Every later request
@@ -90,6 +92,14 @@ Response say(const std::string& text) {
     return r;
 }
 
+// The thinker's reply that hands over a brief of `beat` alone (BRIEF-S6-10).
+Response narrate(const std::string& id, const std::string& beat) {
+    Response r;
+    r.content.emplace_back(ToolCall{id, "engine.narrate", json{{"beat", beat}}.dump()});
+    r.stop = StopReason::ToolUse;
+    return r;
+}
+
 // A reply holding a reasoning block and one tool call.
 Response ask(const std::string& id, const std::string& name, const std::string& args) {
     Response r;
@@ -175,17 +185,19 @@ bool ends_with(const std::string& text, const std::string& suffix) {
 int run(bool print) {
     const Game game = made_game();
     RecordingBackend model;
-    Session session(game, model, Dice::seeded(2026));
+    RecordingBackend narrator;
+    Session session(game, ModelRoles{&model, &narrator, &model}, Dice::seeded(2026));
 
     // Turn 1, Wren: one reply. Turn 2, Ash: one reply. Turn 3, Wren: a look-up, a check, then the
-    // narration, so three calls.
-    model.replies.push_back(say(kNarration1));
-    model.replies.push_back(say(kNarration2));
+    // brief, so three calls. Each turn's narrator writes its narration.
+    model.replies.push_back(narrate("toolu_n1", kNarration1));
+    model.replies.push_back(narrate("toolu_n2", kNarration2));
     model.replies.push_back(ask("toolu_01", "engine.look", R"({"id":"fact.prince"})"));
     model.replies.push_back(ask("toolu_02", "action.check",
                                 R"({"character":"character.wren","pool":["attribute.charisma","skill.persuasion"],)"
                                 R"("difficulty":2})"));
-    model.replies.push_back(say(kNarration3));
+    model.replies.push_back(narrate("toolu_n3", kNarration3));
+    for (const std::string& text : {kNarration1, kNarration2, kNarration3}) narrator.replies.push_back(say(text));
 
     const TurnResult t1 = session.play_turn(kWren, kLine1);
     const TurnResult t2 = session.play_turn(kAsh, kLine2);
@@ -196,6 +208,8 @@ int run(bool print) {
     CHECK_EQ(t3.narration, kNarration3);
     CHECK_EQ(t3.model_calls, 3);
     CHECK(model.replies.empty());
+    CHECK(narrator.replies.empty());
+    CHECK_EQ(narrator.requests.size(), std::size_t{3});
     CHECK_EQ(model.requests.size(), std::size_t{5});
     if (model.requests.size() != 5) return test_result();
 
