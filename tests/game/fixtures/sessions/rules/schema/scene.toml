@@ -1,0 +1,10 @@
+# A scene: where the player's character is, and the other characters present there.
+[values.title]
+kind = "text"
+
+[values.description]
+kind = "text"
+
+[values.characters]
+kind = "list"
+items = "reference"

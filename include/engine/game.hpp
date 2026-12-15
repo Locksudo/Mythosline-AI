@@ -45,6 +45,20 @@ struct SceneValue {
     std::string value;  // the name of one of its reference values
 };
 
+// experience.toml's [[status]]: one status line (design section 15, D-085).
+struct StatusDecl {
+    std::string label;
+    std::string of;      // an entity's ID, "player" (each player's own character) or "scene" (the current scene)
+    std::string value;   // the name of the value it shows
+};
+
+// experience.toml's [session] (design section 16, D-083).
+struct SessionDecl {
+    std::string opening;  // an action's ID, run with no model call when a session opens
+    std::string closing;  // an action's ID, run with no model call when it closes
+    std::string record;   // the kind each session's record is made as; creatable
+};
+
 // An experience checked and turned into what a session needs.
 struct Game {
     std::string name;
@@ -64,6 +78,9 @@ struct Game {
     // has any problem (design section 18).
     std::vector<LintRule> lint_rules;
     std::optional<SceneValue> scene;  // empty when experience.toml names none
+    std::string narrator{};                  // the table's style, for the narrator (D-081); may be empty
+    std::vector<StatusDecl> status{};        // in experience.toml's order
+    std::optional<SessionDecl> session{};    // empty when experience.toml has no [session]
 };
 
 // A check that could not be made because it needed a file with problems (design section 18).
@@ -133,6 +150,25 @@ std::vector<std::string> viewers_of(const Game& game, Audience audience, std::st
 // reference to the entity. In the order of game.players, each once. None for an undeclared value.
 std::vector<std::string> viewers_of_value(const Game& game, const Store& store, const Entity& entity,
                                           std::string_view value);
+
+// One status line as one player is shown it.
+struct StatusLine {
+    std::string label;
+    std::string entity;  // the entity whose value it shows
+    std::string value;   // the value's name
+    std::string text;    // the value turned to text
+};
+
+// The status lines of `player` (one of game.players), in the order of game.status, from `store`:
+// `of = "player"` stands for `player` and `of = "scene"` for `scene`. A line whose entity is not
+// in the store, or does not hold the value, is left out. Who may see each line is not decided
+// here: a caller that filters by audience asks viewers_of_value.
+//
+// The text (design section 15): an integer in digits (with '-' for a negative number), a boolean
+// as "yes" or "no", a text or a reference as it is, and a list's items, each turned to text the
+// same way, joined by ", "; an empty list is the empty text.
+std::vector<StatusLine> status_lines(const Game& game, const Store& store, std::string_view player,
+                                     std::string_view scene);
 
 // The owner of the file or directory at `path` (relative to the experience root, '/'
 // separators): the owner game.owners names for the first name in the path. Null if none does.

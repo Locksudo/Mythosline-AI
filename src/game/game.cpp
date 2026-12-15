@@ -23,16 +23,21 @@
 // for each pair of files. Files are read in an order in which every file's own problems are known
 // before a check that needs it: experience.toml, schema files, action files, then the other
 // entity files (and scripts last, in load_scripts). The checks here that need another file's
-// content are three. An entity's values against its kind's schema file: whether each key is a
+// content are these. An entity's values against its kind's schema file: whether each key is a
 // value of the kind, each value's kind, range, size and references, and every value missing. With
 // problems in the schema file none of these is made, and the note is at the entity's first key, or
 // at 1:1 if it has none. From stage six, a schema's `seen_through` against the schema file of each
 // player character's kind, made once every schema file is read (the note is at its value); and
 // experience.toml's `scene` against its entity's schema file and then its entity's own file, made
-// once every entity is read (the note is at `value`). Everything else needs only IDs: references,
-// `players`, `start`, `scene`'s `of`, the kind an ID names, whether a kind has a schema at all, and
-// a value named by an entity ID. (A schema that cannot be read, its file emptied by a syntax error
-// or its `values` not a table, always has problems.)
+// once every entity is read (the note is at `value`). After `scene`, experience.toml's status
+// lines and its `[session]` (BRIEF-S6-08): each status line's `value` against the schema file of
+// each kind it may show (the note is at `value`); `[session]`'s `opening` and `closing` against
+// their action files, for whether each takes a parameter, and its `record` against its kind's
+// schema file, for whether the kind is creatable (each note at the key's value). Everything else
+// needs only IDs: references, `players`, `start`, `scene`'s `of`, a status line's `of`, whether
+// `opening` and `closing` name actions, the kind an ID names, whether a kind has a schema at all,
+// and a value named by an entity ID. (A schema that cannot be read, its file emptied by a syntax
+// error or its `values` not a table, always has problems.)
 //
 // lint.toml, the rule file (design section 18, D-060), is read last: it needs only the schemas, to
 // know which value names are declared. A name no schema declares is a problem in it, unless a
@@ -228,6 +233,18 @@ struct KindInfo {
     const Node* seen_through = nullptr;
 };
 
+// One status line whose own reads passed (read_status_line), waiting for its value to be checked
+// against the schemas (check_status).
+struct PendingStatus {
+    StatusDecl decl;
+    const Node* value = nullptr;  // its `value`, where a problem or a note about it goes
+};
+
+// Space, tab, carriage return and line feed only, or nothing at all.
+bool is_blank(std::string_view text) {
+    return text.find_first_not_of(" \t\r\n") == std::string_view::npos;
+}
+
 // What an action file's `params` declared, usable or not, for checking its `owner` against:
 // ActionDecl::params holds only the usable ones.
 struct ParamNames {
@@ -297,6 +314,10 @@ public:
         }
         // `scene` needs its entity's schema file and its entity's own file, read now.
         if (scene_of_ != nullptr && scene_value_ != nullptr) check_scene(files_with_problems(first));
+        // Status lines need the schema files of the kinds they show, and `[session]` its actions'
+        // files and its record kind's schema file, all read now.
+        check_status(files_with_problems(first));
+        if (session_read_) check_session(files_with_problems(first));
         // The rule file needs only the schemas, to know which value names are declared.
         if (lint != nullptr) read_lint(*lint);
 
@@ -387,6 +408,12 @@ private:
                 read_budget(node);
             } else if (key == "scene") {
                 read_scene(doc, node);
+            } else if (key == "narrator") {
+                read_text(node, game_.narrator);
+            } else if (key == "status") {
+                read_status(doc, node);
+            } else if (key == "session") {
+                read_session(doc, node);
             } else {
                 add(node.key_pos, "unknown key " + in_quotes(key));
             }
@@ -543,6 +570,198 @@ private:
             }
             return;
         }
+    }
+
+    // [[status]] (design section 15, D-085): an array of tables, each a status line with `label`,
+    // `of` and `value`. What needs only IDs is checked here; the value against the schemas once
+    // they are read (check_status).
+    void read_status(const Document& doc, const Node& node) {
+        const auto* lines = std::get_if<NodeArray>(&node.data);
+        if (lines == nullptr) {
+            add(node.key_pos, "'status' must be an array of tables");
+            return;
+        }
+        for (const Node& item : lines->items) {
+            const auto* table = std::get_if<NodeTable>(&item.data);
+            if (table == nullptr) {
+                add(item.pos, "'status' must be an array of tables");
+                continue;
+            }
+            read_status_line(doc, item, *table);
+        }
+    }
+
+    // One [[status]] table: exactly `label` (a text that is not empty once spaces are trimmed), `of`
+    // (an entity's ID, `player` or `scene`) and `value` (a value's name), all texts and all required.
+    // Kept for check_status only when none of these has a problem.
+    void read_status_line(const Document& doc, const Node& node, const NodeTable& table) {
+        const std::size_t before = problems_.size();
+        const Node* label = nullptr;
+        const Node* of = nullptr;
+        const Node* value = nullptr;
+        for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+            const std::string& key = table.keys[i];
+            const Node& v = table.values[i];
+            if (key == "label") {
+                label = &v;
+            } else if (key == "of") {
+                of = &v;
+            } else if (key == "value") {
+                value = &v;
+            } else {
+                add(v.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+        if (!lossy(doc.path)) {
+            if (label == nullptr) add(node.pos, "missing key 'label'");
+            if (of == nullptr) add(node.pos, "missing key 'of'");
+            if (value == nullptr) add(node.pos, "missing key 'value'");
+        }
+        const std::string* label_text = text_of(label);
+        const std::string* of_text = text_of(of);
+        const std::string* value_text = text_of(value);
+        if (label_text != nullptr && is_blank(*label_text)) add(label->pos, "'label' must not be empty");
+        if (of_text != nullptr && *of_text != "player" && *of_text != "scene" &&
+            kind_of_.find(*of_text) == kind_of_.end()) {
+            add(of->pos, "unknown reference " + in_quotes(*of_text));
+        }
+        if (label_text == nullptr || of_text == nullptr || value_text == nullptr || problems_.size() != before) return;
+        status_.push_back(PendingStatus{StatusDecl{*label_text, *of_text, *value_text}, value});
+    }
+
+    // The rest of each status line's checks, once every schema is read: its value is one its
+    // entity's kind declares; for `of = "player"`, each player character's kind, once for each kind,
+    // in the order of `players`; for `of = "scene"`, the kind `scene`. A check that needs a schema
+    // file with problems is not made, and a note takes its place, at `value`. Game::status gets
+    // every line with no problem, in the order written.
+    void check_status(const std::set<std::string>& with_problems) {
+        for (const PendingStatus& line : status_) {
+            std::vector<std::string> kinds;
+            if (line.decl.of == "player") {
+                for (const std::string& player : game_.players) {
+                    const std::string& kind = kind_of_.at(player);
+                    if (std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) kinds.push_back(kind);
+                }
+            } else if (line.decl.of == "scene") {
+                kinds.emplace_back(scene_kind);
+            } else {
+                kinds.push_back(kind_of_.at(line.decl.of));
+            }
+            bool ok = true;
+            for (const std::string& kind : kinds) {
+                const auto info = kinds_.find(kind);
+                if (info != kinds_.end() && with_problems.count(info->second.path) != 0) {
+                    add_note(line.value->pos, info->second.path);
+                    continue;
+                }
+                if (info == kinds_.end() || info->second.values.count(line.decl.value) == 0) {
+                    add(line.value->pos, "'value' names " + in_quotes(line.decl.value) +
+                                             ", which is not a value of kind " + in_quotes(kind));
+                    ok = false;
+                }
+            }
+            if (ok) game_.status.push_back(line.decl);
+        }
+    }
+
+    // [session] (design section 16, D-083): exactly `opening` and `closing`, each an action's ID,
+    // and `record`, a kind's name, all texts and all required. What needs only IDs is checked here;
+    // the actions' parameters and the record's kind once every schema and action is read
+    // (check_session).
+    void read_session(const Document& doc, const Node& node) {
+        const auto* table = std::get_if<NodeTable>(&node.data);
+        if (table == nullptr) {
+            add(node.key_pos, "'session' must be a table with 'opening', 'closing' and 'record'");
+            return;
+        }
+        const std::size_t before = problems_.size();
+        for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
+            const std::string& key = table->keys[i];
+            const Node& v = table->values[i];
+            if (key == "opening") {
+                session_opening_ = &v;
+            } else if (key == "closing") {
+                session_closing_ = &v;
+            } else if (key == "record") {
+                session_record_ = &v;
+            } else {
+                add(v.key_pos, "unknown key " + in_quotes(key));
+            }
+        }
+        if (!lossy(doc.path)) {
+            if (session_opening_ == nullptr) add(node.pos, "missing key 'opening'");
+            if (session_closing_ == nullptr) add(node.pos, "missing key 'closing'");
+            if (session_record_ == nullptr) add(node.pos, "missing key 'record'");
+        }
+        // Each action ID that names no action, or something else, is left out of check_session.
+        for (const Node** action : {&session_opening_, &session_closing_}) {
+            const std::string* id = text_of(*action);
+            if (id == nullptr) {
+                *action = nullptr;
+                continue;
+            }
+            const auto kind = kind_of_.find(*id);
+            if (kind == kind_of_.end()) {
+                add((*action)->pos, "unknown reference " + in_quotes(*id));
+                *action = nullptr;
+            } else if (kind->second != action_kind) {
+                add((*action)->pos, in_quotes(*id) + " is not an action");
+                *action = nullptr;
+            }
+        }
+        if (text_of(session_record_) == nullptr) session_record_ = nullptr;
+        session_read_ = true;
+        session_ok_ = problems_.size() == before && session_opening_ != nullptr && session_closing_ != nullptr &&
+                      session_record_ != nullptr;
+    }
+
+    // The rest of [session]'s checks, once every schema and action is read: the opening and closing
+    // actions take no parameters, and the record's kind has a schema that makes it creatable. A
+    // check that needs a file with problems is not made, and a note takes its place, at the key's
+    // value. Game::session is set only when the table has no problem.
+    void check_session(const std::set<std::string>& with_problems) {
+        const std::size_t before = problems_.size();
+        for (const Node* action : {session_opening_, session_closing_}) {
+            if (action == nullptr) continue;
+            const std::string& id = std::get<std::string>(action->data);
+            const Document* doc = exp_.find(id);
+            if (doc != nullptr && with_problems.count(doc->path) != 0) {
+                add_note(action->pos, doc->path);
+                continue;
+            }
+            const auto it = game_.actions.find(id);
+            if (it != game_.actions.end() && !it->second.params.empty()) {
+                add(action->pos, in_quotes(id) + " must take no parameters, as an opening or closing action does");
+            }
+        }
+        if (session_record_ != nullptr) {
+            const std::string& kind = std::get<std::string>(session_record_->data);
+            const auto info = kinds_.find(kind);
+            const auto schema = game_.schema.kinds.find(kind);
+            if (info == kinds_.end() || schema == game_.schema.kinds.end()) {
+                add(session_record_->pos, "no schema declares kind " + in_quotes(kind));
+            } else if (with_problems.count(info->second.path) != 0) {
+                add_note(session_record_->pos, info->second.path);
+            } else if (!schema->second.creatable) {
+                add(session_record_->pos, "kind " + in_quotes(kind) +
+                                              " must be creatable, since the Storyteller makes each session's "
+                                              "record with engine.create");
+            }
+        }
+        if (session_ok_ && problems_.size() == before) {
+            game_.session = SessionDecl{std::get<std::string>(session_opening_->data),
+                                        std::get<std::string>(session_closing_->data),
+                                        std::get<std::string>(session_record_->data)};
+        }
+    }
+
+    // The text a node holds, or null after "expected text, got <type>" at the node; null for a
+    // null node, with no problem.
+    const std::string* text_of(const Node* node) {
+        if (node == nullptr) return nullptr;
+        const auto* text = std::get_if<std::string>(&node->data);
+        if (text == nullptr) add(node->pos, expected(kind_name(ValueKind::Text), *node));
+        return text;
     }
 
     // [owners] (design section 18, D-019): each key names an entry at the top level of the
@@ -1091,6 +1310,12 @@ private:
     bool start_ok_ = false;                       // `start` names a scene
     const Node* scene_of_ = nullptr;              // `scene`'s `of` and `value`, once what needs only IDs passed
     const Node* scene_value_ = nullptr;
+    std::vector<PendingStatus> status_;           // the status lines whose own reads passed, in order
+    bool session_read_ = false;                   // experience.toml has a [session] table
+    bool session_ok_ = false;                     // ... with all three keys texts, and no problem so far
+    const Node* session_opening_ = nullptr;       // [session]'s keys; an action key only if it names an action,
+    const Node* session_closing_ = nullptr;       // and each only if it is a text
+    const Node* session_record_ = nullptr;
 };
 
 }  // namespace

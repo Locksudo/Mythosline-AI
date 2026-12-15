@@ -1,0 +1,11 @@
+# Moving the scene: the Storyteller names the scene the coterie moves to, and move.lua writes it to
+# the chronicle's scene (experience.toml's scene), which the engine reads at the start of each turn.
+# Every player sees it.
+description = """
+Move the story to another scene: to is the scene's ID, such as scene.court. No die is rolled. \
+Returns scene, the scene now being played. Every player sees this call."""
+script = "move.lua"
+audience = "everyone"
+
+[params.to]
+kind = "reference"   # the scene to move to, such as scene.court

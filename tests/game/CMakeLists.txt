@@ -19,3 +19,9 @@ engine_add_test(game_made_fixture game made_fixture_test.cpp LIBS engine_game en
 engine_add_test(game_stage_six_keys game stage_six_keys_test.cpp LIBS engine_game engine_loader)
 engine_add_test(game_scene_value game scene_value_test.cpp LIBS engine_game engine_loader)
 engine_add_test(game_viewers_of_value game viewers_of_value_test.cpp LIBS engine_game engine_loader engine_store)
+# Stage six (BRIEF-S6-08): experience.toml's narrator, [[status]] and [session], on the fixture
+# `sessions` and in memory; and status_lines.
+engine_add_test(game_stage_six_session_keys game session_keys_test.cpp LIBS engine_game engine_loader)
+target_compile_definitions(game_stage_six_session_keys PRIVATE
+    GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_stage_six_session_keys")
+engine_add_test(game_status_lines game status_lines_test.cpp LIBS engine_game engine_loader engine_store)
