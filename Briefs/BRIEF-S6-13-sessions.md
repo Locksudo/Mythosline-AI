@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-S6-13: Sessions: the opening, the closing and their records
 
@@ -12,7 +12,7 @@ Phase 4 of stage six, its first brief. It starts once phase 3 (BRIEF-S6-12) is m
 
 ## Background you need
 
-This repository holds a small, headless C++ engine for tabletop role-playing games run by an AI. Stages one to five of its build are finished and merged on `main`, and so are the first two of stage six's five phases (the store, and the context). The design for stage six was approved on 2026-12-14 (decision D-098) and amended (`DESIGN.md` revision 31, decision D-099). You are working on stage six's later phases: the turn, the session, and the starter with the proof. You have not seen the design conversations; everything you need is in this brief. Terms:
+This repository holds a small, headless C++ engine for tabletop role-playing games run by an AI. Stages one to five of its build are finished and merged on `main`, and so are the first two of stage six's five phases (the store, and the context). The design for stage six was approved on 2026-12-14 (decision D-098) and amended twice (`DESIGN.md` revision 31, decision D-099, and revision 32, decision D-101). You are working on stage six's later phases: the turn, the session, and the starter with the proof. You have not seen the design conversations; everything you need is in this brief. Terms:
 
 - **Engine:** the C++ program. It holds everything that must be exact: game state, rules and dice, saving and loading, and the calls to the AI model. It draws nothing on screen ("headless").
 - **Storyteller:** the AI model acting as game master. It narrates and judges what a situation calls for. It can change the game only through a **tool call** (a structured request the model returns alongside its text): either a call to one of the ruleset's **actions**, which runs a Lua script, or a call to one of the engine's own **built-in tools**, such as `engine.set_value`, which writes a value the schema lets the Storyteller write, `engine.whisper`, which tells one player something privately, `engine.create`, which makes an entity, and `engine.look`, which returns cards and changes nothing. From phase 3 of stage six each turn is played in two roles: the **thinker**, which reads the context, makes the tool calls and hands over a **brief** through the built-in tool `engine.narrate`, and the **narrator**, which writes what the players read from that brief alone and calls no tools. A third role, the **summary**, folds old turns into the running summary.
@@ -213,6 +213,8 @@ From design section 14, "Context and cost":
 
 > The opening turn of a session carries the card of the last session record. An experience without `[session]` has no session records, and its summary, as before stage six, covers the whole save. Until phase 4 of stage six builds sessions, the whole save counts as one session begun when the save was made (D-099).
 
+> **The window at an opening** (D-101). When the summary starts empty at a session's opening, the window of recent turns empties with it, so that the last session's turns are never folded into the new session's summary; the last session reaches the new one through its record's card. When the summary is kept, because the last closing made no record, the window is kept too.
+
 > **Keep, or let fade** (D-091, item 15). Nothing made in play is deleted, since once it exists in the story it is so. In the closing turn (section 16) the Storyteller reviews the entities made in that session and marks those not worth carrying forward, through the boolean value their kind's schema names as `fade`. A marked entity leaves the index, so it no longer costs every call, and is still found by look-up.
 
 From design section 15, "The front-end API":
@@ -244,7 +246,7 @@ From design section 15, "The front-end API":
 
 From design section 12, "Determinism and testing":
 
-> **Test cases from stage six** (D-081, D-083, D-084; D-091, item 14). A turn's `model` holds the thinker's canned replies, which end with a call to `engine.narrate`, and a new key, `narrator`, holds the narrator's canned reply; a summary call's reply stays under `summary`, as in stage two. A turn may instead be a correction, with `correct` naming a turn and a note, followed by the replay's canned replies when the correction rewrites the latest turn; or a closing, with `close = true`. An experience with opening turns gives the opening's canned replies in an `[opening]` table. A rewrite rewinds the dice to the turn's start, so in a test case with a list of dice the list's position is rewound too, and the replay draws the same dice in the same order (D-084).
+> **Test cases from stage six** (D-081, D-083, D-084; D-091, item 14). A turn's `model` holds the thinker's canned replies, which end with a call to `engine.narrate`, and a new key, `narrator`, holds the narrator's canned reply; a summary call's reply stays under `summary`, as in stage two. A turn may instead be a correction, with `correct` naming a turn and a note, followed by the replay's canned replies when the correction rewrites the latest turn; or a closing, with `close = true`. An experience with opening turns gives the opening's canned replies in an `[opening]` table; a test case that closes a session and plays on gives the next opening's canned replies in the turn after the closing, marked `open = true` (D-101). A rewrite rewinds the dice to the turn's start, so in a test case with a list of dice the list's position is rewound too, and the replay draws the same dice in the same order (D-084).
 
 From design section 13, "Validator and command-line tooling" (the `play` subcommand):
 
@@ -255,13 +257,6 @@ From design section 13, "Validator and command-line tooling" (the `play` subcomm
 > - **`snapshot <experience>`** (from stage five) writes a list of every file in the experience with its hash, for `owns --since` to compare against (section 18).
 > - **`owns <experience> --as <owner>`** (from stage five) reports every changed path outside one owner's part of the experience, taking the changed paths from standard input or, with `--since <snapshot>`, working them out itself (section 18). It refuses to check while `experience.toml` has any problem, including a `start` or `players` left dangling because another agent renamed a scene or a character.
 > - **`corrections <save>`** (from stage six, D-084) lists every correction recorded in a save, by turn: who made it, its note, and whether it rewrote the turn; and every narration flag, marked as a candidate correction (section 17). It changes nothing.
-
-### Two changes to the approved design, awaiting approval
-
-This brief is put to the project's owner with two additions to the design, both where it is silent. If they are not approved, this brief will be reissued before it is built. Do not start until the brief you hold says it is approved.
-
-1. **The window at an opening** (section 14). Section 14 says the summary of the current session "starts empty at each session's opening". The window of recent turns is not mentioned; if it kept the last session's turns, they would later be folded into the new session's summary, which would then not be the current session's. So when the summary empties at an opening, the window empties with it, and the last session reaches the new one through its record's card; when the summary is kept, because the closing made no record, the window is kept too.
-2. **A later session's opening in a test case** (section 12). Section 12 gives the opening's canned replies in an `[opening]` table, which serves the session a test case starts. A test case that closes a session and plays on, as the starter's session zero does, needs the next opening's replies too: they are given in the turn after the closing, marked `open = true`.
 
 ### Choices already made for this brief
 

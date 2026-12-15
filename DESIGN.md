@@ -1,6 +1,6 @@
-Revision: 31
+Revision: 32
 
-Status: Approved (D-099)
+Status: Approved (D-101)
 
 # Architecture: a lightweight C++ engine for AI-run tabletop RPGs
 
@@ -444,7 +444,7 @@ A stage-four engine refuses a save in format 1, made before stage four, with a m
 
 ## 10. What the engine decides and what the model decides
 
-Rests on: R-1, R-4, D-020, D-006, D-008, D-014, D-029, D-075, D-077, D-081, D-091.
+Rests on: R-1, R-4, D-020, D-006, D-008, D-014, D-029, D-075, D-077, D-081, D-091, D-101.
 
 The engine decides everything that must be exact: dice, rules and every change to state. The model (the Storyteller) decides what cannot be exact: narration, and the judgement of what a situation calls for.
 
@@ -477,7 +477,7 @@ The cost of this design is several exchanges with the model in a busy turn, and 
 | `subtext` | text | what lies under the surface, the only place the narrator may draw an interpretation from |
 | `never` | list of texts | what the narration must never do or say |
 
-The engine writes the brief's first lines itself, from the store and the turn, so that no model restates what the store already holds exactly: **Scene**, the current scene's ID and the value its schema names as its index line; **Present**, each person the scene references, with the pronoun and voice its kind's schema names (a person with no pronoun is shown with none); **Player**, the player's line, beginning with their character's ID when there are two or more player characters; and **Results**, each action applied in the turn, with its name and the result its script returned. The thinker's fields follow under the headings Beat, Spoken, Subtext and Never. `engine.narrate` is handled after every other call in its reply, and once it is accepted the thinker is not called again in that turn. A thinker that ends a reply with no tool call and no brief is asked once more, within the turn's limit of model calls; if it still hands over none, the turn ends with a notice of kind `no_brief` and no narration, and the actions already applied stand (D-029). The turn's limit of 8 model calls counts the thinker's calls; the narrator's call, like a summary call, is outside it. Claude Opus 5.5 and Claude Fable 5.2 both refuse a request that forces the model to call a particular tool (Anthropic's documentation, checked on 2026-12-14), so the engine cannot simply insist on `engine.narrate`.
+The engine writes the brief's first lines itself, from the store and the turn, so that no model restates what the store already holds exactly: **Scene**, the current scene's ID and the value its schema names as its index line; **Present**, every present entity (section 14), the player characters included, whose kind's schema names a pronoun or a voice, with that pronoun and voice (one with no pronoun is shown with none); **Player**, the player's line, beginning with their character's ID when there are two or more player characters; and **Results**, each action applied in the turn, with its ID and the result its script returned, as JSON, exactly as the `action` message carries it (D-101). The thinker's fields follow under the headings Beat, Spoken, Subtext and Never. `engine.narrate` is handled after every other call in its reply, and once it is accepted the thinker is not called again in that turn. A thinker that ends a reply with no tool call and no brief is asked once more, within the turn's limit of model calls; if it still hands over none, the turn ends with a notice of kind `no_brief` and no narration, and the actions already applied stand (D-029). The turn's limit of 8 model calls counts the thinker's calls; the narrator's call, like a summary call, is outside it. Claude Opus 5.5 and Claude Fable 5.2 both refuse a request that forces the model to call a particular tool (Anthropic's documentation, checked on 2026-12-14), so the engine cannot simply insist on `engine.narrate`.
 
 **The narrator** calls no tools and sees only what the brief gives it (section 14). Its built-in instructions hold the rules the model tests found to work: spoken words in double quotes; interpretation only where Subtext gives it; nothing added that the brief does not give, no loyalty, debt, past, knowledge or want; and the player's character never made to speak, act or feel. The experience's `narrator` text, the table's style (person, tense, spelling, how a beat ends), follows them (section 7). The thinker's own text is never passed on to the narrator or to any player. The brief and the thinker's text are saved, seen by the Storyteller only (section 9); the window of recent turns carries what the players saw, their lines and the narration (section 14).
 
@@ -497,7 +497,7 @@ kind = "integer"
 min = 1
 ```
 
-**V5 check.** A V5 check is an action taking the traits that form the pool and a difficulty. The engine rolls ten-sided dice, tagging as many as the character's Hunger as Hunger dice; the script counts successes and decides whether the Hunger dice turned a result into something worse. Social conflict is another action whose script reduces a Willpower tracker. Raising Hunger after using a power is a third. The model chooses when a check is called for and what the difficulty is; it cannot choose the result. From stage six the brief's Results line for that check reads like `action.check: passed, 3 successes, Hunger dice 6 and 4`, written by the engine from the script's result; its Present line reads like `character.marcus (he; clipped, formal)`; and the narrator, which never sees Marcus's allegiance, cannot let it slip unless the thinker writes it into Subtext.
+**V5 check.** A V5 check is an action taking the traits that form the pool and a difficulty. The engine rolls ten-sided dice, tagging as many as the character's Hunger as Hunger dice; the script counts successes and decides whether the Hunger dice turned a result into something worse. Social conflict is another action whose script reduces a Willpower tracker. Raising Hunger after using a power is a third. The model chooses when a check is called for and what the difficulty is; it cannot choose the result. From stage six the brief's Results line for that check reads like `action.check: {"bestial":false,"critical":false,"difficulty":2,"hunger":[6,4],"messy":false,"normal":[7,2,9],"passed":true,"successes":3,"total_failure":false}`, the script's result as the engine sends it in the `action` message (D-101); its Present line reads like `character.marcus (he; clipped, formal)`; and the narrator, which never sees Marcus's allegiance, cannot let it slip unless the thinker writes it into Subtext.
 
 **Opposite check.** A d20 ruleset declares an attack action (one twenty-sided die plus a modifier against a target number) and a damage action that lowers hit points. The turn sequence above is unchanged; only the declared actions differ. Its brief's Results line gives the attack roll against armour class from that ruleset's script result, and its Present line the pronoun and voice values its own schema names. The two roles, the brief's fields and the engine's lines carry no knowledge of any rules system.
 
@@ -539,7 +539,7 @@ Nothing specific to one provider, such as prompt caching, appears in the interfa
 
 ## 12. Determinism and testing
 
-Rests on: R-6, D-020, D-006, D-009, D-010, D-014, D-015, D-041, D-042, D-081, D-083, D-084, D-086, D-091.
+Rests on: R-6, D-020, D-006, D-009, D-010, D-014, D-015, D-041, D-042, D-081, D-083, D-084, D-086, D-091, D-101.
 
 A run is **deterministic** when the same inputs always produce the same result. The engine has three sources of input, and each can be fixed:
 
@@ -575,7 +575,7 @@ From stage three, the same test case can also be played through the front-end AP
 
 From stage four, a test case's canned replies may call `engine.whisper` like any other tool, and what each player is sent is tested the same way, through `engine serve --scripted` with files of message lines, which hold one copy of each message per player who may see it (sections 15 and 17).
 
-**Test cases from stage six** (D-081, D-083, D-084; D-091, item 14). A turn's `model` holds the thinker's canned replies, which end with a call to `engine.narrate`, and a new key, `narrator`, holds the narrator's canned reply; a summary call's reply stays under `summary`, as in stage two. A turn may instead be a correction, with `correct` naming a turn and a note, followed by the replay's canned replies when the correction rewrites the latest turn; or a closing, with `close = true`. An experience with opening turns gives the opening's canned replies in an `[opening]` table. A rewrite rewinds the dice to the turn's start, so in a test case with a list of dice the list's position is rewound too, and the replay draws the same dice in the same order (D-084).
+**Test cases from stage six** (D-081, D-083, D-084; D-091, item 14). A turn's `model` holds the thinker's canned replies, which end with a call to `engine.narrate`, and a new key, `narrator`, holds the narrator's canned reply; a summary call's reply stays under `summary`, as in stage two. A turn may instead be a correction, with `correct` naming a turn and a note, followed by the replay's canned replies when the correction rewrites the latest turn; or a closing, with `close = true`. An experience with opening turns gives the opening's canned replies in an `[opening]` table; a test case that closes a session and plays on gives the next opening's canned replies in the turn after the closing, marked `open = true` (D-101). A rewrite rewinds the dice to the turn's start, so in a test case with a list of dice the list's position is rewound too, and the replay draws the same dice in the same order (D-084).
 
 ```toml
 # a stage-six turn, then a correction that rewrites it (illustrative only)
@@ -655,7 +655,7 @@ Checking that an agent changed only the files it owns, and style linting, were d
 
 ## 14. Context and cost
 
-Rests on: R-2, R-7, D-014, D-015, D-031, D-032, D-035, D-077, D-078, D-079, D-081, D-082, D-083, D-084, D-091, D-099.
+Rests on: R-2, R-7, D-014, D-015, D-031, D-032, D-035, D-077, D-078, D-079, D-081, D-082, D-083, D-084, D-091, D-099, D-101.
 
 The **context** is everything the engine sends the model in one call: standing instructions, the tools the model may call, and the story so far. A model accepts only so much context per call, and every token in it is paid for on every call, so a long chronicle cannot simply send everything. This section describes how the engine keeps the context within a **budget** (a limit, counted in tokens) without letting anything exact slip.
 
@@ -679,6 +679,8 @@ Until stage six every call carried every entity as it stood when the session beg
 4. a running **summary** of the current session's turns that have left the window. It starts empty at each session's opening.
 
 The opening turn of a session carries the card of the last session record. An experience without `[session]` has no session records, and its summary, as before stage six, covers the whole save. Until phase 4 of stage six builds sessions, the whole save counts as one session begun when the save was made (D-099).
+
+**The window at an opening** (D-101). When the summary starts empty at a session's opening, the window of recent turns empties with it, so that the last session's turns are never folded into the new session's summary; the last session reaches the new one through its record's card. When the summary is kept, because the last closing made no record, the window is kept too.
 
 **The layout** (D-079). The engine assembles each call of the thinker in a fixed order, from the material that never changes to the material that changes every turn:
 
@@ -714,7 +716,7 @@ session_tokens = 2000000    # optional: past this, the engine stops calling the 
 
 ## 15. The front-end API
 
-Rests on: R-1, R-3, R-7, D-006, D-011, D-013, D-014, D-015, D-029, D-031, D-041, D-042, D-043, D-044, D-050, D-051, D-049, D-065, D-075, D-080, D-082, D-083, D-084, D-085, D-090, D-091.
+Rests on: R-1, R-3, R-7, D-006, D-011, D-013, D-014, D-015, D-029, D-031, D-041, D-042, D-043, D-044, D-050, D-051, D-049, D-065, D-075, D-080, D-082, D-083, D-084, D-085, D-090, D-091, D-101.
 
 A front-end shows the game to a player and passes on what the player types; it is outside the engine (R-1). The **API** (application programming interface) is the agreed set of messages through which a front-end runs a session. Stage three's API needs no network code and no new dependency. Stage four adds group play on the same transport: every message is addressed to one player and filtered by what that player may see (D-014, D-044); that is version 2 of the message set. Stage six makes it version 3 (D-091, item 1): two new messages from the front-end, `correct` and `close`; new messages for a session's opening and closing, for corrections and for narration flags; a number on every turn; and status lines.
 
@@ -802,7 +804,7 @@ The `budget` object, in `ready` and `turn_end`, has three fields: `used`, the to
 
 **The state feed.** `state` and `change` let a front-end show a live character sheet. Values are written as plain JSON: an integer as a number, a boolean as `true` or `false`, text and references as strings, and a list as an array. In stage three the feed was **provisional** (D-043): unfiltered, showing everything, including values the Storyteller keeps from the player. From stage four it is filtered (D-014): each viewer's `state` holds every value that viewer may see, leaving out any entity with none, and each `change` goes only to the players who may see its value (section 17). It is no longer provisional, and its shape is now covered by `protocol`. Nothing sends the whole state any more; a developer who wants it reads the save, which is plain text (section 9).
 
-From stage six: an entity made in play (section 8) reaches each player as one `change` for each of its values that player may see, in the order its schema declares them, so a front-end learns of a new entity from a `change` naming an ID it has not seen; a value that a player comes to see through a list (section 17) reaches that player as a `change` when the list gains the entity; and after a rewrite each player's fresh `state` replaces what their front-end holds (D-090).
+From stage six: an entity made in play (section 8) reaches each player as one `change` for each of its values that player may see, in the order its schema declares them, so a front-end learns of a new entity from a `change` naming an ID it has not seen; a value that a player comes to see through a list (section 17) reaches that player as a `change` when an `add` puts the entity into the list, and in their next `state` when a `set` replaces the whole list (D-101); and after a rewrite each player's fresh `state` replaces what their front-end holds (D-090).
 
 **Narration flags, from stage six** (D-082). A `flag` is for whoever runs the session, not for the players, so like `error` it names no viewer and goes to the front-end itself: kind `possible_leak` lists words found in a value that only the Storyteller sees and nowhere a player may see; kind `unrecorded` lists names, numbers and dates found nowhere in the store, the brief or the players' own lines (section 17). The text client shows a flag marked as for the host; the relay writes it to its log and its standard error, and to no seat (section 19). Every flag is also recorded against its turn as a candidate correction (section 9) and named to the Storyteller in the next turn (section 14).
 
@@ -935,7 +937,7 @@ A turn may leave out its player only when the experience has one player characte
 
 ## 17. Visibility and secrets
 
-Rests on: R-1, R-3, R-4, R-6, D-005, D-006, D-008, D-014, D-043, D-044, D-065, D-075, D-077, D-078, D-080, D-081, D-082, D-085, D-090.
+Rests on: R-1, R-3, R-4, R-6, D-005, D-006, D-008, D-014, D-043, D-044, D-065, D-075, D-077, D-078, D-080, D-081, D-082, D-085, D-090, D-101.
 
 In play, some things are for one player only, or for the Storyteller only: a character's hidden clan, what a non-player character really wants, a vision that one character alone receives. This section says how an experience declares who may see what, what the engine sends each player, and what it cannot promise (D-014); and, from stage six, how what a player sees can widen during play (D-080), and how the engine guards narration (D-081, D-082).
 
@@ -1008,7 +1010,7 @@ Narration, notices and the budget belong to the session and are the same for eve
 
 The tool is offered only when the experience has two or more player characters. The engine checks a call to it like any other: a `player` that is not a player character, or a `text` that is empty once spaces are trimmed, is rejected with the reason, and counts towards the retry limit. An accepted whisper changes no state; the engine sends it to that player alone, as one `whisper` message holding the whole text, not in pieces, and records it in the save (section 9). No tool call in a refused reply is handled (section 11), so a whisper in a refused reply is never sent. In later turns the model sees the whispers of the turns still in the window listed in the part sent fresh each turn (section 14), each naming its player, and never as its own earlier narration, so that it does not learn to write private words into public narration. When those turns are folded, their whispers go into the summary with who heard them (section 14). The summary is never sent to a player, so it may hold secrets.
 
-**Widened by a list, from stage six** (D-080). An audience is part of the experience's data and does not change during a session (D-014). Until stage six a secret a player learned in play reached them only in a whisper: a ruleset could record the learning as the fact's ID added to their character's list of known facts, but the fact's text stayed with its own audience, so the player's sheet never showed what they had learned. From stage six a kind's schema may name, with `seen_through` (section 8), a list value on the player characters: a player whose character's list names an entity of that kind also sees that entity's Storyteller-only values. When an operation adds the entity to the list, the engine sends that player a `change` for each value now visible to them. Visibility stays in data that `validate` checks; no script decides it, and no rule but membership of a list.
+**Widened by a list, from stage six** (D-080). An audience is part of the experience's data and does not change during a session (D-014). Until stage six a secret a player learned in play reached them only in a whisper: a ruleset could record the learning as the fact's ID added to their character's list of known facts, but the fact's text stayed with its own audience, so the player's sheet never showed what they had learned. From stage six a kind's schema may name, with `seen_through` (section 8), a list value on the player characters: a player whose character's list names an entity of that kind also sees that entity's Storyteller-only values. When an `add` puts the entity into the list, the engine sends that player a `change` at once for each value now visible to them. A `set` that replaces the whole list sends no such `change`: the player sees those values in their next `state`, when the save is next served or after a rewrite (D-101). Visibility stays in data that `validate` checks; no script decides it, and no rule but membership of a list.
 
 What a player has seen stays seen: the engine refuses an operation that would take an entity out of a list named by `seen_through`, with the reason, so visibility through a list only widens. A ruleset that wants a character to forget records it in another value, such as a list of memories taken, which the Storyteller narrates by; the player, like a player at a real table, still remembers what their character no longer does.
 
