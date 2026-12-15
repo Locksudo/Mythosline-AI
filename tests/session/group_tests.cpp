@@ -263,6 +263,7 @@ const char* op_name(OpType type) {
         case OpType::Adjust: return "adjust";
         case OpType::Add: return "add";
         case OpType::Remove: return "remove";
+        case OpType::Create: return "create";
     }
     return "?";
 }
@@ -546,7 +547,7 @@ void a_whisper() {
 
     // The Whisper record comes after the action's records and before the Narration.
     CHECK_LINES(log_lines(dir),
-                (Lines{R"({"t":"player","player":"character.ash","text":"I study Marcus."})",
+                (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I study Marcus."})",
                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                        R"({"t":"roll","count":2,"sides":10,"tag":"sense","dice":[)" + std::to_string(dice.at(0)) +
                            "," + std::to_string(dice.at(1)) + "]}",
@@ -554,7 +555,7 @@ void a_whisper() {
                        R"({"t":"whisper","player":"character.ash","text":")" + secret + R"("})",
                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                        R"({"t":"narration","text":"The alley is quiet."})",
-                       R"({"t":"player","player":"character.wren","text":"I wait."})",
+                       R"({"t":"player","turn":2,"player":"character.wren","text":"I wait."})",
                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                        R"({"t":"narration","text":"Rain falls."})"}));
 
@@ -593,7 +594,7 @@ void expect_whisper_rejected(const Game& game, const std::string& args, const st
         const std::vector<ToolResult> results = results_in(c.model.requests().back().messages.back());
         CHECK(results.size() == 1 && results[0].is_error && results[0].call_id == "c1");
     }
-    CHECK_LINES(log_lines(dir), (Lines{R"({"t":"player","player":"character.wren","text":"I wait."})",
+    CHECK_LINES(log_lines(dir), (Lines{R"({"t":"player","turn":1,"player":"character.wren","text":"I wait."})",
                                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                                        R"({"t":"usage","call":"turn","input":0,"output":0})",
                                        R"({"t":"narration","text":"Nothing is said."})"}));
@@ -905,7 +906,7 @@ void saves_that_do_not_replay() {
         first.play_turn(kAsh, "I wait.");
     }
     const Lines lines = log_lines(dir);
-    CHECK_LINES(lines, (Lines{R"({"t":"player","player":"character.ash","text":"I wait."})",
+    CHECK_LINES(lines, (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I wait."})",
                               R"({"t":"usage","call":"turn","input":0,"output":0})",
                               R"({"t":"whisper","player":"character.ash","text":"Psst."})",
                               R"({"t":"usage","call":"turn","input":0,"output":0})",

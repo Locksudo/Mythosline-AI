@@ -109,7 +109,7 @@ void test_open_after_crash() {
         for (const auto& r : records) w.append(r);
     }
     const std::string clean = read_bytes(log);
-    append_bytes(log, R"({"t":"player","player":"","text":"I kno)");  // the process died mid-append
+    append_bytes(log, R"({"t":"player","turn":1,"player":"","text":"I kno)");  // the process died mid-append
 
     CHECK(load_save(dir).records == records);  // the partial line is ignored
     {
@@ -122,7 +122,7 @@ void test_open_after_crash() {
     records.push_back(player("I knock again."));
     CHECK(load_save(dir).records == records);
     const std::string bytes = read_bytes(log);
-    CHECK_EQ(bytes, clean + R"({"t":"player","player":"","text":"I knock again."})" "\n");
+    CHECK_EQ(bytes, clean + R"({"t":"player","turn":1,"player":"","text":"I knock again."})" "\n");
     CHECK_EQ(newlines(bytes), std::ptrdiff_t{3});
 }
 
@@ -148,7 +148,7 @@ void test_open_counts_lines() {
     { SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{}); }
     // Lines written elsewhere with "\r\n" endings count the same.
     write_bytes(dir / kLogFile,
-                "{\"t\":\"player\",\"player\":\"\",\"text\":\"I knock.\"}\r\n"
+                "{\"t\":\"player\",\"turn\":1,\"player\":\"\",\"text\":\"I knock.\"}\r\n"
                 "{\"t\":\"narration\",\"text\":\"Nobody answers.\"}\r\n");
     {
         SaveWriter w = SaveWriter::open(dir);

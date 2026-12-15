@@ -168,12 +168,14 @@ inline engine::LogRecord roll(int count, int sides, std::string tag, std::vector
     return r;
 }
 
-// A player's line; `who` is the player character whose line it is, and may be empty.
-inline engine::LogRecord player(std::string said, std::string who = "") {
+// A player's line; `who` is the player character whose line it is, and may be empty; `turn` is the
+// turn's number, which a player line carries from format 3 (BRIEF-S6-04).
+inline engine::LogRecord player(std::string said, std::string who = "", int turn = 1) {
     engine::LogRecord r;
     r.type = engine::RecordType::Player;
     r.text = std::move(said);
     r.player = std::move(who);
+    r.turn = turn;
     return r;
 }
 

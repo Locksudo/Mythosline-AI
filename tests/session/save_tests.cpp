@@ -170,7 +170,8 @@ void resume_after_a_turn_cut_off() {
     std::string log = read_bytes(dir / "log.jsonl");
     const std::size_t lines = lines_of(log).size();
     write_bytes(dir / "log.jsonl",
-                log + "{\"t\":\"player\",\"player\":\"character.guard\",\"text\":\"I wait.\"}\n{\"t\":\"pla");
+                log + "{\"t\":\"player\",\"turn\":2,\"player\":\"character.guard\",\"text\":\"I wait.\"}\n"
+                      "{\"t\":\"pla");
 
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir);
@@ -390,7 +391,8 @@ void what_a_turn_writes() {
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
     CHECK_EQ(lines.size(), std::size_t{6});
     if (lines.size() != 6) return;
-    CHECK_EQ(lines[0], std::string(R"({"t":"player","player":"character.guard","text":"I begin the ritual."})"));
+    CHECK_EQ(lines[0],
+             std::string(R"({"t":"player","turn":1,"player":"character.guard","text":"I begin the ritual."})"));
     // Each call's Usage record comes before the records of its tool calls (BRIEF-S2-05).
     CHECK_EQ(lines[1], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
     // The failed ritual's dice are logged, and its operation is not.
@@ -412,7 +414,7 @@ void a_turn_the_model_never_answered() {
         session.play_turn(kGuard, "Hello?");
     }
     CHECK_EQ(read_bytes(dir / "log.jsonl"),
-             std::string("{\"t\":\"player\",\"player\":\"character.guard\",\"text\":\"Hello?\"}\n"
+             std::string("{\"t\":\"player\",\"turn\":1,\"player\":\"character.guard\",\"text\":\"Hello?\"}\n"
                          "{\"t\":\"narration\",\"text\":\"\"}\n"));
     ScriptedBackend model;
     Session resumed = Session::resume(game, model, dir);

@@ -47,6 +47,10 @@ struct ToolDef {
     std::string name;                 // engine tool name, as in ToolCall::name
     std::string description;
     std::vector<ValueDecl> params;    // every parameter is required
+    std::string input_schema{};       // when not empty: the JSON schema of the whole input, a JSON
+                                      // object, used in place of `params` (which is then empty).
+                                      // From stage six (D-099), for inputs a list of parameters
+                                      // cannot describe, such as engine.create's `values`
 };
 
 enum class StopReason {

@@ -1,6 +1,7 @@
 // What the model is sent besides the conversation (the system text, the tools and a turn's opening
 // block), what a summary call is sent, and the cautious estimate of their size (BRIEF-S2-05). The
-// players, the marks on values some player may not see, and whispers are BRIEF-S4-04's.
+// players, the marks on values some player may not see, and whispers are BRIEF-S4-04's; the
+// engine.create tool is BRIEF-S6-04's.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include <json.hpp>
 
 #include "session_detail.hpp"
 
@@ -49,6 +52,13 @@ const char* const kWhisperIntro =
     "Tell one player something privately, such as what only their character perceives: only the player of the "
     "character named in 'player' hears it. Give a player character's ID in 'player' and what you tell them in "
     "'text'. The player characters: ";
+
+const char* const kCreateIntro =
+    "Make a new entity that the story needs kept, such as someone it introduces. Give its kind in 'kind'; a name "
+    "for it in 'name', in lower-case letters, digits and underscores, starting with a letter, that no entity has "
+    "yet (the new entity's ID is <kind>.<name>); and its values in 'values', an object from each value's name to "
+    "the value, such as 2, true, a text, an entity's ID or a list of these. A value left out takes its default; one "
+    "marked \"must be given\" has no default. The kinds you may make, with their values: ";
 
 // The players section of the system text (design sections 16 and 17). In group play the players
 // line is "<n> players play, one character each: <IDs>" + kLinesBegin + <first ID> + kHeardByAll.
@@ -133,6 +143,40 @@ std::string describe(const ValueDecl& decl) {
     if (decl.min) return out + ", at least " + std::to_string(*decl.min);
     if (decl.max) return out + ", at most " + std::to_string(*decl.max);
     return out;
+}
+
+// What a value of a kind engine.create makes holds: as describe() gives it, with a list's kind of
+// item, its size limit, and "must be given" when it has no default, such as "text, at most 80
+// characters" or "list of references, at most 2 items".
+std::string describe_made(const ValueDecl& decl) {
+    std::string out = describe(decl);
+    if (decl.kind == ValueKind::List && decl.items) out += std::string(" of ") + kind_name(*decl.items) + "s";
+    if (decl.max_length) out += ", at most " + std::to_string(*decl.max_length) + " characters";
+    if (decl.max_items) out += ", at most " + std::to_string(*decl.max_items) + " items";
+    if (!decl.default_value) out += ", must be given";
+    return out;
+}
+
+// engine.create's input schema (D-099): `kind`, one of the creatable kinds in byte order; `name`;
+// and `values`, an object, which a list of parameters cannot describe. All three are required.
+std::string create_schema(const std::vector<std::string>& kinds) {
+    using ojson = nlohmann::ordered_json;
+    const auto typed = [](const char* type) {
+        ojson j = ojson::object();
+        j["type"] = type;
+        return j;
+    };
+    ojson kind = typed("string");
+    kind["enum"] = kinds;
+    ojson properties = ojson::object();
+    properties["kind"] = std::move(kind);
+    properties["name"] = typed("string");
+    properties["values"] = typed("object");
+    ojson schema = typed("object");
+    schema["properties"] = std::move(properties);
+    schema["required"] = ojson::array({"kind", "name", "values"});
+    schema["additionalProperties"] = false;
+    return schema.dump();
 }
 
 ValueDecl parameter(std::string name, ValueKind kind) {
@@ -316,6 +360,30 @@ std::vector<ToolDef> tool_defs(const Game& game) {
         tool.params.push_back(parameter("text", ValueKind::Text));
         tools.push_back(std::move(tool));
     }
+
+    // Last, so that the tools offered before stage six keep their order (BRIEF-S6-04).
+    std::vector<std::string> creatable;
+    std::string made;
+    for (const auto& [kind, schema] : game.schema.kinds) {
+        if (!schema.creatable) continue;
+        creatable.push_back(kind);
+        if (!made.empty()) made += "; ";
+        made += kind + ": ";
+        if (schema.values.empty()) made += "no values";
+        bool first = true;
+        for (const auto& [name, decl] : schema.values) {
+            if (!first) made += ", ";
+            first = false;
+            made += kind + "." + name + " (" + describe_made(decl) + ")";
+        }
+    }
+    if (!creatable.empty()) {
+        ToolDef tool;
+        tool.name = std::string(kCreate);
+        tool.description = kCreateIntro + made + ".";
+        tool.input_schema = create_schema(creatable);
+        tools.push_back(std::move(tool));
+    }
     return tools;
 }
 
@@ -339,7 +407,9 @@ std::int64_t estimate(const std::vector<Message>& messages) {
 
 std::int64_t estimate(const std::vector<ToolDef>& tools) {
     std::int64_t total = 0;
-    for (const ToolDef& tool : tools) total += 50 + estimate(tool.name) + estimate(tool.description);
+    for (const ToolDef& tool : tools) {
+        total += 50 + estimate(tool.name) + estimate(tool.description) + estimate(tool.input_schema);
+    }
     return total;
 }
 

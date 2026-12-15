@@ -67,6 +67,7 @@ const char* op_name(OpType type) {
         case OpType::Adjust: return "adjust";
         case OpType::Add: return "add";
         case OpType::Remove: return "remove";
+        case OpType::Create: return "create";
     }
     return "?";
 }

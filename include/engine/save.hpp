@@ -50,6 +50,7 @@ struct LogRecord {
     std::int64_t output_tokens = 0;  // Usage
     std::string player;          // Player: the player character whose line `text` is; Whisper: the
                                  // player character whose player heard it
+    int turn = 0;                // Player: the turn's number, from 1 across the save (format 3)
     friend bool operator==(const LogRecord&, const LogRecord&) = default;
 };
 

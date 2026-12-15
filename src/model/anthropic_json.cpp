@@ -90,7 +90,20 @@ Json param_schema(const ValueDecl& p) {
     return item_schema(p.kind);
 }
 
-Json tool_json(const ToolDef& t) {
+// The tool's input schema: its own when it carries one (D-099), parsed and written back as the
+// JSON library orders it; else one built from its parameters, every one of them required.
+Json input_schema_json(const ToolDef& t) {
+    if (!t.input_schema.empty()) {
+        if (!t.params.empty()) {
+            throw ModelError("tool '" + t.name + "' has both parameters and an input schema");
+        }
+        Json given = Json::parse(t.input_schema, nullptr, false);
+        if (given.is_discarded() || !given.is_object()) {
+            throw ModelError("the input schema of tool '" + t.name + "' is not a JSON object");
+        }
+        return given;
+    }
+
     Json properties = Json::object();
     std::vector<std::string> required;
     for (const ValueDecl& p : t.params) {
@@ -104,11 +117,14 @@ Json tool_json(const ToolDef& t) {
     schema["properties"] = std::move(properties);
     schema["required"] = required;
     schema["additionalProperties"] = false;
+    return schema;
+}
 
+Json tool_json(const ToolDef& t) {
     Json tool = Json::object();
     tool["name"] = anthropic_tool_name(t.name);
     tool["description"] = t.description;
-    tool["input_schema"] = std::move(schema);
+    tool["input_schema"] = input_schema_json(t);
     return tool;
 }
 

@@ -1,10 +1,11 @@
 // Checking a tool call's arguments, and writing the content of its result (BRIEF-S1-08). The
-// whisper call is BRIEF-S4-04's.
+// whisper call is BRIEF-S4-04's, and the create call BRIEF-S6-04's.
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -142,6 +143,15 @@ std::string read_to(const json& j, ValueKind kind, Value& out) {
     return convert(j, kind, std::nullopt, out);
 }
 
+// One value of engine.create's `values`, by its declaration: as engine.set_value reads `to` (an
+// integer as a JSON integer or a string of digits, a boolean as a JSON boolean or "true" or "false",
+// a text or a reference as a string), and a list as an action's list parameter is read, each
+// element by the declared item kind.
+std::string read_given(const json& j, const ValueDecl& decl, Value& out) {
+    if (decl.kind == ValueKind::List) return convert(j, decl.kind, decl.items, out);
+    return read_to(j, decl.kind, out);
+}
+
 std::string dump(const ojson& j) {
     return j.dump(-1, ' ', false, ojson::error_handler_t::replace);
 }
@@ -234,6 +244,42 @@ std::string read_whisper(const std::string& args_json, const Game& game, std::st
     return "";
 }
 
+std::string read_create(const std::string& args_json, const Store& store, Op& op) {
+    json obj;
+    if (!parse_object(args_json, obj)) return kNotAnObject;
+    std::string reason = check_keys(obj, {"kind", "name", "values"});
+    if (!reason.empty()) return reason;
+
+    const json& kind_arg = obj.at("kind");
+    if (!kind_arg.is_string()) return "parameter 'kind': " + expected(ValueKind::Text);
+    const json& name_arg = obj.at("name");
+    if (!name_arg.is_string()) return "parameter 'name': " + expected(ValueKind::Text);
+    const json& values_arg = obj.at("values");
+    if (!values_arg.is_object()) return "parameter 'values': expected an object";
+    const std::string kind = kind_arg.get<std::string>();
+    const std::string name = name_arg.get<std::string>();
+
+    // An undeclared kind has no declarations to convert by: the store gives its reason, first of all.
+    std::map<std::string, Value> given;
+    const auto schema = store.schema().kinds.find(kind);
+    if (schema != store.schema().kinds.end()) {
+        if (!schema->second.creatable) return "kind " + in_quotes(kind) + " cannot be made with engine.create";
+        const std::string id = kind + "." + name;
+        // json keeps an object's keys sorted, so the values are converted in byte order of their names.
+        for (auto it = values_arg.begin(); it != values_arg.end(); ++it) {
+            const auto decl = schema->second.values.find(it.key());
+            if (decl == schema->second.values.end()) {
+                return id + ": " + in_quotes(it.key()) + " is not a value of kind " + in_quotes(kind);
+            }
+            Value v;
+            reason = read_given(it.value(), decl->second, v);
+            if (!reason.empty()) return id + ": " + it.key() + ": " + reason;
+            given.emplace(it.key(), std::move(v));
+        }
+    }
+    return store.make_create(kind, name, given, op);
+}
+
 std::string rejection_json(const std::string& reason) {
     ojson j = ojson::object();
     j["ok"] = false;
@@ -260,6 +306,13 @@ std::string set_value_json() {
 
 std::string whisper_json() {
     return "{\"ok\":true}";
+}
+
+std::string create_json(const std::string& id) {
+    ojson j = ojson::object();
+    j["ok"] = true;
+    j["id"] = id;
+    return dump(j);
 }
 
 }  // namespace engine::session_detail

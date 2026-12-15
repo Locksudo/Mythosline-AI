@@ -21,3 +21,19 @@ foreach(test session_turns session_saves session_context session_listener sessio
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage six (BRIEF-S6-04): the Storyteller's engine.create, made entities told to the listener, the
+# current scene kept in the store, and turn numbers, over tests/session/fixtures/made (a copy of
+# tests/game/fixtures/made).
+engine_add_test(session_create_tool session create_tool_tests.cpp LIBS engine_session engine_loader nlohmann_json)
+target_include_directories(session_create_tool PRIVATE ${PROJECT_SOURCE_DIR}/src/session)
+engine_add_test(session_create_refused session create_refused_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_create_by_script session create_by_script_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_create_resume session create_resume_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_scene_value session scene_value_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_turn_numbers session turn_numbers_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_create_tool session_create_refused session_create_by_script session_create_resume
+             session_scene_value session_turn_numbers)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

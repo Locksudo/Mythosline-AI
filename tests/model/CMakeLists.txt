@@ -2,6 +2,9 @@ engine_add_test(model_scripted_backend model scripted_backend_test.cpp LIBS engi
 
 engine_add_test(model_anthropic_json model anthropic_json_test.cpp LIBS engine_model nlohmann_json)
 
+# A tool's input schema (BRIEF-S6-04, D-099): sent as given, or built from its parameters as before.
+engine_add_test(model_tool_input_schema model tool_input_schema_test.cpp LIBS engine_model nlohmann_json)
+
 # The stream reader needs no network, so this runs in a build without libcurl too.
 engine_add_test(model_anthropic_stream model anthropic_stream_test.cpp LIBS engine_model nlohmann_json)
 

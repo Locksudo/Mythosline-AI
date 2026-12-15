@@ -68,16 +68,21 @@ struct TurnListener {
     std::function<void(int reply, std::string_view piece)> on_text;
     // Reply number `reply`, some of whose text was passed to on_text, has been dropped.
     std::function<void(int reply)> on_discard;
-    // A call to an action was applied; each operation it applied follows through on_operation.
+    // A call to an action was applied; each operation it applied follows, in the order the script
+    // made them: through on_create for an entity it made, and through on_operation for the rest.
     std::function<void(const AppliedAction& action)> on_action;
     // An operation was applied to the store, and `now` is the value's contents after it. Feeds the
     // state feed (design section 15), which `engine serve` filters by audience (design section 17).
+    // Never called for a create, which goes to on_create.
     std::function<void(const Op& op, const Value& now)> on_operation;
     // A notice, at the moment it is added to TurnResult::notices.
     std::function<void(const Notice& notice)> on_notice;
     // The Storyteller whispered `text` to the player of `player`, one of Game::players: called
     // once for each whisper accepted, when its call is handled and after it is saved.
     std::function<void(const std::string& player, const std::string& text)> on_whisper;
+    // An entity was made, by engine.create or by an action's script: `op` is the create operation,
+    // every value filled in. Called after it is logged; on_operation is never called for a create.
+    std::function<void(const Op& op)> on_create;
 };
 
 struct TurnResult {
@@ -92,6 +97,7 @@ struct TurnResult {
     std::int64_t context_estimate = 0;      // the estimate for this turn's context, after any folding
     std::int64_t tokens_used = 0;           // input plus output of every call this turn, summary call included
     bool budget_spent = false;              // the session's ceiling stopped a call this turn
+    int turn = 0;                           // this turn's number, from 1 across the save
 };
 
 // Loads every action's script into `host` and checks that each `run` function's parameter names
@@ -128,7 +134,9 @@ public:
     static Session resume(const Game& game, ModelBackend& model,
                           const std::filesystem::path& save_dir, SessionOptions opts = {});
 
-    // Plays one turn: `player_input`, the line of `player`, one of Game::players. Throws
+    // Plays one turn: `player_input`, the line of `player`, one of Game::players. The turn is
+    // numbered one more than the latest turn of the save, whatever comes of it (design section 15),
+    // and the number is saved on its player line and given in TurnResult::turn. Throws
     // std::invalid_argument, before anything is logged or sent, if `player` is not one of them or
     // the line is not valid UTF-8. `listener` is told of the turn as it is played; the session
     // streams the model's text only when `listener.on_text` is not empty.
@@ -139,7 +147,12 @@ public:
     std::optional<std::int64_t> ceiling() const;
 
     const Store& store() const;
+    // The scene being played. Where experience.toml names a scene value (Game::scene, D-076), the
+    // scene that value names, read again when the session is made or continued and at the end of
+    // every turn; if it names no entity of kind scene, the scene before. Otherwise the scene the
+    // session started on.
     const std::string& scene() const;
+    int latest_turn() const;               // the latest turn's number, from 1 across the save; 0 before the first
     const std::string& summary() const;    // the running summary; empty until the first fold
     std::int64_t tokens_used() const;      // input plus output of every call in the session, across resumes
 
@@ -165,6 +178,7 @@ private:
     std::int64_t tokens_total_ = 0;
     std::optional<std::int64_t> last_reported_;  // input + output of the last call that played a turn
     std::size_t last_prefix_bytes_ = 0;     // size of the last turn's scene, summary and state block
+    int latest_turn_ = 0;                   // the latest turn's number; 0 before the first
 };
 
 }  // namespace engine

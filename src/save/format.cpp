@@ -53,9 +53,10 @@ bool parse_op_name(std::string_view name, OpType& out) {
 constexpr const char* kSummaryCall = "summary";
 constexpr const char* kTurnCall = "turn";
 
-// What a summary or usage record may not hold, refused alike when it is written and when it is read.
-FormatError folded_below_one() {
-    return FormatError("'folded' must be at least 1");
+// What a summary, usage or player record may not hold, refused alike when it is written and when it
+// is read.
+FormatError below_one(const char* name) {
+    return FormatError("'" + std::string(name) + "' must be at least 1");
 }
 
 FormatError negative_tokens(const char* name) {
@@ -196,17 +197,17 @@ std::int64_t token_field(const json& obj, const char* name) {
     throw FormatError(field_name(name) + " must be an integer");
 }
 
-// A summary's turn count: a whole number from 1 to the largest int. Any integer below 1 is refused
-// as below 1, however far below, as token_field refuses any negative count; one past an int is
-// refused as int_field refuses it.
-int folded_field(const json& obj) {
-    const json& f = field(obj, "folded");
+// A summary's turn count, or a player line's turn number (format 3): a whole number from 1 to the
+// largest int. Any integer below 1 is refused as below 1, however far below, as token_field refuses
+// any negative count; one past an int is refused as int_field refuses it.
+int at_least_one_field(const json& obj, const char* name) {
+    const json& f = field(obj, name);
     if (f.is_number_integer() && !f.is_number_unsigned() && f.get<std::int64_t>() < 1) {
-        throw folded_below_one();
+        throw below_one(name);
     }
     int out = 0;
-    if (!as_int(f, out)) throw FormatError(field_name("folded") + " must be an integer");
-    if (out < 1) throw folded_below_one();
+    if (!as_int(f, out)) throw FormatError(field_name(name) + " must be an integer");
+    if (out < 1) throw below_one(name);
     return out;
 }
 
@@ -380,7 +381,9 @@ std::string encode_record(const LogRecord& r) {
             j["dice"] = r.dice;
             break;
         case RecordType::Player:
+            if (r.turn < 1) throw below_one("turn");
             j["t"] = "player";
+            j["turn"] = r.turn;  // straight after "t" (format 3)
             j["player"] = r.player;
             j["text"] = r.text;
             break;
@@ -394,7 +397,7 @@ std::string encode_record(const LogRecord& r) {
             j["text"] = r.text;
             break;
         case RecordType::Summary:
-            if (r.folded < 1) throw folded_below_one();
+            if (r.folded < 1) throw below_one("folded");
             j["t"] = "summary";
             j["folded"] = r.folded;
             j["text"] = r.text;
@@ -520,10 +523,16 @@ LogRecord decode_record(std::string_view line) {
             r.dice.push_back(die);
         }
         only_fields(j, {"t", "count", "sides", "tag", "dice"});
-    } else if (t == "player" || t == "whisper") {
+    } else if (t == "player") {
         // The player is stored as it was written, an empty one included: the session decides
-        // whether it names a player character.
-        r.type = t == "player" ? RecordType::Player : RecordType::Whisper;
+        // whether it names a player character, and whether the turns are numbered in order.
+        r.type = RecordType::Player;
+        r.turn = at_least_one_field(j, "turn");
+        r.player = string_field(j, "player");
+        r.text = string_field(j, "text");
+        only_fields(j, {"t", "turn", "player", "text"});
+    } else if (t == "whisper") {
+        r.type = RecordType::Whisper;
         r.player = string_field(j, "player");
         r.text = string_field(j, "text");
         only_fields(j, {"t", "player", "text"});
@@ -533,7 +542,7 @@ LogRecord decode_record(std::string_view line) {
         only_fields(j, {"t", "text"});
     } else if (t == "summary") {
         r.type = RecordType::Summary;
-        r.folded = folded_field(j);
+        r.folded = at_least_one_field(j, "folded");
         r.text = string_field(j, "text");
         only_fields(j, {"t", "folded", "text"});
     } else if (t == "usage") {

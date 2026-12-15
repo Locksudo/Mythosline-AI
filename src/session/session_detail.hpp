@@ -26,6 +26,10 @@ inline constexpr std::string_view kSetValue = "engine.set_value";
 // only (BRIEF-S4-04).
 inline constexpr std::string_view kWhisper = "engine.whisper";
 
+// The tool the Storyteller uses to make an entity of a kind whose schema has `creatable = true`,
+// offered only when some kind has it (BRIEF-S6-04, D-075).
+inline constexpr std::string_view kCreate = "engine.create";
+
 // Whispers as a turn keeps them: (player, text), in the order made.
 using Whispers = std::vector<std::pair<std::string, std::string>>;
 
@@ -97,7 +101,8 @@ std::string fold_prompt(const Game& game, const std::string& summary, const std:
                         std::size_t from, std::size_t count);
 
 // One tool per action in ID order, then engine.set_value if any value in the schema is writable,
-// then, in group play, engine.whisper.
+// then, in group play, engine.whisper, then engine.create if any kind is creatable. engine.create
+// carries an input schema in place of parameters (D-099).
 std::vector<ToolDef> tool_defs(const Game& game);
 
 // ---- Measuring size (prompt.cpp) ----
@@ -111,7 +116,7 @@ std::int64_t estimate(std::string_view text);
 // The estimate of every text block of every message, each block on its own.
 std::int64_t estimate(const std::vector<Message>& messages);
 
-// 50 for each tool, plus the estimate of its name and of its description.
+// 50 for each tool, plus the estimate of its name, of its description and of its input schema.
 std::int64_t estimate(const std::vector<ToolDef>& tools);
 
 // ---- Tool calls (tool_calls.cpp) ----
@@ -130,11 +135,19 @@ std::string read_set_value(const std::string& args_json, const Store& store, Op&
 // is rejected.
 std::string read_whisper(const std::string& args_json, const Game& game, std::string& player, std::string& text);
 
+// Checks an engine.create call (BRIEF-S6-04) and builds its Create operation with Store::make_create,
+// every value not given filled in from its default; the caller still has to apply it. The kind must
+// be creatable; each value given is converted by its declaration in byte order of the names, as
+// engine.set_value reads `to`, a list as an action's list parameter is read. Returns "" and fills
+// `op`, or returns the reason the call is rejected.
+std::string read_create(const std::string& args_json, const Store& store, Op& op);
+
 // The content of a tool result. Each is a JSON object; text that is not valid UTF-8 (from the model
 // or a script error) has its ill-formed bytes replaced, since a result is sent but never saved.
 std::string rejection_json(const std::string& reason);  // {"ok":false,"error":...}
 std::string outcome_json(const ActionOutcome& outcome);  // {"ok":...,"result" or "error",...,"rolls":[...]}
 std::string set_value_json();                            // {"ok":true}
 std::string whisper_json();                              // {"ok":true}
+std::string create_json(const std::string& id);          // {"ok":true,"id":...}
 
 }  // namespace engine::session_detail

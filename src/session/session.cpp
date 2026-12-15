@@ -2,7 +2,8 @@
 // The context's layout, folding old turns into the summary, and counting tokens against the
 // session's ceiling are BRIEF-S2-05's. Telling a listener of the turn as it is played, and the
 // notices' kinds, are BRIEF-S3-04's. The player of each turn, whispers, and the owner of an applied
-// action are BRIEF-S4-04's.
+// action are BRIEF-S4-04's. The Storyteller's engine.create, telling a listener of made entities,
+// the current scene kept in the store, and turn numbers are BRIEF-S6-04's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -57,6 +58,23 @@ std::string joined(const std::vector<std::string>& items, const char* separator)
 bool is_scene(const Store& store, const std::string& id) {
     const Entity* e = store.find(id);
     return e != nullptr && e->kind == kSceneKind;
+}
+
+// The entity the game's scene value names in `store`, when experience.toml names one (D-076) and it
+// is a reference to a scene; else null.
+const std::string* named_scene(const Game& game, const Store& store) {
+    if (!game.scene) return nullptr;
+    const Value* v = store.get(game.scene->of, game.scene->value);
+    const auto* ref = v != nullptr ? std::get_if<Ref>(&v->data) : nullptr;
+    if (ref == nullptr || !is_scene(store, ref->id)) return nullptr;
+    return &ref->id;
+}
+
+// The scene to play in after `before` (BRIEF-S6-04, choice 7): the scene the store names, where the
+// game names a scene value and it names a scene; else `before`, unchanged.
+std::string scene_after(const Game& game, const Store& store, const std::string& before) {
+    const std::string* named = named_scene(game, store);
+    return named != nullptr ? *named : before;
 }
 
 // Limits that would end every turn with a notice that is not true ("too many requests" before the
@@ -150,10 +168,12 @@ LogRecord text_record(RecordType type, std::string text) {
     return r;
 }
 
-// A Player or Whisper record: `text`, from or to the player of `player`.
-LogRecord player_record(RecordType type, const std::string& player, const std::string& text) {
+// A Player or Whisper record: `text`, from or to the player of `player`; a Player record carries
+// its turn's number.
+LogRecord player_record(RecordType type, const std::string& player, const std::string& text, int turn = 0) {
     LogRecord r = text_record(type, text);
     r.player = player;
+    r.turn = turn;
     return r;
 }
 
@@ -299,14 +319,23 @@ struct CallContext {
     const TurnListener& listener;
     bool whisper_offered;    // engine.whisper is among the tools
     Whispers& whispers;      // the turn's whispers so far
+    bool create_offered;     // engine.create is among the tools
 };
 
-// The first operation that holds text that is not valid UTF-8, or null.
-const Op* first_invalid_text(const std::vector<Op>& ops) {
+// "<entity>.<value>" of the first operation that holds text that is not valid UTF-8, or "": for a
+// create, the value of the new entity that holds it, the first by name.
+std::string first_invalid_text(const std::vector<Op>& ops) {
     for (const Op& op : ops) {
-        if (!is_valid_utf8(op.arg)) return &op;
+        if (op.type == OpType::Create) {
+            // Its ID is plain letters, digits and underscores: the store refuses any other name.
+            for (const auto& [name, value] : op.values) {
+                if (!is_valid_utf8(value)) return op.entity + "." + name;
+            }
+        } else if (!is_valid_utf8(op.arg)) {
+            return op.entity + "." + op.value;
+        }
     }
-    return nullptr;
+    return "";
 }
 
 // The contents of the value `op` changed, as `store` holds them now that `op` has applied.
@@ -326,23 +355,28 @@ std::string owner_of(const ActionDecl& action, const std::map<std::string, Value
     return ref != nullptr ? ref->id : std::string();
 }
 
-// Tells the listener of an applied call to an action, then of each operation it applied, in order.
-// `before` is the store as it was before the script ran: each operation is applied to it again, so
-// that two operations on one value report the value after each. They applied once already to that
-// same state, so one that does not apply again is a bug.
+// Tells the listener of an applied call to an action, then of each operation it applied, in order:
+// an entity it made through on_create, anything else through on_operation. `before` is the store as
+// it was before the script ran: each operation is applied to it again, so that two operations on
+// one value report the value after each, and an operation on an entity the run made finds it. They
+// applied once already to that same state, so one that does not apply again is a bug.
 void tell_applied(const TurnListener& listener, const ToolCall& call, const ActionOutcome& outcome,
                   const std::string& owner, Store& before) {
     if (listener.on_action) {
         const std::string result = outcome.result_json.empty() ? std::string("null") : outcome.result_json;
         listener.on_action(AppliedAction{call.name, call.args_json, result, outcome.rolls, owner});
     }
-    if (!listener.on_operation) return;
+    if (!listener.on_operation && !listener.on_create) return;
     for (const Op& op : outcome.ops) {
         const std::string reason = before.apply(op);
         if (!reason.empty()) {
             throw std::logic_error("an operation of " + in_quotes(call.name) + " does not apply again: " + reason);
         }
-        listener.on_operation(op, value_after(before, op));
+        if (op.type == OpType::Create) {
+            if (listener.on_create) listener.on_create(op);
+        } else if (listener.on_operation) {
+            listener.on_operation(op, value_after(before, op));
+        }
     }
 }
 
@@ -366,6 +400,19 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
         if (c.save != nullptr) c.save->append(op_record(op));
         if (c.listener.on_operation) c.listener.on_operation(op, value_after(c.store, op));
         result.content = set_value_json();
+        ++turn.applied_calls;
+        return result;
+    }
+
+    // A made entity's texts are valid UTF-8 already: the JSON reader accepts nothing else.
+    if (c.create_offered && call.name == kCreate) {
+        Op op;
+        std::string reason = read_create(call.args_json, c.store, op);
+        if (reason.empty()) reason = c.store.apply(op);
+        if (!reason.empty()) return reject(reason);
+        if (c.save != nullptr) c.save->append(op_record(op));
+        if (c.listener.on_create) c.listener.on_create(op);
+        result.content = create_json(op.entity);
         ++turn.applied_calls;
         return result;
     }
@@ -398,9 +445,9 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
     ActionOutcome outcome = c.scripts.run(action.script, args, c.store, c.dice);  // may throw DiceError
     for (RollRecord& roll : outcome.rolls) roll.tag = to_valid_utf8(roll.tag);
     if (outcome.ok) {
-        if (const Op* bad = first_invalid_text(outcome.ops)) {
+        if (const std::string bad = first_invalid_text(outcome.ops); !bad.empty()) {
             outcome.ok = false;
-            outcome.error = bad->entity + "." + bad->value + ": the script wrote text that is not valid UTF-8";
+            outcome.error = bad + ": the script wrote text that is not valid UTF-8";
             outcome.ops.clear();
             outcome.result_json.clear();
             c.store = std::move(before);
@@ -500,12 +547,42 @@ Session::Session(const Game& game, ModelBackend& model, Dice dice, SessionOption
     if (!is_scene(store_, scene_)) {
         throw std::invalid_argument("the start scene " + in_quotes(scene_) + " is not a scene in this game");
     }
-    if (!save_dir.empty()) {
-        if (dice_.is_list()) {
-            throw std::invalid_argument("a session can be saved only with seeded dice, not a dice list");
+    if (!save_dir.empty() && dice_.is_list()) {
+        throw std::invalid_argument("a session can be saved only with seeded dice, not a dice list");
+    }
+    // The snapshot is of the store as the game starts it; a move to the start scene below follows
+    // it as the log's first line.
+    std::optional<Snapshot> start;
+    if (!save_dir.empty()) start.emplace(snapshot_of(store_, dice_, 0));
+
+    // Where the store keeps the current scene (D-076), a start scene given as an option that the
+    // value does not name already is written to it, as an ordinary operation, so that the store
+    // and the session agree from the first turn (BRIEF-S6-04, choice 8). No turn is being played,
+    // so no listener is told of it.
+    std::optional<Op> move;
+    if (game.scene && !opts_.start_scene.empty()) {
+        const Value* now = store_.get(game.scene->of, game.scene->value);
+        const auto* ref = now != nullptr ? std::get_if<Ref>(&now->data) : nullptr;
+        if (ref == nullptr || ref->id != scene_) {
+            Op op;
+            op.type = OpType::Set;
+            op.entity = game.scene->of;
+            op.value = game.scene->value;
+            op.arg.data.emplace<Ref>(Ref{scene_});
+            const std::string reason = store_.apply(op);
+            if (!reason.empty()) {
+                throw std::invalid_argument("the start scene " + in_quotes(scene_) + " cannot be kept in " +
+                                            game.scene->of + "." + game.scene->value + ": " + reason);
+            }
+            move = std::move(op);
         }
+    }
+    scene_ = scene_after(game, store_, scene_);
+
+    if (start) {
         const SaveHeader header{kSaveFormat, game.name, game.content_hash, scene_};
-        save_.emplace(SaveWriter::create(save_dir, header, snapshot_of(store_, dice_, 0)));
+        save_.emplace(SaveWriter::create(save_dir, header, *start));
+        if (move) save_->append(op_record(*move));
     }
 }
 
@@ -564,10 +641,12 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
 
     // Each Player record starts a turn and the next Narration completes it; the Whisper records
     // between them are its whispers. A turn cut off by a crash has no Narration and keeps an empty
-    // one, and keeps its whispers. The last Summary record is the story so far, and the Usage
-    // records add up to what the session has used, so no call is made again.
+    // one, and keeps its whispers. The turns are numbered 1, 2, 3 and so on, in order (format 3).
+    // The last Summary record is the story so far, and the Usage records add up to what the session
+    // has used, so no call is made again.
     const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
     Transcript transcript;
+    int latest_turn = 0;
     bool open_turn = false;
     std::size_t last_player = records.size();  // the last Player record, if any
     std::string summary;
@@ -578,6 +657,12 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
         const LogRecord& r = records[i];
         if (r.type == RecordType::Player) {
             if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
+            if (r.turn != latest_turn + 1) {
+                does_not_replay(i + 1, "turn " + std::to_string(r.turn) +
+                                           (latest_turn == 0 ? std::string(" comes first")
+                                                             : " follows turn " + std::to_string(latest_turn)));
+            }
+            latest_turn = r.turn;
             transcript.push_back(PlayedTurn{r.player, r.text, std::string(), {}});
             open_turn = true;
             last_player = i;
@@ -615,18 +700,27 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
     // the whispers of the turns in its window (from the summary's last fold up to that turn), so
     // that the estimate is the same as if the session had never stopped. An operation that does not
     // apply was refused above if it comes after the snapshot; one before it changes only this size.
+    // Where the store keeps the current scene, each turn was played in the scene its value named
+    // when the turn started, or the scene before when it named none (BRIEF-S6-04, choice 7), so the
+    // scene is followed from the start scene through every turn up to the last.
     std::size_t last_prefix_bytes = 0;
+    std::string last_scene = saved.header.start_scene;  // the scene the last turn was played in
     if (last_player < records.size()) {
         Store then = initial_store(game);
-        for (std::size_t i = 0; i < last_player; ++i) {
-            if (records[i].type == RecordType::Op) then.apply(records[i].op);
+        for (std::size_t i = 0; i <= last_player; ++i) {
+            if (records[i].type == RecordType::Op) {
+                then.apply(records[i].op);
+            } else if (records[i].type == RecordType::Player) {
+                last_scene = scene_after(game, then, last_scene);
+            }
         }
         const Whispers window = whispers_of(transcript, folded, transcript.size() - 1);
-        last_prefix_bytes = opening_block(game, then, saved.header.start_scene, summary, window).size();
+        last_prefix_bytes = opening_block(game, then, last_scene, summary, window).size();
     }
 
     Session session(game, model, std::move(opts), std::move(store), std::move(dice));
-    session.scene_ = saved.header.start_scene;
+    session.scene_ = scene_after(game, session.store_, last_scene);
+    session.latest_turn_ = latest_turn;
     session.transcript_ = std::move(transcript);
     session.summary_ = std::move(summary);
     session.folded_ = folded;
@@ -650,9 +744,17 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
         throw std::invalid_argument("the player's input is not valid UTF-8 (byte " + std::to_string(bad + 1) + ")");
     }
 
+    // The turn's number, taken once its Player record is logged, whatever comes of the turn.
     TurnResult turn;
     SaveWriter* save = save_ ? &*save_ : nullptr;
-    if (save != nullptr) save->append(player_record(RecordType::Player, player, player_input));
+    const int number = latest_turn_ + 1;
+    if (save != nullptr) save->append(player_record(RecordType::Player, player, player_input, number));
+    latest_turn_ = number;
+    turn.turn = number;
+
+    // The scene this turn is played in, read from the store as the turn starts, before any summary
+    // call (D-076). It changes only between turns: an action that moves the scene moves the next turn.
+    scene_ = scene_after(*game_, store_, scene_);
 
     const std::int64_t budget = context_budget(opts_, *game_);
     const std::optional<std::int64_t> ceiling = session_ceiling(opts_, *game_);
@@ -727,12 +829,15 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
 
     bool set_value_offered = false;
     bool whisper_offered = false;
+    bool create_offered = false;
     for (const ToolDef& tool : request.tools) {
         set_value_offered = set_value_offered || tool.name == kSetValue;
         whisper_offered = whisper_offered || tool.name == kWhisper;
+        create_offered = create_offered || tool.name == kCreate;
     }
     Whispers whispers;  // this turn's, in the order made
-    CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener, whisper_offered, whispers};
+    CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener, whisper_offered, whispers,
+                        create_offered};
 
     std::vector<std::string> kept;  // the text of each reply kept as narration
     for (;;) {
@@ -835,6 +940,7 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
 
     transcript_.push_back(PlayedTurn{player, player_input, turn.narration, std::move(whispers)});
     if (save != nullptr) save->write_snapshot(snapshot_of(store_, dice_, save->log_lines()));
+    scene_ = scene_after(*game_, store_, scene_);
     return turn;
 }
 
@@ -844,6 +950,10 @@ const Store& Session::store() const {
 
 const std::string& Session::scene() const {
     return scene_;
+}
+
+int Session::latest_turn() const {
+    return latest_turn_;
 }
 
 const std::string& Session::summary() const {

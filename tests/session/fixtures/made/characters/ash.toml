@@ -1,0 +1,22 @@
+# Ash Mercer, the second of the coterie's two player characters: an informant who has brought Wren
+# to the gate by the back ways, and who would rather watch from the shadows than talk. With Hunger
+# 1, at most one of the dice in any check he makes is a Hunger die. He knows who rules the city
+# (fact.prince). He arrives unhurt: Health 7 and Willpower 4, no damage on either. His clan,
+# Nosferatu, is seen by his own player only, not by Wren's.
+name = "Ash Mercer"
+concept = "An informant who knows the city's back ways"
+clan = "Nosferatu"
+hunger = 1
+"attribute.charisma" = 2
+"attribute.wits" = 3
+"attribute.resolve" = 2
+"skill.persuasion" = 1
+"skill.intimidation" = 2
+"skill.awareness" = 3
+health_max = 7
+health_superficial = 0
+health_aggravated = 0
+willpower_max = 4
+willpower_superficial = 0
+willpower_aggravated = 0
+knows = ["fact.prince"]

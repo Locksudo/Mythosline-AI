@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "support.hpp"
@@ -90,16 +91,16 @@ void test_player_whisper_bytes() {
     const std::vector<LogRecord> records = {
         player("I knock.", "character.wren"),
         whisper("Marcus is afraid.", "character.ash"),
-        player("I wait."),
+        player("I wait.", "", 2),
     };
     {
         SaveWriter w = SaveWriter::create(dir, sample_header(), Snapshot{});
         for (const auto& r : records) w.append(r);
     }
     const std::string expected =
-        R"({"t":"player","player":"character.wren","text":"I knock."})" "\n"
+        R"({"t":"player","turn":1,"player":"character.wren","text":"I knock."})" "\n"
         R"({"t":"whisper","player":"character.ash","text":"Marcus is afraid."})" "\n"
-        R"({"t":"player","player":"","text":"I wait."})" "\n";
+        R"({"t":"player","turn":2,"player":"","text":"I wait."})" "\n";
     CHECK_EQ(read_bytes(dir / kLogFile), expected);
     const LoadedSave loaded = load_save(dir);
     CHECK_EQ(loaded.records.size(), records.size());
@@ -138,7 +139,7 @@ void test_log_bytes() {
         R"({"t":"op","op":"set","entity":"character.marcus","value":"awake","arg":false})" "\n"
         R"({"t":"roll","count":3,"sides":10,"tag":"hunger","dice":[8,3,1]})" "\n"
         R"({"t":"roll","count":2,"sides":10,"tag":"","dice":[10,1]})" "\n"
-        R"({"t":"player","player":"","text":"I try to talk my way past the guard."})" "\n"
+        R"({"t":"player","turn":1,"player":"","text":"I try to talk my way past the guard."})" "\n"
         R"({"t":"narration","text":"The guard hesitates, then steps aside."})" "\n"
         R"({"t":"narration","text":"She says \"no\".\nThen: C:\\x\t\u0001 )" "\xC3\xA9" R"("})" "\n";
     CHECK_EQ(read_bytes(dir / kLogFile), expected);
@@ -264,7 +265,7 @@ void test_crlf_accepted() {
                 "{\"log_position\": 1,\r\n \"rng\": {\"state\": \"0000000000000001\", "
                 "\"inc\": \"0000000000000003\"},\r\n \"entities\": {}}\r\n");
     write_bytes(dir / kLogFile,
-                "{\"t\":\"player\",\"player\":\"\",\"text\":\"I knock.\"}\r\n"
+                "{\"t\":\"player\",\"turn\":1,\"player\":\"\",\"text\":\"I knock.\"}\r\n"
                 "{\"t\":\"narration\",\"text\":\"Nobody answers.\"}\r\n");
     const LoadedSave loaded = load_save(dir);
     CHECK(loaded.header == sample_header());
@@ -336,13 +337,14 @@ void test_malformed_json() {
     write_bytes(dir / kSnapshotFile, snapshot);
 
     write_bytes(dir / kLogFile,
-                R"({"t":"player","player":"","text":"I knock."})" "\n"
-                R"({"t":"player","player":"","text":"unterminated})" "\n");
+                R"({"t":"player","turn":1,"player":"","text":"I knock."})" "\n"
+                R"({"t":"player","turn":1,"player":"","text":"unterminated})" "\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "log.jsonl line 2: malformed JSON: ");
     write_bytes(dir / kLogFile, "\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "log.jsonl line 1: malformed JSON: ");
     write_bytes(dir / kLogFile,
-                R"({"t":"player","player":"","text":"a"} {"t":"player","player":"","text":"b"})" "\n");
+                R"({"t":"player","turn":1,"player":"","text":"a"} )"
+                R"({"t":"player","turn":1,"player":"","text":"b"})" "\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "log.jsonl line 1: malformed JSON: ");
     write_bytes(dir / kLogFile, "");
 
@@ -369,7 +371,7 @@ void test_malformed_json() {
     CHECK_CONTAINS(message, "1e400");
     const std::string digits(400, '9');
     write_bytes(dir / kLogFile,
-                R"({"t":"player","player":"","text":"I knock."})" "\n"
+                R"({"t":"player","turn":1,"player":"","text":"I knock."})" "\n"
                 R"({"t":"roll","count":)" + digits + R"(,"sides":10,"tag":"","dice":[]})" "\n");
     message = SAVE_ERROR(load_save(dir));
     CHECK_STARTS(message, "log.jsonl line 2: malformed JSON: ");
@@ -381,7 +383,7 @@ void test_unknown_record_type() {
     const fs::path dir = t / "save";
     make_empty_save(dir);
     write_bytes(dir / kLogFile,
-                R"({"t":"player","player":"","text":"I knock."})" "\n"
+                R"({"t":"player","turn":1,"player":"","text":"I knock."})" "\n"
                 R"({"t":"foo","text":"?"})" "\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("log.jsonl line 2: unknown record type 'foo'"));
 }
@@ -432,8 +434,10 @@ void test_wrongly_typed_fields() {
          "log.jsonl line 1: field 'dice' must be an array of integers"},
         {"log.jsonl", R"({"t":"roll","count":3,"sides":10,"dice":[1,2,3]})",
          "log.jsonl line 1: field 'tag' is missing"},
-        {"log.jsonl", R"({"t":"player","player":"","text":7})", "log.jsonl line 1: field 'text' must be a string"},
-        {"log.jsonl", R"({"t":"player","player":"","text":"hi","mood":"glum"})", "log.jsonl line 1: unknown field 'mood'"},
+        {"log.jsonl", R"({"t":"player","turn":1,"player":"","text":7})",
+         "log.jsonl line 1: field 'text' must be a string"},
+        {"log.jsonl", R"({"t":"player","turn":1,"player":"","text":"hi","mood":"glum"})",
+         "log.jsonl line 1: unknown field 'mood'"},
         {"log.jsonl", R"({"t":5})", "log.jsonl line 1: field 't' must be a string"},
         {"log.jsonl", R"({"text":"hi"})", "log.jsonl line 1: field 't' is missing"},
         {"log.jsonl", R"(["t","op"])", "log.jsonl line 1: expected a JSON object"},
@@ -483,7 +487,7 @@ void test_log_position_past_end() {
     write_bytes(dir / kSnapshotFile,
                 R"({"log_position":3,"rng":{"state":"0000000000000000","inc":"0000000000000000"},"entities":{}})"
                 "\n");
-    write_bytes(dir / kLogFile, R"({"t":"player","player":"","text":"I knock."})" "\n" R"({"t":"player")");
+    write_bytes(dir / kLogFile, R"({"t":"player","turn":1,"player":"","text":"I knock."})" "\n" R"({"t":"player")");
     CHECK_EQ(SAVE_ERROR(load_save(dir)),
              std::string("snapshot.json: log_position 3 is past the end of log.jsonl, which has 1 "
                          "complete lines"));
@@ -585,7 +589,7 @@ void test_other_types_fields_not_written() {
     const std::string expected =
         R"({"t":"summary","folded":2,"text":"Wren waits."})" "\n"
         R"({"t":"usage","call":"summary","input":4800,"output":140})" "\n"
-        R"({"t":"player","player":"","text":"I wait."})" "\n"
+        R"({"t":"player","turn":1,"player":"","text":"I wait."})" "\n"
         R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude","arg":1})" "\n"
         R"({"t":"narration","text":"Rain."})" "\n"
         R"({"t":"whisper","player":"character.ash","text":"Marcus is afraid."})" "\n";
@@ -657,7 +661,8 @@ void test_summary_usage_refusals() {
     CHECK(load_save(dir).records == std::vector<LogRecord>{usage(true, 4800, 140)});
 }
 
-// A player's line and a whisper each hold exactly a player and a text, both strings.
+// A player's line and a whisper each hold exactly a player and a text, both strings; a player's line
+// holds its turn's number as well (format 3), whose refusals save_turn_field shows.
 void test_player_whisper_refusals() {
     TempDir t("player_whisper_refusals");
     const fs::path dir = t / "save";
@@ -680,7 +685,8 @@ void test_player_whisper_refusals() {
     };
     for (const char* type : {"player", "whisper"}) {
         for (const Case& c : cases) {
-            write_bytes(dir / kLogFile, good + R"({"t":")" + type + "\"" + c.rest + "\n");
+            const std::string turn = std::string_view(type) == "player" ? R"(,"turn":1)" : "";
+            write_bytes(dir / kLogFile, good + R"({"t":")" + type + "\"" + turn + c.rest + "\n");
             CHECK_EQ(SAVE_ERROR(load_save(dir)), "log.jsonl line 2: " + std::string(c.message));
         }
     }
