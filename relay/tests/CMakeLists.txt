@@ -16,14 +16,14 @@ add_test(NAME relay_stream_proof COMMAND relay_stream_proof)
 # Every check has a timeout of its own; this is the limit for the whole run.
 set_tests_properties(relay_stream_proof PROPERTIES LABELS relay TIMEOUT 60)
 
-# The relay itself (BRIEF-S5-06). relay_independent checks that relay/ stands alone. The other
-# three are C++ programs that start engine-relay as a child process through client_platform and
-# speak HTTP to it with cpp-httplib's own client; they share support.cpp. As a front-end's test runs
-# the real engine, as the acceptance tests do, relay_plays_coterie is given the engine, the
-# acceptance helper acceptance_player_lines and the two-player example from the source tree, and
-# relay_endings and relay_within_budget the client's stand-in engine, which plays the scripts under
-# scripts/ or one the test writes. Each waits with limits of its own; 120 seconds is the limit for
-# the whole run.
+# The relay itself (BRIEF-S5-06, and two more from BRIEF-S6-16). relay_independent checks that
+# relay/ stands alone. The others are C++ programs that start engine-relay as a child process through
+# client_platform and speak HTTP to it with cpp-httplib's own client; they share support.cpp. As a
+# front-end's test runs the real engine, as the acceptance tests do, relay_plays_coterie is given the
+# engine, the acceptance helper acceptance_player_lines and the two-player example from the source
+# tree, and relay_plays_corrections the engine and the example; relay_endings, relay_within_budget and
+# relay_close_and_flags the client's stand-in engine, which plays the scripts under scripts/ or one
+# the test writes. Each waits with limits of its own; 120 seconds is the limit for the whole run.
 function(relay_test_program name source)
     add_executable(${name} ${source} support.cpp)
     target_link_libraries(${name} PRIVATE client_platform nlohmann_json httplib)
@@ -56,5 +56,21 @@ add_test(NAME relay_within_budget
          COMMAND relay_within_budget $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
                  ${CMAKE_CURRENT_BINARY_DIR}/within_budget)
 
+# 5. From BRIEF-S6-16: the two-player example's test case of corrections and a close,
+#    scenes/tests/corrections.toml, played through the relay over HTTP, each correction posted to the
+#    seat's correct path and the session closed from the relay's standard input.
+relay_test_program(relay_plays_corrections plays_corrections.cpp)
+add_test(NAME relay_plays_corrections
+         COMMAND relay_plays_corrections $<TARGET_FILE:engine> $<TARGET_FILE:engine-relay>
+                 ${PROJECT_SOURCE_DIR}/examples/v5_coterie ${CMAKE_CURRENT_BINARY_DIR}/plays_corrections)
+
+# 6. From BRIEF-S6-16: /close, the pairing of protocol 3's new answers with the queue of lines, and
+#    narration flags, against the stand-in engine.
+relay_test_program(relay_close_and_flags close_and_flags.cpp)
+add_test(NAME relay_close_and_flags
+         COMMAND relay_close_and_flags $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/close_and_flags)
+
 set_tests_properties(relay_independent relay_plays_coterie relay_endings relay_within_budget
+                     relay_plays_corrections relay_close_and_flags
                      PROPERTIES LABELS relay TIMEOUT 120)

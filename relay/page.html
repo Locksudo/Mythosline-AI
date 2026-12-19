@@ -9,9 +9,12 @@
   The relay's page (design section 19, BRIEF-S5-08): one player's seat in a session played through
   engine-relay. It opens the seat's stream of messages (GET <this path>/events, server-sent events,
   one message of the engine's API as JSON in each event), shows the session as it happens, and
-  posts each line the player types (POST <this path>/line, the line as the body). Every piece of
-  text from a message is put on the page as text, never as HTML. Types, kinds and fields the page
-  does not know are ignored. It loads nothing from anywhere else.
+  posts each line the player types (POST <this path>/line, the line as the body). From BRIEF-S6-16
+  it plays protocol 3: each turn under its number, the opening and the closing, the player's status
+  lines, corrections, a turn played again, and a fresh state; and it posts a correction of a turn
+  (POST <this path>/correct, {"turn":…,"note":…} as the body). Every piece of text from a message is
+  put on the page as text, never as HTML. Types, kinds and fields the page does not know are
+  ignored. It loads nothing from anywhere else.
 -->
 <style>
 :root {
@@ -63,6 +66,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .line.own { background: var(--own); }
 .speaker { font-weight: 700; }
 .narration { margin: 0.6rem 0; }
+.turn-heading { margin: 1.3rem 0 0; font-size: 0.85rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
+.turn-heading + .line { margin-top: 0.3rem; }
+.narration.replaced { text-decoration: line-through; color: var(--muted); }
+.correction { padding: 0.35rem 0.7rem; border-left: 5px solid var(--focus); background: var(--other); font-style: italic; }
 .system { font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; font-size: 0.85rem; color: var(--muted); }
 .system.notice { color: var(--text); }
 .whisper {
@@ -73,16 +80,25 @@ main { flex: 1; min-height: 0; display: flex; }
 .label { display: block; font-style: normal; font-weight: 700; font-size: 0.85rem; color: var(--whisper); }
 form { border-top: 1px solid var(--rule); background: var(--panel); padding: 0.5rem 1rem 0.7rem; }
 form label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.25rem; }
+form label.inline { display: flex; align-items: center; margin: 0; }
 .row { display: flex; gap: 0.5rem; }
-#line {
+#line, #correct-turn, #correct-note {
   flex: 1; min-width: 0; font: inherit; padding: 0.45rem 0.6rem; color: inherit; background: var(--bg);
   border: 1px solid var(--rule); border-radius: 6px;
 }
+#correct-turn { flex: 0 0 5rem; }
+#status {
+  margin: 0 0 0.5rem; padding: 0.3rem 0.6rem; border: 1px solid var(--rule); border-radius: 6px;
+  font-size: 0.9rem; overflow-wrap: anywhere;
+}
+#status div { margin: 0.1rem 0; }
+.status-label { font-weight: 700; }
 button {
   font: inherit; font-weight: 600; padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--focus); background: var(--focus); color: var(--panel);
 }
-button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
+button.secondary { background: transparent; color: var(--focus); }
+button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 #note { margin: 0.35rem 0 0; font-size: 0.9rem; font-weight: 600; }
 @media (max-width: 719px) {
@@ -90,6 +106,8 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
   #sheet-panel { order: -1; width: auto; max-height: 40vh; border-left: 0; border-bottom: 1px solid var(--rule); padding: 0.3rem 1rem; }
   #log { padding: 0.5rem 0.75rem 0.75rem; }
   header, form { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .row { flex-wrap: wrap; }
+  #line, #correct-note { flex-basis: 100%; }
 }
 </style>
 </head>
@@ -108,12 +126,24 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
   </details>
 </main>
 <form id="form" autocomplete="off">
+  <div id="status" aria-label="Your status" hidden></div>
   <label for="line" id="line-label">Your line</label>
   <div class="row">
     <input id="line" type="text" enterkeyhint="send" spellcheck="true" disabled>
     <button id="send" type="submit" disabled>Send</button>
+    <button id="correct" class="secondary" type="button" aria-expanded="false" aria-controls="correct-form" disabled>Correct a turn</button>
   </div>
   <p id="note" role="status"></p>
+</form>
+<form id="correct-form" autocomplete="off" hidden>
+  <label for="correct-note">Correct a turn: the turn's number, and what was wrong with it</label>
+  <div class="row">
+    <label class="inline" for="correct-turn">Turn</label>
+    <input id="correct-turn" type="number" min="1" step="1" inputmode="numeric">
+    <input id="correct-note" type="text" enterkeyhint="send" spellcheck="true">
+    <button id="correct-send" type="submit">Send</button>
+    <button id="correct-cancel" class="secondary" type="button">Cancel</button>
+  </div>
 </form>
 <script>
 (function () {
@@ -123,22 +153,31 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
   var path = location.pathname.replace(/\/+$/, '');
   var eventsPath = path + '/events';
   var linePath = path + '/line';
+  var correctPath = path + '/correct';
 
   function byId(id) { return document.getElementById(id); }
   var log = byId('log'), title = byId('title'), who = byId('who'), connection = byId('connection');
   var sheetPanel = byId('sheet-panel'), sheetTitle = byId('sheet-title'), sheet = byId('sheet');
   var sheetEmpty = byId('sheet-empty'), form = byId('form'), input = byId('line');
   var sendButton = byId('send'), lineLabel = byId('line-label'), note = byId('note');
+  var statusBox = byId('status'), correctButton = byId('correct'), correctForm = byId('correct-form');
+  var correctTurn = byId('correct-turn'), correctNote = byId('correct-note');
+  var correctSend = byId('correct-send'), correctCancel = byId('correct-cancel');
 
   var me = '';               // this seat's player character's ID: the viewer of its messages
   var names = new Map();     // player character ID -> the name shown, as the client names it
   var entities = new Map();  // entity ID -> Map of value name -> value: everything this seat was sent
   var rows = new Map();      // value name -> its row in the sheet
   var turn = null;           // the turn being shown: its narration block and its replies
+  var current = null;        // the section of the turn being shown, where its messages go
+  var sections = new Map();  // turn number -> { el: its section, narrations: its narration blocks }
+  var latest = 0;            // the number of the latest turn played
   var ready = false;         // `ready` has arrived
   var stopped = false;       // the session is over, has failed, or the link is not valid
   var spent = false;         // the session's model budget is spent
+  var closing = false;       // the session is closing
   var sending = false;       // a line is being posted
+  var correcting = false;    // a correction is being posted
   var source = null;
 
   // Fields as the page reads them: one that is missing or of the wrong type is empty.
@@ -176,7 +215,8 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
     el.className = 'entry ' + className;
     return el;
   }
-  function add(el) { update(function () { log.appendChild(el); }); }
+  // A message's entry goes in the section of the turn being shown, or at the end of the log.
+  function add(el) { update(function () { (current || log).appendChild(el); }); }
   function span(className, content) {
     var el = document.createElement('span');
     el.className = className;
@@ -227,26 +267,61 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
   sheet.addEventListener('animationend', function (event) {
     if (event.target.parentNode === sheet) event.target.classList.remove('changed');
   });
-  function fillSheet() {
+  // Fills the sheet afresh. With `before`, the values the sheet held until now, a value that differs
+  // from it is marked as changed.
+  function fillSheet(before) {
     sheet.textContent = '';
     rows = new Map();
     var values = entities.get(me);
-    if (values) values.forEach(function (value, name) { setRow(name, value, false); });
+    if (values) {
+      values.forEach(function (value, name) {
+        setRow(name, value, !!before && JSON.stringify(before.get(name)) !== JSON.stringify(value));
+      });
+    }
     sheetEmpty.hidden = rows.size > 0;
+  }
+
+  // ---- The status box: the player's own status lines, from ready and each turn_end ----
+
+  function showStatus(lines) {
+    statusBox.textContent = '';
+    if (Array.isArray(lines)) {
+      lines.forEach(function (line) {
+        if (!isObject(line)) return;
+        var row = document.createElement('div');
+        row.appendChild(span('status-label', text(line, 'label')));
+        row.appendChild(document.createTextNode(': ' + text(line, 'text')));
+        statusBox.appendChild(row);
+      });
+    }
+    statusBox.hidden = statusBox.childNodes.length === 0;
   }
 
   // ---- The line box ----
 
   function controls() {
-    var open = ready && !stopped && !spent;
+    var open = ready && !stopped && !spent && !closing;
     input.disabled = !open;
     input.readOnly = sending;
     sendButton.disabled = !open || sending;
+    // A turn can be corrected once one has been played.
+    correctButton.disabled = !open || latest < 1;
+    if (correctButton.disabled) showCorrect(false);
+    correctTurn.readOnly = correctNote.readOnly = correcting;
+    correctSend.disabled = !open || correcting;
+  }
+  // Opens or closes the box for a correction; it opens with the latest turn's number.
+  function showCorrect(open) {
+    if (open && correctForm.hidden) correctTurn.value = String(latest);
+    correctForm.hidden = !open;
+    correctButton.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
   function say(content) { note.textContent = content; }
   // Nothing more can be sent: the session is over or has failed, or the link is not valid.
   function stop(content) {
     stopped = true;
+    if (closing) say('');
+    showCorrect(false);
     if (source) source.close();
     connection.textContent = content;
     log.setAttribute('aria-busy', 'false');
@@ -261,7 +336,28 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
 
   // ---- The messages, by type ----
 
-  function startTurn() { turn = { block: null, replies: new Map() }; }
+  function noteTurn(n) {
+    if (whole(n) > latest) latest = whole(n);
+    controls();
+  }
+  // A turn begins: with `heading`, in a section of its own headed so; `n` is its number, 0 if unknown.
+  function startTurn(n, heading) {
+    var rec = null;
+    if (heading) {
+      var el = document.createElement('section');
+      el.className = 'turn';
+      var h = document.createElement('h2');
+      h.className = 'turn-heading';
+      h.textContent = heading;
+      el.appendChild(h);
+      update(function () { log.appendChild(el); });
+      rec = { el: el, narrations: [] };
+      if (n > 0) sections.set(n, rec);
+      current = el;
+    }
+    turn = { block: null, replies: new Map(), rec: rec, original: null, failed: false };
+    log.setAttribute('aria-busy', 'true');
+  }
 
   var handlers = {
     ready: function (m) {
@@ -281,21 +377,73 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
       ready = true;
       budgetSpent(m);
       fillSheet();
+      showStatus(m.status);
+      noteTurn(m.turn);
       controls();
     },
     state: function (m) {
+      // The first state, after ready, and from protocol 3 a fresh one after a turn is played again:
+      // either replaces the sheet, and a fresh one marks what it changed.
       if (!me) me = text(m, 'viewer');
+      var before = entities.get(me);
       entities = new Map();
       if (isObject(m.entities)) {
         Object.keys(m.entities).forEach(function (id) {
           if (isObject(m.entities[id])) entities.set(id, new Map(Object.entries(m.entities[id])));
         });
       }
-      fillSheet();
+      fillSheet(before);
+    },
+    opening: function (m) {
+      var n = whole(m.turn);
+      startTurn(n, n > 0 ? 'Turn ' + n + ': the session opens' : 'The session opens');
+      noteTurn(n);
+    },
+    closing: function (m) {
+      // The engine reads nothing more: no line or correction can be sent.
+      closing = true;
+      say('The session is closing.');
+      controls();
+      var n = whole(m.turn);
+      if (n > 0) {
+        startTurn(n, 'Turn ' + n + ': the session closes');
+        noteTurn(n);
+      } else {
+        system('[The session is closed.]');
+      }
+    },
+    correction: function (m) {
+      // Shown in the turn it corrects; at the end of the log, with the turn's number, if that turn is
+      // not on the page (one played before a session was continued).
+      var n = whole(m.turn), rec = sections.get(n);
+      var el = entry('correction');
+      el.textContent = (rec ? 'Corrected by ' : 'Turn ' + n + ', corrected by ') + nameOf(text(m, 'by')) + ': ' +
+        text(m, 'note');
+      if (rec) update(function () { rec.el.appendChild(el); });
+      else add(el);
+    },
+    turn_replaced: function (m) {
+      // The turn is played again: its narration so far is struck through and kept, and the replay
+      // follows in the same section.
+      var n = whole(m.turn), rec = sections.get(n);
+      if (rec) {
+        current = rec.el;
+        turn = { block: null, replies: new Map(), rec: rec, original: null, failed: false };
+        log.setAttribute('aria-busy', 'true');
+      } else {
+        startTurn(n, n > 0 ? 'Turn ' + n : null);
+      }
+      turn.original = turn.rec ? turn.rec.narrations.slice() : [];
+      turn.original.forEach(function (block) { block.classList.add('replaced'); });
+      var el = entry('correction');
+      el.textContent = 'Played again, corrected by ' + nameOf(text(m, 'by')) + ': ' + text(m, 'note');
+      add(el);
+      noteTurn(n);
     },
     turn_start: function (m) {
-      startTurn();
-      log.setAttribute('aria-busy', 'true');
+      var n = whole(m.turn);
+      startTurn(n, n > 0 ? 'Turn ' + n : null);
+      noteTurn(n);
       var player = text(m, 'player');
       var el = entry('line' + (player === me ? ' own' : ''));
       el.appendChild(span('speaker', nameOf(player)));
@@ -367,22 +515,39 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
       entities.get(id).set(name, m.to);
       if (id === me) setRow(name, m.to, true);
     },
-    notice: function (m) { system('[' + text(m, 'text') + ']', 'notice'); },
+    notice: function (m) {
+      if (text(m, 'kind') === 'rewrite_failed' && turn && turn.original) {
+        // The turn could not be played again: it stands as it was.
+        turn.original.forEach(function (block) { block.classList.remove('replaced'); });
+        turn.failed = true;
+      }
+      system('[' + text(m, 'text') + ']', 'notice');
+    },
     turn_end: function (m) {
       if (!turn) startTurn();
       var narration = text(m, 'narration');
       var block = turn.block;
+      if (turn.failed && turn.original.length > 0) {
+        // The original narration stands, where it was.
+        if (block) block.remove();
+        block = turn.original[turn.original.length - 1];
+      }
       if (narration) {
         if (!block) {
           block = entry('narration');
           add(block);
         }
-        update(function () { block.textContent = narration; });
-      } else if (block) {
+        var shown = block;
+        update(function () { shown.textContent = narration; });
+        if (turn.rec && turn.rec.narrations.indexOf(block) < 0) turn.rec.narrations.push(block);
+      } else if (block && !turn.failed) {
         block.remove();
       }
       turn = null;
+      current = null;
       log.setAttribute('aria-busy', 'false');
+      showStatus(m.status);
+      noteTurn(m.turn);
       budgetSpent(m);
     },
     error: function (m) {
@@ -471,6 +636,65 @@ button:disabled, #line:disabled { opacity: 0.5; cursor: not-allowed; }
       sending = false;
       controls();
       if (!input.disabled) input.focus();
+    });
+  });
+
+  // ---- Correcting a turn ----
+
+  correctButton.addEventListener('click', function () {
+    showCorrect(correctForm.hidden);
+    if (!correctForm.hidden) correctNote.focus();
+  });
+  correctCancel.addEventListener('click', function () {
+    showCorrect(false);
+    correctButton.focus();
+  });
+  correctForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!ready || stopped || spent || closing || correcting) return;
+    var number = correctTurn.value.trim();
+    var words = correctNote.value;
+    // A turn number of 1 or more and a note with something in it besides spaces, or nothing is sent.
+    if (!/^[0-9]+$/.test(number) || Number(number) < 1) {
+      say('Give the number of the turn to correct.');
+      correctTurn.focus();
+      return;
+    }
+    if (/^[ \t]*$/.test(words)) {
+      say('Say what was wrong with the turn.');
+      correctNote.focus();
+      return;
+    }
+    correcting = true;
+    say('');
+    controls();
+    fetch(correctPath, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ turn: Number(number), note: words }),
+      cache: 'no-store'
+    }).then(function (res) {
+      if (res.status === 202) {
+        correctNote.value = '';
+        showCorrect(false);
+      } else if (res.status === 400 || res.status === 409) {
+        // Refused: the reason arrives on the stream, and the box keeps the correction.
+      } else if (res.status === 410) {
+        say('The correction was not sent: the session is over.');
+        stop('The session is over.');
+      } else if (res.status === 404) {
+        say('The correction was not sent: this link is not valid.');
+        stop('This link is not valid: the relay does not know it.');
+      } else {
+        say('The correction was not sent: the relay answered ' + res.status + '.');
+      }
+    }, function () {
+      say('The correction was not sent: the relay could not be reached.');
+    }).then(function () {
+      correcting = false;
+      controls();
+      if (!correctForm.hidden) correctNote.focus();
+      else if (!input.disabled) input.focus();
     });
   });
 

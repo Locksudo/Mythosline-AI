@@ -1,4 +1,5 @@
 PASS scenes/tests/body.toml (state e15e69b78564dfd9)
+PASS scenes/tests/corrections.toml (state c00a476466d1cbfc)
 PASS scenes/tests/coterie.toml (state b9a48922b76b1a43)
 PASS scenes/tests/coterie_resume.toml (state 99961aae7c0f5d64)
-3 tests: 3 passed, 0 failed
+4 tests: 4 passed, 0 failed

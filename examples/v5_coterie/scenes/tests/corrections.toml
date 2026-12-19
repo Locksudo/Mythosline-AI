@@ -1,0 +1,82 @@
+# Corrections and a close at the gate (BRIEF-S6-16, design sections 15, 16 and 19): three turns,
+# then two corrections by Wren and the host's close. engine test plays it, and relay_plays_corrections
+# plays it through the relay, Wren posting both corrections from her own seat and the host closing
+# from the relay's standard input; RELAY_CHECK.md plays it by hand in two browsers. Seeded, so that a
+# rewrite rolls the same dice as the turn it replaces.
+#
+# 1. Wren shows Marcus the Prince's seal: action.check for her, which both players are sent. Her
+#    Charisma 3 and Persuasion 2 are five dice, and with Hunger 2 the last two are Hunger dice: the
+#    normal 5, 7 and 6 and the Hunger 10 and 7 are four successes, against 2, so she passes.
+# 2. Ash waits by the bins: narration alone.
+# 3. Wren asks Marcus who he is waiting for: action.check against 2 again, with the normal 8, 8 and 10
+#    and the Hunger 9 and 3, four successes, so she passes; action.learn adds fact.marcus_debt to her
+#    knows, a change only Wren is sent; and the narrator names Lucien Grey, found only in Marcus's
+#    secrets, so the narration check flags both words as a possible leak. The flag names no viewer:
+#    the relay writes it to its log and standard error and sends it to no seat.
+# 4. Wren corrects turn 2, Ash's: the correction is recorded only, since only Ash may have his own
+#    turn played again, and it is no longer the latest turn. Both players are sent `correction`.
+# 5. Wren corrects turn 3, her own and the latest: both players are sent `turn_replaced`, and the
+#    turn is played again with the same dice. This time the check is against 5, so the same four
+#    successes fail; Marcus names no one and nothing is learned. Both players are sent the replay's
+#    action, its narration and its turn_end, and then a fresh state, in which Wren's knows no longer
+#    holds fact.marcus_debt.
+# 6. The host closes the session. The coterie has no [session], so the close plays no closing turn:
+#    both players are sent `closing` with a null turn, and the session ends.
+seed = 2026
+
+[[turn]]
+by = "character.wren"
+player = "I show Marcus the Prince's seal on my letter and ask to be let in."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "Marcus studies the seal under the lamp and nods Wren towards the door, but his eyes stay on the alley." } },
+]
+narrator = "Marcus studies the seal under the lamp and nods Wren towards the door, but his eyes stay on the alley."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 2, passed = true, normal = [5, 7, 6], hunger = [10, 7] }, rolls = [ { sides = 10, tag = "normal", dice = [5, 7, 6] }, { sides = 10, tag = "hunger", dice = [10, 7] } ] },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I wait in the shadows by the bins and watch the street."
+model = [
+  { call = "engine.narrate", args = { beat = "Ash waits in the shadows by the bins. The street is empty but for the rain." } },
+]
+narrator = "Ash waits in the shadows by the bins. The street is empty but for the rain."
+
+[[turn]]
+by = "character.wren"
+player = "I ask Marcus, quietly, who he is really waiting for tonight."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
+  { call = "engine.narrate", args = { beat = "Marcus hesitates, then tells Wren whom he truly serves." } },
+]
+narrator = "Marcus hesitates. \"For a man of Lucien Grey's,\" he says at last. \"I owe him blood.\""
+results = [
+  { ok = true, result = { successes = 4, difficulty = 2, passed = true, normal = [8, 8, 10], hunger = [9, 3] }, rolls = [ { sides = 10, tag = "normal", dice = [8, 8, 10] }, { sides = 10, tag = "hunger", dice = [9, 3] } ] },
+  { ok = true, result = { learned = true }, rolls = [] },
+]
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 2, note = "Ash was under the lamp across the street, not by the bins." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 3, note = "Marcus would never give up his secret to a stranger: that should have been exceptional, difficulty 5, and he names no one." }
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 5 } },
+  { call = "engine.narrate", args = { beat = "Marcus says nothing, but his eyes go to the door behind him." } },
+]
+narrator = "Marcus says nothing, but his eyes go to the door behind him."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 5, passed = false, normal = [8, 8, 10], hunger = [9, 3] }, rolls = [ { sides = 10, tag = "normal", dice = [8, 8, 10] }, { sides = 10, tag = "hunger", dice = [9, 3] } ] },
+]
+
+[[turn]]
+close = true
+
+# The replay learned nothing, so Wren knows only what she knew at the start.
+[expect]
+"character.wren.knows" = ["fact.prince"]

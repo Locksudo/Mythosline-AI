@@ -162,6 +162,25 @@ void forget_api_key() {
 #endif
 }
 
+std::size_t count_text(const std::string& in, const std::string& text) {
+    if (text.empty()) return 0;
+    std::size_t count = 0;
+    for (std::size_t at = in.find(text); at != std::string::npos; at = in.find(text, at + text.size())) ++count;
+    return count;
+}
+
+bool wait_for_text(const std::string& path, const std::string& text, std::size_t count, Clock::duration limit) {
+    const auto until = Clock::now() + limit;
+    for (;;) {
+        std::ifstream in(path, std::ios::binary);
+        const std::string content = in ? std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>())
+                                       : std::string();
+        if (count_text(content, text) >= count) return true;
+        if (Clock::now() >= until) return false;
+        std::this_thread::sleep_for(10ms);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Child processes
 
@@ -265,6 +284,12 @@ std::unique_ptr<httplib::Client> request_client(int port) {
 int post_line(int port, const std::string& key, const std::string& body) {
     auto client = request_client(port);
     const auto result = client->Post("/play/" + key + "/line", body, "text/plain; charset=utf-8");
+    return result ? result->status : 0;
+}
+
+int post_correct(int port, const std::string& key, const std::string& body) {
+    auto client = request_client(port);
+    const auto result = client->Post("/play/" + key + "/correct", body, "application/json");
     return result ? result->status : 0;
 }
 

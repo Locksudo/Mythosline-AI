@@ -6,8 +6,11 @@ is played by hand in two browsers against the relay running the same scripted te
 API key". The relay runs `engine serve` with `--scripted` on the example's test case,
 `examples/v5_coterie/scenes/tests/coterie.toml`, so the Storyteller's replies and the dice come from
 the test case and no model is called: each page must show exactly what the list below says.
-Nothing reaches the network beyond the local machine. It takes about fifteen minutes on each
-platform.
+Nothing reaches the network beyond the local machine. From stage six (BRIEF-S6-16) it also plays the
+example's test case of corrections, `examples/v5_coterie/scenes/tests/corrections.toml`: a
+correction recorded only, a turn played again, and the host closing the session at the relay's
+terminal (steps 9 to 12), and shows the status box with a small fixture that has status lines
+(step 13). It takes about twenty-five minutes on each platform.
 
 The page is `relay/page.html`. The build copies it beside the relay, as `build/page.html`, and the
 relay serves it at each player's link. No automated test looks at what the page shows; this check
@@ -24,9 +27,10 @@ Anthropic API.
 - You need two browsers that keep nothing in common, one for Wren and one for Ash: two different
   browsers, such as Firefox and Chrome, or one browser and a private window of it. Note each
   browser's name and version (in its About page).
-- The check makes `/tmp/relay_check.log`, `/tmp/relay_check_2.log` and `/tmp/long_line.txt` on
-  Linux, and the same files under `C:/Temp` on Windows, where `C:/Temp` must exist (`mkdir -p
-  C:/Temp` in the UCRT64 shell). Delete them first if they are left from an earlier run.
+- The check makes `/tmp/relay_check.log`, `/tmp/relay_check_2.log`, `/tmp/relay_check_4.log` and
+  `/tmp/long_line.txt` on Linux, and the same files under `C:/Temp` on Windows, where `C:/Temp` must
+  exist (`mkdir -p C:/Temp` in the UCRT64 shell). Delete them first if they are left from an earlier
+  run.
 
 ## What each page shows
 
@@ -41,6 +45,10 @@ How the page shows things:
   (or `You play ash. …`). A status line below it shows `Connecting to the relay…` until the stream
   opens, `Reconnecting to the relay…` while the browser reconnects, and why nothing more can be
   sent once the session is over.
+- **A turn's heading**: each turn begins under a small grey heading with its number, `Turn 1`,
+  `Turn 2` and so on; everything the turn adds to the log comes under it. (A session's opening and
+  closing turns are headed `Turn <n>: the session opens` and `Turn <n>: the session closes`, but
+  the example has no opening or closing turn.)
 - **A player's line**: a shaded box holding the speaker's name in bold, a colon and the line, such
   as `wren: I walk up to …`. Lines from the page's own player are shaded a little differently.
 - **Narration**: plain text, shown as it arrives and replaced by the turn's whole narration when
@@ -56,8 +64,18 @@ How the page shows things:
 - **The sheet**: `Your sheet (wren)`, every value of the player's own character, by name. It sits
   beside the log in a wide window and is folded above it in a narrow one (under 720 pixels wide;
   click its title to open it). A value that changes flashes yellow for a moment.
+- **A correction** (steps 9 to 12): a box in italics with a bar down its left side, in the turn it
+  corrects, such as `Corrected by wren: …`. When a turn is played again, its narration is struck
+  through and kept, and below it come `Played again, corrected by wren: …` and the turn as it was
+  played again.
+- **The status box**, above the line box: the player's own status lines, `<label>: <text>` each,
+  replaced at each turn's end. The example lists no status lines, so its pages show no status box;
+  step 13 shows one with a fixture that lists some.
 - **The line box** at the bottom, labelled `Your line, as wren`. Enter or **Send** sends the line;
-  a line that was accepted is cleared from the box.
+  a line that was accepted is cleared from the box. Beside **Send**, **Correct a turn** is greyed
+  until a turn has been played; it opens a box below the line box, `Correct a turn: the turn's
+  number, and what was wrong with it`, holding `Turn`, filled with the latest turn's number, a box
+  for the note, **Send** and **Cancel**. A correction that was accepted closes the box.
 
 At the start, both pages show the header and one line in the log:
 
@@ -80,7 +98,8 @@ Ash's sheet holds the same names with Ash's values: `attribute.charisma` 2, `att
 
 Neither page shows the other character's clan, or anything about Marcus, anywhere.
 
-Each turn adds these to the log, in this order:
+Each turn adds these to the log, under its heading (`Turn 1` for the first turn, and so on), in this
+order:
 
 **Turn 1**, typed on Wren's page:
 `I walk up to the gatekeeper and show him the Prince's seal on my letter.`
@@ -123,12 +142,64 @@ Each turn adds these to the log, in this order:
 - In Wren's sheet, `willpower_superficial` becomes `1` and flashes. Ash's sheet does not change:
   Ash's page is sent Wren's new value too, but the sheet shows only Ash's own.
 
+### Corrections and closing (`corrections.toml`, steps 9 to 12)
+
+Written from what `engine serve --scripted` sends each player for
+`examples/v5_coterie/scenes/tests/corrections.toml`. The pages start as "At the start" says above,
+with the same sheets, no status box, and **Correct a turn** greyed.
+
+**Turn 1**, typed on Wren's page:
+`I show Marcus the Prince's seal on my letter and ask to be let in.`
+
+- Both pages: `Turn 1`; `wren: I show Marcus the Prince's seal on my letter and ask to be let in.`;
+  `[action.check: normal 5 7 6; hunger 10 7]`; the narration
+  `Marcus studies the seal under the lamp and nods Wren towards the door, but his eyes stay on the alley.`
+- **Correct a turn** is no longer greyed. Neither sheet changes.
+
+**Turn 2**, typed on Ash's page: `I wait in the shadows by the bins and watch the street.`
+
+- Both pages: `Turn 2`; `ash: I wait in the shadows by the bins and watch the street.`; the
+  narration `Ash waits in the shadows by the bins. The street is empty but for the rain.`
+
+**Turn 3**, typed on Wren's page: `I ask Marcus, quietly, who he is really waiting for tonight.`
+
+- Both pages: `Turn 3`; `wren: I ask Marcus, quietly, who he is really waiting for tonight.`;
+  `[action.check: normal 8 8 10; hunger 9 3]`.
+- Wren's page only: in her sheet, `knows` becomes `fact.prince, fact.marcus_debt` and flashes.
+- Both pages: the narration
+  `Marcus hesitates. "For a man of Lucien Grey's," he says at last. "I owe him blood."`
+- The narration names Marcus's secret, so the engine flags it for the host: the relay's terminal
+  prints `flag: turn 3: possible_leak: Lucien, Grey`. Neither page shows anything of the flag.
+
+**Wren corrects turn 2**, with the note `Ash was under the lamp across the street, not by the bins.`
+
+- Both pages, at the end of turn 2, below its narration:
+  `Corrected by wren: Ash was under the lamp across the street, not by the bins.` Turn 2 is not
+  played again: it is Ash's turn, not Wren's, and it is no longer the latest. Nothing else changes.
+
+**Wren corrects turn 3**, with the note
+`Marcus would never give up his secret to a stranger: that should have been exceptional, difficulty 5, and he names no one.`
+
+- Both pages, in turn 3: the narration `Marcus hesitates. "For a man of Lucien Grey's," …` is struck
+  through and stays; below it
+  `Played again, corrected by wren: Marcus would never give up his secret to a stranger: that should have been exceptional, difficulty 5, and he names no one.`;
+  then `[action.check: normal 8 8 10; hunger 9 3]`, the same dice, which against 5 now fail; and
+  the narration `Marcus says nothing, but his eyes go to the door behind him.`
+- Wren's page only: the turn played again taught her nothing, so in her sheet `knows` is
+  `fact.prince` again and flashes. Ash's sheet does not change.
+
+**The host types `/close`** at the relay's terminal.
+
+- Both pages: `[The session is closed.]` (the example has no closing turn), then
+  `[The session is over.]`; the status line under the header says `The session is over.`, and the
+  line box, **Send** and **Correct a turn** are greyed out.
+
 ## Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
 
 On Windows, use the "MSYS2 UCRT64" shell, the paths under `C:/Temp` wherever `/tmp/relay_check.log`,
-`/tmp/relay_check_2.log` and `/tmp/long_line.txt` appear, and `./build/engine.exe` wherever the
-relay's command line has `./build/engine`. Open Wren's page in Edge and Ash's in another browser,
-such as Firefox or Chrome.
+`/tmp/relay_check_2.log`, `/tmp/relay_check_4.log` and `/tmp/long_line.txt` appear, and
+`./build/engine.exe` wherever the relay's command line has `./build/engine`. Open Wren's page in
+Edge and Ash's in another browser, such as Firefox or Chrome.
 
 1. **Start the relay and join both seats.** In the first terminal:
 
@@ -266,6 +337,78 @@ Windows Terminal).
    still show that the session is over, but `echo %ERRORLEVEL%` prints a large negative number,
    such as `-1073741510`, in place of `0`. Report which you see.
 
+### Corrections and closing, from stage six (Linux, and Windows in the UCRT64 shell)
+
+9. **Start the relay on the test case of corrections.** In the first terminal:
+
+   ```
+   rm -f /tmp/relay_check_4.log
+   ./build/engine-relay --port 0 --log /tmp/relay_check_4.log ./build/engine examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/corrections.toml
+   ```
+
+   Open the two new links, Wren's in one browser and Ash's in the other. Each page shows what "At
+   the start" says, and no status box: the example lists no status lines. **Correct a turn** is
+   greyed on both.
+
+10. **Play the three turns.** Type turn 1's line, from the list for `corrections.toml`, into Wren's
+    box, turn 2's into Ash's and turn 3's into Wren's, each once the turn before it has ended, and
+    compare both pages with the list after each. After turn 3 the relay's terminal prints
+    `flag: turn 3: possible_leak: Lucien, Grey`, and neither page shows anything new for it.
+
+11. **Correct two turns.**
+
+    - First a correction the relay refuses itself, from the second terminal, with Wren's link in a
+      variable as in step 3:
+
+      ```
+      WREN=http://127.0.0.1:<port>/play/<key>
+      curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' --data-binary '{"turn":0,"note":"Wrong."}' "$WREN/correct"
+      ```
+
+      It prints `400`, and Wren's page shows
+      `[The relay refused your line: The correction could not be read: give a turn number and a note.]`;
+      Ash's page shows nothing new.
+    - On Wren's page, click **Correct a turn**. A box opens below the line box, with `3` in `Turn`.
+      Change it to `2`, type turn 2's note from the list into the note box and press Enter. The box
+      closes, and both pages show the correction at the end of turn 2, as the list says. Click
+      **Correct a turn** again, and **Cancel**: the box closes and nothing is sent.
+    - On Wren's page, click **Correct a turn** again (`Turn` holds `3`), type turn 3's note from the
+      list and click **Send**. Both pages show turn 3 played again, as the list says: the first
+      narration struck through, and the second below it. Wren's `knows` flashes back to
+      `fact.prince`.
+    - Reload Ash's page: it shows the whole session again, the correction in turn 2 and the
+      struck-through narration in turn 3 included, and the same sheet.
+
+12. **Close the session with `/close`.** In the first terminal, type `/close` and press Enter. Both
+    pages show what the list says for the close, and do not reconnect. The relay prints nothing
+    more and ends by itself, without `/quit`; `echo $?` prints `0`. Then
+
+    ```
+    grep -c '^> ' /tmp/relay_check_4.log
+    grep -c '^> {"type":"correct"' /tmp/relay_check_4.log
+    grep -c '^< {"type":"flag"' /tmp/relay_check_4.log
+    grep -o '"digest":"[0-9a-f]*"' /tmp/relay_check_4.log | tail -1
+    ```
+
+    print `6` (the three turns, the two corrections and the close; the correction the relay refused
+    never reached the engine), `2`, `1`, and `"digest":"c00a476466d1cbfc"`, the state digest
+    `./build/engine test examples/v5_coterie` prints for `scenes/tests/corrections.toml`.
+
+13. **The status box.** The example lists no status lines, so this step uses the command-line tests'
+    small fixture that does, `tests/cli/fixtures/status`, with no log:
+
+    ```
+    ./build/engine-relay --port 0 ./build/engine tests/cli/fixtures/status --scripted tests/cli/fixtures/status/scenes/tests/flagged.toml
+    ```
+
+    Open the two links. Above the line box, Wren's page shows a box holding `Hunger: 1`,
+    `Clan: Toreador` and `Scene: The Alley`, one a line, each label in bold; Ash's holds `Hunger: 2`,
+    `Clan: Nosferatu` and `Scene: The Alley`. Neither shows a line for Marcus, whom no player sees.
+    Type `I knock at the stage door.` into Wren's box and press Enter: on Wren's page, `Hunger: 1`
+    becomes `Hunger: 2` once the turn ends, and `hunger` in her sheet flashes; Ash's box does not
+    change. The relay's terminal prints `flag: turn 1: unrecorded: Lisbon`. Type `/quit` in the
+    first terminal to end it.
+
 Afterwards stop any relay still running and delete the logs and `/tmp/long_line.txt` (the files
 under `C:/Temp` on Windows, `relay_check_3.log` among them).
 
@@ -277,6 +420,7 @@ For each platform, and say which:
 - each step's result, and any difference from the list in "What each page shows": a line, action,
   whisper, notice or sheet value missing from a page, shown on the wrong page, or in a different
   order;
-- step 4's four lines, and step 7's two;
-- the exit codes of steps 6 and 7, and on Windows step 8's, for Ctrl+C and for Ctrl+Break;
+- step 4's four lines, step 7's two and step 12's four;
+- the exit codes of steps 6, 7 and 12, and on Windows step 8's, for Ctrl+C and for Ctrl+Break;
+- the lines the relay printed on its terminal in steps 10 and 13 (one flag each);
 - anything the page showed that the list does not mention, such as a message in the status line.

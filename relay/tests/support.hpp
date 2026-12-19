@@ -48,6 +48,12 @@ std::vector<std::string> split_lines(const std::string& text);
 // Removes ANTHROPIC_API_KEY from this process's environment, so that no program it starts can
 // reach the model.
 void forget_api_key();
+// Waits until the file at `path` holds `text` `count` times or more, reading it again every few
+// milliseconds; a file not yet made holds nothing. From BRIEF-S6-16, for what the relay writes on
+// its standard error and in its log.
+bool wait_for_text(const std::string& path, const std::string& text, std::size_t count, Clock::duration limit);
+// How many times `text` is in `in`.
+std::size_t count_text(const std::string& in, const std::string& text);
 
 // ---------------------------------------------------------------------------------------------
 // Child processes
@@ -96,6 +102,9 @@ const std::string& host();
 std::unique_ptr<httplib::Client> request_client(int port);
 // POSTs `body` to /play/<key>/line and returns the status, or 0 if there was no answer.
 int post_line(int port, const std::string& key, const std::string& body);
+// From BRIEF-S6-16: POSTs `body` to /play/<key>/correct, as JSON, and returns the status, or 0 if
+// there was no answer.
+int post_correct(int port, const std::string& key, const std::string& body);
 std::string status_of(const httplib::Result& result);
 
 // One message received on a stream: its event's number, its data, and the data parsed.

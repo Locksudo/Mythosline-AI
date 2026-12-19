@@ -1,0 +1,46 @@
+# relay_close_and_flags 1 (BRIEF-S6-16): protocol 3's new answers, flags and the host's close.
+# - Turn 1 is followed by a flag, which names no viewer: it must reach no seat, and the host sees it
+#   on the relay's standard error.
+# - Two corrections and a line wait in the queue before the stand-in answers any of them: it records
+#   both corrections, each answered with a run of `correction` copies, one for each player, with
+#   nothing between the two runs, and then refuses the line. The refusal must reach Ash, whose line
+#   it was, and nobody else.
+# - The host's first /close is refused: the refusal goes to the relay's standard error and to no
+#   seat, and the seats may play on.
+# - The host's second /close is answered only once the stand-in's input has ended, so that the test
+#   can post a line and a correction while the close waits (the real engine reads nothing after a
+#   close either). Then every seat is sent the closing and the closing turn, and the stand-in exits
+#   with 5, which the relay must exit with too.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Relay close","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef","turn":0,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Relay close","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0123456789abcdef","turn":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"turn","player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.ash","turn":1,"player":"character.wren","text":"One."}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The first, in Lisbon in 1890.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111","status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The first, in Lisbon in 1890.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"flag","turn":1,"kind":"unrecorded","words":["Lisbon","1890"]}
+> {"type":"correct","player":"character.ash","turn":1,"note":"It was Porto."}
+> {"type":"correct","player":"character.wren","turn":1,"note":"It was 1891."}
+> {"type":"turn","player":"character.ash","text":"Two."}
+< {"type":"correction","viewer":"character.wren","turn":1,"by":"character.ash","note":"It was Porto."}
+< {"type":"correction","viewer":"character.ash","turn":1,"by":"character.ash","note":"It was Porto."}
+< {"type":"correction","viewer":"character.wren","turn":1,"by":"character.wren","note":"It was 1891."}
+< {"type":"correction","viewer":"character.ash","turn":1,"by":"character.wren","note":"It was 1891."}
+< {"type":"error","kind":"bad_message","text":"The line is not a message the engine knows."}
+> {"type":"close"}
+< {"type":"error","kind":"bad_message","text":"The session cannot close yet."}
+> {"type":"turn","player":"character.wren","text":"Three."}
+< {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.wren","text":"Three."}
+< {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.wren","text":"Three."}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"The second.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2222222222222222","status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"The second.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2222222222222222","status":[{"label":"Hunger","text":"1"}]}
+> {"type":"close"}
+eof
+< {"type":"closing","viewer":"character.wren","turn":3}
+< {"type":"closing","viewer":"character.ash","turn":3}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"The night ends; Lucien waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333","status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"The night ends; Lucien waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"flag","turn":3,"kind":"possible_leak","words":["Lucien"]}
+exit 5
