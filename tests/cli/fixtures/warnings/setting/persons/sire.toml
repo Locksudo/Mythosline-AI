@@ -1,0 +1,6 @@
+# Writes its pronoun, so it is not given "no pronoun". Its `about` names an entity that exists and,
+# at the end of a sentence, one that does not: "names no entity 'person.elder'" at the value, the
+# dot that ends the sentence dropped.
+name = "Lucretia"
+pronoun = "she"
+about = "Sire of character.marcus, and childe of person.elder."

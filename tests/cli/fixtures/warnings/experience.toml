@@ -5,10 +5,16 @@
 # rules/actions/rest.toml an action no test case calls, and scenes/haven.toml's mood is empty text.
 name = "Elysium Gate"
 start = "scene.gate"
-storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle."
+storyteller = "You are the Storyteller of a Vampire: The Masquerade chronicle. Marcus, character.marcus, answers to the Prince, person.prince."
 players = ["character.guard"]
 
 [owners]
 rules = "rules-agent"
+setting = "setting-agent"
 scenes = "scenes-agent"
 characters = "characters-agent"
+
+# Stage six's two warnings (BRIEF-S6-17): `storyteller` above names an entity that exists
+# (character.marcus) and one that does not (person.prince), so "names no entity" is given at its
+# key; the people under setting/persons/ give the rest, each explained in its own file. The table
+# above names an owner for setting/, so it adds no "no owner".

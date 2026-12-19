@@ -1,0 +1,6 @@
+# Leaves its pronoun out, so takes the schema's empty default: "no pronoun: 'pronoun' is left out"
+# at 1:1. Its `about` holds words shaped like IDs that give nothing: clan.ventrue, whose first part
+# is no kind the schema declares; e.g., whose first part is no declared kind either; and
+# rules.schema.fact, which is three names, not two.
+name = "Vane"
+about = "Keeps the ledger of clan.ventrue, e.g. who owes what, and quotes rules.schema.fact."

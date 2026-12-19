@@ -1,0 +1,20 @@
+# A person of the setting (BRIEF-S6-17). `pronoun` names the text value a person is shown by in
+# the brief, so a person whose pronoun is left out (taking the empty default) or written empty is
+# given "no pronoun". `about` and `rumours` are texts that may name other entities by their IDs.
+pronoun = "pronoun"
+
+[values.name]
+kind = "text"
+
+[values.pronoun]
+kind = "text"
+default = ""
+
+[values.about]
+kind = "text"
+default = ""
+
+[values.rumours]
+kind = "list"
+items = "text"
+default = []

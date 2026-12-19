@@ -112,7 +112,7 @@ struct Warning {
 // naming the file it needed. Every other check is made as usual. A note is never a problem.
 Game build_game(const Experience& exp, std::vector<Problem>& problems, std::vector<Note>* notes = nullptr);
 
-// Every warning of the built game `game` of `exp` (design section 18, D-060): the five fixed
+// Every warning of the built game `game` of `exp` (design section 18, D-060): the seven fixed
 // warnings and every breach of a rule of lint.toml. `with_problems` holds every file with a problem
 // of its own, found by the loader, build_game or load_scripts. No warning is given in a file with a
 // problem; and the two that look across the whole experience, "nothing refers to this entity" and
@@ -130,6 +130,28 @@ Game build_game(const Experience& exp, std::vector<Problem>& problems, std::vect
 //    schema file is not given it: an empty default is how a schema says a text starts empty.
 // 5. "no owner for '<entry>'", at experience.toml's owners table, for each entry at the top level
 //    that the table does not name; only when experience.toml has an owners table.
+// 6. "names no entity '<word>'" (from stage six; D-091, item 9), for each ID-shaped word that is
+//    the ID of no entity in the experience (Game::entities; one whose file a partial build left out
+//    still counts, as its ID still resolves): in the `storyteller` and `narrator` texts of
+//    experience.toml, at the key's line and column; and in each text value of an entity's file (a
+//    value its kind's schema declares as a text) at the value's position, and each text item of a
+//    list (one it declares as a list of texts) at the item's. Each distinct word once for each text
+//    it appears in. Schema files, action files, scripts, test cases and lint.toml are not read for
+//    it, nor is an entity a partial build left out. In a text, a run of lower-case ASCII letters,
+//    digits, underscores and dots, taken whole, with any dots at its ends dropped, is ID-shaped when
+//    it is exactly two names joined by one dot, each a lower-case letter followed by lower-case
+//    letters, digits and underscores, and the first is a kind the schema declares: so
+//    "character.marcus." at the end of a sentence is "character.marcus", "e.g." is ID-shaped only if
+//    "e" is a declared kind, and "rules.schema.fact" is not ID-shaped. An entity made in play is not
+//    known here, so a text that names one is given it.
+// 7. "no pronoun: '<value>' is empty" or "no pronoun: '<value>' is left out" (from stage six;
+//    D-091, item 17), for each entity of a kind whose schema names a `pronoun` value, when the
+//    entity's value, as built (its own, or the schema's default), is empty once spaces, tabs and
+//    line ends are trimmed: "is empty" at the value's position when the file writes it, and "is
+//    left out" at 1:1 when it does not. Such a person is shown in the brief with no pronoun.
+// Both 6 and 7 are, like the others, not given in a file with a problem of its own; neither looks
+// across the whole experience in the way 1 and 3 do, so both are given while other files have
+// problems.
 // A breach of a rule: in the entity file concerned, ending " (lint.toml:<line>)" and then, if the
 // rule has a message, ": <message>": "missing '<value>'" at 1:1, for a value the file does not set
 // itself; "the name '<name>' does not match '<pattern>'" at 1:1; "'<value>' is <n> characters

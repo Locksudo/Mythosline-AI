@@ -1,6 +1,7 @@
-// find_warnings: the five fixed warnings and the breaches of lint.toml's rules (design section 18,
+// find_warnings: the seven fixed warnings and the breaches of lint.toml's rules (design section 18,
 // D-060). A warning marks something that is probably a mistake but does not stop the experience
-// working; validate prints them, and --strict makes them fail its run.
+// working; validate prints them, and --strict makes them fail its run. Five are stage five's; the
+// last two, "names no entity" and "no pronoun", are stage six's (BRIEF-S6-17; D-091, items 9 and 17).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +44,20 @@ void references_in(const Value& value, std::set<std::string>& out) {
     }
 }
 
+// Lower-case ASCII letters, digits, underscores and dots: what a run of an ID-shaped word is made of.
+bool in_run(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
+}
+
+// A lower-case letter followed by lower-case letters, digits and underscores (section 7's names).
+bool is_name(std::string_view text) {
+    if (text.empty() || text.front() < 'a' || text.front() > 'z') return false;
+    for (const char c : text) {
+        if (c == '.' || !in_run(c)) return false;
+    }
+    return true;
+}
+
 // The file name of `path` without its extension: "marcus" for "characters/marcus.toml".
 std::string_view stem_of(std::string_view path) {
     const std::size_t slash = path.rfind('/');
@@ -65,6 +80,8 @@ public:
         unused_scripts();
         empty_texts();
         unowned_entries();
+        names_no_entity();
+        no_pronoun();
         for (const LintRule& rule : game_.lint_rules) apply(rule);
         std::sort(out_.begin(), out_.end(), [](const Warning& a, const Warning& b) {
             return std::tie(a.pos.file, a.pos.line, a.pos.column, a.message) <
@@ -184,6 +201,99 @@ private:
         }
     }
 
+    // 6. Each ID-shaped word that names no entity, in experience.toml's `storyteller` and `narrator`
+    // (at the key) and in each text of an entity's file: a value its kind's schema declares as a
+    // text (at the value), or an item of a list it declares as a list of texts (at the item).
+    // Schema files, action files, scripts, test cases and lint.toml are not read for it, and nor is
+    // an entity the build left out because its schema file has a problem, since which of its values
+    // are texts is the schema's to say. An entity counts if the experience has its file: one left
+    // out of a partial build is not in Game::entities, but its ID still resolves, as it does for
+    // every other check.
+    void names_no_entity() {
+        for (const Entity& entity : game_.entities) known_.insert(entity.id);
+        for (const Document& doc : exp_.documents) {
+            if (doc.role == FileRole::Entity) known_.insert(doc.id);
+        }
+        const auto experience = std::find_if(exp_.documents.begin(), exp_.documents.end(),
+                                             [](const Document& doc) { return doc.role == FileRole::Experience; });
+        if (experience != exp_.documents.end() && clean(experience->path)) {
+            for (const char* key : {"storyteller", "narrator"}) {
+                const Node* node = experience->root.find(key);
+                const auto* text = node == nullptr ? nullptr : std::get_if<std::string>(&node->data);
+                if (text != nullptr) unnamed_in(*text, node->key_pos);
+            }
+        }
+        for (const Entity& entity : game_.entities) {
+            const Document* doc = exp_.find(entity.id);
+            if (doc == nullptr || !clean(doc->path)) continue;
+            for (std::size_t i = 0; i < doc->root.keys.size() && i < doc->root.values.size(); ++i) {
+                const ValueDecl* decl = game_.schema.find(entity.kind, doc->root.keys[i]);
+                const Node& value = doc->root.values[i];
+                if (decl == nullptr) continue;
+                if (decl->kind == ValueKind::Text) {
+                    if (const auto* text = std::get_if<std::string>(&value.data)) unnamed_in(*text, value.pos);
+                } else if (decl->kind == ValueKind::List && decl->items == ValueKind::Text) {
+                    const auto* list = std::get_if<NodeArray>(&value.data);
+                    if (list == nullptr) continue;
+                    for (const Node& item : list->items) {
+                        if (const auto* item_text = std::get_if<std::string>(&item.data)) unnamed_in(*item_text, item.pos);
+                    }
+                }
+            }
+        }
+    }
+
+    // Warning 6 at `pos` for each distinct ID-shaped word of `text` that names no entity, in the
+    // order found. A run of lower-case letters, digits, underscores and dots is taken whole, and the
+    // dots at its ends dropped; it is ID-shaped when it is two names joined by one dot and the first
+    // is a kind the schema declares. So "character.marcus." at the end of a sentence is
+    // "character.marcus", and "rules.schema.fact" is not ID-shaped.
+    void unnamed_in(std::string_view text, const SourcePos& pos) {
+        std::set<std::string_view> given;
+        std::size_t i = 0;
+        while (i < text.size()) {
+            if (!in_run(text[i])) {
+                ++i;
+                continue;
+            }
+            std::size_t end = i;
+            while (end < text.size() && in_run(text[end])) ++end;
+            std::string_view word = text.substr(i, end - i);
+            i = end;
+            while (!word.empty() && word.front() == '.') word.remove_prefix(1);
+            while (!word.empty() && word.back() == '.') word.remove_suffix(1);
+            const std::size_t dot = word.find('.');
+            if (dot == std::string_view::npos) continue;
+            const std::string_view kind = word.substr(0, dot);
+            if (!is_name(kind) || !is_name(word.substr(dot + 1))) continue;  // one dot, two names
+            if (game_.schema.kinds.find(std::string(kind)) == game_.schema.kinds.end()) continue;
+            if (known_.count(word) != 0 || !given.insert(word).second) continue;
+            add(pos, "names no entity " + in_quotes(word));
+        }
+    }
+
+    // 7. Each entity of a kind whose schema names a `pronoun` value, with that value, as built (its
+    // own, or the schema's default), empty once spaces, tabs and line ends are trimmed: at the
+    // value when the file writes it, and at 1:1 when it does not. An entity the build left out (its
+    // schema file has a problem) is not built, so it is not given it.
+    void no_pronoun() {
+        for (const Entity& entity : game_.entities) {
+            const auto schema = game_.schema.kinds.find(entity.kind);
+            if (schema == game_.schema.kinds.end() || schema->second.pronoun.empty()) continue;
+            const std::string& name = schema->second.pronoun;
+            const Document* doc = exp_.find(entity.id);
+            if (doc == nullptr || !clean(doc->path)) continue;
+            const auto value = entity.values.find(name);
+            const auto* text = value == entity.values.end() ? nullptr : std::get_if<std::string>(&value->second.data);
+            if (text != nullptr && !is_blank(*text)) continue;
+            if (const Node* node = doc->root.find(name)) {
+                add(node->pos, "no pronoun: " + in_quotes(name) + " is empty");
+            } else {
+                add(at_file(doc->path), "no pronoun: " + in_quotes(name) + " is left out");
+            }
+        }
+    }
+
     // A breach of `rule` in each entity file it covers.
     void apply(const LintRule& rule) {
         std::string tail = " (lint.toml:" + std::to_string(rule.line) + ")";
@@ -226,6 +336,7 @@ private:
     const Game& game_;
     const std::set<std::string>& with_problems_;
     std::vector<Warning> out_;
+    std::set<std::string, std::less<>> known_;  // every entity ID the experience gives (warning 6)
 };
 
 }  // namespace

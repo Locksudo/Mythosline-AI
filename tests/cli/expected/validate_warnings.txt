@@ -1,6 +1,12 @@
+experience.toml:8:1: warning: names no entity 'person.prince'
 experience.toml:11:1: warning: no owner for 'experience.toml'
 rules/actions/rest.toml:1:1: warning: no test case calls this action
 rules/actions/unused.lua:1:1: warning: no action uses this script
 scenes/haven.toml:1:1: warning: nothing refers to this entity
 scenes/haven.toml:3:8: warning: empty text
-no problems, 5 warnings
+setting/persons/ally.toml:5:11: warning: empty text
+setting/persons/ally.toml:5:11: warning: no pronoun: 'pronoun' is empty
+setting/persons/ally.toml:6:45: warning: names no entity 'person.hunter'
+setting/persons/rival.toml:1:1: warning: no pronoun: 'pronoun' is left out
+setting/persons/sire.toml:6:9: warning: names no entity 'person.elder'
+no problems, 11 warnings

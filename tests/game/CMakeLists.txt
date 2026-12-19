@@ -25,3 +25,18 @@ engine_add_test(game_stage_six_session_keys game session_keys_test.cpp LIBS engi
 target_compile_definitions(game_stage_six_session_keys PRIVATE
     GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_stage_six_session_keys")
 engine_add_test(game_status_lines game status_lines_test.cpp LIBS engine_game engine_loader engine_store)
+# Stage six's two warnings (BRIEF-S6-17): "names no entity" and "no pronoun", in memory, on disk
+# under the build tree, and on the command-line tests' warnings fixture (../cli/fixtures/warnings).
+engine_add_test(game_warnings_stage_six game warnings_stage_six_test.cpp LIBS engine_game engine_loader)
+target_compile_definitions(game_warnings_stage_six PRIVATE
+    GAME_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/game_warnings_stage_six")
+# What validate prints for them (BRIEF-S6-17): validate on tests/cli/fixtures/warnings prints all
+# seven warnings as file:line:column: warning: message and exits 0, and with --strict exits 1. A
+# command-line test, with the cli label, run from tests/cli as the others are; it is registered here
+# because tests/cli/CMakeLists.txt is not among the files BRIEF-S6-17 may change.
+add_test(NAME cli_validate_stage_six_warnings
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine>
+                 "-DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/tmp/cli_validate_stage_six_warnings"
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/validate_stage_six_warnings.cmake
+         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests/cli)
+set_tests_properties(cli_validate_stage_six_warnings PROPERTIES LABELS cli)

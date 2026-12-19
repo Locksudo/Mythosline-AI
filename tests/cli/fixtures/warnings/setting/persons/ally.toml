@@ -1,0 +1,6 @@
+# Writes its pronoun empty: "no pronoun: 'pronoun' is empty" at the value, with "empty text" there
+# too. Of its list of rumours, the second names an entity that does not exist: "names no entity
+# 'person.hunter'" at that item.
+name = "Beckett"
+pronoun = ""
+rumours = ["Owes character.marcus a boon.", "Was seen with person.hunter at the docks."]

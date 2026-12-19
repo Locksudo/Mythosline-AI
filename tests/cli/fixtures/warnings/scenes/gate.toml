@@ -1,2 +1,3 @@
 title = "The Elysium Gate"
-cast = ["character.marcus", "character.guard"]
+# The three people of setting/persons/ are named here, so that nothing else is warned of in them.
+cast = ["character.marcus", "character.guard", "person.sire", "person.ally", "person.rival"]
