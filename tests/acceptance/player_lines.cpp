@@ -1,4 +1,4 @@
-// acceptance_player_lines (BRIEF-S3-06, BRIEF-S4-07): writes the player's lines of one of an
+// acceptance_player_lines (BRIEF-S3-06, BRIEF-S4-07, BRIEF-S6-19): writes the player's lines of one of an
 // experience's test cases, one a line, so that a front-end can send them to
 // `engine serve --scripted` and play the session `engine test` plays. The lines count towards the
 // context estimate, so they decide when a fold happens: copying them by hand could change the
@@ -12,7 +12,10 @@
 // (BRIEF-S4-03). With --turns it writes one API `turn` message a line,
 // {"type":"turn","player":"<by>","text":"<line>"}, keys in that order, compact, with `player`
 // always given, for sending to `engine serve` without the client; the player and the line are
-// written as JSON strings, escaped as the client escapes them.
+// written as JSON strings, escaped as the client escapes them. From BRIEF-S6-19, a closing turn
+// (`close = true`) is written with --turns as {"type":"close"}, the API's close; `engine serve` plays
+// the test case's [opening] itself, before it reads a line. Without --turns a closing turn, and in
+// either form a correction (`correct`), is refused, naming the turn.
 //
 // The test case is found as `engine serve --scripted` finds it, and read as `engine test` reads it.
 // Exit codes: 0 the lines are written, each followed by '\n'; 3 the test case has a turn with
@@ -151,6 +154,18 @@ int run(const std::string& experience_text, const std::string& test_text, const 
     const bool group = checked.game.players.size() >= 2;
     for (std::size_t k = 0; k < test.turns.size(); ++k) {
         const TestTurn& turn = test.turns[k];
+        if (turn.correct) {
+            return fail(err, doc->path + ": turn " + std::to_string(k + 1) +
+                                 " is a correction, which acceptance_player_lines does not write");
+        }
+        if (turn.close) {
+            if (!turns) {
+                return fail(err, doc->path + ": turn " + std::to_string(k + 1) +
+                                     " is a closing turn, which only --turns writes");
+            }
+            lines += "{\"type\":\"close\"}\n";
+            continue;
+        }
         if (turns) {
             const std::string reason = unservable(turn.player);
             if (!reason.empty()) {

@@ -16,7 +16,7 @@ staged build plan, [DECISIONS.md](DECISIONS.md) records every decision behind it
 [docs/storyteller-lessons.md](docs/storyteller-lessons.md) is input rather than a source of truth:
 what a 58-session V5 chronicle played with an AI Storyteller taught, sorted into engine core, V5
 pack and table, with the gaps it found and Kale's principles for the Storyteller. Stage six, the
-Storyteller, is to be planned from it (DESIGN.md section 2).
+Storyteller, was planned from it (DESIGN.md section 2).
 [docs/storyteller-model-tests.md](docs/storyteller-model-tests.md), also input, gives small tests
 of a Storyteller split into a thinker and a narrator, and which models suited each role.
 
@@ -58,6 +58,62 @@ be named on its command line. This needs Windows 10 version 1903 (the May 2019 U
 an earlier Windows such names work only within the machine's own code page. The relay needs
 Windows 10 or later in any case.
 
+## Playing at the terminal
+
+The engine is one program, `engine`, with seven subcommands: `validate` and `test` check an
+experience, `play` and `serve` run a session, `snapshot` and `owns` keep agents to their own parts,
+and `corrections` lists what a save records of corrections; `engine --help` describes each. There
+are three examples: [examples/v5_sample](examples/v5_sample/), one player at the gate of Elysium;
+[examples/v5_coterie](examples/v5_coterie/), two players at the same gate; and
+[examples/v5_starter](examples/v5_starter/), a blank V5 chronicle for one player that opens on a
+session zero. `engine play` plays an experience with one player character at this console, against
+the Anthropic API, with the key in `ANTHROPIC_API_KEY`, and saves it in a directory; a save already
+there is continued:
+
+```
+./build/engine play examples/v5_starter --save /tmp/v5_starter
+```
+
+The Storyteller plays each turn in three roles (DESIGN.md section 10): the *thinker* plays the turn,
+calling the actions and the engine's tools, and hands over a brief; the *narrator* writes what the
+players read from that brief alone; and the *summary* folds older turns into the session's summary
+when the context grows past its budget. `--model`, `--effort` and `--reply-tokens` set the model,
+how deeply it reasons and its longest reply for every role, or, written `<role>=<value>`, for one:
+`--model thinker=claude-fable-5-2` changes the thinker's model alone. The defaults are Claude Opus
+5.5 for every role, effort medium for the thinker and the summary and low for the narrator.
+
+At the prompt, `/quit` (or the end of input) stops playing and leaves the session open: the next
+run carries on where it stopped. `/close` closes the session with its closing turn, and
+`/correct [turn] <note>` corrects a turn, the latest if no number is given.
+
+**Sessions.** An experience with a `[session]` table in `experience.toml` plays in sessions
+(DESIGN.md section 16). Each opens with an opening turn, in which the engine runs the table's
+`opening` action and the Storyteller opens the scene, recapping the last session from its record;
+and each ends, at `/close`, with a closing turn, in which the engine runs the `closing` action and
+the Storyteller marks what has ended to fade and makes the session's record, an entity of the
+table's `record` kind. A save holds every session of a chronicle, one after another.
+
+**Session zero.** The starter's first session is a session zero, played in the engine like any
+other scene: the Storyteller and the player build the city, the character and the people around
+them, and the Storyteller makes each as it is agreed, with the built-in tool `engine.create`, so the
+world made in play lives in the save. [examples/v5_starter/README.md](examples/v5_starter/README.md)
+says how to play it.
+
+**Corrections.** A player who thinks the Storyteller got a turn wrong says so with `/correct` and a
+note. A correction of the latest turn plays it again from the state before it, with the same dice,
+the Storyteller told what was wrong; a correction of an earlier turn is recorded and told to the
+Storyteller, and the turn stands. `engine corrections <save>` lists every correction a save
+records, and every narration flag (the engine's check of each narration, for a name recorded nowhere
+or a secret that may have slipped) as a candidate correction; it reads the save alone and needs no
+key.
+
+**Test cases** play a session with fixed dice and canned model replies (DESIGN.md section 12):
+each turn's `model` replies are the thinker's, and its `narrator` key the narrator's. An
+`[opening]` table plays a session's opening before the first `[[turn]]`; a turn with `close = true`
+is a closing turn, and one with `open = true` the opening of the next session (after a closing,
+with `resume = true`, on the save continued); and a turn with `correct = { turn = 3, note = "…" }`
+is a correction, with the replay's replies when it corrects the latest turn.
+
 ## Playing through the API
 
 `engine serve` runs one session for a front-end, which starts it as a child process and sends and
@@ -84,22 +140,27 @@ engine-client [--log <file>] <engine> <experience> [<serve argument>...]
 ```
 
 It runs `<engine> serve <experience> <serve argument>...`, sends each line you type as a turn
-(`/quit`, or the end of input, ends the session), shows the narration as it arrives, with the
-engine's notices and each action's dice, and ends on the state digest; `--log` writes every line
-it sends and receives to a file. It is a separate program, in [client/](client/), that includes
-no engine header and links no engine library, and it is built with everything else, at
-`build/engine-client`:
+(`/quit`, or the end of input, stops playing and leaves the session open; `/close` closes it, with
+its closing turn; `/correct [turn] <note>` corrects a turn, and `/correct <name>: [turn] <note>` in
+a group), shows the narration as it arrives, with the engine's notices and each action's dice, and
+ends on the state digest; `--log` writes every line it sends and receives to a file. It is a
+separate program, in [client/](client/), that includes no engine header and links no engine library,
+and it is built with everything else, at `build/engine-client`:
 
 ```
 ./build/engine-client ./build/engine examples/v5_sample --save /tmp/v5_serve
 ```
 
-The messages are those of protocol 2, which `ready` names in its `protocol`. Every message but
+The messages are those of protocol 3, which `ready` names in its `protocol`. Every message but
 `error` names its `viewer`, the player character it is for, and a message several players may see
 comes once to each of them, in the order of the experience's players. `ready` lists the player
 characters in `players`, each turn begins with a `turn_start` naming its player, and a `turn` sent
 to the engine names its `player` when the experience has more than one. `state`, `change` and
 `action` are filtered by audience: each player is sent only the values and actions they may see.
+Protocol 3 adds the sessions and corrections: a session's `opening` and `closing` turns, `close` and
+`correct` from the front-end, `correction` and `turn_replaced` for a corrected turn, each player's
+status lines in `turn_end`, and a `flag`, for whoever runs the session, naming narration the
+engine's check doubts.
 
 ## Group play
 
@@ -232,11 +293,12 @@ still need an experience with no problem at all.
 
 **Warnings and the rule file.** `validate` also prints *warnings*, as
 `file:line:column: warning: message`, for what is probably a mistake but does not stop the
-experience working. Five are built in, each meaningful for any ruleset: an entity that nothing
+experience working. Seven are built in, each meaningful for any ruleset: an entity that nothing
 refers to, a script that no action uses, an action that no test case calls, a text value written
-empty, and an entry at the top level that the owners table does not name. Warnings do not change
-the exit code unless `--strict` is given; then any warning printed fails the run with code 1. Both
-examples pass `validate --strict`.
+empty, an entry at the top level that the owners table does not name, a text that names an entity
+ID no file gives, and an entity of a kind with a `pronoun` that leaves it empty or out. Warnings do
+not change the exit code unless `--strict` is given; then any warning printed fails the run with
+code 1. All three examples pass `validate --strict`.
 
 An experience may add warnings of its own, its house style, in `lint.toml`. Each rule covers the
 files whose paths match its `files` pattern, and says one or more of: values each of them must set
@@ -260,5 +322,6 @@ Two checks are made by a person rather than by `ctest`, both described step by s
 acceptance tests. [tests/acceptance/RELAY_CHECK.md](tests/acceptance/RELAY_CHECK.md) plays the
 two-player example through the relay in two browsers, on a scripted test case, with no API key.
 [tests/acceptance/LIVE_CHECK.md](tests/acceptance/LIVE_CHECK.md) plays against the Anthropic API,
-with a key: part 1 to part 4 are stages one to four's, and part 5 plays a two-player session through
-the relay in two browsers, then saves, stops and continues it.
+with a key: part 1 to part 4 are stages one to four's, part 5 plays a two-player session through
+the relay in two browsers, then saves, stops and continues it, and part 6 plays the starter's
+session zero, a second session, a corrected turn and a closing.

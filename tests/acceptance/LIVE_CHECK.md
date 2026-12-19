@@ -1,16 +1,21 @@
 # Live checks (by hand)
 
-The automated acceptance tests (`ctest -L acceptance`) never reach the network. These checks are
-the ones that do: a person with an Anthropic API key plays the sample experience, with
-`engine play` in parts 1 and 2 and through `engine-client` in part 3, and the two-player example,
-`examples/v5_coterie`, through `engine-client` in part 4 and through the relay, `engine-relay`,
-in two browsers in part 5, on each platform. Part 1 is stage one's check, of saving, stopping and
-continuing a session; part 2 is stage two's, of caching, the ceiling on tokens and folding; part 3
-is stage three's, of playing through the client and the front-end API; part 4 is stage four's, of
-two players at one terminal, whispers, and saving, stopping and continuing a group session; part 5
-is stage five's, of two players each in their own browser through the relay, whispers reaching
-only their own player's page, and saving, stopping and continuing the session through the relay.
-`RELAY_CHECK.md`, beside this file, plays the relay's page with no key.
+The automated acceptance tests (`ctest -L acceptance`) never reach the network. These checks are the
+ones that do: a person with an Anthropic API key plays the sample experience, with `engine play` in
+parts 1 and 2 and through `engine-client` in part 3, and the two-player example,
+`examples/v5_coterie`, through `engine-client` in part 4 and through the relay, `engine-relay`, in
+two browsers in part 5, and the V5 starter, `examples/v5_starter`, with `engine play` in part 6, on
+each platform. Part 1 is stage one's check, of saving, stopping and continuing a session; part 2 is
+stage two's, of caching, the ceiling on tokens and folding; part 3 is stage three's, of playing
+through the client and the front-end API; part 4 is stage four's, of two players at one terminal,
+whispers, and saving, stopping and continuing a group session; part 5 is stage five's, of two
+players each in their own browser through the relay, whispers reaching only their own player's page,
+and saving, stopping and continuing the session through the relay; part 6 is stage six's, of the
+Storyteller itself: a session zero, a continued session, a corrected turn, secrets, the cache over a
+pause and a closing. `RELAY_CHECK.md`, beside this file, plays the relay's page with no key.
+
+Parts 1 to 5 were written for their own stages. Each has a note for a stage-six engine, which
+says what such an engine does that the part's steps leave out; part 1's says it in full.
 
 ## Part 1: stage one
 
@@ -29,11 +34,29 @@ sample's budget of 60000 tokens makes unlikely in so few turns). And a run that 
 ends by printing a `Model use: ...` line, after `/quit` or the end of input. Neither is a failure;
 part 2 checks both.
 
-On a stage-four engine: `header.json` also holds `"format":2`, the save format of stage four, and
-a save made by an earlier engine is refused (part 4's step 4 shows it); each `"t":"player"` line in
-`log.jsonl` also names its player, `"player":"character.player"`; and the sample now has secrets,
-so the Storyteller may also call `action.sense`, `action.spot` or `action.learn`, whose rolls and
-changes reach `log.jsonl` as any other action's do. None is a failure.
+On a stage-four engine: `header.json` also holds `"format":2`, the save format of stage four (3 on a
+stage-six engine), and a save made by an earlier engine is refused (part 4's step 4 shows it); each
+`"t":"player"` line in `log.jsonl` also names its player, `"player":"character.player"`; and the
+sample now has secrets, so the Storyteller may also call `action.sense`, `action.spot` or
+`action.learn`, whose rolls and changes reach `log.jsonl` as any other action's do. None is a
+failure.
+
+On a stage-six engine: `header.json` holds `"format":3`, the save format of stage six, and a save
+made by an earlier engine, format 2 included, is refused (part 4's step 4 shows it). Every turn is
+played by at least two model calls: one or more to the Storyteller's thinker, which calls actions,
+looks entities up or makes them, and then hands over a brief; and one to the narrator, which
+writes the narration from that brief alone, with no tools. So for each turn `log.jsonl` also holds
+a `"t":"brief"` line (the brief, and the thinker's own words) before its `"t":"narration"` line;
+each `"t":"player"` line gives its turn's number, `"turn":1` and on, straight after `"t"`; each
+`"t":"usage"` line names its call, `"call":"turn"` for the thinker's, `"call":"narrator"` or
+`"call":"summary"`; and narration that names something recorded nowhere, or may reveal a secret,
+adds a `"t":"flag"` line and a line `[For the host: …]` after the narration. The save holds a
+fourth file, `snapshot_before.json`, from the first turn on (step 3). The `Model use:` line adds up
+the calls of all three roles. One model plays the three, Claude Opus 5.5 unless `--model` says
+otherwise: `--model <id>` now sets the model of every role, and `--model thinker=<id>` (or
+`narrator=`, `summary=`) the model of one. The sample has no `[session]` table, so no opening or
+closing is played, and `/close` only prints `[The session is closed.]` and ends as `/quit` does.
+None is a failure.
 
 ### Before you start
 
@@ -77,13 +100,15 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directory `C:/Temp/v5_save
    Each reply is the Storyteller's narration, then a blank line; a line in `[brackets]` is a
    notice from the engine. Then type `/quit`. The program ends with exit code 0 (`echo $?`).
 
-3. **Look at the save.** `/tmp/v5_save` holds three files:
+3. **Look at the save.** `/tmp/v5_save` holds four files:
 
    - `header.json`: the experience's name (`V5 Sample: The Elysium Gate`), its `content_hash`
      and the `start_scene`, `scene.elysium_gate`.
    - `snapshot.json`: the whole state after the last turn, one value per line, and the dice
      state. `character.marcus`'s `attitude` is whatever the Storyteller last set (0 if it never
      did).
+   - `snapshot_before.json`: the state before the last turn, in the same form, from which a
+     correction plays the last turn again.
    - `log.jsonl`: one JSON object per line, in order. Every turn has a `"t":"player"` line (what
      you typed) and a `"t":"narration"` line; a check adds `"t":"roll"` lines (tag `normal`,
      then `hunger`, with the faces drawn); a change the Storyteller made adds a `"t":"op"` line
@@ -173,6 +198,11 @@ On a stage-four engine: part 2's saves are in format 2, as part 1's note says, a
 has secrets, so the Storyteller may also call `action.sense`, `action.spot` or `action.learn`.
 Each is a tool call like `action.check`, so nothing below changes. None is a failure.
 
+On a stage-six engine: part 2's saves are in format 3, as part 1's stage-six note says. The
+`Model use:` line counts the calls of three roles, the thinker's, the narrator's and the
+summary's, so step 1's rule counts the thinker's calls apart, from the save, and a turn makes at
+least two calls. Step 3's summaries are written by the summary's calls.
+
 ### Before you start
 
 - As for part 1: build in Release with the Anthropic backend, check `ctest --test-dir build`
@@ -211,23 +241,34 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
    Model use: <calls> calls, <input> input tokens (<read> read from the cache, <written> written to it), <output> output tokens.
    ```
 
-   It passes if `written to it` is above 0 and `read from the cache` is at least (`<calls>` − 1)
-   times `written to it`. The first call writes the cached part of the request (the system text
-   and the tools, which are the same in every call of a session), and every later call reads all
-   of it, so with caching working from the second call onwards the tokens read are (`<calls>` − 1)
-   times the tokens written. A later call that missed the cache would write the part again, which
-   raises `written to it` and lowers `read from the cache`, and the step fails. For example, 6 calls
-   that wrote 3400 tokens pass only if at least 17000 were read. Note `<calls>`, `<read>` and
-   `<written>` whether the step passes or fails. `<input>` is the whole prompt over the run, cached
-   tokens included. Then compare the line with the save:
+   Then count the thinker's calls, `<thinker>`, from the save:
+
+   ```
+   grep -c '"call":"turn"' /tmp/v5_cache/log.jsonl
+   ```
+
+   It passes if `written to it` is above 0 and `read from the cache` is at least half of
+   (`<thinker>` − 1) times `written to it`. The thinker's first call writes the cached part of the
+   request (the system text and the tools, which are the same in every call of a session), and
+   every later call to the thinker reads all of it; the first call of each later turn also adds the
+   turn before to the cached part, a few hundred tokens beside the thousands of the fixed part, and
+   the narrator's calls, whose own system text is shorter than the model's minimum for caching,
+   neither read nor write. So with caching working, the tokens read are about (`<thinker>` − 1)
+   times the fixed part, and the tokens written a little more than the fixed part once. A later
+   call that missed the cache would write the fixed part again, which about doubles
+   `written to it` and lowers `read from the cache`, and the step fails. For example, 6 calls to
+   the thinker (9 calls in all, with the narrator's 3) that wrote 4000 tokens pass only if at least
+   10000 were read. Note `<calls>`, `<thinker>`, `<read>` and `<written>` whether the step passes
+   or fails. `<input>` is the whole prompt over the run, cached tokens included. Then compare the
+   line with the save:
 
    ```
    grep -c '"t":"usage"' /tmp/v5_cache/log.jsonl
    awk -F'"input":' '/"t":"usage"/ { split($2, n, ","); sum += n[1] } END { print sum }' /tmp/v5_cache/log.jsonl
    ```
 
-   The first prints the number of usage lines, one per model call, which must be `<calls>`; the
-   second adds up their `input` figures, which must come to `<input>`.
+   The first prints the number of usage lines, one per model call of any role, which must be
+   `<calls>`; the second adds up their `input` figures, which must come to `<input>`.
 
 2. **The ceiling.** Continue the same save with a ceiling of 1 token:
 
@@ -281,19 +322,19 @@ If step 1 fails, report it with the figures. If `written to it` is 0, the first 
 part already cached: wait 5 minutes and play the step again in a new save. If `read from the
 cache` is 0, the most likely cause is a fixed part shorter than the model's minimum for caching
 (512 tokens on Claude Opus 5.5, the engine's default model), and the fix is outside this check.
-If it is above 0 but less than (`<calls>` − 1) times `written to it`, a call after the first
-missed the cache, most often after a pause of more than 5 minutes between turns: play the step
-again in a new save, without pauses, before reporting it.
+If it is above 0 but less than half of (`<thinker>` − 1) times `written to it`, a call to the
+thinker after the first missed the cache, most often after a pause of more than 5 minutes between
+turns: play the step again in a new save, without pauses, before reporting it.
 
 Afterwards close the shell (or `unset ANTHROPIC_API_KEY`) and delete the save directories.
 
 ### What to report
 
 For each platform, and say which: the `Model use:` line of step 1, of step 2's last run and of
-step 3; whether step 1 passed, with its `<calls>`, `<read>` and `<written>` and the figure
-(`<calls>` − 1) times `<written>`; the two figures from step 1's `grep` and `awk` beside the line's
-own; whether step 2's first turn printed the notice and no `Model use:` line; and the gist of the
-last summary in step 3. Leave the key out.
+step 3; whether step 1 passed, with its `<calls>`, `<thinker>`, `<read>` and `<written>` and the
+figure (`<thinker>` − 1) times `<written>`, halved; the two figures from step 1's `grep` and `awk`
+beside the line's own; whether step 2's first turn printed the notice and no `Model use:` line; and
+the gist of the last summary in step 3. Leave the key out.
 
 ## Part 3: stage three
 
@@ -306,12 +347,22 @@ the same way.
 
 On a stage-four engine: the save is in format 2 and its `"t":"player"` lines name
 `"player":"character.player"`, as part 1's note says. At the API every message but `error` names
-`"viewer":"character.player"`, `ready` holds `"protocol":2` and `"players":["character.player"]`,
-and each turn begins with a `turn_start`, so the log holds a `< {"type":"turn_start"` line before
-each turn's other messages. And the sample now has secrets, so the Storyteller may call
-`action.sense`, which the client shows as any other action, or `action.spot` or `action.learn`,
-which no player sees, so the client shows them not at all. None is a failure, and step 2's counts
-are unchanged, since a solo session sends one copy of each message.
+`"viewer":"character.player"`, `ready` holds `"protocol":2` (3 on a stage-six engine) and
+`"players":["character.player"]`, and each turn begins with a `turn_start`, so the log holds a
+`< {"type":"turn_start"` line before each turn's other messages. And the sample now has secrets, so
+the Storyteller may call `action.sense`, which the client shows as any other action, or
+`action.spot` or `action.learn`, which no player sees, so the client shows them not at all. None is
+a failure, and step 2's counts are unchanged, since a solo session sends one copy of each message.
+
+On a stage-six engine: the save is in format 3, as part 1's stage-six note says, and `ready` holds
+`"protocol":3` and the latest turn's number, `"turn"` (0 in a new session). The narration comes from
+the narrator's call alone, still a few words at a time: the thinker's calls before it show nothing
+but the actions they call, so each turn's narration starts only once the thinker has handed over its
+brief. Each `text` message's `reply` is the narrator's call's number within the turn, one more than
+the thinker's calls: `"reply":2` in a turn whose thinker called once, 3 or more after a check. The
+`Model use:` line counts all three roles' calls, and step 2's rule is part 2's, counting the
+thinker's calls apart. A narration flag shows as a line `[For the host: …]` after the narration.
+None is a failure.
 
 ### Before you start
 
@@ -378,10 +429,11 @@ a console.
    ```
 
    It passes as part 2's step 1 does: `written to it` is above 0, and `read from the cache` is at
-   least (`<calls>` − 1) times `written to it`. Here every figure came from the provider's stream,
-   so this shows that a streamed reply carries the cache's figures. Note `<calls>`, `<input>`,
-   `<read>`, `<written>` and `<output>` whether the step passes or fails. Then compare the line
-   with the save, before step 3 adds to it, and with the log:
+   least half of (`<thinker>` − 1) times `written to it`, where `<thinker>` is the thinker's calls,
+   `grep -c '"call":"turn"' /tmp/v5_serve/log.jsonl`. Here every figure came from the provider's
+   stream, so this shows that a streamed reply carries the cache's figures. Note `<calls>`,
+   `<input>`, `<read>`, `<written>` and `<output>` whether the step passes or fails. Then compare
+   the line with the save, before step 3 adds to it, and with the log:
 
    ```
    grep -c '"t":"usage"' /tmp/v5_serve/log.jsonl
@@ -489,13 +541,13 @@ the saves, the log and `C:\Temp\client_scene.txt`.
 ### What to report
 
 For each platform, and say which: a short transcript of steps 1, 3 and 4 (what you typed, the
-client's lines and the gist of the narration); whether the narration visibly arrived a few words
-at a time; step 2's two counts, and whether the last `turn_end`'s digest was the client's; step
-1's `Model use:` line, and whether it passed, with `<calls>`, `<read>` and `<written>` and the
-figure (`<calls>` − 1) times `<written>`; step 2's figures from the save beside the line's own,
-and the last `turn_end`'s `used` beside `<input>` plus `<output>`; whether step 3's `ready` said
-`"continued":true` with step 1's `used`; whether step 4 showed no `Model use:` line and its two
-counts were the same; and on Windows the results of steps 5, 6 and 7. Leave the key out.
+client's lines and the gist of the narration); whether the narration visibly arrived a few words at
+a time; step 2's two counts, and whether the last `turn_end`'s digest was the client's; step 1's
+`Model use:` line, and whether it passed, with `<calls>`, `<thinker>`, `<read>` and `<written>` and
+the figure (`<thinker>` − 1) times `<written>`, halved; step 2's figures from the save beside the
+line's own, and the last `turn_end`'s `used` beside `<input>` plus `<output>`; whether step 3's
+`ready` said `"continued":true` with step 1's `used`; whether step 4 showed no `Model use:` line and
+its two counts were the same; and on Windows the results of steps 5, 6 and 7. Leave the key out.
 
 ## Part 4: stage four
 
@@ -508,19 +560,22 @@ player their own copy of every message that player may see, and the client shows
 once, marking an action sent to one player only and each whisper with the player it was for. It
 makes about as many model calls as part 3, charged to the key in the same way.
 
+On a stage-six engine: part 3's stage-six note holds here too, and steps 2 and 4 below are written
+for format 3. The coterie has no `[session]` table, so no opening or closing is played.
+
 ### Before you start
 
 - As for part 3: build in Release with the Anthropic backend, check `ctest --test-dir build`
   passes, run every command from the repository root, and put the key only into the environment
   variable (part 1's step 1); the client passes it on to the engine.
-- Part 4 makes the save `/tmp/v5_coterie`, a copy of it, `/tmp/v5_coterie_format1`, and the log
-  `/tmp/v5_coterie.log` on Linux, and `C:/Temp/v5_coterie`, `C:/Temp/v5_coterie_format1` and
+- Part 4 makes the save `/tmp/v5_coterie`, a copy of it, `/tmp/v5_coterie_format2`, and the log
+  `/tmp/v5_coterie.log` on Linux, and `C:/Temp/v5_coterie`, `C:/Temp/v5_coterie_format2` and
   `C:/Temp/v5_coterie.log` on Windows, where `C:/Temp` must exist, as part 3 says.
 
 ### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
 
 On Windows, use the "MSYS2 UCRT64" shell and the paths under `C:/Temp` wherever `/tmp/v5_coterie`,
-`/tmp/v5_coterie_format1` and `/tmp/v5_coterie.log` appear.
+`/tmp/v5_coterie_format2` and `/tmp/v5_coterie.log` appear.
 
 As in part 3, the UCRT64 shell's own window gives the client a pipe, not a Windows console, so in
 that window an empty line shows after the line you typed when what follows it is a line in
@@ -617,9 +672,9 @@ that window an empty line shows after the line you typed when what follows it is
 
    The first counts the save's whispers: one for each whisper shown, at least one. The second
    shows one line for each turn played, such as
-   `{"t":"player","player":"character.wren","text":"…"}`, each naming the player whose name began
-   the line you typed, with the rest of that line as its text. The third shows
-   `{"format":2,"experience":"V5 Coterie: Two at the Gate",…}`: the save is in format 2.
+   `{"t":"player","turn":1,"player":"character.wren","text":"…"}`, each naming the player whose
+   name began the line you typed, with the rest of that line as its text. The third shows
+   `{"format":3,"experience":"V5 Coterie: Two at the Gate",…}`: the save is in format 3.
 
 3. **Continue it.** Run step 1's client command again, on the same save (the log starts afresh).
    It prints `Continuing V5 Coterie: Two at the Gate (scene.elysium_gate).` and the `Players:`
@@ -637,15 +692,15 @@ that window an empty line shows after the line you typed when what follows it is
 
    shows two lines, for `character.wren` and then `character.ash`, each with `"continued":true`.
 
-4. **A save from before stage four.** No model call is made, though the key stays set, since
+4. **A save from before stage six.** No model call is made, though the key stays set, since
    `serve` checks for the key before it reads the save. Copy the save, change its `header.json`'s
-   `"format":2` to `"format":1`, and run the client on the copy:
+   `"format":3` to `"format":2`, and run the client on the copy:
 
    ```
-   rm -rf /tmp/v5_coterie_format1
-   cp -r /tmp/v5_coterie /tmp/v5_coterie_format1
-   sed -i 's/"format":2/"format":1/' /tmp/v5_coterie_format1/header.json
-   ./build/engine-client ./build/engine examples/v5_coterie --save /tmp/v5_coterie_format1
+   rm -rf /tmp/v5_coterie_format2
+   cp -r /tmp/v5_coterie /tmp/v5_coterie_format2
+   sed -i 's/"format":3/"format":2/' /tmp/v5_coterie_format2/header.json
+   ./build/engine-client ./build/engine examples/v5_coterie --save /tmp/v5_coterie_format2
    echo $?
    ```
 
@@ -653,8 +708,8 @@ that window an empty line shows after the line you typed when what follows it is
    then the client's two:
 
    ```
-   header.json: save format 1 was made before stage four; this engine reads only format 2
-   [The session failed: header.json: save format 1 was made before stage four; this engine reads only format 2]
+   header.json: save format 2 was made before stage six; this engine reads only format 3
+   [The session failed: header.json: save format 2 was made before stage six; this engine reads only format 3]
    [The engine stopped with exit code 1.]
    ```
 
@@ -678,7 +733,7 @@ that window an empty line shows after the line you typed when what follows it is
    Leave the key out.
 
 Afterwards close the shell (or `unset ANTHROPIC_API_KEY`) and delete the saves and the log:
-`rm -rf /tmp/v5_coterie /tmp/v5_coterie_format1 /tmp/v5_coterie.log` (the paths under `C:/Temp` on
+`rm -rf /tmp/v5_coterie /tmp/v5_coterie_format2 /tmp/v5_coterie.log` (the paths under `C:/Temp` on
 Windows).
 
 ## Part 5: stage five
@@ -695,6 +750,11 @@ calls as part 4, charged to the key in the same way.
 `tests/acceptance/RELAY_CHECK.md` plays the same example through the relay with no key, from the
 example's scripted test case, and describes how the page shows each thing. Run it first if you
 have not: part 5 assumes you know the page.
+
+On a stage-six engine: part 3's stage-six note holds here too, and step 3 below is written for
+format 3. The page heads each turn with its number and has a "Correct a turn" button, which
+`RELAY_CHECK.md` shows; part 5 does not use it. A narration flag is not sent to the pages: the
+relay prints it in its terminal as `flag: turn <n>: <kind>: <words>`. None is a failure.
 
 ### Before you start
 
@@ -817,9 +877,9 @@ relay's command line has `./build/engine`.
    ```
 
    The first counts the save's whispers: one for each whisper shown. The second shows one line for
-   each turn played, such as `{"t":"player","player":"character.wren","text":"…"}`, each naming the
-   player whose page sent the line, with the line as typed. The third shows
-   `{"format":2,"experience":"V5 Coterie: Two at the Gate",…}`.
+   each turn played, such as `{"t":"player","turn":1,"player":"character.wren","text":"…"}`, each
+   naming the player whose page sent the line, with the line as typed. The third shows
+   `{"format":3,"experience":"V5 Coterie: Two at the Gate",…}`.
 
 4. **Continue it.** Start the relay again on the same save, with a new log:
 
@@ -873,3 +933,213 @@ relay's command line has `./build/engine`.
 Afterwards close the shells (or `unset ANTHROPIC_API_KEY`) and the pages, and delete the save and
 the logs: `rm -rf /tmp/v5_relay /tmp/v5_relay.log /tmp/v5_relay_2.log` (the paths under `C:/Temp`
 on Windows).
+
+## Part 6: stage six
+
+Part 6 plays the V5 starter, `examples/v5_starter`, with `engine play` and the default roles, on
+each platform: a session zero, in which the Storyteller and you build the world and your character,
+then a second session in the world you made, with a corrected turn, a pause and a closing. It checks
+by hand what only a live model can show: that the Storyteller, split into a thinker that calls the
+tools and a narrator that writes from the thinker's brief alone, plays a chronicle well, and how
+long a player waits. The automated tests show the engine's side with fixed dice and canned replies
+(`examples/v5_starter/scenes/tests/` and the chronicle-scale test); none of them can show how a
+model plays. It is the longest part: allow about two hours on each platform. It makes well over a
+hundred model calls, more than parts 1 to 5 together, charged to the key in the same way.
+
+Every answer it asks for bears on a settled entry of `DECISIONS.md`, which the report below names,
+so report what you saw even where a step went badly: a bad result is a finding, not a failed check.
+
+### Before you start
+
+- As for part 1: build in Release with the Anthropic backend (the default), check
+  `ctest --test-dir build` passes, run every command from the repository root, and put the key
+  only into the environment variable (part 1's step 1). Note the engine's commit,
+  `git rev-parse --short HEAD`.
+- Part 6 makes the save `/tmp/v5_starter` on Linux and `C:/Temp/v5_starter` on Windows. Use the
+  "MSYS2 UCRT64" shell on Windows, with that save wherever `/tmp/v5_starter` appears.
+- Have a stopwatch (a phone's will do) and something to note the times and lines in.
+- What `play` prints for each turn: any notice in `[brackets]`, the narration, any line
+  `[For the host: …]`, then the status line `[Hunger: <n> | Night: <n> | Time: <hh:mm> | Place:
+  <scene>]`, an empty line and the prompt `> `. `play` prints the narration whole, once the
+  narrator has finished. The notices that matter most here are `[The Storyteller's reply was cut
+  short.]` (`cut_short`), `[The Storyteller could not finish this turn.]` (`no_brief`),
+  `[The Storyteller could not continue this turn.]` (`refused`) and
+  `[The Storyteller could not be reached: …]` (`model_unreachable`); note each one with its turn.
+- `/quit` (or the end of input) stops `play` and leaves the session open: the next run carries on
+  where it stopped, with no opening. `/close` ends the session with a closing turn: the next run
+  opens a new one.
+- The starter's ceiling is 2,000,000 tokens for the whole save, every session counted, cached
+  tokens included. If a turn prints `[The session's model budget is spent: …]`, `/quit` and carry
+  on with `--session-tokens 4000000` added to the command, and say so in the report.
+- Two limits of the starter, which are not failures: a chronicle stops at the first change to any
+  of the starter's files (the save is refused, as part 1's step 5 shows) until stage seven builds a
+  way past it; and a ruling made in play names the actions it applies to as texts, since a save
+  cannot yet hold a reference to an action (a fix for stage seven).
+
+### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
+
+1. **Session zero.** Play a new session:
+
+   ```
+   rm -rf /tmp/v5_starter
+   ./build/engine play examples/v5_starter --save /tmp/v5_starter
+   ```
+
+   It prints `New session saved in /tmp/v5_starter.`, `scene.session_zero`, then the opening: the
+   engine runs `action.wake` and the Storyteller opens session zero, asking rather than assuming
+   where and when the chronicle is set and who your character is. The status line is
+   `[Hunger: 1 | Night: 1 | Time: 19:00 | Place: Session zero]`. Then play at least eight turns
+   building the world and the character with the Storyteller: the city and the year; who your
+   character was in life and what they became; their sire; their haven; an ally or a rival;
+   something they want and something they need. When asked, choose a name, a concept, a clan, a
+   pronoun, a voice and the ratings (attributes one each at 3, 2 and 1; skills one each at 2, 1
+   and 0; `examples/v5_starter/README.md` has the table). Once the character is made and the story
+   has moved to the haven (the status line's `Place` changes), type `/close`. The closing turn
+   prints as a turn, with `Night: 2` and `Time: 06:30`; then the `Model use:` line, and the exit
+   code is 0 (`echo $?`). Then look at the save:
+
+   ```
+   grep '"op":"create"' /tmp/v5_starter/log.jsonl | cut -c 1-160
+   grep -c '"kind":"session_record"' /tmp/v5_starter/log.jsonl
+   grep '"value":"created"' /tmp/v5_starter/log.jsonl
+   ```
+
+   The first shows a line for each entity the Storyteller made, such as
+   `{"t":"op","op":"create","entity":"person.…","kind":"person","values":{…`: the sire, the ally
+   or rival and the haven (`"kind":"scene"`) at least. The second prints `1`: the session's record,
+   made at the closing. The third shows
+   `{"t":"op","op":"set","entity":"character.player","value":"created","arg":true}`: the
+   character was made with `action.create_character`. Note the turn and the line of anything the
+   Storyteller got wrong, such as a person told about but never made.
+
+2. **The wait before the first narrated word.** Do this in step 3's session, over its first ten
+   turns after the opening (read step 3 first). For each turn, start the stopwatch as you press
+   Enter and stop it when the narration appears, and write the time down. Since `play` prints the
+   narration whole, the time runs to the whole narration; through `engine-client`, which shows it
+   as it arrives, the first words would show sooner by about the narrator's writing time. After
+   the ten turns, see which of them made tool calls:
+
+   ```
+   awk '/"t":"(player|opening|closing)"/ { if (t != "") print t, n; t = $0; sub(/.*"turn":/, "", t); sub(/[,}].*/, "", t); n = 0 } /"call":"turn"/ { n++ } END { if (t != "") print t, n }' /tmp/v5_starter/log.jsonl
+   ```
+
+   It prints each turn's number and its calls to the thinker. One call means the thinker handed
+   over its brief at once; more means it called tools first (an action, a look-up or a new
+   entity). Note, for each of the ten turns, its time and its calls.
+
+3. **A continued session.** Run the same command again:
+
+   ```
+   ./build/engine play examples/v5_starter --save /tmp/v5_starter
+   ```
+
+   It prints `Continuing the saved session.`, the current scene's ID (the haven's, if session zero
+   ended there), and the opening of the second night: the engine runs `action.wake` (dusk, and a
+   Rouse Check for the character, which may raise Hunger to 2), and the narration recaps the last
+   session from its record, so it should name what session zero settled. The status line shows
+   `Night: 2` and `Time: 19:00`. Play at least ten turns (step 2's ten), including at least one
+   check, a move from the haven to somewhere new and back (or to the haven, if the story has left
+   it), and a turn that brings up by name someone made at session zero who is not in the scene, such
+   as the sire, so that the Storyteller must look them up. The look-up leaves no line in the save;
+   the sign of it is that the narration gets right what session zero made of them. Don't type
+   `/close` yet.
+
+4. **A corrected turn.** Straight after a turn with a check (in which the narration says what was
+   attempted and how hard it was), type `/correct` with a note naming a wrong difficulty, such as
+
+   ```
+   /correct The guard was half asleep: that should have been difficulty 2, not 4.
+   ```
+
+   It prints `[Turn <n> is played again.]` and the turn again, as any turn, with the same dice:
+   the replay starts from the state before the turn, dice included. Then
+
+   ```
+   grep '"t":"roll"\|"t":"replaced"\|"t":"correction"' /tmp/v5_starter/log.jsonl | tail -n 8
+   ./build/engine corrections /tmp/v5_starter
+   ```
+
+   The first shows the turn's first `"t":"roll"` lines, then `"t":"replaced"` and
+   `"t":"correction"` (with your note and `"rewrite":true`), then the replay's rolls, which draw
+   the same faces (the first faces, at least, if the replay rolled a different pool). The second
+   lists `turn <n>: correction by character.player, the turn played again: <your note>`, any
+   narration flags so far, and a count, such as `1 correction, 2 flags`. Note whether the replay
+   used the difficulty you asked for.
+
+5. **Secrets.** All through steps 1 to 7, watch for narration that tells something only the
+   Storyteller sees: your character's own `want` or `need`, or a person's `clan`, `want`, `need`
+   or `notes` (the player sees only their own character's clan). Note each such line, with its
+   turn. Note every `[For the host: turn <n>'s narration may reveal a secret: …]` and
+   `[For the host: turn <n>'s narration names what is recorded nowhere: …]` line, with whether it
+   was a real slip or a false alarm (`engine corrections` lists them all again).
+
+6. **A pause.** Anthropic keeps a cached part of a request for 5 minutes. Type `/quit`, start the
+   same command again within a minute, play two turns without a pause, and type `/quit`: note the
+   `Model use:` line (the run without the pause). Start it again within a minute, play one turn,
+   wait six minutes by the clock, play one more turn, and type `/quit`: note the `Model use:` line
+   (the run with the pause). The paused run should show more `written to it` and less `read from the
+   cache` than the other, by about the fixed part of the request (the system text, the tools and the
+   earlier turns): after the pause the cache had lapsed and the call wrote it again. Note both lines
+   whatever they show.
+
+7. **The close.** Start the command again, play a turn or two if the story needs them, then type
+   `/close`. The closing turn prints as a turn: the engine runs `action.dawn` (`Night: 3`,
+   `Time: 06:30`), and the Storyteller marks what has ended to fade and makes the session's record.
+   Then
+
+   ```
+   tac /tmp/v5_starter/log.jsonl | sed '/"t":"closing"/q' | grep '"kind":"session_record"\|"value":"faded"' | cut -c 1-160
+   ```
+
+   shows the lines of the last closing turn: one `"kind":"session_record"` create line, and a
+   `"value":"faded"` line for each person, promise, rumour or clock the Storyteller marked as
+   faded (none, if nothing in the story ended). Note whether what faded had in fact ended.
+
+8. *(Optional, only once step 1 has shown no refused request, and only on an account with 30-day
+   data retention.)* One short session with another model for the thinker:
+
+   ```
+   ./build/engine play examples/v5_starter --save /tmp/v5_starter --model thinker=claude-fable-5-2
+   ```
+
+   Play the opening and three or four turns, then `/close`. Note any notice, above all a
+   `[The Storyteller could not be reached: Anthropic API error 400: …]` whose message is about
+   thinking or reasoning blocks: the provider refused a request whose earlier reasoning it could
+   not check.
+
+Afterwards close the shell (or `unset ANTHROPIC_API_KEY`). Keep the save until the report is
+written, then delete it: `rm -rf /tmp/v5_starter` (`C:/Temp/v5_starter` on Windows).
+
+### What to report
+
+For each platform, and say which, with the engine's commit and the date:
+
+- the ten waits of step 2, each with its turn's calls to the thinker;
+- every notice of kinds `cut_short`, `no_brief`, `refused` and `model_unreachable`, with its turn
+  and its whole text;
+- every `[For the host: …]` line, with whether it was a real slip, and every slip of step 5 that
+  no flag caught;
+- any narration that broke the narrator's rules: spoke or acted for your character, added a name
+  or a fact the brief did not give (`grep '"t":"brief"' /tmp/v5_starter/log.jsonl` shows each
+  turn's brief), or wrote a status block or a rules bracket;
+- whether the voices held over the run: each person sounded as session zero made them, from the
+  first session to the last;
+- any request the provider refused for its reasoning blocks (the preserved-thinking check), in
+  any step, with the notice's text;
+- every `Model use:` line, step 6's two side by side;
+- the results of steps 1, 3, 4 and 7: the `create` lines' entities, the record, whether the
+  opening's recap was right, whether the look-up and the move happened, the correction's replay
+  and dice, and what faded.
+
+Leave the key out. The settled entries that rest on the answers:
+
+- **D-081** (the thinker and the narrator, every turn): the waits, any leak from a brief (a name,
+  a fact or a secret the narration added), whether the thinker made real tool calls, and whether
+  consecutive beats followed on. If these go badly, D-081 is reopened with option D, no split
+  into thinker and narrator in stage six, as the fall-back.
+- **D-079** (the per-turn part after the window, with a second cache point): the preserved-thinking
+  check.
+- **D-082** (the check of the narration after it is sent): how much the flags caught, and how many
+  were false alarms.
+- **D-091** item 11 (a reply limit of 16,000 tokens): how often a reply was cut short.
+- **D-095** (a one-hour cache, deferred to stage seven): what a pause costs, from step 6.

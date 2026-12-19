@@ -1,0 +1,10 @@
+PASS rules/tests/check_rolls.toml (state d4148acce5d74c0c)
+PASS rules/tests/creation.toml (state 8346fd8c470bc814)
+PASS rules/tests/damage.toml (state 4230bd9f68637dff)
+PASS rules/tests/hunger.toml (state d4148acce5d74c0c)
+PASS rules/tests/night.toml (state 62fd165201b5863a)
+PASS rules/tests/secrets.toml (state 831a07e6bfb53b61)
+PASS scenes/tests/correction.toml (state d4148acce5d74c0c)
+PASS scenes/tests/served.toml (state 390f053df62342e6)
+PASS scenes/tests/session_zero.toml (state 51ad3cfb62e1be94)
+9 tests: 9 passed, 0 failed

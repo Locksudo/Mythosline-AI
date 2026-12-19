@@ -118,3 +118,45 @@ acceptance_test(coterie_validates_strict -DCOTERIE=${acceptance_coterie})
 # --only scenes, validate and test report the error; in a copy whose characters' schema has a
 # problem, validate --only characters notes each character file it could not check, and exits 0.
 acceptance_test(sample_partial -DWORK=${CMAKE_CURRENT_BINARY_DIR}/sample_partial)
+
+# Stage-six acceptance (BRIEF-S6-19): the V5 starter, examples/v5_starter, and the chronicle-scale
+# test (design section 12). None sets an API key.
+set(acceptance_starter ${PROJECT_SOURCE_DIR}/examples/v5_starter)
+
+# acceptance_chronicle_scale <starter> <work directory> writes a copy of the starter grown to 1,000
+# more entities in its files into the work directory's experience/, plays a long scripted chronicle
+# on it in process (four sessions of 51 turns, with moves, made entities, look-ups and folds), and
+# fails unless the engine's estimate of every turn is within the context budget of 60,000 tokens,
+# every request to every role (a third of its bytes as the Anthropic backend would send it) is within
+# 1% over it, for the growth within a turn that the estimate measures only at its start (Kale's call
+# on BRIEF-S6-19), and every session folds. It then writes the same
+# chronicle, every canned reply with its token figures, as experience/scenes/tests/chronicle.toml.
+# Like acceptance_player_lines, it reaches the command-line program's code through engine_cli.
+add_executable(acceptance_chronicle_scale chronicle_scale.cpp)
+target_include_directories(acceptance_chronicle_scale PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_link_libraries(acceptance_chronicle_scale PRIVATE engine_cli engine_warnings nlohmann_json)
+set(acceptance_chronicle ${CMAKE_CURRENT_BINARY_DIR}/chronicle_scale)
+add_test(NAME acceptance_chronicle_scale
+         COMMAND acceptance_chronicle_scale ${acceptance_starter} ${acceptance_chronicle}
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(acceptance_chronicle_scale PROPERTIES LABELS acceptance FIXTURES_SETUP chronicle_scale
+                     TIMEOUT 600)
+
+# engine test --stats on the grown experience, the chronicle included, passes within the design's
+# hardware budget (section 3): peak memory under 100 MB, slowest turn under 50 ms.
+acceptance_test(chronicle_scale_within_budget -DCHRONICLE=${acceptance_chronicle}/experience)
+set_tests_properties(chronicle_scale_within_budget PROPERTIES FIXTURES_REQUIRED chronicle_scale TIMEOUT 600)
+
+# validate --strict passes on the starter: no problem and no warning.
+acceptance_test(starter_validates_strict -DSTARTER=${acceptance_starter})
+
+# test passes on the starter, its session zero, the resume and the session after it included, and
+# prints exactly expected_starter_test_output.txt.
+acceptance_test(starter_tests_pass -DSTARTER=${acceptance_starter}
+                -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_starter_test_output.txt)
+
+# serve --scripted, with no client, plays the starter's session zero up to its closing,
+# scenes/tests/served.toml, sent its turns and its close: it ends on the digest engine test prints, and
+# sends the player nothing only the Storyteller sees. It runs no client, but needs the helper and a
+# scratch directory.
+client_acceptance_test(starter_served -DSTARTER=${acceptance_starter})
