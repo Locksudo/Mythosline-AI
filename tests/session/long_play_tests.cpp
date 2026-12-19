@@ -1,7 +1,7 @@
 // A long session over many entities (BRIEF-S6-06, test 6; design section 14): the fixture with 200
 // further people, written by the test into a copy of it, each with an epithet, so that the index is
 // long; 60 turns that move between the two scenes, make an entity every third turn, look one up
-// every fourth, and fold, at a context budget of 8,000 tokens, with a model that reports what it is
+// every fourth, and fold, at a context budget of 8,100 tokens, with a model that reports what it is
 // sent as the engine measures text. Every turn's estimate is within the budget, and the session folds.
 #include <cstddef>
 #include <cstdint>
@@ -18,7 +18,7 @@ using namespace made_test;
 
 namespace {
 
-constexpr std::int64_t kBudget = 8000;
+constexpr std::int64_t kBudget = 8100;
 constexpr int kTurns = 60;
 constexpr int kPeople = 200;
 const std::string kFoldStart = "Fold the turns below into the story so far.";

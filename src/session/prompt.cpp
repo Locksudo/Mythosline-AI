@@ -5,7 +5,8 @@
 // and the index lines in the fresh part, and the engine.look tool are BRIEF-S6-06's; how the thinker
 // is told to act beside a narrator, and engine.narrate's place last among the tools, are BRIEF-S6-10's.
 // An index and a "made since" for each session, the last session's record in the fresh part, and the
-// opening and closing turns' lines are BRIEF-S6-13's.
+// opening and closing turns' lines are BRIEF-S6-13's. The sentence on corrections, the line that tells
+// of one and what a replay's thinker is told are BRIEF-S6-14's.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -226,6 +227,8 @@ std::string system_text(const Game& game, const Store* began) {
         out += ' ';
         out += kSessionTurns;
     }
+    out += ' ';
+    out += kCorrectionsSentence;  // BRIEF-S6-14, choice 7
     out += '\n';
 
     out += "\n## The players\n";
@@ -323,6 +326,21 @@ std::string told_section(const std::vector<std::string>& told) {
         out += line;
         out += '\n';
     }
+    return out;
+}
+
+std::string correction_told_line(int turn, const std::string& by, const std::string& note, bool rewrite) {
+    return "Turn " + std::to_string(turn) + ": corrected by " + by + (rewrite ? " (the turn was played again)" : "") +
+           ": " + note;
+}
+
+std::string played_again_section(const std::string& by, const std::string& note) {
+    std::string out = "\n## This turn is being played again\n";
+    out += by;
+    out += " corrected it: ";
+    append_body(out, note);
+    out += "Play it again from the same line, putting right what the note says. The dice will fall as they fell "
+           "before.\n";
     return out;
 }
 

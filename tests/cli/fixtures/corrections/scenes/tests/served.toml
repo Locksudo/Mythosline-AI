@@ -1,0 +1,62 @@
+# Corrections served (BRIEF-S6-14): engine serve --scripted plays this test case's replies, queued in
+# file order, as the front-end's lines ask for them; engine test plays it too. Seeded, so that a save
+# can be made of it: Wren's Charisma 3 + Persuasion 2 rolls 5, 7 and 6 and, as Hunger dice, 10 and 7.
+#
+# Turn 1: Wren talks to Marcus, a check against 2, and learns his secret, whose text she then sees.
+# Wren corrects it: the replay checks against 4 with the same dice and teaches her nothing, so a fresh
+# state shows her the secret no more. Turn 2: Ash waits by the door, and the narration names Lucien,
+# found only in the secret no player now sees, and Lisbon, found nowhere: two flags. Ash corrects
+# turn 1, an older turn, and Wren corrects Ash's turn 2: each is recorded only. Ash corrects his own
+# turn 2, and the narrator refuses the replay: the turn stands as it was, with the notice
+# rewrite_failed.
+seed = 2026
+
+[[turn]]
+by = "character.wren"
+player = "I tell Marcus the Prince is expecting me."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
+  { call = "engine.narrate", args = { beat = "Marcus hears Wren out, and lets slip whom he serves." } },
+]
+narrator = "Marcus hears Wren out, and lets slip whom he serves."
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1, note = "Marcus is wary tonight: that should have been hard, and he says nothing." }
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { call = "engine.narrate", args = { beat = "Marcus hears Wren out, and does not move from the door." } },
+]
+narrator = "Marcus hears Wren out, and does not move from the door."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 4, passed = true, critical = false, messy = false, bestial = false, total_failure = false, normal = [5, 7, 6], hunger = [10, 7] } },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I wait by the door."
+model = [
+  { call = "engine.narrate", args = { beat = "Ash waits by the door in the rain." } },
+]
+narrator = "Ash waits by the door in the rain, thinking of Lucien and of Lisbon."
+
+[[turn]]
+by = "character.ash"
+correct = { turn = 1, note = "Wren was polite about it." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 2, note = "Ash was under the lamp, not by the door." }
+
+[[turn]]
+by = "character.ash"
+correct = { turn = 2, note = "I waited under the lamp." }
+model = [
+  { call = "engine.narrate", args = { beat = "Ash waits under the lamp." } },
+]
+narrator = { text = "Ash waits under the lamp.", stop = "refused" }
+notices = ["The turn could not be replayed; it stands as it was, and the correction is recorded."]
+
+[expect]
+"character.wren.knows" = ["fact.prince"]

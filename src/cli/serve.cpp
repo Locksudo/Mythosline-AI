@@ -14,7 +14,9 @@
 // BRIEF-S6-12, ready and turn_end carry each player's own status lines, and each narration flag is
 // sent once, naming no viewer, after the turn's turn_end copies. From BRIEF-S6-13, a session's
 // opening turn is played after ready and state, before any line is read, and begins with opening;
-// a close is answered with closing and the closing turn, and ends the session. It starts no thread: it handles
+// a close is answered with closing and the closing turn, and ends the session. From BRIEF-S6-14, a
+// correct is answered with correction when it is recorded only, or with turn_replaced, the replayed
+// turn and a fresh state for each player when it rewrites the latest turn. It starts no thread: it handles
 // one message at a time, so a line sent while a turn is played waits in the pipe until the turn
 // ends, and nothing cancels a turn.
 #include <algorithm>
@@ -136,6 +138,8 @@ const char* notice_kind(NoticeKind kind) {
             return "budget_spent";
         case NoticeKind::NoBrief:
             return "no_brief";
+        case NoticeKind::RewriteFailed:
+            return "rewrite_failed";
     }
     return "unknown";  // not reached: every kind is named above, and -Wswitch reports one that is not
 }
@@ -409,6 +413,24 @@ TurnListener message_listener(const Game& game, const Session& session, Output& 
         m["turn"] = turn ? ojson(*turn) : ojson(nullptr);
         send_to(out, m, game.players);
     };
+    // Corrections (BRIEF-S6-14, choice 8): every player's, one recorded only, or a rewrite beginning.
+    listener.on_correction = [&game, &out](int turn, const std::string& by, const std::string& note) {
+        ojson m = addressed("correction");
+        m["turn"] = turn;
+        m["by"] = by;
+        m["note"] = note;
+        send_to(out, m, game.players);
+    };
+    listener.on_turn_replaced = [&game, &out](int turn, const std::string& by, const std::string& note,
+                                              const std::string& player, const std::string& line) {
+        ojson m = addressed("turn_replaced");
+        m["turn"] = turn;
+        m["by"] = by;
+        m["note"] = note;
+        m["player"] = player;
+        m["text"] = line;
+        send_to(out, m, game.players);
+    };
     return listener;
 }
 
@@ -425,39 +447,84 @@ bool is_empty_text(const std::string& text) {
     return true;
 }
 
-// Reads `line` as a message from the front-end: a turn from one of `players`, or, from BRIEF-S6-13,
-// a close (`{"type":"close"}`, any other field ignored), which sets `close`. Returns "" with, for a
-// turn, `player` set to the player whose line it is and `text` to the line exactly as sent; or the
-// reason the line is refused with a bad_message. A turn's text is checked first, then its player,
-// who may be left out only when the experience has one player character. Fields the engine does not
-// know are ignored.
-std::string read_message(const std::string& line, const std::vector<std::string>& players, bool& close,
-                         std::string& player, std::string& text) {
-    const ojson j = ojson::parse(line, nullptr, false);  // an empty line and ill-formed UTF-8 are not JSON
-    if (j.is_discarded() || !j.is_object()) return "the line is not a JSON object";
-    const auto type = j.find("type");
-    if (type == j.end() || !type->is_string()) return "the message has no type";
-    const std::string& name = type->get_ref<const std::string&>();
-    close = name == "close";
-    if (close) return "";
-    if (name != "turn") return "unknown message type '" + name + "'";
-    const auto given = j.find("text");
-    if (given == j.end() || !given->is_string()) return "a turn needs 'text', a string";
-    if (is_empty_text(given->get_ref<const std::string&>())) return "a turn's text is empty";
+// What a front-end's line asks for: a turn, a close (BRIEF-S6-13) or a correction (BRIEF-S6-14).
+struct Asked {
+    enum class Kind { Turn, Close, Correct };
+    Kind kind = Kind::Turn;
+    std::string player;  // whose turn or correction
+    std::string text;    // a turn's line, exactly as sent; a correction's note
+    int turn = 0;        // the turn a correction names
+};
 
+// The player a turn or a correction names in `j`, who may be left out only when the experience has
+// one player character. Returns "" with `player` set, or the reason the line is refused; a correction
+// is refused in a turn's words (BRIEF-S6-14, choice 8).
+std::string read_player(const ojson& j, const std::vector<std::string>& players, std::string& player) {
     const auto named = j.find("player");
     if (named == j.end()) {
         if (players.size() != 1) {
             return "a turn needs 'player', a string, when the experience has more than one player character";
         }
         player = players.front();
-    } else {
-        if (!named->is_string()) return "a turn's 'player' must be a string";
-        const std::string& id = named->get_ref<const std::string&>();
-        if (!among(players, id)) return "'" + id + "' is not a player character of this experience";
-        player = id;
+        return "";
     }
-    text = given->get<std::string>();
+    if (!named->is_string()) return "a turn's 'player' must be a string";
+    const std::string& id = named->get_ref<const std::string&>();
+    if (!among(players, id)) return "'" + id + "' is not a player character of this experience";
+    player = id;
+    return "";
+}
+
+// The number of a turn already played (from 1 to `latest`) that `j` names as its `turn`, or 0.
+int played_turn(const ojson& j, int latest) {
+    const auto turn = j.find("turn");
+    if (turn == j.end()) return 0;
+    if (turn->is_number_unsigned()) {
+        const auto n = turn->get<std::uint64_t>();
+        return n >= 1 && n <= static_cast<std::uint64_t>(latest) ? static_cast<int>(n) : 0;
+    }
+    if (turn->is_number_integer()) {
+        const auto n = turn->get<std::int64_t>();
+        return n >= 1 && n <= latest ? static_cast<int>(n) : 0;
+    }
+    return 0;
+}
+
+// Reads `line` as a message from the front-end, the latest turn played being `latest`: a turn from one
+// of `players`; from BRIEF-S6-13 a close (`{"type":"close"}`, any other field ignored); or from
+// BRIEF-S6-14 a correction of a turn already played. Returns "" with `out` filled in, or the reason the
+// line is refused with a bad_message. A turn's text is checked first, then its player, who may be left
+// out only when the experience has one player character; a correction's player, then its turn, then
+// its note. Fields the engine does not know are ignored.
+std::string read_message(const std::string& line, const std::vector<std::string>& players, int latest, Asked& out) {
+    const ojson j = ojson::parse(line, nullptr, false);  // an empty line and ill-formed UTF-8 are not JSON
+    if (j.is_discarded() || !j.is_object()) return "the line is not a JSON object";
+    const auto type = j.find("type");
+    if (type == j.end() || !type->is_string()) return "the message has no type";
+    const std::string& name = type->get_ref<const std::string&>();
+    if (name == "close") {
+        out.kind = Asked::Kind::Close;
+        return "";
+    }
+    if (name == "correct") {
+        out.kind = Asked::Kind::Correct;
+        if (std::string refused = read_player(j, players, out.player); !refused.empty()) return refused;
+        out.turn = played_turn(j, latest);
+        if (out.turn == 0) return "'turn' must be the number of a turn already played";
+        const auto note = j.find("note");
+        if (note == j.end() || !note->is_string() || is_empty_text(note->get_ref<const std::string&>())) {
+            return "'note' must be a string that is not empty";
+        }
+        out.text = note->get<std::string>();
+        return "";
+    }
+    if (name != "turn") return "unknown message type '" + name + "'";
+    out.kind = Asked::Kind::Turn;
+    const auto given = j.find("text");
+    if (given == j.end() || !given->is_string()) return "a turn needs 'text', a string";
+    if (is_empty_text(given->get_ref<const std::string&>())) return "a turn's text is empty";
+    if (std::string refused = read_player(j, players, out.player); !refused.empty()) return refused;
+    out.text = given->get<std::string>();
     return "";
 }
 
@@ -535,10 +602,8 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
     std::string line;
     while (in.read_line(line)) {  // the end of input ends the session, with nothing more written
         const Clock::time_point start = Clock::now();
-        bool close = false;
-        std::string player;
-        std::string text;
-        const std::string refused = read_message(line, game.players, close, player, text);
+        Asked request;
+        const std::string refused = read_message(line, game.players, session.latest_turn(), request);
         if (!refused.empty()) {
             send(out, error_message("bad_message", refused));
             continue;
@@ -546,20 +611,39 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
         // A close (choice 8): closing to every player, through on_closing, then the closing turn, if
         // the experience has one. Then the session ends as when the input closes: no line still
         // waiting is read or answered.
-        if (close) return session_turn([&] { return session.close(listener); }) ? 1 : 0;
+        if (request.kind == Asked::Kind::Close) {
+            return session_turn([&] { return session.close(listener); }) ? 1 : 0;
+        }
 
         bool failed = false;
         try {
-            // Every player hears the line, before anything the turn does, a summary call included.
-            // The turn will be numbered one more than the latest (Session::play_turn).
-            ojson turn_start = turn_start_message(session.latest_turn() + 1, player, text);
-            send_to(out, turn_start, game.players);
-            end_turn(session.play_turn(player, text, listener));
+            if (request.kind == Asked::Kind::Correct) {
+                // A correction (BRIEF-S6-14, choice 8): answered with correction, through on_correction,
+                // when it is recorded only; or with turn_replaced, through on_turn_replaced, then the
+                // replay's messages and its turn_end, which holds the original narration when the
+                // rewrite cannot finish, and then a fresh state for each player, from the store as it
+                // then stands (D-090).
+                const CorrectionResult corrected =
+                    session.correct(request.player, request.turn, request.text, listener);
+                if (corrected.rewrite) {
+                    end_turn(corrected.turn);
+                    for (const std::string& viewer : game.players) {
+                        send(out, state_message(game, session.store(), viewer));
+                    }
+                }
+            } else {
+                // Every player hears the line, before anything the turn does, a summary call included.
+                // The turn will be numbered one more than the latest (Session::play_turn).
+                ojson turn_start = turn_start_message(session.latest_turn() + 1, request.player, request.text);
+                send_to(out, turn_start, game.players);
+                end_turn(session.play_turn(request.player, request.text, listener));
+            }
         } catch (const std::invalid_argument& e) {
             // A guard: play_turn refuses, before it logs or sends anything, a player who is not a
             // player character and text that is not valid UTF-8, but read_message has checked the
             // player and the JSON reader refuses such text, so neither reaches it. If one did, this
-            // bad_message would follow the turn's turn_start with no turn_end.
+            // bad_message would follow the turn's turn_start with no turn_end. So with correct, which
+            // read_message has checked as the session would.
             send(out, error_message("bad_message", e.what()));
         } catch (const std::exception& e) {
             // A DiceError when the test case's dice list runs out, a SaveError when the save

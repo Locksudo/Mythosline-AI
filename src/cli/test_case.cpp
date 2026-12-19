@@ -1,6 +1,6 @@
 // Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys,
-// BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator` and BRIEF-S6-13's sessions: `[opening]`, `close` and
-// `open`), and checking a tool result against what it expects.
+// BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator`, BRIEF-S6-13's sessions: `[opening]`, `close` and
+// `open`, and BRIEF-S6-14's `correct`), and checking a tool result against what it expects.
 //
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
@@ -48,8 +48,13 @@ const char* const kNarrate = "engine.narrate";
 enum class ReplyOf { Model, Summary, Narrator };
 
 // What a turn's table plays (BRIEF-S6-13, choice 10): a player's line; a session's opening, from
-// `[opening]` or a turn with `open = true`; or a closing, a turn with `close = true`.
-enum class TurnOf { Player, Opening, Closing };
+// `[opening]` or a turn with `open = true`; or a closing, a turn with `close = true`. From BRIEF-S6-14
+// a turn with `correct` is a correction, which plays no new turn.
+enum class TurnOf { Player, Opening, Closing, Correction };
+
+// The words of a correction's problems (BRIEF-S6-14, choice 11), as serve refuses a `correct` message.
+const char* const kNotAPlayedTurn = "'turn' must be the number of a turn already played";
+const char* const kEmptyNote = "'note' must be a string that is not empty";
 
 // The ranges of the budget keys' whole numbers (SessionOptions and Response).
 constexpr std::int64_t kLeastContextTokens = 1000;
@@ -315,6 +320,12 @@ public:
             for (const SourcePos& pos : resumes_) add(problems_, pos, "'resume' needs 'seed': a save keeps only seeded dice");
         }
         if (!turns) add(problems_, at_file(), "missing key 'turn'");
+        // A correction names a turn already played: [opening] is turn 1, and each turn before the
+        // correction that plays one (a player's, a closing or an opening) is the next (BRIEF-S6-14).
+        const int opened = case_.opening ? 1 : 0;
+        for (const auto& [pos, turn, played] : corrected_) {
+            if (turn > opened + played) add(problems_, pos, kNotAPlayedTurn);
+        }
         // An experience with [session] opens each session first (BRIEF-S6-13, choice 10).
         if (turns && !opening && checked_.game.session) {
             add(problems_, turn_pos_, "the session opens first: give its replies in '[opening]'");
@@ -489,7 +500,8 @@ private:
         }
 
         // The turn after a closing turn opens the next session; no other turn may. A turn with both
-        // `close` and `open` is read as a closing turn, which takes no `open`.
+        // `close` and `open` is read as a closing turn, which takes no `open`. A turn with `correct`
+        // that is neither is a correction (BRIEF-S6-14).
         TurnOf of = close ? TurnOf::Closing : TurnOf::Player;
         if (after_closing) {
             if (open && !close) {
@@ -500,13 +512,21 @@ private:
         } else if (open) {
             add(problems_, table.find("open")->key_pos, "'open' is only for the turn after a closing turn");
         }
+        if (of == TurnOf::Player && table.find("correct") != nullptr) of = TurnOf::Correction;
         case_.turns.push_back(read_turn_table(node, k, of));
+        // A correction plays no new turn (BRIEF-S6-14); a closing with no [session] returned above.
+        if (of != TurnOf::Correction) ++played_;
     }
 
     // The keys a turn of kind `of` refuses, each with the reason (BRIEF-S6-13, choice 10): an
     // opening takes no player's keys, and neither `close` nor, in [opening], `resume` or `open`; a
-    // closing takes no player's keys, and neither `resume` nor `open`. Empty if `key` is allowed.
+    // closing takes no player's keys, and neither `resume` nor `open`. A correction takes no `player`,
+    // and nothing of a fold, which it never makes (BRIEF-S6-14, choice 11). Empty if `key` is allowed.
     static std::string refused_key(TurnOf of, bool table_of_opening, const std::string& key) {
+        if (of == TurnOf::Correction) {
+            const bool refused = key == "player" || key == "summary" || key == "folded";
+            return refused ? "a correction takes no " + in_quotes(key) : std::string();
+        }
         static const char* const kPlayerKeys[] = {"player", "by", "correct"};
         bool refused = false;
         for (const char* k : kPlayerKeys) refused = refused || key == k;
@@ -584,16 +604,21 @@ private:
                 narrator = &value;
                 turn.narrator_pos = value.key_pos;
                 read_narrator(value, k, turn);
+            } else if (key == "correct" && of == TurnOf::Correction) {
+                read_correct(value, turn);
             } else {
                 add(problems_, value.key_pos, "unknown key " + in_quotes(key));
             }
         }
-        // An opening or a closing plays no player's line (BRIEF-S6-13, choice 10).
+        // An opening or a closing plays no player's line (BRIEF-S6-13, choice 10), and a correction
+        // replays the line of the turn it corrects, if any (BRIEF-S6-14).
         const bool player_turn = of == TurnOf::Player;
+        const bool correction = of == TurnOf::Correction;
         if (!player && player_turn) add(problems_, node.pos, "missing key 'player'");
-        // A turn may leave out its player only when the experience has one (design section 16).
+        // A turn may leave out its player only when the experience has one (design section 16); a
+        // correction names its player as a turn does.
         const std::vector<std::string>& players = checked_.game.players;
-        if (!by && player_turn) {
+        if (!by && (player_turn || correction)) {
             if (players.size() == 1) {
                 turn.by = players.front();
             } else {
@@ -602,8 +627,9 @@ private:
                     "player");
             }
         }
-        // A turn that the session's ceiling stops makes no call, so it needs no reply.
-        if (!turn.budget_spent) {
+        // A turn that the session's ceiling stops makes no call, so it needs no reply; nor does a
+        // correction recorded only, and the replay's replies are left to be counted when it is played.
+        if (!turn.budget_spent && !correction) {
             if (!model) add(problems_, node.pos, "missing key 'model'");
             if (no_reply != nullptr) add(problems_, no_reply->key_pos, "'model' must hold at least one reply");
         }
@@ -614,6 +640,43 @@ private:
             add(problems_, narrator->key_pos, "'narrator' needs a call to engine.narrate in 'model'");
         }
         return turn;
+    }
+
+    // A correction's `correct` (BRIEF-S6-14, choice 11): a table of `turn`, a whole number from 1 and
+    // no more than the turns played before it (checked once [opening] is known), and `note`, a text
+    // that is not empty once spaces are trimmed. A problem is at its key: at `correct`'s, when the
+    // key is missing.
+    void read_correct(const Node& node, TestTurn& turn) {
+        const auto* table = std::get_if<NodeTable>(&node.data);
+        if (table == nullptr) {
+            add(problems_, node.key_pos, "'correct' must be a table");
+            return;
+        }
+        TestCorrection out;
+        bool ok = true;
+        const Node* number = table->find("turn");
+        const auto* whole = number != nullptr ? std::get_if<std::int64_t>(&number->data) : nullptr;
+        if (whole == nullptr || *whole < 1 || *whole > kMostInt) {
+            add(problems_, number != nullptr ? number->key_pos : node.key_pos, kNotAPlayedTurn);
+            ok = false;
+        } else {
+            out.turn = static_cast<int>(*whole);
+            corrected_.push_back(Corrected{number->key_pos, out.turn, played_});
+        }
+        const Node* note = table->find("note");
+        const auto* text = note != nullptr ? std::get_if<std::string>(&note->data) : nullptr;
+        if (text == nullptr || text->find_first_not_of(" \t") == std::string::npos) {
+            add(problems_, note != nullptr ? note->key_pos : node.key_pos, kEmptyNote);
+            ok = false;
+        } else {
+            out.note = *text;
+        }
+        for (std::size_t i = 0; i < table->keys.size() && i < table->values.size(); ++i) {
+            if (table->keys[i] != "turn" && table->keys[i] != "note") {
+                add(problems_, table->values[i].key_pos, "unknown key " + in_quotes(table->keys[i]));
+            }
+        }
+        if (ok) turn.correct = std::move(out);
     }
 
     // A turn's `by`, read as the game builder reads experience.toml's `start`: a reference, here to
@@ -881,6 +944,15 @@ private:
     std::vector<SourcePos> resumes_;                 // the key of every `resume` read
     SourcePos turn_pos_;                             // the `turn` key
     bool after_closing_ = false;                     // the turn read last is a closing turn (BRIEF-S6-13)
+    // Corrections (BRIEF-S6-14): the turns [[turn]] has played so far (not counting [opening]), and
+    // each correction's `turn` key, number, and the turns played before it.
+    int played_ = 0;
+    struct Corrected {
+        SourcePos pos;
+        int turn = 0;
+        int played = 0;
+    };
+    std::vector<Corrected> corrected_;
     TestCase case_;
 };
 

@@ -10,6 +10,7 @@
 //   engine serve <experience> --scripted <test case> [--stats]
 //   engine snapshot <experience>
 //   engine owns <experience> --as <owner> [--since <snapshot>]
+//   engine corrections <save>
 //   engine --help
 //
 // Exit codes: 0 no problems, 1 problems (or a failed test or session, for validate --strict a
@@ -63,6 +64,7 @@ std::string usage_of(const std::string& command) {
     if (command == "serve") return std::string(kServeLiveUsage) + ", or " + kServeScriptedUsage;
     if (command == "snapshot") return kSnapshotUsage;
     if (command == "owns") return kOwnsUsage;
+    if (command == "corrections") return kCorrectionsUsage;
     return "";
 }
 
@@ -79,6 +81,7 @@ void print_help(Output& out) {
     out.line(std::string("       ") + kServeScriptedUsage);
     out.line(std::string("       ") + kSnapshotUsage);
     out.line(std::string("       ") + kOwnsUsage);
+    out.line(std::string("       ") + kCorrectionsUsage);
     out.line("       engine --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
@@ -96,6 +99,10 @@ void print_help(Output& out) {
     out.line("owns      report every changed path outside one owner's part of the experience, by");
     out.line("          experience.toml's [owners] table as it stands now; the changed paths are read");
     out.line("          from standard input, one per line, or worked out with --since");
+    out.line("corrections");
+    out.line("          list every correction recorded in a save, by turn: who made it, its note and");
+    out.line("          whether it played the turn again; and every narration flag, as a candidate");
+    out.line("          correction. It reads the save alone and changes nothing");
     out.line("");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
@@ -247,7 +254,7 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
         *slot = argv[++i];
     }
 
-    if (!args.experience) return "missing <experience>";
+    if (!args.experience) return args.command == "corrections" ? "missing <save>" : "missing <experience>";
     if (args.only) {
         while (!args.only->empty() && args.only->back() == '/') args.only->pop_back();  // a trailing '/' is ignored
         if (args.only->empty()) return "'--only' needs a directory of the experience";
@@ -390,6 +397,7 @@ int run(const Arguments& args, Output& out, Output& err) {
     const std::filesystem::path experience(*args.experience);
     const std::string only = args.only ? *args.only : std::string();
     if (args.command == "validate") return run_validate(experience, only, out, args.strict);
+    if (args.command == "corrections") return run_corrections(experience, out);  // the save
     if (args.command == "test") return run_tests(experience, only, args.stats, out);
 
     StdInput in;

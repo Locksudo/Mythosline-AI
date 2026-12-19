@@ -6,6 +6,7 @@
 add_library(engine_cli STATIC
     command_line.cpp
     console.cpp
+    corrections.cpp
     owners.cpp
     roles.cpp
     serve.cpp

@@ -11,7 +11,7 @@ FAIL failing/tests/e_folded.toml
 failing/tests/e_folded.toml:19:1: turn 3: expected 1 turn folded into the summary, got 0
 failing/tests/e_folded.toml:26:1: turn 4: expected 2 turns folded into the summary, got 1
 FAIL failing/tests/f_context.toml
-failing/tests/f_context.toml:7:1: turn 1: the estimated context is 1139 tokens, more than the test's context_at_most of 700
+failing/tests/f_context.toml:7:1: turn 1: the estimated context is 1194 tokens, more than the test's context_at_most of 700
 failing/tests/f_context.toml:22:1: turn 4: the estimated context is 1216 tokens, more than the test's context_at_most of 700
 failing/tests/f_context.toml:29:1: turn 5: the estimated context is 808 tokens, more than the test's context_at_most of 700
 FAIL failing/tests/g_notices.toml

@@ -22,7 +22,9 @@ const std::string kHowToAct =
     "every player character, written by the engine from the game's state, so they are exact: where the story so far "
     "disagrees with a card, the card is right. Everything else is one line of the index, or of the entities made "
     "since the session began: call engine.look with an entity's ID, or with words, to read its card. A look-up that "
-    "finds nothing means only that nothing was found under those words, not that the thing does not exist.\n";
+    "finds nothing means only that nothing was found under those words, not that the thing does not exist. When a "
+    "player corrects a turn, the engine tells you at the start of the next turn: put it right in the story and with "
+    "ordinary calls; the dice already rolled stand.\n";
 
 // The system text of BRIEF-S6-06's choice 4 for the fixture: the experience's storyteller text; how
 // to act; the players, with the secrets line and the whisper line; the index of Game::entities.

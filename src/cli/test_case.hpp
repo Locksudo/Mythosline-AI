@@ -1,6 +1,6 @@
 // Private to the command-line program: a test case (BRIEF-S1-09's format, with BRIEF-S2-06's
-// budget keys, BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator`, and BRIEF-S6-13's `[opening]`, `close`
-// and `open`) read from the loader's Node tree,
+// budget keys, BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator`, BRIEF-S6-13's `[opening]`, `close`
+// and `open`, and BRIEF-S6-14's `correct`) read from the loader's Node tree,
 // the check of one tool result against what a test case expects, and the run of one test case.
 // nlohmann/json stays in test_case.cpp.
 #pragma once
@@ -37,6 +37,12 @@ struct TestBudget {
     std::optional<std::int64_t> session_tokens;  // at least 1
 };
 
+// A turn's `correct` (BRIEF-S6-14, choice 11): the turn corrected, and the note.
+struct TestCorrection {
+    int turn = 0;
+    std::string note;
+};
+
 struct TestTurn {
     std::string player;
     SourcePos pos;                     // the turn's table: where failures of the whole turn are reported
@@ -69,6 +75,10 @@ struct TestTurn {
     // Session::open once any `resume` is done. Neither has a player's line.
     bool close = false;
     bool open = false;
+    // A correction (BRIEF-S6-14, choice 11), played by Session::correct as the player of `by`, once
+    // any `resume` is done. Its `model`, `narrator`, `notices` and `results` are the replay's when it
+    // rewrites the latest turn; a correction recorded only is given none.
+    std::optional<TestCorrection> correct{};
 };
 
 struct TestCase {

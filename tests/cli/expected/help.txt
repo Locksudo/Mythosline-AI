@@ -5,6 +5,7 @@ usage: engine validate <experience> [--only <directory>] [--strict]
        engine serve <experience> --scripted <test case> [--stats]
        engine snapshot <experience>
        engine owns <experience> --as <owner> [--since <snapshot>]
+       engine corrections <save>
        engine --help
 
 validate  check an experience without running it; each problem is printed as
@@ -22,6 +23,10 @@ snapshot  write the hash and path of every file in the experience, one per line,
 owns      report every changed path outside one owner's part of the experience, by
           experience.toml's [owners] table as it stands now; the changed paths are read
           from standard input, one per line, or worked out with --since
+corrections
+          list every correction recorded in a save, by turn: who made it, its note and
+          whether it played the turn again; and every narration flag, as a candidate
+          correction. It reads the save alone and changes nothing
 
 --only <directory>    validate: report only the problems in files under this directory
                       of the experience; test: run only the test cases under it

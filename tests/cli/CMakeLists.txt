@@ -404,3 +404,17 @@ target_include_directories(cli_serve_sessions PRIVATE ${PROJECT_SOURCE_DIR}/src/
 engine_add_test(cli_play_close cli play_close_tests.cpp LIBS engine_cli)
 target_include_directories(cli_play_close PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_play_close PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_play_close")
+
+# Corrections and the rewrite of the latest turn (BRIEF-S6-14), on fixtures/corrections (a copy of
+# tests/game/fixtures/made with test cases that correct turns): serve --scripted answering each correct
+# with one of bad_message, correction or turn_replaced, a rewrite's replay and fresh state, and one that
+# cannot finish, and play's /correct on fixtures/sessions_solo; engine corrections on a save of that session, on one with none and on a directory
+# that is not a save; and test cases with `correct` turns, and each problem of their keys.
+engine_add_test(cli_serve_corrections cli serve_corrections_tests.cpp LIBS engine_cli nlohmann_json)
+target_include_directories(cli_serve_corrections PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_serve_corrections PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_serve_corrections")
+engine_add_test(cli_corrections_command cli corrections_command_tests.cpp LIBS engine_cli)
+target_include_directories(cli_corrections_command PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_corrections_command PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_corrections_command")
+engine_add_test(cli_test_correct cli test_correct_tests.cpp LIBS engine_cli)
+target_include_directories(cli_test_correct PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)

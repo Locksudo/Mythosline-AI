@@ -3,7 +3,8 @@
 // point loses nothing but the turn in progress. At the end it shows what the provider reported
 // over the run (BRIEF-S2-06). It plays only an experience with one player character (design
 // section 16); serve plays any. From BRIEF-S6-13 it plays a new session's opening before the first
-// prompt, and `/close` plays the closing and ends it.
+// prompt, and `/close` plays the closing and ends it. From BRIEF-S6-14 `/correct [turn] <note>`
+// corrects a turn, the latest when no number is given, and rewrites it when it is the latest.
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -82,6 +83,78 @@ void print_turn(const Game& game, const Session& session, const TurnResult& turn
     for (const NarrationFlag& flag : turn.flags) out.line(flag_line(turn.turn, flag));
     print_status(game, session, out);
     out.line("");
+}
+
+// Whether `s` is a whole number as typed: digits only, at least one.
+bool is_digits(std::string_view s) {
+    if (s.empty()) return false;
+    for (char c : s) {
+        if (c < '0' || c > '9') return false;
+    }
+    return true;
+}
+
+// The command `/correct`, alone or followed by a space or a tab; `rest` is set to what follows it.
+bool is_correct_command(std::string_view typed, std::string_view& rest) {
+    constexpr std::string_view kCommand = "/correct";
+    if (typed.compare(0, kCommand.size(), kCommand) != 0) return false;
+    rest = typed.substr(kCommand.size());
+    return rest.empty() || is_blank(rest.front());
+}
+
+// `/correct [turn] <note>` (BRIEF-S6-14, choice 9), `rest` being what follows the command: a turn's
+// number if the first word is a whole number, else the latest turn; the rest, trimmed, is the note.
+// A mistake prints one line and sends nothing. A correction recorded only prints that it is; a
+// rewrite prints the replay as any turn, after a line that says so, and one that cannot finish prints
+// its notice and the status line. Returns false when the session cannot go on.
+bool play_correction(const Game& game, Session& session, std::string_view rest, Output& out) {
+    rest = trimmed(rest);
+    std::string number;  // the turn's number, as typed
+    const std::size_t space = rest.find_first_of(" \t");
+    const std::string_view first = rest.substr(0, space);
+    if (is_digits(first)) {
+        number = std::string(first);
+        rest = space == std::string_view::npos ? std::string_view() : trimmed(rest.substr(space));
+    }
+    if (rest.empty()) {
+        out.line("[Give a note: /correct [turn] <note>]");
+        return true;
+    }
+    int turn = session.latest_turn();
+    if (!number.empty()) {
+        // Too many digits for an int is no turn either.
+        turn = number.size() <= 9 ? std::stoi(number) : 0;
+    } else {
+        number = std::to_string(turn);
+    }
+    if (turn < 1 || turn > session.latest_turn()) {
+        out.line("[There is no turn " + number + " yet.]");
+        return true;
+    }
+
+    CorrectionResult corrected;
+    try {
+        corrected = session.correct(game.players.front(), turn, std::string(rest));
+    } catch (const std::invalid_argument& e) {
+        // The note is not valid UTF-8, as a terminal not set to UTF-8 sends it: nothing was sent.
+        out.line(std::string("[That correction was not sent: ") + e.what() + ".]");
+        return true;
+    } catch (const std::exception& e) {  // the save could not be written, or a DiceError
+        out.line(e.what());
+        return false;
+    }
+    if (!corrected.rewrite) {
+        out.line("[The correction of turn " + std::to_string(turn) + " is recorded.]");
+    } else if (corrected.finished) {
+        out.line("[Turn " + std::to_string(turn) + " is played again.]");
+        print_turn(game, session, corrected.turn, out);
+    } else {
+        // The original narration stands, and is on the screen already.
+        TurnResult failed = corrected.turn;
+        failed.narration.clear();
+        print_turn(game, session, failed, out);
+    }
+    return true;
 }
 
 // a + b for counts that are never below 0, held at the largest 64-bit count instead of overflowing,
@@ -220,6 +293,10 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
         const std::string_view typed = trimmed(line);
         if (typed.empty()) continue;
         if (typed == "/quit") return 0;
+        if (std::string_view rest; is_correct_command(typed, rest)) {
+            if (!play_correction(game, *session, rest, out)) return 1;
+            continue;
+        }
         if (typed == "/close") {
             // The closing turn, printed as a turn is; then play ends as at /quit (choice 9).
             TurnResult closing;

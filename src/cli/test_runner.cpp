@@ -1,7 +1,8 @@
 // `engine test`: runs every test case of an experience with fixed dice and a scripted backend for
 // each role (BRIEF-S6-10): the thinker's, the narrator's and the summary's. From BRIEF-S6-13 a test
 // case of an experience with [session] plays its [opening] first, and a turn may close the session
-// or open the next one.
+// or open the next one. From BRIEF-S6-14 a turn may correct an earlier one, which plays the replay
+// when the correction rewrites the latest turn.
 //
 // A test stops at the first turn that leaves the session somewhere the test does not describe: a
 // summary call made or not made against the test, the session's ceiling spent or not against it,
@@ -222,12 +223,15 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         try {
             if (opening) {
                 result = session->open();
+            } else if (turn.correct) {
+                result = session->correct(turn.by, turn.correct->turn, turn.correct->note).turn;
             } else if (turn.close) {
                 result = session->close();
             } else {
                 result = session->play_turn(turn.by, turn.player);
             }
-        } catch (const std::exception& e) {  // a DiceError: the dice list ran out, or a value does not fit
+        } catch (const std::exception& e) {  // a DiceError: the dice list ran out, or a value does not fit;
+                                             // or a correction the session refused
             const Clock::duration took = Clock::now() - start;
             if (took > slowest) slowest = took;
             failures.push_back(Problem{turn.pos, prefix + e.what()});

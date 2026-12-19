@@ -1,0 +1,63 @@
+# Corrections in a test case (BRIEF-S6-14, choice 11), which engine test plays. Seeded, so that the
+# session can be continued from its save: Wren's Charisma 3 + Persuasion 2 rolls 5, 7 and 6 and, as
+# Hunger dice, 10 and 7, in the turn and in each replay of it.
+#
+# Turn 1: Wren talks to Marcus, a check against 2, and the Storyteller makes person.ilse. Ash corrects
+# it, which records the correction only: it is not his turn. Wren corrects it, and the replay checks
+# against 4 and makes no one. Then the session is continued from its save, and Wren corrects the turn
+# again: the second replay, from the same place, checks against 3 and makes ilse again. Turn 2 is
+# Ash's, and the state at the end is the second replay's.
+seed = 2026
+
+[[turn]]
+by = "character.wren"
+player = "I tell Marcus the Prince is expecting me."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the ferryman's widow", pronoun = "she" } } },
+  { call = "engine.narrate", args = { beat = "Marcus waves Wren through; a woman waits by the water." } },
+]
+narrator = "Marcus waves Wren through; a woman waits by the water."
+
+[[turn]]
+by = "character.ash"
+correct = { turn = 1, note = "Wren was polite about it." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1, note = "Marcus is wary tonight: difficulty 4, and no one else is there." }
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { call = "engine.narrate", args = { beat = "Marcus hears Wren out, alone at the door." } },
+]
+narrator = "Marcus hears Wren out, alone at the door."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 4, passed = true, normal = [5, 7, 6], hunger = [10, 7] } },
+]
+
+[[turn]]
+resume = true
+by = "character.wren"
+correct = { turn = 1, note = "Difficulty 3, and the ferryman's widow is there after all." }
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the ferryman's widow", pronoun = "she" } } },
+  { call = "engine.narrate", args = { beat = "Marcus waves Wren through; a woman waits by the water." } },
+]
+narrator = "Marcus waves Wren through; a woman waits by the water."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 3, passed = true, normal = [5, 7, 6], hunger = [10, 7] } },
+  { ok = true },
+]
+
+[[turn]]
+by = "character.ash"
+player = "I follow her in."
+model = [
+  { call = "engine.narrate", args = { beat = "Ash follows Wren in." } },
+]
+narrator = "Ash follows Wren in."
+
+[expect]
+"person.ilse.epithet" = "the ferryman's widow"
+"character.wren.knows" = ["fact.prince"]

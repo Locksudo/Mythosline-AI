@@ -98,6 +98,11 @@ std::string system_text(const Game& game, const Store* began = nullptr);
 inline constexpr std::string_view kSessionTurns =
     "A session opens and closes with a turn of its own: the engine tells you which, and what to do in it.";
 
+// The sentence "## How to act" ends with, for every experience (BRIEF-S6-14, choice 7).
+inline constexpr std::string_view kCorrectionsSentence =
+    "When a player corrects a turn, the engine tells you at the start of the next turn: put it right in the story "
+    "and with ordinary calls; the dice already rolled stand.";
+
 // The part sent fresh each turn (BRIEF-S6-06, choice 5), the first text block of the newest player
 // message: the current scene's ID; the cards of who is present; the index lines of the entities in
 // `store` whose IDs are not in `began` (those the session began with), or "(Nothing yet.)"; the story
@@ -138,6 +143,16 @@ std::string session_action_text(const std::string& action, bool opening, const s
 // "\n## Told since the last turn\n", then "- <line>" for each, every line ending in '\n'; empty
 // when there are none.
 std::string told_section(const std::vector<std::string>& told);
+
+// A correction as the next turn's fresh part tells it (BRIEF-S6-14, choice 7), without the leading
+// "- ": "Turn <n>: corrected by <by>: <note>", with " (the turn was played again)" after <by> when it
+// rewrote the turn.
+std::string correction_told_line(int turn, const std::string& by, const std::string& note, bool rewrite);
+
+// What the part sent fresh to a replay's thinker ends with, after its "Told since the last turn"
+// (BRIEF-S6-14, choice 5): "\n## This turn is being played again\n<by> corrected it: <note>\n" and the
+// line that asks for the turn again, every line ending in '\n'.
+std::string played_again_section(const std::string& by, const std::string& note);
 
 // The end of a fresh part that lists `whispers`: "\n## Whispers in the turns below\n", then
 // "To <player>: <text>" for each, every line ending in '\n'; empty when there are none.

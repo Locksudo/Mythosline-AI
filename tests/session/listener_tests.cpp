@@ -61,6 +61,7 @@ const char* notice_kind(NoticeKind kind) {
         case NoticeKind::SummaryFailed: return "SummaryFailed";
         case NoticeKind::BudgetSpent: return "BudgetSpent";
         case NoticeKind::NoBrief: return "NoBrief";
+        case NoticeKind::RewriteFailed: return "RewriteFailed";
     }
     return "?";
 }

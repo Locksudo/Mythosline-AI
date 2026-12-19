@@ -84,3 +84,14 @@ foreach(test session_open_close session_open_kept session_without_sessions)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage six's fourth phase (BRIEF-S6-14): corrections recorded and told, the latest turn rewritten and
+# continued from its save, and a rewrite that cannot finish; over the coterie, tests/game/fixtures/sessions
+# (read where it is) and tests/session/fixtures/made.
+engine_add_test(session_corrections session corrections_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_rewrite session rewrite_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_rewrite_failed session rewrite_failed_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_corrections session_rewrite session_rewrite_failed)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

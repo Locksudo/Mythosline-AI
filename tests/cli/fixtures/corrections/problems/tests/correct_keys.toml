@@ -1,0 +1,49 @@
+# Each problem a correction's keys can have in a test case (BRIEF-S6-14, choice 11), at its key.
+seed = 1
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+
+[[turn]]
+by = "character.wren"
+player = "A correction plays no line of its own."
+correct = { turn = 1, note = "Wetter." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 0, note = "Wetter." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = "one", note = "Wetter." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 2, note = "Wetter." }
+
+[[turn]]
+by = "character.wren"
+correct = { note = "Wetter." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1, note = 3 }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1, note = "  " }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1 }
+
+[[turn]]
+by = "character.wren"
+correct = 1
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1, note = "Wetter.", why = "It rained." }
+summary = { text = "Nothing is folded by a correction." }

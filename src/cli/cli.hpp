@@ -134,6 +134,16 @@ inline constexpr const char* kOwnsUsage = "engine owns <experience> --as <owner>
 // saying why goes to `err` ("engine: cannot read '<path>': <reason>"), and it returns 1; else 0.
 int run_snapshot(const std::filesystem::path& experience, Output& out, Output& err);
 
+// engine corrections (design section 13, D-084; BRIEF-S6-14, choice 10): reads the save in `save`,
+// with no experience, and prints on `out`, in log order, one line for each correction line, "turn
+// <n>: correction by <by>, the turn played again: <note>" or "turn <n>: correction by <by>: <note>",
+// and one for each flag line, "turn <n>: narration flag, a candidate correction: possible leak:
+// <words>" (or "unrecorded: <words>"), the words joined by ", "; then "<k> corrections, <m> flags",
+// singular when 1. Changes nothing. A save it cannot read is reported on `out` as play reports one,
+// and it returns 1; else 0.
+inline constexpr const char* kCorrectionsUsage = "engine corrections <save>";
+int run_corrections(const std::filesystem::path& save, Output& out);
+
 struct OwnsOptions {
     std::filesystem::path experience;
     std::string owner;                            // --as, as the owners table names it
@@ -228,8 +238,9 @@ int serve_not_started(Output& out, Output& err, const std::string& reason) noexc
 
 // The message loop once the session is made, at protocol 3: sends ready and state; plays a new
 // session's opening, when Session::needs_opening (BRIEF-S6-13); then plays a turn for each turn
-// message, until the input ends or a close message has been answered with the closing (returns 0), or
-// the session fails (returns 1).
+// message and records or rewrites a turn for each correct message (BRIEF-S6-14), until the input
+// ends or a close message has been answered with the closing (returns 0), or the session fails
+// (returns 1).
 // Every message but an error is sent once to each player who may see it (design section 17), in the
 // order of game.players, naming that player as its viewer. If `slowest` is not null, raises it to
 // the longest turn. Tests run it with the scripted backend.

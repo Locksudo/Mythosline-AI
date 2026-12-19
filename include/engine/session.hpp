@@ -48,6 +48,7 @@ enum class NoticeKind {
     SummaryFailed,     // the summary call failed, was refused or gave no text
     BudgetSpent,       // the session's ceiling stopped a call
     NoBrief,           // the thinker handed over no brief, even when asked again; no narration (stage six)
+    RewriteFailed,     // a rewrite of the latest turn could not finish; the turn stands as it was (BRIEF-S6-14)
 };
 
 struct Notice {
@@ -104,6 +105,15 @@ struct TurnListener {
     // experience with no [session], an empty `turn`, and nothing more. Called first, before anything
     // else is told.
     std::function<void(std::optional<int> turn)> on_closing;
+    // A correction of turn `turn` by the player of `by`, with `note`, was recorded without a rewrite
+    // (design section 16; BRIEF-S6-14): called once it is saved, and nothing more is told of it.
+    std::function<void(int turn, const std::string& by, const std::string& note)> on_correction;
+    // A rewrite of turn `turn`, at the correction of the player of `by` with `note`, has begun: called
+    // first in the rewrite, before anything of the replay is told. `player` is whose line the turn
+    // played, empty for an opening turn, and `line` the line, or the opening's instruction line.
+    std::function<void(int turn, const std::string& by, const std::string& note, const std::string& player,
+                       const std::string& line)>
+        on_turn_replaced;
 };
 
 // What the narration check flagged in a turn's narration (design section 17, D-082).
@@ -129,6 +139,13 @@ struct TurnResult {
     std::string brief{};                    // the brief the engine wrote for the narrator; empty if none was handed over
     std::string thinker_text{};             // the thinker's own text: its replies' texts, those not empty, joined by a blank line
     std::vector<NarrationFlag> flags{};     // what the narration check flagged, possible_leak first (stage six)
+};
+
+// What came of a correction (design section 16; BRIEF-S6-14).
+struct CorrectionResult {
+    bool rewrite = false;   // the correction rewrote the latest turn, or began to
+    bool finished = false;  // the rewrite finished; false when it failed and the original turn stands
+    TurnResult turn;        // when rewrite: the replay, numbered as the turn; on failure its narration is the original's
 };
 
 // The status lines `player` may see (design sections 15 and 17): status_lines (BRIEF-S6-08) for
@@ -204,8 +221,20 @@ public:
     // nothing and returns a TurnResult whose turn is 0. Throws std::logic_error if already closed,
     // or, for an experience with [session], when no session is open.
     TurnResult close(const TurnListener& listener = {});
-    // True once close() has returned in this run; play_turn, open and close then throw std::logic_error.
+    // True once close() has returned in this run; play_turn, open, close and correct then throw
+    // std::logic_error.
     bool closed() const;
+
+    // Corrections (design section 16, D-084, D-090; BRIEF-S6-14). Records `player`'s correction of
+    // turn `turn` with `note`, and rewrites that turn when it is the latest, it is `player`'s own turn
+    // or an opening turn, and the session can restore the turn's start: the store and the dice are set
+    // back to the turn's replay point and the turn is played again with the note given to the thinker,
+    // finishing in its place or, if it cannot, leaving the original turn as it was. Throws
+    // std::invalid_argument, before anything is saved or told, if `player` is not one of
+    // Game::players, `turn` is not from 1 to latest_turn(), or `note` is empty once spaces are trimmed
+    // or not valid UTF-8; std::logic_error once closed().
+    CorrectionResult correct(const std::string& player, int turn, const std::string& note,
+                             const TurnListener& listener = {});
 
     // The ceiling on tokens per session in force: the option, else the experience's, else none.
     std::optional<std::int64_t> ceiling() const;
@@ -229,9 +258,40 @@ private:
 
     // What a turn plays (BRIEF-S6-13): a player's line, or a session's opening or closing.
     enum class TurnKind { Player, Opening, Closing };
+
+    // A turn played again (BRIEF-S6-14, choice 5): what its thinker is told, and what came of it.
+    struct Replay {
+        std::vector<std::string> told;      // the "Told since the last turn" lines, this correction last
+        std::string again;                  // the section "## This turn is being played again", '\n' first
+        bool kept = false;                  // out: the narrator's reply was kept, so the replay finished
+        std::vector<LogRecord> usage{};     // out: a usage line for each call the replay made, in order
+    };
+
     // Plays one turn of `kind`: for a player's turn, `player`'s line `input`; for an opening or a
-    // closing, `input` is its instruction line and `player` is empty.
-    TurnResult play(TurnKind kind, const std::string& player, const std::string& input, const TurnListener& listener);
+    // closing, `input` is its instruction line and `player` is empty. With `replay`, the latest turn is
+    // played again from its replay point, which the caller has restored (BRIEF-S6-14): no first line is
+    // written and nothing is folded; the notice that ends a replay that cannot finish is not added or
+    // told; and no snapshot is written.
+    TurnResult play(TurnKind kind, const std::string& player, const std::string& input, const TurnListener& listener,
+                    Replay* replay = nullptr);
+
+    // What the latest turn needs to be played again (BRIEF-S6-14, choice 4): the turn, and the session
+    // as it stood at the turn's replay point, just after its first line and its fold.
+    struct ReplayPoint {
+        int turn = 0;
+        TurnKind kind = TurnKind::Player;
+        std::string player{};          // whose line it was; empty for an opening or a closing turn
+        std::string line{};            // the line, or the turn's instruction line
+        std::size_t position = 0;      // the log position of the replay point; 0 when not saving
+        Store store;
+        Dice dice{};
+        std::string scene{};
+        std::size_t turns_before = 0;  // the turns played before it: transcript_'s size
+        std::string summary{};
+        std::size_t folded = 0;
+        std::vector<std::string> told{};  // what the turn's thinker was told under "Told since the last turn"
+        std::string last_record{};
+    };
 
     const Game* game_;
     ModelRoles roles_;                      // none null
@@ -260,6 +320,8 @@ private:
     // The IDs of the entities the store held when the current session began (choice 6): just before
     // its opening line, for an experience with [session] that has one; else Game::entities.
     std::set<std::string> began_with_;
+    // Corrections (BRIEF-S6-14): the latest turn's replay point, when the session can restore it.
+    std::optional<ReplayPoint> replay_point_;
 };
 
 }  // namespace engine

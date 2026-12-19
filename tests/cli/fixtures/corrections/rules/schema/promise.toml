@@ -1,0 +1,20 @@
+# A promise made in play, in the words spoken; made by action.swear's script, not by the Storyteller directly.
+index = "words"
+fade = "faded"
+
+[values.words]
+kind = "text"
+max_length = 120
+
+[values.owed_to]
+kind = "reference"
+
+[values.witnesses]
+kind = "list"
+items = "reference"
+default = []
+max_items = 2
+
+[values.faded]
+kind = "boolean"
+default = false
