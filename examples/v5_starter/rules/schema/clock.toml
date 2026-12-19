@@ -1,0 +1,21 @@
+# A clock: something coming, as a number of segments that fill as it draws near, such as a rival's
+# patience or a hunter closing in. The player sees it; secret_clock is the Storyteller's own.
+creatable = true
+index = "title"
+audience = "everyone"
+
+[values.title]
+kind = "text"
+
+[values.segments]
+kind = "integer"
+min = 1
+max = 12
+
+# The segments filled so far, which the Storyteller moves with engine.set_value.
+[values.filled]
+kind = "integer"
+min = 0
+max = 12
+default = 0
+storyteller = true

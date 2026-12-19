@@ -1,0 +1,12 @@
+# Session zero: before the first night is played, the Storyteller and the player build the world
+# and the player's character together, and play then goes on in the world they made. The scene
+# names the player's character, the chronicle and the two rulings, so that all their cards are in
+# front of the Storyteller while the world is built.
+title = "Session zero"
+description = """
+Before the first night: the Storyteller and the player sit down together to build the city, the \
+player's character and the people around them. Nothing about the world is settled yet. Whatever is \
+agreed here is so from now on."""
+characters = ["character.player"]
+cites = ["ruling.messy_critical", "house_rule.compulsion_die"]
+chronicle = "chronicle.main"

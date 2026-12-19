@@ -1,0 +1,9 @@
+# The die of the table's house rule on a messy critical (table/house_rules/compulsion_die.toml): the
+# Storyteller calls it after a messy critical, and compulsion.lua rolls one six-sided die. Every
+# player sees it.
+description = """
+Roll the six-sided die of this table's house rule after a messy critical by the player's character: \
+on a 1, 2 or 3 their clan's Compulsion takes hold of them until the scene ends; on a 4, 5 or 6 the \
+Beast's mark is the messy success alone. Returns die and takes_hold. Every player sees this call."""
+script = "compulsion.lua"
+audience = "everyone"

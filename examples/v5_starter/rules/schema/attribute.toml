@@ -1,0 +1,7 @@
+# An attribute: one of a character's innate capacities. Each character rates every attribute
+# (rules/schema/character.toml).
+[values.label]
+kind = "text"
+
+[values.description]
+kind = "text"

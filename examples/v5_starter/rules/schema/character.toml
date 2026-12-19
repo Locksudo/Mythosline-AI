@@ -1,0 +1,139 @@
+# A V5 character. In the starter the only character is the player's own, characters/player.toml,
+# which starts blank and is made at session zero by action.create_character; everyone else the
+# story meets is a person (rules/schema/person.toml), made in play. Every character rates every
+# trait: a value named by the trait's ID, from 1 to 5 for an attribute and from 0 (untrained) to 5
+# for a skill. Adding a trait to rules/ means adding its rating here, to the character file and to
+# action.create_character.
+
+# A character's values are seen by every player unless a value says otherwise (design section 17).
+audience = "everyone"
+
+# The engine writes the pronoun and the voice first on the character's card and in the brief's
+# Present line (design section 10).
+pronoun = "pronoun"
+voice = "voice"
+
+# The texts that session zero settles, empty until then.
+[values.name]
+kind = "text"
+default = ""
+
+[values.concept]
+kind = "text"
+default = ""
+
+# A character's clan is known to its own player only.
+[values.clan]
+kind = "text"
+default = ""
+audience = "owner"
+
+# How the character is spoken of, such as "she", "he" or "they". No default, so every character
+# file gives one (validate warns of a character with none).
+[values.pronoun]
+kind = "text"
+
+# How the character speaks, in a few words, such as "dry, clipped, never raises her voice".
+[values.voice]
+kind = "text"
+default = ""
+
+# What the character wants, and what they need, which may not be the same: the Storyteller's test
+# of a good beat (experience.toml's storyteller text). Seen by the Storyteller only, written at
+# session zero with engine.set_value and rewritten as play reveals more.
+[values.want]
+kind = "text"
+default = ""
+storyteller = true
+audience = "storyteller"
+
+[values.need]
+kind = "text"
+default = ""
+storyteller = true
+audience = "storyteller"
+
+# False until action.create_character makes the character, which it does once.
+[values.created]
+kind = "boolean"
+default = false
+
+# Hunger rises and falls in play: action.rouse and the Rouse Check on waking (action.wake) may raise
+# it, and action.feed lowers it. action.check rolls this many of a pool's dice as Hunger dice.
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5
+
+# Two trackers, Health and Willpower. Each has `max` boxes, and every box is empty, holds
+# superficial damage or holds aggravated damage, so superficial + aggravated is at most max. The
+# schema cannot check that sum: the character file keeps to it, and action.damage, which marks the
+# damage, never takes it past max. action.create_character sets both trackers from the ratings.
+[values.health_max]
+kind = "integer"
+min = 0
+max = 10
+
+[values.health_superficial]
+kind = "integer"
+min = 0
+max = 10
+
+[values.health_aggravated]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_max]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_superficial]
+kind = "integer"
+min = 0
+max = 10
+
+[values.willpower_aggravated]
+kind = "integer"
+min = 0
+max = 10
+
+[values."attribute.charisma"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.wits"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.resolve"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."skill.persuasion"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.intimidation"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.awareness"]
+kind = "integer"
+min = 0
+max = 5
+
+# The facts the character knows. A player sees which facts their character knows, and, through
+# rules/schema/fact.toml's seen_through, the text of each of them, which is otherwise seen by the
+# Storyteller only.
+[values.knows]
+kind = "list"
+items = "reference"
+default = []
+audience = "owner"

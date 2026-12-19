@@ -1,0 +1,8 @@
+# This table's house rule on a messy critical: a six-sided die decides whether the clan's
+# Compulsion follows it. action.compulsion rolls the die. The ruling on the rules as written is
+# rules/rulings/messy_critical.toml.
+words = """
+After a messy critical by the player's character, roll one six-sided die. On a 1, 2 or 3 their \
+clan's Compulsion takes hold of them until the scene ends; on a 4, 5 or 6 the Beast's mark is the \
+messy success alone."""
+applies_to = ["action.check", "action.sense", "action.spot", "action.compulsion"]

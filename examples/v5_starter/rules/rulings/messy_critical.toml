@@ -1,0 +1,9 @@
+# A ruling on the system as written: what a messy critical means. action.check, action.sense and
+# action.spot return messy = true for one; this says, in prose, what the Storyteller makes of it.
+# The table's house rule on the same moment is table/house_rules/compulsion_die.toml.
+words = """
+A messy critical is a success won the Beast's way. The character gets what they were after, but \
+the Hunger in them shapes how: too much force, a flash of fang, a cruelty they did not intend. \
+Narrate the success, then the cost the character would not have chosen."""
+level = "system"
+applies_to = ["action.check", "action.sense", "action.spot"]

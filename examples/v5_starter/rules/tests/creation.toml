@@ -1,0 +1,86 @@
+# Making the player's character, action.create_character, on its own: each way it refuses, then
+# the character made, then refused again, since a character is made once. Turn 1 is the session's
+# opening, which rolls nothing, since the character is not yet made. A refusal is a failed call with
+# the script's message, which names the line of create_character.lua that refused it, or the
+# engine's own message for a rating outside its parameter's numbers; nothing is changed. No die is
+# rolled. Each turn has at most two refusals, within the turn's limit of three.
+dice = []
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+# Two attributes at 3, then two skills at 2.
+[[turn]]
+player = "Wren Castell: Charisma 3, Wits 3, Resolve 1."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 3, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 2, resolve = 1, awareness = 2, intimidation = 2, persuasion = 0 } },
+  { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
+]
+narrator = "Those ratings do not fit. Choose again."
+results = [
+  { ok = false, error = "rules/actions/create_character.lua:53: the attributes must be one at 3, one at 2 and one at 1, not Charisma 3, Wits 3 and Resolve 1", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:58: the skills must be one at 2, one at 1 and one at 0, not Awareness 2, Intimidation 2 and Persuasion 0", rolls = [] },
+]
+
+# A rating past its parameter's maximum, refused before the script runs; then a blank name.
+[[turn]]
+player = "Charisma 4, then."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 4, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "action.create_character", args = { name = " ", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
+]
+narrator = "Not quite. Choose again."
+results = [
+  { ok = false, error = "parameter 'charisma': 4 is above the maximum 3" },
+  { ok = false, error = "rules/actions/create_character.lua:49: the character's name is blank", rolls = [] },
+]
+
+# The character made: Health 3 + Wits 2 = 5, Willpower Charisma 3 + Resolve 1 = 4, Hunger 1.
+[[turn]]
+player = "Charisma 3, Wits 2, Resolve 1; Persuasion 2, Intimidation 1, Awareness 0."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+results = [
+  { ok = true, result = { name = "Wren Castell", health = 5, willpower = 4 }, rolls = [] },
+]
+
+# Made once only.
+[[turn]]
+player = "Actually, can I start again as someone else?"
+model = [
+  { call = "action.create_character", args = { name = "Ash", concept = "A drifter", clan = "Gangrel", pronoun = "he", voice = "slow", charisma = 1, wits = 2, resolve = 3, awareness = 2, intimidation = 1, persuasion = 0 } },
+  { call = "engine.narrate", args = { beat = "Wren is already made; the Storyteller says so." } },
+]
+narrator = "Wren is already made, and the night has begun."
+results = [
+  { ok = false, error = "rules/actions/create_character.lua:45: character.player is already made: action.create_character makes the character once", rolls = [] },
+]
+
+[expect]
+"character.player.created" = true
+"character.player.name" = "Wren Castell"
+"character.player.concept" = "A neonate courier"
+"character.player.clan" = "Toreador"
+"character.player.pronoun" = "she"
+"character.player.voice" = "quick"
+"character.player.attribute.charisma" = 3
+"character.player.attribute.wits" = 2
+"character.player.attribute.resolve" = 1
+"character.player.skill.awareness" = 0
+"character.player.skill.intimidation" = 1
+"character.player.skill.persuasion" = 2
+"character.player.health_max" = 5
+"character.player.health_superficial" = 0
+"character.player.health_aggravated" = 0
+"character.player.willpower_max" = 4
+"character.player.willpower_superficial" = 0
+"character.player.willpower_aggravated" = 0
+"character.player.hunger" = 1

@@ -1,0 +1,125 @@
+# The damage script on its own: the sample's test case of the same name, played on the starter's
+# character. Turn 1 is the session's opening, whose Rouse Check on waking rolls nothing, since the
+# character is not yet made; turn 2 makes them, with Wits 2 (Health 3 + 2 = 5 boxes) and Charisma 3
+# and Resolve 1 (Willpower 3 + 1 = 4 boxes), all empty. Health is then filled and overwhelmed one
+# call at a time, and then Willpower is filled. Each result gives the superficial and aggravated
+# boxes after the call. Damage rolls no dice, so the dice list is empty and a single die drawn would
+# fail the test.
+#
+#   turn 3  4 superficial into empty boxes            4 superficial, 0 aggravated
+#   turn 4  1 aggravated into the last empty box      4, 1: full, so impaired
+#   turn 5  1 superficial with no empty box           3, 2: a superficial box turns aggravated
+#   turn 6  1 aggravated with no empty box            2, 3: the same
+#   turn 7  3 superficial, then 2 aggravated          0, 5: overwhelmed after two points; the
+#                                                     third point and both aggravated do nothing
+#   turn 8  an unknown tracker, then an unknown kind  refused by the script, nothing changed
+#   turn 9  5 superficial Willpower, from none        3, 1: four points fill the empty boxes, and
+#                                                     the fifth turns a superficial box aggravated
+dice = []
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+[[turn]]
+player = "I am Wren Castell, a Toreador courier: Charisma 3, Wits 2, Resolve 1, Persuasion 2, Intimidation 1."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+results = [
+  { ok = true, result = { name = "Wren Castell", health = 5, willpower = 4 } },
+]
+
+[[turn]]
+player = "A ghoul comes at me with a cosh before I can say a word."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 4 } },
+  { call = "engine.narrate", args = { beat = "The blows land hard, but the dead do not bruise easily." } },
+]
+narrator = "The blows land hard, but the dead do not bruise easily."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 4, aggravated = 0, max = 5, impaired = false, overwhelmed = false }, rolls = [] },
+]
+
+[[turn]]
+player = "I back into the lamp, and it bursts against my coat."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 1 } },
+  { call = "engine.narrate", args = { beat = "Fire. The one thing Wren was warned about." } },
+]
+narrator = "Fire. The one thing you were warned about."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 4, aggravated = 1, max = 5, impaired = true, overwhelmed = false } },
+]
+
+[[turn]]
+player = "I stagger into the alley wall."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 1 } },
+  { call = "engine.narrate", args = { beat = "The brick does more than it should to a body this far gone." } },
+]
+narrator = "The brick does more than it should to a body this far gone."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 3, aggravated = 2, max = 5, impaired = true, overwhelmed = false } },
+]
+
+[[turn]]
+player = "I try to beat out the flames with my bare hands."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 1 } },
+  { call = "engine.narrate", args = { beat = "Wren's palms blister and blacken." } },
+]
+narrator = "Your palms blister and blacken."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 2, aggravated = 3, max = 5, impaired = true, overwhelmed = false } },
+]
+
+[[turn]]
+player = "I get up and go for the ghoul again."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 3 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 2 } },
+  { call = "engine.narrate", args = { beat = "The cosh, then the fire again, and then nothing at all: Wren sinks into torpor." } },
+]
+narrator = "The cosh, then the fire again, and then nothing at all: you sink into torpor."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 5, max = 5, impaired = true, overwhelmed = true } },
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 5, max = 5, impaired = true, overwhelmed = true } },
+]
+
+# A tracker or kind the script does not know is a failed call with the script's message, which
+# names the line of damage.lua that refused it; moving that line means updating the message here.
+[[turn]]
+player = "I lie still and dream."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "blood", kind = "superficial", amount = 1 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "lethal", amount = 1 } },
+  { call = "engine.narrate", args = { beat = "Nothing reaches Wren here." } },
+]
+narrator = "Nothing reaches you here."
+results = [
+  { ok = false, error = "rules/actions/damage.lua:43: unknown tracker 'blood': expected 'health' or 'willpower'", rolls = [] },
+  { ok = false, error = "rules/actions/damage.lua:46: unknown kind 'lethal': expected 'superficial' or 'aggravated'", rolls = [] },
+]
+
+# The Willpower tracker, which has its own boxes: four, not the five of Health.
+[[turn]]
+player = "I wake, months later, to the news of what I missed."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "willpower", kind = "superficial", amount = 5 } },
+  { call = "engine.narrate", args = { beat = "Everything Wren left unfinished has finished without her." } },
+]
+narrator = "Everything you left unfinished has finished without you."
+results = [
+  { ok = true, result = { tracker = "willpower", superficial = 3, aggravated = 1, max = 4, impaired = true, overwhelmed = false } },
+]
+
+[expect]
+"character.player.health_superficial" = 0
+"character.player.health_aggravated" = 5
+"character.player.willpower_superficial" = 3
+"character.player.willpower_aggravated" = 1

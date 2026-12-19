@@ -1,0 +1,171 @@
+# Session zero, played in the engine (design section 16), then a closing, a resume and the next
+# session on the world it made. Seeded, so that the save can be continued: a save keeps only seeded
+# dice.
+#
+#  1. The opening. action.wake sets the time to dusk, 19:00, and rolls nothing, since the player's
+#     character is not yet made.
+#  2. The player sets the chronicle in Edinburgh: the Storyteller writes the date and makes the
+#     character's sire, Tobias Reid, as a person.
+#  3. The player asks for a friend at court: the Storyteller makes Ines Moreau as a person, and the
+#     promise the character made her sire in the words spoken, with Ines as its witness.
+#  4. The player chooses: the Storyteller makes the character with action.create_character (Wits 3,
+#     Resolve 2, Charisma 1; Awareness 2, Intimidation 1, Persuasion 0; so Health 3 + 3 = 6 and
+#     Willpower 1 + 2 = 3, and Hunger 1) and writes her want and need.
+#  5. The haven: the Storyteller makes it as a scene, and the night porter there as a person, moves
+#     the story to it with action.move, and lets an hour pass with action.pass_time: 20:00.
+#  6. The closing. action.dawn moves the night to 2 and the time to dawn, 06:30. The Storyteller
+#     marks the night porter to fade, since he is not worth carrying forward, and makes the session's
+#     record.
+#  7. The save is continued, and the next session opens. Its fresh part carries the record's card.
+#     action.wake sets the time to dusk and makes the character's Rouse Check: with this seed the
+#     die is 5, so Hunger rises to 2.
+#  8. The player asks after the porter: he has left the index, and the look-up by words still finds
+#     his card.
+#  9. A check on the world session zero made: Wits 3 + Awareness 2 is five dice, and at Hunger 2
+#     the last two are Hunger dice. The normal 4, 10 and 9 and the Hunger 6 and 3 are three
+#     successes, against 2.
+seed = 2028
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Session zero opens. Nothing is settled yet: ask the player where and when the chronicle is set, and who their character was in life." } },
+]
+narrator = "Before the first night, the city is still unwritten. Where shall we set the chronicle, and who were you before you died?"
+
+[[turn]]
+player = "Edinburgh, now. I was a paramedic on the night shift. I was turned by a Brujah who runs a boxing gym in Leith."
+model = [
+  { call = "engine.set_value", args = { entity = "chronicle.main", value = "date", to = "Friday 3 March 2028" } },
+  { call = "engine.create", args = { kind = "person", name = "tobias_reid", values = { name = "Tobias Reid", epithet = "Tobias Reid, the player's sire, a Brujah who runs a boxing gym in Leith", pronoun = "he", voice = "gravel, patient, never in a hurry", clan = "Brujah", want = "To keep his gym out of the Prince's politics", need = "To admit he turned Mara for company, not for her sake", alias = ["Reid", "sire"] } } },
+  { call = "engine.narrate", args = { beat = "Edinburgh, March 2028. Tobias Reid, Brujah, gym in Leith, turned the character a year ago. Ask who else she can count on." } },
+]
+narrator = "Edinburgh, a wet March in 2028. A year ago Tobias Reid found you dying on a stairwell in Leith and gave you this. Who else in the city can you count on?"
+results = [
+  { ok = true },
+  { ok = true, id = "person.tobias_reid" },
+]
+
+[[turn]]
+player = "A friend at court. And I owe Reid something: I swore I'd come when he calls, once, no questions asked."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "ines_moreau", values = { name = "Ines Moreau", epithet = "Ines Moreau, a Toreador who owns a gallery on Dundas Street, the player's ally at court", pronoun = "she", voice = "warm, amused, careful with names", clan = "Toreador", want = "A seat on the Prince's council", alias = ["Moreau", "gallery"] } } },
+  { call = "engine.create", args = { kind = "promise", name = "reid_debt", values = { words = "I'll come when you call, once, no questions asked.", made_by = "character.player", owed_to = "person.tobias_reid", witnesses = ["person.ines_moreau"] } } },
+  { call = "engine.narrate", args = { beat = "Ines Moreau, Toreador, gallery on Dundas Street, friend at court, was there when the oath to Reid was sworn. Ask the player to choose the character's ratings." } },
+]
+narrator = "Ines Moreau was there the night you swore it, glass in hand, pretending not to listen. Now: who are you, in numbers? Choose your attributes and your skills."
+results = [
+  { ok = true, id = "person.ines_moreau" },
+  { ok = true, id = "promise.reid_debt" },
+]
+
+[[turn]]
+player = "Mara Quinn, she/her, blunt and quick. Wits 3, Resolve 2, Charisma 1. Awareness 2, Intimidation 1, Persuasion 0."
+model = [
+  { call = "action.create_character", args = { name = "Mara Quinn", concept = "A night-shift paramedic, turned a year ago", clan = "Brujah", pronoun = "she", voice = "blunt, quick, Glaswegian", charisma = 1, wits = 3, resolve = 2, awareness = 2, intimidation = 1, persuasion = 0 } },
+  { call = "engine.set_value", args = { entity = "character.player", value = "want", to = "To keep working nights at the ambulance station, as if nothing had changed" } },
+  { call = "engine.set_value", args = { entity = "character.player", value = "need", to = "To accept what she is before it costs a patient their life" } },
+  { call = "engine.narrate", args = { beat = "Mara Quinn is made. Ask where she sleeps by day." } },
+]
+narrator = "Mara Quinn: quick hands, a short temper, a paramedic's eye for what is about to go wrong. Where do you sleep when the sun comes up?"
+results = [
+  { ok = true, result = { name = "Mara Quinn", health = 6, willpower = 3 }, rolls = [] },
+  { ok = true },
+  { ok = true },
+]
+
+[[turn]]
+player = "A flat on Leith Walk, with blackout blinds and a night porter who never asks questions."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "night_porter", values = { epithet = "the night porter at Mara's block on Leith Walk", pronoun = "he", voice = "mumbles, radio always on" } } },
+  { call = "engine.create", args = { kind = "scene", name = "mara_flat", values = { title = "Mara's flat on Leith Walk", description = "A third-floor flat with blackout blinds above a bookmaker's. The night porter keeps the desk downstairs.", characters = ["character.player", "person.night_porter"] } } },
+  { call = "action.move", args = { scene = "scene.mara_flat" } },
+  { call = "action.pass_time", args = { minutes = 60 } },
+  { call = "engine.narrate", args = { beat = "Mara comes home to Leith Walk an hour later. The night porter nods without looking up from his radio." } },
+]
+narrator = "An hour later you are home on Leith Walk. The night porter nods without looking up from his radio. What do you do?"
+results = [
+  { ok = true, id = "person.night_porter" },
+  { ok = true, id = "scene.mara_flat" },
+  { ok = true, result = { scene = "scene.mara_flat", title = "Mara's flat on Leith Walk" }, rolls = [] },
+  { ok = true, result = { time = "20:00", passed = 60, at_dawn = false }, rolls = [] },
+]
+
+[[turn]]
+close = true
+model = [
+  { call = "engine.set_value", args = { entity = "person.night_porter", value = "faded", to = "true" } },
+  { call = "engine.create", args = { kind = "session_record", name = "night_zero", values = { title = "Session zero: Mara Quinn in Edinburgh", summary = "Mara Quinn, a paramedic turned a year ago by Tobias Reid, Brujah, owes him one call, sworn before Ines Moreau. She sleeps in a flat on Leith Walk." } } },
+  { call = "engine.narrate", args = { beat = "Dawn. Mara draws the blackout blinds." } },
+]
+narrator = "Dawn comes grey over Leith. You draw the blinds and the day takes you."
+results = [
+  { ok = true },
+  { ok = true, id = "session_record.night_zero" },
+]
+
+[[turn]]
+open = true
+resume = true
+model = [
+  { call = "engine.narrate", args = { beat = "Saturday night, dusk, Leith Walk. Last time: Mara was made, and owes Reid one call." } },
+]
+narrator = "Dusk on Saturday. Somewhere across the city, Tobias Reid has your number. What do you do?"
+
+[[turn]]
+player = "Who was the porter downstairs again?"
+model = [
+  { call = "engine.look", args = { words = ["porter"] } },
+  { call = "engine.narrate", args = { beat = "The night porter is at his desk, radio on." } },
+]
+narrator = "The night porter is at his desk downstairs, the radio murmuring. What do you do?"
+results = [
+  { ok = true, text = '''
+### person.night_porter
+pronoun = "he"
+voice = "mumbles, radio always on"
+name = ""
+epithet = "the night porter at Mara's block on Leith Walk"
+faded = true
+alias = []
+Storyteller only:
+clan = ""
+want = ""
+need = ""
+notes = ""
+Cited by: scene.mara_flat
+
+''' },
+]
+
+[[turn]]
+player = "I check the street from the window before I go out."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.wits", "skill.awareness"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "The street is clear." } },
+]
+narrator = "The street is clear: a bus, a man walking a dog, rain. What do you do?"
+results = [
+  { ok = true, result = { successes = 3, difficulty = 2, passed = true, normal = [4, 10, 9], hunger = [6, 3] }, rolls = [ { sides = 10, tag = "normal", dice = [4, 10, 9] }, { sides = 10, tag = "hunger", dice = [6, 3] } ] },
+]
+
+[expect]
+"chronicle.main.night" = 2
+"chronicle.main.date" = "Friday 3 March 2028"
+"chronicle.main.time" = "19:00"
+"chronicle.main.scene" = "scene.mara_flat"
+"character.player.created" = true
+"character.player.name" = "Mara Quinn"
+"character.player.want" = "To keep working nights at the ambulance station, as if nothing had changed"
+"character.player.need" = "To accept what she is before it costs a patient their life"
+"character.player.health_max" = 6
+"character.player.willpower_max" = 3
+"character.player.hunger" = 2
+"person.tobias_reid.epithet" = "Tobias Reid, the player's sire, a Brujah who runs a boxing gym in Leith"
+"person.tobias_reid.pronoun" = "he"
+"person.ines_moreau.name" = "Ines Moreau"
+"person.night_porter.faded" = true
+"promise.reid_debt.made_by" = "character.player"
+"promise.reid_debt.owed_to" = "person.tobias_reid"
+"promise.reid_debt.witnesses" = ["person.ines_moreau"]
+"scene.mara_flat.characters" = ["character.player", "person.night_porter"]
+"session_record.night_zero.title" = "Session zero: Mara Quinn in Edinburgh"

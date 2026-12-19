@@ -1,0 +1,27 @@
+# The starter's house style (design section 18): checks of its own, beyond the engine's, that
+# engine validate gives as warnings and engine validate --strict fails on. Each rule covers the
+# entity files whose paths match `files`. Owned by the lead agent, with experience.toml.
+
+# What a character knows at the start decides what the Storyteller may let them say, so it is
+# written down on every character, even when it is nothing, and never left to the schema's default.
+[[rule]]
+files = "characters/*.toml"
+require = ["knows"]
+message = "Say which facts the character knows at the start, even if none (knows = [])."
+
+# A ruling binds only what it names, so every ruling and house rule names the actions it rules on.
+[[rule]]
+files = "rules/rulings/*.toml"
+require = ["applies_to"]
+message = "Name the actions and entities the ruling rules on (applies_to)."
+
+[[rule]]
+files = "table/house_rules/*.toml"
+require = ["applies_to"]
+message = "Name the actions and entities the house rule rules on (applies_to)."
+
+# Scenes are named for their place and then the spot in it, so the scenes at one place sort together.
+[[rule]]
+files = "scenes/*.toml"
+name = "*_*"
+message = "Name a scene <place>_<spot>, as session_zero is."

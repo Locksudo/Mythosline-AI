@@ -1,0 +1,237 @@
+# The check script on its own, one check per turn, with the dice given in order: the sample's test
+# case of the same name, played on the starter's character. Every session opens first: turn 1 is the
+# opening, whose Rouse Check on waking rolls nothing, since the character is not yet made. Turn 2
+# makes them, as session zero would: Charisma 3, Wits 2, Resolve 1, Persuasion 2, Intimidation 1,
+# Awareness 0, and Hunger 1, so one die of every pool is a Hunger die. The normal dice are rolled
+# first, then the Hunger die. Turns 3 to 7 are the sample's first five checks; turns 8 to 16 are
+# what the Hunger die and pairs of tens do.
+dice = [
+                    # turns 1 and 2 draw none
+  6, 10, 2, 5, 7,   # turn 3: four normal dice, then the Hunger die
+  5, 6,             # turn 4: one normal die, then the Hunger die
+  9, 1, 4, 6, 1,    # turn 5: four normal dice, then the Hunger die, a 1
+  8,                # turn 6: the Hunger die and no normal dice
+                    # turn 7 draws none
+  10, 10, 3, 4, 7,  # turn 8: four normal dice, two of them tens, then the Hunger die
+  10, 2, 5, 3, 10,  # turn 9: four normal dice, then the Hunger die; one ten of each kind
+  7, 1,             # turn 10: one normal die, then the Hunger die, a 1
+  1, 3, 5, 2, 4,    # turn 11: four normal dice, then the Hunger die; none above 5
+  10, 10, 10, 4, 2, # turn 12: four normal dice, three of them tens, then the Hunger die
+  10, 10,           # turn 13: one normal die, then the Hunger die; one ten of each kind
+  6, 7, 2, 4, 10,   # turn 14: four normal dice, then the Hunger die, a lone ten
+  6, 7, 8, 2, 1,    # turn 15: four normal dice, then the Hunger die, a 1
+  10, 10, 10, 10, 2 # turn 16: four normal dice, all tens, then the Hunger die
+]
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+# Turn 2: the character is made.
+[[turn]]
+player = "I am Wren Castell, a Toreador courier: Charisma 3, Wits 2, Resolve 1, Persuasion 2, Intimidation 1."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+results = [
+  { ok = true, result = { name = "Wren Castell", health = 5, willpower = 4 }, rolls = [] },
+]
+
+# A pass that only just reaches the difficulty. Charisma 3 + Persuasion 2 is five dice; 6, 10 and
+# the Hunger die's 7 are three successes, against 3.
+[[turn]]
+player = "I try to charm my way past the doorman."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { call = "engine.narrate", args = { beat = "The doorman almost smiles." } },
+]
+narrator = "The doorman almost smiles."
+results = [
+  { ok = true, result = { successes = 3, difficulty = 3, passed = true, normal = [6, 10, 2, 5], hunger = [7] }, rolls = [ { sides = 10, tag = "normal", dice = [6, 10, 2, 5] }, { sides = 10, tag = "hunger", dice = [7] } ] },
+]
+
+# A failure. Wits 2 + Awareness 0 is two dice, one of them the Hunger die; only the Hunger die's 6
+# is a success, against 2. A Hunger die's success counts like any other.
+[[turn]]
+player = "I watch the alley for anyone following me."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.wits", "skill.awareness"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "The rain hides everything." } },
+]
+narrator = "The rain hides everything."
+results = [
+  { ok = true, result = { successes = 1, difficulty = 2, passed = false, normal = [5], hunger = [6] } },
+]
+
+# A failure in which the Hunger die shows 1. Charisma 3 + Persuasion 2 is five dice; 9 and 6 are two
+# successes, against 4. A failure with a 1 on a Hunger die is bestial; the normal die's 1 alone would
+# not make it so.
+[[turn]]
+player = "I slip a forged invitation into the stack the doorman is checking."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { call = "engine.narrate", args = { beat = "The forgery is spotted at once." } },
+]
+narrator = "The forgery is spotted at once."
+results = [
+  { ok = true, result = { successes = 2, difficulty = 4, passed = false, bestial = true, normal = [9, 1, 4, 6], hunger = [1] } },
+]
+
+# A pool no bigger than the Hunger: Intimidation 1 alone is one die, so it is the Hunger die and
+# there is no normal die, and no roll of none in the log.
+[[turn]]
+player = "I lean in and tell him what happens to people who delay me."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["skill.intimidation"], difficulty = 1 } },
+  { call = "engine.narrate", args = { beat = "The doorman's jaw tightens." } },
+]
+narrator = "The doorman's jaw tightens."
+results = [
+  { ok = true, result = { successes = 1, difficulty = 1, passed = true, normal = [], hunger = [8] }, rolls = [ { sides = 10, tag = "hunger", dice = [8] } ] },
+]
+
+# A trait the character has no rating for. chronicle.main exists, so the session passes it on, but
+# the character has no value named by it: the script stops with the store's message before it draws
+# a die, and the state is unchanged. The message names the line of check.lua that stopped, so moving
+# that line means updating the message here.
+[[turn]]
+player = "I recite the history of the night so far."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "chronicle.main"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "The doorman has heard it all before." } },
+]
+narrator = "The doorman has heard it all before."
+results = [
+  { ok = false, error = "rules/actions/check.lua:53: character.player.chronicle.main: 'chronicle.main' is not a value of 'character.player'", rolls = [] },
+]
+
+# A critical. Charisma 3 + Persuasion 2 is five dice. The normal dice's two tens are a pair, worth
+# four successes, and the Hunger die's 7 is one more: five, against 3. Both tens are on normal dice,
+# so the critical is clean, not messy.
+[[turn]]
+player = "I tell the doorman whose seal is on my letter, and how its owner treats those who delay him."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { call = "engine.narrate", args = { beat = "The doorman bows, very slightly, and reaches for the door." } },
+]
+narrator = "The doorman bows, very slightly, and reaches for the door."
+results = [
+  { ok = true, result = { successes = 5, difficulty = 3, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 3, 4], hunger = [7] } },
+]
+
+# A messy critical. The same five dice: the normal die's 10 and the Hunger die's 10 are a pair, worth
+# four successes, and no other die succeeds: four, against 4. One of the tens is on the Hunger die,
+# so she succeeds, but the Beast decides how.
+[[turn]]
+player = "I stop asking. I tell him to open the door."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { call = "engine.narrate", args = { beat = "Something behind Wren's eyes makes the doorman step back before he knows he has." } },
+]
+narrator = "Something behind your eyes makes the doorman step back before he knows he has."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 4, passed = true, critical = true, messy = true, bestial = false, total_failure = false, normal = [10, 2, 5, 3], hunger = [10] } },
+]
+
+# A bestial failure. Wits 2 + Awareness 0 is two dice, one of them the Hunger die. The normal die's 7
+# is the only success, against 2, and the Hunger die shows 1: the Beast makes it worse.
+[[turn]]
+player = "I keep my temper while he searches my coat."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.wits", "skill.awareness"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "Wren's lip curls back from her fangs before she can stop it." } },
+]
+narrator = "Your lip curls back from your fangs before you can stop it."
+results = [
+  { ok = true, result = { successes = 1, difficulty = 2, passed = false, critical = false, messy = false, bestial = true, total_failure = false, normal = [7], hunger = [1] } },
+]
+
+# A total failure. Charisma 3 + Persuasion 2 is five dice, and not one shows 6 or more. The normal
+# die's 1 does not make the failure bestial, and the Hunger die shows 4.
+[[turn]]
+player = "I try a joke about the weather."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "The silence that follows is very long." } },
+]
+narrator = "The silence that follows is very long."
+results = [
+  { ok = true, result = { successes = 0, difficulty = 2, passed = false, critical = false, messy = false, bestial = false, total_failure = true, normal = [1, 3, 5, 2], hunger = [4] } },
+]
+
+# Three tens. Charisma 3 + Persuasion 2 is five dice, four of them normal. The three tens are one
+# pair, worth four successes, and one ten left over, worth one: five, against 5. No other die
+# succeeds, and no ten is on the Hunger die, so the critical is not messy.
+[[turn]]
+player = "I try to slip past while the doorman is busy with the next guest."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 5 } },
+  { call = "engine.narrate", args = { beat = "Wren is inside before the doorman has turned round." } },
+]
+narrator = "You are inside before the doorman has turned round."
+results = [
+  { ok = true, result = { successes = 5, difficulty = 5, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 10, 4], hunger = [2] } },
+]
+
+# A pair of tens that still falls short. Wits 2 + Awareness 0 is two dice, one of them the Hunger
+# die. The normal die's 10 and the Hunger die's 10 are a pair, four successes, against 5: the check
+# fails, so it is no critical, and a ten on a Hunger die makes nothing messy without one.
+[[turn]]
+player = "I try to read, from his face, whether his master is even here tonight."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.wits", "skill.awareness"], difficulty = 5 } },
+  { call = "engine.narrate", args = { beat = "Wren learns a great deal about the doorman, and nothing about his master." } },
+]
+narrator = "You learn a great deal about the doorman, and nothing about his master."
+results = [
+  { ok = true, result = { successes = 4, difficulty = 5, passed = false, critical = false, messy = false, bestial = false, total_failure = false, normal = [10], hunger = [10] } },
+]
+
+# A plain pass with a lone ten on the Hunger die. Charisma 3 + Persuasion 2 is five dice: the normal
+# dice's 6 and 7 and the Hunger die's 10 are three successes, against 3. A lone ten is no pair, so
+# the pass is no critical, and a ten on a Hunger die makes nothing messy.
+[[turn]]
+player = "I hand the doorman the letter and wait, saying nothing at all."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { call = "engine.narrate", args = { beat = "The doorman reads it twice, and nods." } },
+]
+narrator = "The doorman reads it twice, and nods."
+results = [
+  { ok = true, result = { successes = 3, difficulty = 3, passed = true, critical = false, messy = false, bestial = false, total_failure = false, normal = [6, 7, 2, 4], hunger = [10] } },
+]
+
+# A plain pass with a 1 on the Hunger die: three successes, 6, 7 and 8, against 3. A Hunger die's 1
+# makes only a failure bestial, so on a pass it means nothing.
+[[turn]]
+player = "I thank him, and mean it."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 3 } },
+  { call = "engine.narrate", args = { beat = "The doorman, despite himself, is charmed." } },
+]
+narrator = "The doorman, despite himself, is charmed."
+results = [
+  { ok = true, result = { successes = 3, difficulty = 3, passed = true, critical = false, messy = false, bestial = false, total_failure = false, normal = [6, 7, 8, 2], hunger = [1] } },
+]
+
+# Four tens. Charisma 3 + Persuasion 2 is five dice, four of them normal. The four tens are two
+# pairs, worth four successes each: eight, against 5. No other die succeeds, and no ten is on the
+# Hunger die, so the critical is not messy.
+[[turn]]
+player = "I ask him to carry a message to his master for me."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 5 } },
+  { call = "engine.narrate", args = { beat = "The doorman takes the message as if it were his own idea." } },
+]
+narrator = "The doorman takes the message as if it were his own idea."
+results = [
+  { ok = true, result = { successes = 8, difficulty = 5, passed = true, critical = true, messy = false, bestial = false, total_failure = false, normal = [10, 10, 10, 10], hunger = [2] } },
+]
+
+[expect]
+"character.player.hunger" = 1
+"character.player.created" = true

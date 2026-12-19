@@ -1,0 +1,70 @@
+# Someone in the story who is not a player's character: the sire, an ally, a rival, a passer-by
+# worth naming. The Storyteller makes each one with engine.create as soon as they are named, so that
+# what is said of them is kept. A person rates no traits: a check against one is the player's
+# character's check against a difficulty the Storyteller sets from how hard they resist.
+creatable = true
+index = "epithet"
+pronoun = "pronoun"
+voice = "voice"
+fade = "faded"
+audience = "everyone"
+
+# The person's name, if the story has given one. The look-up also finds a person by its words.
+[values.name]
+kind = "text"
+default = ""
+alias = true
+
+# Who they are, in a phrase, such as "Ilse Varga, the player's sire, an archivist of the Tremere":
+# the person's line in the index.
+[values.epithet]
+kind = "text"
+max_length = 120
+
+[values.pronoun]
+kind = "text"
+
+[values.voice]
+kind = "text"
+default = ""
+
+# No player plays a person, so their clan is the Storyteller's until the story reveals it.
+[values.clan]
+kind = "text"
+default = ""
+audience = "storyteller"
+
+# What the person wants, and what they need, seen by the Storyteller only.
+[values.want]
+kind = "text"
+default = ""
+storyteller = true
+audience = "storyteller"
+
+[values.need]
+kind = "text"
+default = ""
+storyteller = true
+audience = "storyteller"
+
+# The Storyteller's own notes on the person, kept short so that they cannot grow without end.
+[values.notes]
+kind = "text"
+default = ""
+max_length = 400
+storyteller = true
+audience = "storyteller"
+
+# True once the Storyteller judges, at a session's closing, that the person is not worth carrying
+# forward: the person leaves the index and is still found by look-up.
+[values.faded]
+kind = "boolean"
+default = false
+storyteller = true
+
+# Other names the person goes by, which the look-up also matches, such as ["Varga", "the archivist"].
+[values.alias]
+kind = "list"
+items = "text"
+default = []
+alias = true

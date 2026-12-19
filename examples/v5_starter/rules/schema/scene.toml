@@ -1,0 +1,34 @@
+# A scene: a place the story can be, and who and what is there. The starter's one authored scene is
+# scene.session_zero; the places session zero settles, such as the character's haven, are scenes
+# the Storyteller makes with engine.create, and action.move takes the story to them.
+#
+# While a scene is the current one, the engine puts in front of the Storyteller the cards of the
+# scene and of everything it refers to (design section 14): who is present, what it cites and the
+# chronicle. A scene that wants someone or something in front of the Storyteller names them.
+creatable = true
+index = "title"
+
+[values.title]
+kind = "text"
+
+[values.description]
+kind = "text"
+default = ""
+
+# Who is present: the player's character and the persons here.
+[values.characters]
+kind = "list"
+items = "reference"
+default = []
+
+# What else bears on the scene: the facts, promises, clocks, rumours and rulings it cites.
+[values.cites]
+kind = "list"
+items = "reference"
+default = []
+
+# The chronicle the scene belongs to, so that the night, the date and the time are always in front
+# of the Storyteller.
+[values.chronicle]
+kind = "reference"
+default = "chronicle.main"

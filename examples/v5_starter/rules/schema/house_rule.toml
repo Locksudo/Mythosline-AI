@@ -1,0 +1,15 @@
+# A house rule: how this table plays, where it departs from the rules as written. Each is one file
+# in table/house_rules/, owned by the table, and names the actions it rules on. A house rule agreed
+# in play is made as a ruling of level "table" (rules/schema/ruling.toml).
+index = "words"
+audience = "everyone"
+
+[values.words]
+kind = "text"
+max_length = 400
+
+# The IDs of the actions it rules on, written as texts, as a ruling's are (rules/schema/ruling.toml).
+[values.applies_to]
+kind = "list"
+items = "text"
+default = []

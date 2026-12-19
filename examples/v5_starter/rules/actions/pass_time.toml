@@ -1,0 +1,14 @@
+# Time passing: the Storyteller judges how long something takes, and pass_time.lua moves the
+# chronicle's clock on by it, but never past dawn. Every player sees it.
+description = """
+Move the chronicle's time on by minutes, from 1 to 720, when something takes time: a few minutes \
+for a conversation, an hour or more for a journey or a search. The night ends at dawn, and the time \
+never passes it: what is left over is lost. No die is rolled. Returns time, the time now; passed, \
+the minutes that passed; and at_dawn, true when the time now stands at dawn, so the night is over."""
+script = "pass_time.lua"
+audience = "everyone"
+
+[params.minutes]
+kind = "integer"     # how many minutes pass
+min = 1
+max = 720

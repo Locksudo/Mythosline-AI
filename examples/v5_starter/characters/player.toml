@@ -1,0 +1,19 @@
+# The player's character, blank until session zero: action.create_character writes their name,
+# concept, clan, voice and ratings, sets Health, Willpower and Hunger, and marks them made. Until
+# then every attribute is at 1, every skill at 0 and both trackers have no boxes. The Storyteller
+# writes their want and need (rules/schema/character.toml) at session zero.
+pronoun = "they"
+hunger = 1
+"attribute.charisma" = 1
+"attribute.wits" = 1
+"attribute.resolve" = 1
+"skill.persuasion" = 0
+"skill.intimidation" = 0
+"skill.awareness" = 0
+health_max = 0
+health_superficial = 0
+health_aggravated = 0
+willpower_max = 0
+willpower_superficial = 0
+willpower_aggravated = 0
+knows = []

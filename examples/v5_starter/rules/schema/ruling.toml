@@ -1,0 +1,24 @@
+# A ruling: how the game is played where the rules leave it open, in prose, stated once so that it
+# binds every scene after it. The starter's rulings on the system as written are in rules/rulings/;
+# the table's house rules are a kind of their own, in table/house_rules/ (rules/schema/house_rule.toml),
+# since one kind of entity lives in one directory. A ruling made in play, such as an edict of the
+# city's Prince, is made with engine.create and kept in the save, with its level.
+creatable = true
+index = "words"
+audience = "everyone"
+
+[values.words]
+kind = "text"
+max_length = 400
+
+# Whose ruling it is: "system" (the rules as written), "table" (agreed at this table) or
+# "chronicle" (true of this chronicle's world).
+[values.level]
+kind = "text"
+
+# The IDs of the actions it rules on, such as "action.check", written as texts: a save keeps no
+# actions, so a reference to one would stop the save from loading (README.md).
+[values.applies_to]
+kind = "list"
+items = "text"
+default = []

@@ -1,0 +1,8 @@
+# Dawn: experience.toml's [session] runs it, with no model call, as each session closes. The night
+# is over: the chronicle counts one more night, and its clock stands at dawn. Every player sees it.
+description = """
+End the night at dawn: the chronicle's night moves on by 1 and its time becomes its dawn. No die is \
+rolled. The engine runs this itself as each session closes. Returns night, the new night, and time, \
+the time now. Every player sees this call."""
+script = "dawn.lua"
+audience = "everyone"

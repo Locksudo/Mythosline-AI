@@ -1,0 +1,12 @@
+# Moving the story: the Storyteller names the scene the player's character goes to, and move.lua
+# makes it the chronicle's scene, the current scene (experience.toml's scene), which the engine
+# reads at the start of each turn. Every player sees it.
+description = """
+Move the story to another scene: scene is the scene's ID, a scene of the experience or one made in \
+play with engine.create. No die is rolled. Returns scene, the scene now being played, and its title. \
+Every player sees this call."""
+script = "move.lua"
+audience = "everyone"
+
+[params.scene]
+kind = "reference"   # the scene to move to, such as scene.session_zero

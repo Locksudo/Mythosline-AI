@@ -1,0 +1,20 @@
+# A rumour: something said in the city, which may or may not be so. The player may hear the words;
+# whether they are true is the Storyteller's alone.
+creatable = true
+index = "words"
+fade = "faded"
+audience = "everyone"
+
+[values.words]
+kind = "text"
+max_length = 400
+
+[values.true]
+kind = "boolean"
+audience = "storyteller"
+
+# True once the Storyteller judges, at a session's closing, that it is not worth carrying forward.
+[values.faded]
+kind = "boolean"
+default = false
+storyteller = true

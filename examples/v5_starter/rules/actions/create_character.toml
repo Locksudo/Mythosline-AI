@@ -1,0 +1,59 @@
+# Making the player's character, at session zero: once the player has chosen, the Storyteller
+# passes on their choices, and create_character.lua checks the ratings and writes the character.
+# Every player sees it. The ratings, and how Health and Willpower follow from them, are in the
+# starter's README.md.
+description = """
+Make the player's character, once, at session zero, from what the player has chosen: name, concept \
+(who they are, in a phrase), clan, pronoun (such as she, he or they) and voice (how they speak, in a \
+few words); and a rating for each attribute, one at 3, one at 2 and one at 1 (charisma, wits, \
+resolve), and for each skill, one at 2, one at 1 and one at 0 (awareness, intimidation, \
+persuasion). Health becomes 3 + Wits and Willpower Charisma + Resolve, with no damage, and Hunger \
+becomes 1. Refused, with the reason, for a character already made, a blank name, concept, clan or \
+pronoun, or ratings that do not fit. No die is rolled. Returns name, health and willpower."""
+script = "create_character.lua"
+audience = "everyone"
+
+[params.name]
+kind = "text"        # the character's name
+
+[params.concept]
+kind = "text"        # who they are, in a phrase
+
+[params.clan]
+kind = "text"        # their clan, which only their own player sees
+
+[params.pronoun]
+kind = "text"        # how they are spoken of, such as she, he or they
+
+[params.voice]
+kind = "text"        # how they speak, in a few words
+
+[params.charisma]
+kind = "integer"     # the attributes: one at 3, one at 2 and one at 1
+min = 1
+max = 3
+
+[params.wits]
+kind = "integer"
+min = 1
+max = 3
+
+[params.resolve]
+kind = "integer"
+min = 1
+max = 3
+
+[params.awareness]
+kind = "integer"     # the skills: one at 2, one at 1 and one at 0
+min = 0
+max = 2
+
+[params.intimidation]
+kind = "integer"
+min = 0
+max = 2
+
+[params.persuasion]
+kind = "integer"
+min = 0
+max = 2

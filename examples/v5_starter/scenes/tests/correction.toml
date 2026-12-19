@@ -1,0 +1,53 @@
+# A correction of the latest turn (design section 16): the player says the Storyteller judged a
+# check against the wrong difficulty, and the turn is played again with the same dice. Seeded, so
+# that the replay draws the same dice as the turn it replaces.
+#
+#  1. The opening, which rolls nothing, since the player's character is not yet made.
+#  2. The character is made: Charisma 3, Wits 2, Resolve 1; Persuasion 2, Intimidation 1,
+#     Awareness 0; Hunger 1.
+#  3. The player's character talks her way past a doorman, and the Storyteller judges it hard,
+#     difficulty 4. Charisma 3 + Persuasion 2 is five dice, the last of them the Hunger die: the
+#     normal 8, 9, 1 and 4 and the Hunger 9 are three successes, so she fails.
+#  4. The player corrects turn 3: the doorman was expecting her, so it was ordinary, difficulty 2.
+#     The turn is played again with the same five dice, which now pass.
+seed = 2024
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+[[turn]]
+player = "I am Wren Castell, a Toreador courier: Charisma 3, Wits 2, Resolve 1, Persuasion 2, Intimidation 1."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+
+[[turn]]
+player = "I show the doorman my invitation and ask to be let in."
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { call = "engine.narrate", args = { beat = "The doorman reads the invitation and shakes his head." } },
+]
+narrator = "The doorman reads your invitation twice, and shakes his head. What do you do?"
+results = [
+  { ok = true, result = { successes = 3, difficulty = 4, passed = false, normal = [8, 9, 1, 4], hunger = [9] }, rolls = [ { sides = 10, tag = "normal", dice = [8, 9, 1, 4] }, { sides = 10, tag = "hunger", dice = [9] } ] },
+]
+
+[[turn]]
+correct = { turn = 3, note = "The doorman was told to expect me: that was an ordinary check, difficulty 2, not 4." }
+model = [
+  { call = "action.check", args = { character = "character.player", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "The doorman checks the list, finds Wren's name and steps aside." } },
+]
+narrator = "The doorman runs a finger down his list, finds your name and steps aside. What do you do?"
+results = [
+  { ok = true, result = { successes = 3, difficulty = 2, passed = true, normal = [8, 9, 1, 4], hunger = [9] }, rolls = [ { sides = 10, tag = "normal", dice = [8, 9, 1, 4] }, { sides = 10, tag = "hunger", dice = [9] } ] },
+]
+
+[expect]
+"character.player.hunger" = 1
+"character.player.created" = true

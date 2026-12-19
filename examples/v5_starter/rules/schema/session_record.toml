@@ -1,0 +1,14 @@
+# The record of one session: made by the Storyteller with engine.create in the session's closing
+# turn (experience.toml's [session]), from the story so far. The next session's opening turn carries
+# its card, and after that it is one line of the index. Only the Storyteller sees it.
+creatable = true
+index = "title"
+audience = "storyteller"
+
+[values.title]
+kind = "text"
+max_length = 120
+
+[values.summary]
+kind = "text"
+default = ""

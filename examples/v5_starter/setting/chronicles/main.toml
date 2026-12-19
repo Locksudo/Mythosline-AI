@@ -1,0 +1,3 @@
+# The chronicle: where the story is and when. It starts on session zero, at dusk on the first night,
+# with no date until session zero settles one; rules/schema/chronicle.toml gives the rest.
+scene = "scene.session_zero"

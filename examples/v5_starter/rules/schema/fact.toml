@@ -1,0 +1,16 @@
+# A fact about the world that more than one part of the story relies on, stated once and cited by its
+# ID. The starter's world starts blank, so its facts are made in play with engine.create, from session
+# zero on.
+
+# No player is sent a fact's text, but for the player whose character knows the fact (knows, in
+# rules/schema/character.toml): action.learn adds it to what the character knows, and the text
+# reaches that player at once.
+audience = "storyteller"
+seen_through = "knows"
+creatable = true
+index = "text"
+
+# Short enough to quote whole: a long fact is better split into several.
+[values.text]
+kind = "text"
+max_length = 500
