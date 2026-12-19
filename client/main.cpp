@@ -29,6 +29,17 @@ using namespace client;
 
 const char* const kUsage = "engine-client [--log <file>] <engine> <experience> [<serve argument>...]";
 
+// What a player may type at the prompt besides a line of play, shown by --help (BRIEF-S6-15,
+// choice 7). In a group session a line of play begins with the name of the character who speaks it
+// and a colon, and so does a correction, after the command.
+const char* const kCommands =
+    "\n"
+    "At the prompt:\n"
+    "  /quit                            stop playing, leaving the session open\n"
+    "  /close                           close the session, with its closing turn if it has one\n"
+    "  /correct [turn] <note>           correct a turn, the latest if no number is given\n"
+    "  /correct <name>: [turn] <note>   the same in a group session, for the player named\n";
+
 int usage_error(const std::string& reason) {
     platform::write_error("engine-client: " + reason + "; usage: " + kUsage + "\n");
     return 2;
@@ -48,6 +59,8 @@ public:
         log("< ", line);
         return true;
     }
+
+    bool line_waiting(int milliseconds) override { return lines_.has_line() || engine_.output_waiting(milliseconds); }
 
     bool send_line(const std::string& line) override {
         log("> ", line);
@@ -81,7 +94,7 @@ int run(const std::vector<std::string>& args) {
     for (; i < args.size() && args[i].rfind("--", 0) == 0; ++i) {
         const std::string& a = args[i];
         if (a == "--help") {
-            platform::write_output(std::string(kUsage) + "\nengine-client --help\n");
+            platform::write_output(std::string(kUsage) + "\nengine-client --help\n" + kCommands);
             return 0;
         }
         if (a != "--log") return usage_error("unknown option '" + a + "'");

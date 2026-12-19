@@ -1,0 +1,18 @@
+# Status lines and a flag in a group session at protocol 3 (BRIEF-S6-15, test 3), for
+# character.wren and character.ash, every message for players one copy for each. Ready: wren has
+# status lines and ash none, so only wren's line shows. One turn of ash's, after which each has
+# lines, one of them a list as the engine writes it, shown in the order of the player characters,
+# each with its name; then a flag, which names no viewer, after the turn_end copies.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"1"},{"label":"Knows","text":"Marcus"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"turn","player":"character.ash","text":"I watch the door."}
+< {"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.ash","text":"I watch the door."}
+< {"type":"turn_start","viewer":"character.ash","turn":1,"player":"character.ash","text":"I watch the door."}
+< {"type":"text","viewer":"character.wren","reply":1,"text":"The door creaks open."}
+< {"type":"text","viewer":"character.ash","reply":1,"text":"The door creaks open."}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The door creaks open.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","status":[{"label":"Hunger","text":"2"},{"label":"Knows","text":"Marcus, the Prince"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The door creaks open.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","status":[{"label":"Hunger","text":"3"}]}
+< {"type":"flag","turn":1,"kind":"possible_leak","words":["Prince"]}
+eof

@@ -1,0 +1,37 @@
+# /correct in a group session at protocol 3 (BRIEF-S6-15, test 2), for character.wren and
+# character.ash, every message one copy for each, as serve sends them; a continued session whose
+# latest turn is 2, so a correction can be made at once. Typed, in order: four mistakes, each
+# "[Give a name, a colon and a note: ...]" with nothing sent (no colon; a name that is no
+# player's; nothing after the colon; a number and no note); a correction of wren's of turn 1,
+# recorded; one of ash's, named by the whole ID and with no number, so of turn 2, which rewrites
+# it: the replay's action for ash alone, a whisper to ash, the narration, the turn_end copies and a
+# fresh state for each; and another of ash's, whose rewrite fails before any narration, so its
+# turn_end's narration, which stands, is shown after the rewrite_failed notice.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","turn":2,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","turn":2,"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":3}}}
+> {"type":"correct","player":"character.wren","turn":1,"note":"The guard lied about the Prince."}
+< {"type":"correction","viewer":"character.wren","turn":1,"by":"character.wren","note":"The guard lied about the Prince."}
+< {"type":"correction","viewer":"character.ash","turn":1,"by":"character.wren","note":"The guard lied about the Prince."}
+> {"type":"correct","player":"character.ash","turn":2,"note":"Ash would never run."}
+< {"type":"turn_replaced","viewer":"character.wren","turn":2,"by":"character.ash","note":"Ash would never run.","player":"character.ash","text":"I run."}
+< {"type":"turn_replaced","viewer":"character.ash","turn":2,"by":"character.ash","note":"Ash would never run.","player":"character.ash","text":"I run."}
+< {"type":"action","viewer":"character.ash","name":"action.sense","args":{"character":"character.ash"},"result":{"passed":true},"rolls":[{"sides":10,"tag":"normal","dice":[9,6]}]}
+< {"type":"whisper","viewer":"character.ash","text":"Someone waits in the alley."}
+< {"type":"text","viewer":"character.wren","reply":2,"text":"Ash stands firm."}
+< {"type":"text","viewer":"character.ash","reply":2,"text":"Ash stands firm."}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Ash stands firm.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Ash stands firm.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":3}}}
+> {"type":"correct","player":"character.ash","turn":2,"note":"Again."}
+< {"type":"turn_replaced","viewer":"character.wren","turn":2,"by":"character.ash","note":"Again.","player":"character.ash","text":"I run."}
+< {"type":"turn_replaced","viewer":"character.ash","turn":2,"by":"character.ash","note":"Again.","player":"character.ash","text":"I run."}
+< {"type":"notice","viewer":"character.wren","kind":"rewrite_failed","text":"The turn could not be replayed; it stands as it was, and the correction is recorded."}
+< {"type":"notice","viewer":"character.ash","kind":"rewrite_failed","text":"The turn could not be replayed; it stands as it was, and the correction is recorded."}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Ash stands firm.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Ash stands firm.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":3}}}
+eof

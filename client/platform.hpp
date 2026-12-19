@@ -62,6 +62,10 @@ public:
     bool write(std::string_view bytes);
     // Reads up to `size` bytes of its standard output; 0 at its end, or if it cannot be read.
     std::size_t read(char* buffer, std::size_t size);
+    // Whether its standard output has bytes to read, or has ended, within `milliseconds`; false if
+    // it stays silent that long (BRIEF-S6-15). It reads nothing. POSIX: poll; Windows:
+    // PeekNamedPipe, looked at again every few milliseconds.
+    bool output_waiting(int milliseconds);
     // Closes its standard input.
     void close_input();
     // Closes what is left of both pipes, waits for it to exit and returns its exit code; on POSIX,

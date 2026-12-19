@@ -15,6 +15,11 @@ public:
 
     // The next line of the engine's standard output; false at its end.
     virtual bool read_line(std::string& line) = 0;
+    // Whether read_line would give a line, or find the output's end, without waiting more than
+    // `milliseconds` for the engine to write it (BRIEF-S6-15). From protocol 3 the client asks this
+    // before each prompt, as lines can follow a turn's end, and an opening the session's ready,
+    // with no line sent.
+    virtual bool line_waiting(int milliseconds) = 0;
     // Sends one line, and a '\n', to the engine's standard input; false if it cannot be written.
     virtual bool send_line(const std::string& line) = 0;
     // Closes the engine's standard input.
@@ -34,5 +39,14 @@ public:
 // exit ("How a session runs" in the brief), and returns the client's exit code: 0 if `ready` was
 // received and the engine exited with 0, else 1.
 int run_session(Channel& channel);
+
+// How long, from protocol 3, the client waits before a prompt for another line from the engine
+// that answers no line sent (BRIEF-S6-15): before the first prompt, for an opening, which the
+// engine begins once it has built the Storyteller's system text and written the opening's first
+// line to the save; before every other, for a narration flag, which the engine writes straight
+// after the turn_end it follows. Each is a margin for a slow machine, not a time the engine takes.
+// Should a line come later than this, the client shows it where it then comes.
+constexpr int kOpeningMilliseconds = 200;
+constexpr int kQuietMilliseconds = 100;
 
 }  // namespace client

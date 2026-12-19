@@ -171,3 +171,37 @@ client_test(group_ends_part_way 1 ARGS <fake> scripts/group_ends_part_way.txt ST
             STDOUT group_ends_part_way.txt)
 # 7. A continued group session.
 client_test(group_continued 0 ARGS <fake> scripts/group_continued.txt STDOUT group_continued.txt)
+
+# Protocol 3 (BRIEF-S6-15): a session's opening and closing, corrections, a rewritten turn, status
+# lines and narration flags. Each test plays several sessions, each its own case, through
+# run_client_cases.cmake: case <name> plays scripts/<name>.txt against the stand-in engine, with
+# its standard input from input/<name>.txt if there is one, and must print expected/<name>.txt and
+# exit with 0. The stand-in's `>` lines check every line the client sends, so a case also fails if
+# the client sends a message it should not, or a line in place of nothing. From protocol 3 the
+# client reads on before each prompt while lines keep coming (protocol.hpp), so each script's lines
+# up to its next `>` are read before the prompt that follows them.
+# client_cases(<name> <case>...)
+function(client_cases name)
+    string(REPLACE ";" "|" cases "${ARGN}")
+    add_test(NAME client_${name}
+             COMMAND ${CMAKE_COMMAND} -DCLIENT=$<TARGET_FILE:engine-client> -DFAKE=$<TARGET_FILE:client_fake_engine>
+                     -DSCRATCH=${client_tmp}/${name} -DCASES=${cases}
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/run_client_cases.cmake
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(client_${name} PROPERTIES LABELS client TIMEOUT 120)
+endfunction()
+# 1. An opening shown before the first prompt, solo and in a group, its status lines after it;
+#    /close sending close, shown with its closing turn, after which the client sends nothing more
+#    and exits 0 as the engine does; a closing with "turn":null, which ends the session at once;
+#    and an opening that comes only after the first line is sent, whose turn_end is not taken as
+#    the end of that line's turn.
+client_cases(opening_closing opening_solo opening_group closing_none opening_late)
+# 2. /correct, solo and in a group, with a turn's number and without, sending the right correct
+#    message; each mistake, which sends nothing; a correction recorded, a rewritten turn and a
+#    rewrite that fails, with and without narration of its own to withdraw; and a correct the
+#    engine refuses.
+client_cases(corrections correct_solo correct_group)
+# 3. Status lines after ready and after each turn, solo and in a group, where a player with none
+#    has no line; and a flag of each kind after the turn's narration, before the blank line that
+#    ends the turn.
+client_cases(status_flags status_solo status_group)

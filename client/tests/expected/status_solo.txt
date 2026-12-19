@@ -1,0 +1,12 @@
+Playing Client Test (scene.elysium_gate).
+[Hunger: 1 | Health: 7 | Where: the Elysium gate]
+> Marcus glances at the Prince's seal.
+[Hunger: 2 | Health: 7 | Where: the Elysium gate]
+[For the host: turn 1's narration may reveal a secret: Prince, seal]
+[For the host: turn 1's narration names what is recorded nowhere: Lucien, 1987]
+
+> 
+You wait.
+
+> 
+State digest: 0000000000000003

@@ -1,0 +1,34 @@
+Playing Client Test (scene.elysium_gate).
+> 
+[No turn has been played yet.]
+> The gate opens.
+
+> 
+[action.check: normal 2 5]
+Marcus bars the way.
+
+> 
+[Give a note: /correct [turn] <note>]
+> 
+[Give a note: /correct [turn] <note>]
+> 
+[Turn 1 is corrected by player, and the correction is recorded: The gate was locked.]
+> 
+[Turn 2 is played again, corrected by player: Marcus is my sire.]
+[action.check: normal 2 5]
+Marcus bows, and lets you pass.
+
+> 
+[Turn 2 is played again, corrected by player: Try once more.]
+Marcus 
+[The Storyteller's reply was withdrawn.]
+[The turn could not be replayed; it stands as it was, and the correction is recorded.]
+Marcus bows, and lets you pass.
+
+> 
+Nothing happens.
+
+> 
+[The engine refused a line: 'turn' must be the number of a turn already played]
+> 
+State digest: 0000000000000005

@@ -1,0 +1,6 @@
+Playing Client Test (scene.start).
+> The night is quiet.
+
+> 
+[The session closes.]
+State digest: 0000000000000002

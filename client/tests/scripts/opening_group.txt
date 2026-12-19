@@ -1,0 +1,32 @@
+# An opening and a closing in a group session at protocol 3 (BRIEF-S6-15, test 1), for
+# character.wren and character.ash, every message one copy for each in that order, as serve sends
+# them. Ready, with each player's own status lines; the state; the opening turn, whose action both
+# players see, shown once, and whose turn_end copies each carry their player's lines. One turn of
+# wren's. Then /close, answered by closing with its turn, after which the engine ends.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":2}}}
+< {"type":"opening","viewer":"character.wren","turn":1}
+< {"type":"opening","viewer":"character.ash","turn":1}
+< {"type":"action","viewer":"character.wren","name":"action.wake","args":{},"result":{},"rolls":[{"sides":10,"tag":"wren","dice":[3]},{"sides":10,"tag":"ash","dice":[8]}]}
+< {"type":"action","viewer":"character.ash","name":"action.wake","args":{},"result":{},"rolls":[{"sides":10,"tag":"wren","dice":[3]},{"sides":10,"tag":"ash","dice":[8]}]}
+< {"type":"text","viewer":"character.wren","reply":2,"text":"Night falls on the theatre."}
+< {"type":"text","viewer":"character.ash","reply":2,"text":"Night falls on the theatre."}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Night falls on the theatre.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Night falls on the theatre.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","status":[{"label":"Hunger","text":"2"}]}
+> {"type":"turn","player":"character.wren","text":"I knock at the stage door."}
+< {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.wren","text":"I knock at the stage door."}
+< {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.wren","text":"I knock at the stage door."}
+< {"type":"text","viewer":"character.wren","reply":1,"text":"No one answers."}
+< {"type":"text","viewer":"character.ash","reply":1,"text":"No one answers."}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"No one answers.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"No one answers.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[{"label":"Hunger","text":"2"}]}
+> {"type":"close"}
+< {"type":"closing","viewer":"character.wren","turn":3}
+< {"type":"closing","viewer":"character.ash","turn":3}
+< {"type":"text","viewer":"character.wren","reply":1,"text":"The two of you part at dawn."}
+< {"type":"text","viewer":"character.ash","reply":1,"text":"The two of you part at dawn."}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"The two of you part at dawn.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004","status":[{"label":"Hunger","text":"3"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"The two of you part at dawn.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004","status":[{"label":"Hunger","text":"2"}]}
+eof

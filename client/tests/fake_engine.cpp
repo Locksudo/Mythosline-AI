@@ -13,6 +13,8 @@
 //   arg <n> <text>   checks that its argument number <n> (0 is the program, 1 is serve) is exactly
 //                    <text>
 //   exit <n>         exits with code <n> at once
+//   sleep <n>        waits <n> milliseconds before the next line (BRIEF-S6-15: a line that comes
+//                    later than the client waits for it before a prompt)
 //   an empty line, or one starting '#': nothing
 //
 // At the end of the script it exits with 0. When a check fails, it writes
@@ -26,8 +28,14 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #else
+#include <cerrno>
 #include <csignal>
+#include <ctime>
 #endif
 
 namespace {
@@ -73,6 +81,16 @@ bool read_number(const std::string& text, int& n) {
         n = n * 10 + (c - '0');
     }
     return true;
+}
+
+void sleep_for(int milliseconds) {
+#ifdef _WIN32
+    Sleep(static_cast<DWORD>(milliseconds));
+#else
+    timespec left{milliseconds / 1000, static_cast<long>(milliseconds % 1000) * 1000000L};
+    while (nanosleep(&left, &left) != 0 && errno == EINTR) {
+    }
+#endif
 }
 
 void write(const std::string& text, const char* end) {
@@ -128,6 +146,10 @@ int main(int argc, char** argv) {
             const std::string expected = line.substr(space + 1);
             if (n >= argc) fail(k, quoted(expected), "no argument " + std::to_string(n));
             if (expected != argv[n]) fail(k, quoted(expected), quoted(argv[n]));
+        } else if (starts_with(line, "sleep ")) {
+            int n = 0;
+            if (!read_number(line.substr(6), n)) fail(k, "a script line", quoted(line));
+            sleep_for(n);
         } else if (starts_with(line, "exit ")) {
             int n = 0;
             if (!read_number(line.substr(5), n)) fail(k, "a script line", quoted(line));

@@ -1,0 +1,10 @@
+Playing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+[wren: Hunger: 1 | Knows: Marcus]
+> The door creaks open.
+[wren: Hunger: 2 | Knows: Marcus, the Prince]
+[ash: Hunger: 3]
+[For the host: turn 1's narration may reveal a secret: Prince]
+
+> 
+State digest: 0000000000000002

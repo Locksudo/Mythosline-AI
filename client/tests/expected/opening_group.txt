@@ -1,0 +1,21 @@
+Playing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+[wren: Hunger: 1]
+[ash: Hunger: 2]
+[The session opens.]
+[action.wake: wren 3; ash 8]
+Night falls on the theatre.
+[wren: Hunger: 2]
+[ash: Hunger: 2]
+
+> No one answers.
+[wren: Hunger: 2]
+[ash: Hunger: 2]
+
+> 
+[The session closes.]
+The two of you part at dawn.
+[wren: Hunger: 3]
+[ash: Hunger: 2]
+
+State digest: 0000000000000004

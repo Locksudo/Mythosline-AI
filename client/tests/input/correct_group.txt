@@ -1,0 +1,7 @@
+/correct The guard lied.
+/correct marcus: The guard lied.
+/correct wren:   
+/correct wren: 2
+/correct wren: 1 The guard lied about the Prince.
+/correct character.ash: Ash would never run.
+/correct  ash :2 Again.

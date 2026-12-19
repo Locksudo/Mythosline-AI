@@ -1,0 +1,9 @@
+Continuing Client Test (scene.haven).
+> 
+[The session opens.]
+You wake.
+
+The haven is as you left it.
+
+> 
+State digest: 0000000000000003

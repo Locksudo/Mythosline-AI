@@ -1,0 +1,42 @@
+# /correct in a solo session at protocol 3 (BRIEF-S6-15, test 2), as serve sends it. Typed, in
+# order: a correction before any turn ("[No turn has been played yet.]", nothing sent); two turns;
+# /correct alone and /correct with a number and no note (each "[Give a note: ...]", nothing sent);
+# a correction of turn 1, recorded; a correction of the latest turn with no number, spaces around
+# its note, which rewrites turn 2: turn_replaced, the replay with the same dice, turn_end and a
+# fresh state; another, whose rewrite fails after a piece of narration: the piece withdrawn, the
+# rewrite_failed notice, and turn_end holding the narration that stands, then the state; then
+# "/corrected ...", a line of play; and a turn's number too large for 64 bits, sent as the largest,
+# which the engine refuses.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.elysium_gate","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"I knock at the gate."}
+< {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I knock at the gate."}
+< {"type":"text","viewer":"character.player","reply":1,"text":"The gate opens."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"The gate opens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","status":[]}
+> {"type":"turn","text":"I walk in."}
+< {"type":"turn_start","viewer":"character.player","turn":2,"player":"character.player","text":"I walk in."}
+< {"type":"action","viewer":"character.player","name":"action.check","args":{},"result":{"passed":false},"rolls":[{"sides":10,"tag":"normal","dice":[2,5]}]}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Marcus bars the way."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"Marcus bars the way.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000003","status":[]}
+> {"type":"correct","turn":1,"note":"The gate was locked."}
+< {"type":"correction","viewer":"character.player","turn":1,"by":"character.player","note":"The gate was locked."}
+> {"type":"correct","turn":2,"note":"Marcus is my sire."}
+< {"type":"turn_replaced","viewer":"character.player","turn":2,"by":"character.player","note":"Marcus is my sire.","player":"character.player","text":"I walk in."}
+< {"type":"action","viewer":"character.player","name":"action.check","args":{},"result":{"passed":false},"rolls":[{"sides":10,"tag":"normal","dice":[2,5]}]}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Marcus bows, "}
+< {"type":"text","viewer":"character.player","reply":2,"text":"and lets you pass."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"Marcus bows, and lets you pass.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004","status":[]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"correct","turn":2,"note":"Try once more."}
+< {"type":"turn_replaced","viewer":"character.player","turn":2,"by":"character.player","note":"Try once more.","player":"character.player","text":"I walk in."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Marcus "}
+< {"type":"discard","viewer":"character.player","reply":2}
+< {"type":"notice","viewer":"character.player","kind":"rewrite_failed","text":"The turn could not be replayed; it stands as it was, and the correction is recorded."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"Marcus bows, and lets you pass.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004","status":[]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"/corrected the spelling"}
+< {"type":"turn_start","viewer":"character.player","turn":3,"player":"character.player","text":"/corrected the spelling"}
+< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"Nothing happens.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000005","status":[]}
+> {"type":"correct","turn":9223372036854775807,"note":"Not a turn."}
+< {"type":"error","kind":"bad_message","text":"'turn' must be the number of a turn already played"}
+eof

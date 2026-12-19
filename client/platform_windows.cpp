@@ -300,6 +300,22 @@ std::size_t Engine::read(char* buffer, std::size_t size) {
     }
 }
 
+bool Engine::output_waiting(int milliseconds) {
+    // An anonymous pipe cannot be waited on, so it is looked at again after each short sleep, which
+    // the system rounds up to its timer's tick (often about 16 ms).
+    const ULONGLONG start = GetTickCount64();
+    for (;;) {
+        DWORD available = 0;
+        // ERROR_BROKEN_PIPE once the engine has gone: read then finds the end, as it does any failure.
+        if (handles_->output == nullptr || !PeekNamedPipe(handles_->output, nullptr, 0, nullptr, &available, nullptr)) {
+            return true;
+        }
+        if (available > 0) return true;
+        if (GetTickCount64() - start >= static_cast<ULONGLONG>(milliseconds < 0 ? 0 : milliseconds)) return false;
+        Sleep(1);
+    }
+}
+
 void Engine::close_input() {
     close_handle(handles_->input);
 }

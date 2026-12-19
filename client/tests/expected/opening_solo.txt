@@ -1,0 +1,18 @@
+Playing Client Test (scene.haven).
+[Hunger: 1 | Health: 7]
+[The session opens.]
+[action.wake: rouse 4]
+You wake as the sun sets.
+[Hunger: 2 | Health: 7]
+
+> You step into the night.
+[Hunger: 2 | Health: 7]
+
+> 
+[The session closes.]
+[action.dawn: 9]
+Dawn comes, and you sleep.
+[Hunger: 2 | Health: 6]
+[For the host: turn 3's narration names what is recorded nowhere: Lucien]
+
+State digest: 0000000000000004

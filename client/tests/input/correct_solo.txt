@@ -1,0 +1,10 @@
+/correct Too early.
+I knock at the gate.
+I walk in.
+/correct
+/correct 2
+/correct 1 The gate was locked.
+/correct   Marcus is my sire.  
+/correct 2	Try once more.
+/corrected the spelling
+/correct 99999999999999999999 Not a turn.

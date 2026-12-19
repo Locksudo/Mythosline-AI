@@ -43,6 +43,9 @@ public:
         engine_.pop_front();
         return true;
     }
+    // Every case here is played at protocol 1 or 2, before which the client never asks; a line that
+    // answers no line sent, as protocol 3 has, is not modelled.
+    bool line_waiting(int) override { return false; }
     bool send_line(const std::string& line) override {
         sent.push_back(line);
         return true;

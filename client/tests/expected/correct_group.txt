@@ -1,0 +1,31 @@
+Continuing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+> 
+[Give a name, a colon and a note: /correct <name>: [turn] <note>]
+> 
+[Give a name, a colon and a note: /correct <name>: [turn] <note>]
+> 
+[Give a name, a colon and a note: /correct <name>: [turn] <note>]
+> 
+[Give a name, a colon and a note: /correct <name>: [turn] <note>]
+> 
+[Turn 1 is corrected by wren, and the correction is recorded: The guard lied about the Prince.]
+> 
+[Turn 2 is played again, corrected by ash: Ash would never run.]
+[action.sense: normal 9 6] (for ash)
+[Whisper for ash: Someone waits in the alley.]
+Ash stands firm.
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+
+> 
+[Turn 2 is played again, corrected by ash: Again.]
+[The turn could not be replayed; it stands as it was, and the correction is recorded.]
+Ash stands firm.
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+
+> 
+State digest: 0000000000000003
