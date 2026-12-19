@@ -1,6 +1,6 @@
-Revision: 32
+Revision: 33
 
-Status: Approved (D-101)
+Status: Approved (D-107)
 
 # Architecture: a lightweight C++ engine for AI-run tabletop RPGs
 
@@ -307,7 +307,7 @@ end
 
 ## 7. Experience layout and references
 
-Rests on: R-5, R-6, D-003, D-005, D-019, D-075, D-076, D-081, D-083, D-085, D-086, D-091.
+Rests on: R-5, R-6, D-003, D-005, D-019, D-075, D-076, D-081, D-083, D-085, D-086, D-091, D-103, D-104.
 
 An experience is a directory. Each **entity** (one self-contained piece of content: a trait, a scene, a character, a fact) is one file, and each **domain** (a kind of content with one owner) is one sub-directory.
 
@@ -335,7 +335,7 @@ my_experience/
 
 **Entities made in play live in the save** (from stage six, D-075). The experience's files hold what was authored; an entity made during play (section 8) is held in the save, never written back into the files. Writing a played world back into files is deferred to stage 7 (D-089). So the same experience can carry many chronicles, each with its own made world.
 
-**Prose rulings are entities** (from stage six, D-091, item 7). A ruling is an entity of a kind the ruleset declares. Rulings on the system as written sit in `rules/`, rulings on this chronicle's world in `setting/`, and the table's house rules in `table/`, a top-level directory with its own owner, as any top-level entry can have since stage five. A ruling names by ID the actions and entities it rules on. It reaches the Storyteller as a card when the current scene cites it, and by look-up otherwise (section 14). A ruling made in play is an entity made in play, with a value giving its level (the system, the table or the chronicle); it lives in the save and binds like any other fact made in play.
+**Prose rulings are entities** (from stage six, D-091, item 7). A ruling is an entity of a kind the ruleset declares. Rulings on the system as written sit in `rules/`, rulings on this chronicle's world in `setting/`, and the table's house rules in `table/`, a top-level directory with its own owner, as any top-level entry can have since stage five. Each kind of entity lives in one directory, so a ruleset that keeps rulings in more than one of these places declares a kind for each: the V5 starter has `ruling` in `rules/rulings/` and `house_rule` in `table/house_rules/` (D-103). A ruling names by ID the actions and entities it rules on. Until stage 7 it gives an action's ID as a text, such as `"action.check"`, not as a reference, since a save holds no actions and a reference to one would stop the save from loading; `validate` does not check such a text (D-104, D-105). It reaches the Storyteller as a card when the current scene cites it, and by look-up otherwise (section 14). A ruling made in play is an entity made in play, with a value giving its level (the system, the table or the chronicle); it lives in the save and binds like any other fact made in play.
 
 **What `experience.toml` names, from stage six.** Besides its name, `start`, `players`, `storyteller`, `[budget]` and `[owners]`, an experience may name:
 
@@ -539,7 +539,7 @@ Nothing specific to one provider, such as prompt caching, appears in the interfa
 
 ## 12. Determinism and testing
 
-Rests on: R-6, D-020, D-006, D-009, D-010, D-014, D-015, D-041, D-042, D-081, D-083, D-084, D-086, D-091, D-101.
+Rests on: R-6, D-020, D-006, D-009, D-010, D-014, D-015, D-041, D-042, D-081, D-083, D-084, D-086, D-091, D-101, D-106.
 
 A run is **deterministic** when the same inputs always produce the same result. The engine has three sources of input, and each can be fixed:
 
@@ -598,7 +598,7 @@ narrator = "Marcus reads the seal twice, hands the letter back, and does not mov
 
 Every sample test case with scripted turns changes in stage six, since its final canned reply becomes a call to `engine.narrate` with a `narrator` reply beside it: 14 files across the two samples and the acceptance tests, mechanically. What each test checks does not change.
 
-**The chronicle-scale test** (D-091, item 14). A test generates an experience of about 1,000 entities, on the scale of the chronicle behind `docs/storyteller-lessons.md`, and plays it through a long scripted session that moves between scenes, makes entities, looks entities up and folds the window into the summary. It shows that the engine's estimate of every call stays within the budget of section 14, with no margin, and that the engine stays within the hardware budget of section 3, on both target platforms, with no network. The Storyteller's behaviour itself, which only a live model can show, is checked by hand in `LIVE_CHECK.md` part 6, run by the user with an API key; no key is connected for the build.
+**The chronicle-scale test** (D-091, item 14). A test generates an experience of about 1,000 entities, on the scale of the chronicle behind `docs/storyteller-lessons.md`, and plays it through a long scripted session that moves between scenes, makes entities, looks entities up and folds the window into the summary. It shows that the engine's estimate of every call stays within the budget of section 14, with no margin, and that the engine stays within the hardware budget of section 3, on both target platforms, with no network. It also measures each request actually sent by the same rule, a third of its bytes, and allows a request at most 1% past the budget: the small overshoot that section 14 allows for what a turn's own calls add after the estimate (D-106). The Storyteller's behaviour itself, which only a live model can show, is checked by hand in `LIVE_CHECK.md` part 6, run by the user with an API key; no key is connected for the build.
 
 **V5 check.** An explicit dice list lets an author test the rare V5 outcomes directly, such as a failed roll in which a Hunger die shows a 1, without searching for a seed that produces it. From stage six, a correction can be tested the same way: a check made against the wrong difficulty, then rewritten against the right one, with the same Hunger die showing the same 1.
 
