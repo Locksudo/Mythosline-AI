@@ -1,0 +1,15 @@
+# A character, trimmed from tests/game/fixtures/sessions' to what the sessions' actions read: a name,
+# a clan only its own player sees, and Hunger, which action.wake may raise.
+audience = "everyone"
+
+[values.name]
+kind = "text"
+
+[values.clan]
+kind = "text"
+audience = "owner"
+
+[values.hunger]
+kind = "integer"
+min = 0
+max = 5

@@ -1,0 +1,7 @@
+# Waking for the night: experience.toml's [session] runs it with no model call when a session opens.
+# Wren rouses the blood on waking, so her Hunger may rise. Every player sees it.
+description = """
+Wren wakes for the night: one die, and on a 5 or less her Hunger rises by 1, unless it is already \
+5. Returns risen, true when it rose. Every player sees this call."""
+script = "wake.lua"
+audience = "everyone"

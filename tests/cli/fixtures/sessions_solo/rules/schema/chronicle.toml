@@ -1,0 +1,9 @@
+# The chronicle: the current scene (experience.toml's scene) and the night.
+[values.scene]
+kind = "reference"
+storyteller = true
+
+[values.night]
+kind = "integer"
+min = 1
+default = 1

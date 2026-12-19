@@ -1,0 +1,4 @@
+# Marcus, who keeps the gate: no player character, so neither session's actions touch him.
+name = "Marcus"
+clan = "Ventrue"
+hunger = 1

@@ -1,0 +1,9 @@
+# Waking for the night: experience.toml's [session] runs it with no model call when a session opens.
+# Each player character rouses the blood on waking, so each one's Hunger may rise. Every player sees
+# it.
+description = """
+The coterie wakes for the night: one die for each player character, and on a 5 or less that \
+character's Hunger rises by 1, unless it is already 5. Returns risen, the IDs of the characters \
+whose Hunger rose. Every player sees this call."""
+script = "wake.lua"
+audience = "everyone"

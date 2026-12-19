@@ -1,5 +1,7 @@
 // `engine test`: runs every test case of an experience with fixed dice and a scripted backend for
-// each role (BRIEF-S6-10): the thinker's, the narrator's and the summary's.
+// each role (BRIEF-S6-10): the thinker's, the narrator's and the summary's. From BRIEF-S6-13 a test
+// case of an experience with [session] plays its [opening] first, and a turn may close the session
+// or open the next one.
 //
 // A test stops at the first turn that leaves the session somewhere the test does not describe: a
 // summary call made or not made against the test, the session's ceiling spent or not against it,
@@ -105,6 +107,73 @@ private:
     std::filesystem::path path_;
 };
 
+// Checks one played turn against `turn`, appending failures that start with `prefix`. `pushed` and
+// `narrator_pushed` count the thinker's and the narrator's replies pushed so far. Returns false when
+// the test must stop.
+//
+// Checks 1 to 3 each leave the session somewhere the test does not describe; only the first that
+// fails is reported, since each scripted backend answers in order and a call made or missed shifts
+// every reply after it in its queue. The session turns a scripted backend's "replies exhausted" into
+// a notice and ends the turn (a summary call's into summary_failed), so running out shows as a
+// request with no reply left to answer it.
+bool check_turn(const TestTurn& turn, const TestCase& test, const TurnResult& result, const std::string& prefix,
+                const ScriptedRoles& backends, std::size_t pushed, std::size_t narrator_pushed,
+                std::vector<Problem>& failures) {
+    bool stop = true;
+    if (turn.summary && !result.summary_call) {
+        failures.push_back(
+            Problem{turn.summary_pos, prefix + "the test gives a summary reply, but the engine made no summary call"});
+    } else if (!turn.summary && result.summary_call) {
+        failures.push_back(
+            Problem{turn.pos, prefix + "the engine made a summary call, but the test gives no summary reply"});
+    } else if (result.budget_spent && !turn.budget_spent) {
+        failures.push_back(Problem{turn.budget_spent_pos, prefix + "the session's model budget was spent"});
+    } else if (!result.budget_spent && turn.budget_spent) {
+        failures.push_back(Problem{turn.budget_spent_pos, prefix + "expected the session's model budget to be spent"});
+    } else if (backends.thinker.requests().size() > pushed) {
+        failures.push_back(
+            Problem{turn.model_pos, prefix + "the engine asked the model for more replies than the test gives"});
+    } else if (backends.thinker.remaining() > 0) {
+        // The brief's wording for every count, one included: the output is a contract.
+        failures.push_back(Problem{turn.model_pos, prefix + std::to_string(backends.thinker.remaining()) +
+                                                       " canned replies were not used"});
+    } else if (backends.narrator.requests().size() > narrator_pushed) {
+        failures.push_back(Problem{turn.narrator_pos,
+                                   prefix + "the engine asked the narrator for more replies than the test gives"});
+    } else if (backends.narrator.remaining() > 0) {
+        failures.push_back(Problem{turn.narrator_pos, prefix + std::to_string(backends.narrator.remaining()) +
+                                                          " canned narrator replies were not used"});
+    } else {
+        stop = false;
+    }
+
+    if (turn.folded && *turn.folded != result.folded_turns) {
+        failures.push_back(Problem{turn.folded_pos, prefix + "expected " + turns(*turn.folded) +
+                                                        " folded into the summary, got " +
+                                                        std::to_string(result.folded_turns)});
+    }
+    if (test.context_at_most && result.context_estimate > *test.context_at_most) {
+        failures.push_back(Problem{turn.pos, prefix + "the estimated context is " +
+                                                 std::to_string(result.context_estimate) +
+                                                 " tokens, more than the test's context_at_most of " +
+                                                 std::to_string(*test.context_at_most)});
+    }
+    if (turn.notices) {
+        // A test case lists the notices' texts only.
+        std::vector<std::string> texts;
+        for (const Notice& notice : result.notices) texts.push_back(notice.text);
+        if (*turn.notices != texts) {
+            failures.push_back(Problem{turn.notices_pos, prefix + "expected the notices " + json_array(*turn.notices) +
+                                                             ", got " + json_array(texts)});
+        }
+    }
+    for (std::size_t i = 0; i < turn.results.size(); ++i) {
+        const std::string* actual = i < result.call_results.size() ? &result.call_results[i] : nullptr;
+        check_result(*turn.results[i], actual, prefix + "result " + std::to_string(i + 1) + ": ", failures);
+    }
+    return !stop;
+}
+
 }  // namespace
 
 void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedRoles& backends,
@@ -135,6 +204,41 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
 
     std::size_t pushed = 0;           // the thinker's replies pushed so far, over every turn
     std::size_t narrator_pushed = 0;  // the narrator's
+
+    // Plays `turn`, whose failures start with `prefix`: a player's line, or an opening or closing
+    // (BRIEF-S6-13, choice 10). Each role's replies go to its own backend (BRIEF-S6-10, choice 13).
+    // Returns false when the test must stop: the session is somewhere the test does not describe.
+    const auto play = [&](const TestTurn& turn, const std::string& prefix, bool opening) {
+        if (turn.summary) backends.summary.push(*turn.summary);
+        for (const Response& reply : turn.replies) backends.thinker.push(reply);
+        pushed += turn.replies.size();
+        if (turn.narrator) {
+            backends.narrator.push(*turn.narrator);
+            ++narrator_pushed;
+        }
+
+        TurnResult result;
+        const Clock::time_point start = Clock::now();
+        try {
+            if (opening) {
+                result = session->open();
+            } else if (turn.close) {
+                result = session->close();
+            } else {
+                result = session->play_turn(turn.by, turn.player);
+            }
+        } catch (const std::exception& e) {  // a DiceError: the dice list ran out, or a value does not fit
+            const Clock::duration took = Clock::now() - start;
+            if (took > slowest) slowest = took;
+            failures.push_back(Problem{turn.pos, prefix + e.what()});
+            return false;
+        }
+        const Clock::duration took = Clock::now() - start;
+        if (took > slowest) slowest = took;
+        return check_turn(turn, test, result, prefix, backends, pushed, narrator_pushed, failures);
+    };
+
+    if (test.opening && !play(*test.opening, "opening: ", true)) return;
     for (std::size_t k = 1; k <= test.turns.size(); ++k) {
         const TestTurn& turn = test.turns[k - 1];
 
@@ -163,89 +267,8 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
             }
         }
 
-        // Each role's replies to its own backend (choice 13).
-        if (turn.summary) backends.summary.push(*turn.summary);
-        for (const Response& reply : turn.replies) backends.thinker.push(reply);
-        pushed += turn.replies.size();
-        if (turn.narrator) {
-            backends.narrator.push(*turn.narrator);
-            ++narrator_pushed;
-        }
-
-        TurnResult result;
-        const Clock::time_point start = Clock::now();
-        try {
-            result = session->play_turn(turn.by, turn.player);
-        } catch (const std::exception& e) {  // a DiceError: the dice list ran out, or a value does not fit
-            const Clock::duration took = Clock::now() - start;
-            if (took > slowest) slowest = took;
-            failures.push_back(Problem{turn.pos, turn_prefix(k) + e.what()});
-            return;
-        }
-        const Clock::duration took = Clock::now() - start;
-        if (took > slowest) slowest = took;
-
-        // Checks 1 to 3 each leave the session somewhere the test does not describe; only the first
-        // that fails is reported, since each scripted backend answers in order and a call made or
-        // missed shifts every reply after it in its queue. The session turns a scripted backend's
-        // "replies exhausted" into a notice and ends the turn (a summary call's into summary_failed),
-        // so running out shows as a request with no reply left to answer it.
-        bool stop = true;
-        if (turn.summary && !result.summary_call) {
-            failures.push_back(Problem{
-                turn.summary_pos, turn_prefix(k) + "the test gives a summary reply, but the engine made no summary call"});
-        } else if (!turn.summary && result.summary_call) {
-            failures.push_back(
-                Problem{turn.pos, turn_prefix(k) + "the engine made a summary call, but the test gives no summary reply"});
-        } else if (result.budget_spent && !turn.budget_spent) {
-            failures.push_back(Problem{turn.budget_spent_pos, turn_prefix(k) + "the session's model budget was spent"});
-        } else if (!result.budget_spent && turn.budget_spent) {
-            failures.push_back(
-                Problem{turn.budget_spent_pos, turn_prefix(k) + "expected the session's model budget to be spent"});
-        } else if (backends.thinker.requests().size() > pushed) {
-            failures.push_back(Problem{
-                turn.model_pos, turn_prefix(k) + "the engine asked the model for more replies than the test gives"});
-        } else if (backends.thinker.remaining() > 0) {
-            // The brief's wording for every count, one included: the output is a contract.
-            failures.push_back(Problem{turn.model_pos, turn_prefix(k) + std::to_string(backends.thinker.remaining()) +
-                                                           " canned replies were not used"});
-        } else if (backends.narrator.requests().size() > narrator_pushed) {
-            failures.push_back(Problem{turn.narrator_pos, turn_prefix(k) +
-                                                              "the engine asked the narrator for more replies than "
-                                                              "the test gives"});
-        } else if (backends.narrator.remaining() > 0) {
-            failures.push_back(Problem{turn.narrator_pos, turn_prefix(k) + std::to_string(backends.narrator.remaining()) +
-                                                              " canned narrator replies were not used"});
-        } else {
-            stop = false;
-        }
-
-        if (turn.folded && *turn.folded != result.folded_turns) {
-            failures.push_back(Problem{turn.folded_pos, turn_prefix(k) + "expected " + turns(*turn.folded) +
-                                                            " folded into the summary, got " +
-                                                            std::to_string(result.folded_turns)});
-        }
-        if (test.context_at_most && result.context_estimate > *test.context_at_most) {
-            failures.push_back(Problem{turn.pos, turn_prefix(k) + "the estimated context is " +
-                                                     std::to_string(result.context_estimate) +
-                                                     " tokens, more than the test's context_at_most of " +
-                                                     std::to_string(*test.context_at_most)});
-        }
-        if (turn.notices) {
-            // A test case lists the notices' texts only.
-            std::vector<std::string> texts;
-            for (const Notice& notice : result.notices) texts.push_back(notice.text);
-            if (*turn.notices != texts) {
-                failures.push_back(Problem{turn.notices_pos, turn_prefix(k) + "expected the notices " +
-                                                                 json_array(*turn.notices) + ", got " +
-                                                                 json_array(texts)});
-            }
-        }
-        for (std::size_t i = 0; i < turn.results.size(); ++i) {
-            const std::string* actual = i < result.call_results.size() ? &result.call_results[i] : nullptr;
-            check_result(*turn.results[i], actual, turn_prefix(k) + "result " + std::to_string(i + 1) + ": ", failures);
-        }
-        if (stop) return;
+        // A turn with open = true opens the next session, once any resume is done (choice 10).
+        if (!play(turn, turn_prefix(k), turn.open)) return;
     }
 
     const Store& store = session->store();

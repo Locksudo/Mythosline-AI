@@ -97,6 +97,13 @@ struct TurnListener {
     // The narration check found words of `kind` ("possible_leak" or "unrecorded") in the narration
     // of turn `turn`, in the order found; called once for each kind found, after the narration is saved.
     std::function<void(int turn, const std::string& kind, const std::vector<std::string>& words)> on_flag;
+    // A session's opening turn, number `turn`, has begun (design section 16, D-083): called first in
+    // the turn, before anything else is told, once its opening line is saved.
+    std::function<void(int turn)> on_opening;
+    // A close has begun: the closing turn, number `turn`, once its closing line is saved; or, for an
+    // experience with no [session], an empty `turn`, and nothing more. Called first, before anything
+    // else is told.
+    std::function<void(std::optional<int> turn)> on_closing;
 };
 
 // What the narration check flagged in a turn's narration (design section 17, D-082).
@@ -144,8 +151,8 @@ std::vector<Problem> load_scripts(const Game& game, ScriptHost& host,
 // One turn as the session keeps it, for the window, the summary and a resume (design sections 14
 // and 16).
 struct PlayedTurn {
-    std::string player;     // the player character whose line it was
-    std::string line;       // the line, as played
+    std::string player;     // the player character whose line it was; empty for an opening or closing turn
+    std::string line;       // the line, as played; for an opening or closing turn, its instruction line
     std::string narration;  // the turn's narration; empty if the Storyteller said nothing
     std::vector<std::pair<std::string, std::string>> whispers;  // (player, text), in the order made
     friend bool operator==(const PlayedTurn&, const PlayedTurn&) = default;
@@ -183,6 +190,23 @@ public:
     TurnResult play_turn(const std::string& player, const std::string& player_input,
                          const TurnListener& listener = {});
 
+    // Sessions (design section 16, D-083; BRIEF-S6-13). For an experience with [session], a save's
+    // session is open from an opening line until a closing line. A new session starts with none
+    // open; a continued save is open or not as its log says. play_turn does not need one open: a turn
+    // played with none open plays as before stage six's sessions, and opens none.
+
+    // True when the experience has [session] and no session is open: the caller plays open() before
+    // any line (design section 16).
+    bool needs_opening() const;
+    // Plays the opening turn. Throws std::logic_error unless needs_opening(), or once closed().
+    TurnResult open(const TurnListener& listener = {});
+    // Plays the closing turn and ends the session; with no [session] it plays nothing, writes
+    // nothing and returns a TurnResult whose turn is 0. Throws std::logic_error if already closed,
+    // or, for an experience with [session], when no session is open.
+    TurnResult close(const TurnListener& listener = {});
+    // True once close() has returned in this run; play_turn, open and close then throw std::logic_error.
+    bool closed() const;
+
     // The ceiling on tokens per session in force: the option, else the experience's, else none.
     std::optional<std::int64_t> ceiling() const;
 
@@ -203,6 +227,12 @@ private:
     // Used by resume(): a session over an already rebuilt store and dice, with no save opened yet.
     Session(const Game& game, ModelRoles roles, SessionOptions opts, Store store, Dice dice);
 
+    // What a turn plays (BRIEF-S6-13): a player's line, or a session's opening or closing.
+    enum class TurnKind { Player, Opening, Closing };
+    // Plays one turn of `kind`: for a player's turn, `player`'s line `input`; for an opening or a
+    // closing, `input` is its instruction line and `player` is empty.
+    TurnResult play(TurnKind kind, const std::string& player, const std::string& input, const TurnListener& listener);
+
     const Game* game_;
     ModelRoles roles_;                      // none null
     SessionOptions opts_;
@@ -222,6 +252,14 @@ private:
     // What the next turn's fresh part tells the Storyteller under "Told since the last turn": the
     // flag lines written since the latest narration line (BRIEF-S6-12, choice 6), one line each.
     std::vector<std::string> told_;
+    // Sessions (BRIEF-S6-13).
+    bool session_open_ = false;         // [session]: an opening line has been saved, and no closing line since
+    bool closed_ = false;               // close() has returned in this run
+    bool closing_made_record_ = false;  // the latest closing turn made an entity of the record kind
+    std::string last_record_;           // the last entity made of the record kind; empty if none
+    // The IDs of the entities the store held when the current session began (choice 6): just before
+    // its opening line, for an experience with [session] that has one; else Game::entities.
+    std::set<std::string> began_with_;
 };
 
 }  // namespace engine

@@ -1,0 +1,4 @@
+# Wren Castell, the first player character, as in tests/game/fixtures/sessions: Hunger 2.
+name = "Wren Castell"
+clan = "Toreador"
+hunger = 2

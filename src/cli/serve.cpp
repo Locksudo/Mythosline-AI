@@ -12,7 +12,9 @@
 // each player as one change for each of its values that player may see, and a value seen through a
 // list (seen_through, D-080) reaches a player when their character's list gains its entity. From
 // BRIEF-S6-12, ready and turn_end carry each player's own status lines, and each narration flag is
-// sent once, naming no viewer, after the turn's turn_end copies. It starts no thread: it handles
+// sent once, naming no viewer, after the turn's turn_end copies. From BRIEF-S6-13, a session's
+// opening turn is played after ready and state, before any line is read, and begins with opening;
+// a close is answered with closing and the closing turn, and ends the session. It starts no thread: it handles
 // one message at a time, so a line sent while a turn is played waits in the pipe until the turn
 // ends, and nothing cancels a turn.
 #include <algorithm>
@@ -395,6 +397,18 @@ TurnListener message_listener(const Game& game, const Session& session, Output& 
         m["text"] = text;
         send_to(out, m, {player});
     };
+    // A session's opening and closing (BRIEF-S6-13, choice 8): every player's, each before anything
+    // else of its turn. A close with no [session] has no turn, and its closing says so with null.
+    listener.on_opening = [&game, &out](int turn) {
+        ojson m = addressed("opening");
+        m["turn"] = turn;
+        send_to(out, m, game.players);
+    };
+    listener.on_closing = [&game, &out](std::optional<int> turn) {
+        ojson m = addressed("closing");
+        m["turn"] = turn ? ojson(*turn) : ojson(nullptr);
+        send_to(out, m, game.players);
+    };
     return listener;
 }
 
@@ -411,17 +425,21 @@ bool is_empty_text(const std::string& text) {
     return true;
 }
 
-// Reads `line` as a turn message from one of `players`. Returns "" with `player` set to the player
-// whose line it is and `text` to the line exactly as sent, or the reason the line is refused with
-// a bad_message. The text is checked first, then the player, who may be left out only when the
-// experience has one player character. Fields the engine does not know are ignored.
-std::string read_turn(const std::string& line, const std::vector<std::string>& players, std::string& player,
-                      std::string& text) {
+// Reads `line` as a message from the front-end: a turn from one of `players`, or, from BRIEF-S6-13,
+// a close (`{"type":"close"}`, any other field ignored), which sets `close`. Returns "" with, for a
+// turn, `player` set to the player whose line it is and `text` to the line exactly as sent; or the
+// reason the line is refused with a bad_message. A turn's text is checked first, then its player,
+// who may be left out only when the experience has one player character. Fields the engine does not
+// know are ignored.
+std::string read_message(const std::string& line, const std::vector<std::string>& players, bool& close,
+                         std::string& player, std::string& text) {
     const ojson j = ojson::parse(line, nullptr, false);  // an empty line and ill-formed UTF-8 are not JSON
     if (j.is_discarded() || !j.is_object()) return "the line is not a JSON object";
     const auto type = j.find("type");
     if (type == j.end() || !type->is_string()) return "the message has no type";
     const std::string& name = type->get_ref<const std::string&>();
+    close = name == "close";
+    if (close) return "";
     if (name != "turn") return "unknown message type '" + name + "'";
     const auto given = j.find("text");
     if (given == j.end() || !given->is_string()) return "a turn needs 'text', a string";
@@ -481,16 +499,54 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
     for (const std::string& viewer : game.players) send(out, state_message(game, session.store(), viewer));
 
     const TurnListener listener = message_listener(game, session, out);
+    // A turn's end, once it has been played: every player's turn_end, each with that player's status
+    // lines, then any narration flag.
+    const auto end_turn = [&](const TurnResult& turn) {
+        ojson turn_end = turn_end_message(turn.turn, turn.narration, session);
+        send_with_status(out, turn_end, game, session);
+        for (const NarrationFlag& flag : turn.flags) send(out, flag_message(turn.turn, flag));
+    };
+    // Plays a session's opening or closing turn with `play`, timing it. Anything it throws ends the
+    // session with a failed error, as a turn's failure does. True if it failed.
+    const auto session_turn = [&](auto play) {
+        const Clock::time_point start = Clock::now();
+        bool failed = false;
+        try {
+            const TurnResult turn = play();
+            if (turn.turn > 0) end_turn(turn);  // a close with no [session] plays no turn
+        } catch (const std::exception& e) {
+            send(out, error_message("failed", e.what()));
+            failed = true;
+        } catch (...) {
+            send(out, error_message("failed", kUnexpected));
+            failed = true;
+        }
+        if (slowest != nullptr) {
+            const Clock::duration took = Clock::now() - start;
+            if (took > *slowest) *slowest = took;
+        }
+        return failed;
+    };
+
+    // A new session's opening (BRIEF-S6-13, choice 8): after ready and state, before any line is
+    // read, and answering none. Its on_opening sends opening to every player first.
+    if (session.needs_opening() && session_turn([&] { return session.open(listener); })) return 1;
+
     std::string line;
     while (in.read_line(line)) {  // the end of input ends the session, with nothing more written
         const Clock::time_point start = Clock::now();
+        bool close = false;
         std::string player;
         std::string text;
-        const std::string refused = read_turn(line, game.players, player, text);
+        const std::string refused = read_message(line, game.players, close, player, text);
         if (!refused.empty()) {
             send(out, error_message("bad_message", refused));
             continue;
         }
+        // A close (choice 8): closing to every player, through on_closing, then the closing turn, if
+        // the experience has one. Then the session ends as when the input closes: no line still
+        // waiting is read or answered.
+        if (close) return session_turn([&] { return session.close(listener); }) ? 1 : 0;
 
         bool failed = false;
         try {
@@ -498,13 +554,10 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
             // The turn will be numbered one more than the latest (Session::play_turn).
             ojson turn_start = turn_start_message(session.latest_turn() + 1, player, text);
             send_to(out, turn_start, game.players);
-            const TurnResult turn = session.play_turn(player, text, listener);
-            ojson turn_end = turn_end_message(turn.turn, turn.narration, session);
-            send_with_status(out, turn_end, game, session);
-            for (const NarrationFlag& flag : turn.flags) send(out, flag_message(turn.turn, flag));
+            end_turn(session.play_turn(player, text, listener));
         } catch (const std::invalid_argument& e) {
             // A guard: play_turn refuses, before it logs or sends anything, a player who is not a
-            // player character and text that is not valid UTF-8, but read_turn has checked the
+            // player character and text that is not valid UTF-8, but read_message has checked the
             // player and the JSON reader refuses such text, so neither reaches it. If one did, this
             // bad_message would follow the turn's turn_start with no turn_end.
             send(out, error_message("bad_message", e.what()));
@@ -567,12 +620,15 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
                             test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice), session_opts);
             // Every canned reply is queued before the first turn and handed to the model calls as
             // the session makes them, whatever the player types: each role's replies in its own
-            // queue (BRIEF-S6-10, choice 13), turn by turn in file order, as engine test hands them over.
-            for (const TestTurn& turn : test.turns) {
+            // queue (BRIEF-S6-10, choice 13), turn by turn in file order, as engine test hands them
+            // over, the opening's first, and openings' and closings' with the rest (BRIEF-S6-13).
+            const auto queue = [&backends](const TestTurn& turn) {
                 if (turn.summary) backends.summary.push(*turn.summary);
                 for (const Response& reply : turn.replies) backends.thinker.push(reply);
                 if (turn.narrator) backends.narrator.push(*turn.narrator);
-            }
+            };
+            if (test.opening) queue(*test.opening);
+            for (const TestTurn& turn : test.turns) queue(turn);
         } else {
             // As run_play: the one environment variable serve reads.
             const char* key = std::getenv("ANTHROPIC_API_KEY");

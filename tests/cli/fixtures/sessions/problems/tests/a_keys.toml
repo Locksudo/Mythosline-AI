@@ -1,0 +1,30 @@
+# Each problem a session's keys can have in a test case (BRIEF-S6-13, choice 10), at its key.
+seed = 1
+
+[opening]
+player = "An opening has no player's line."
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+close = false
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+
+[[turn]]
+close = true
+player = "A closing has no player's line."
+by = "character.wren"
+correct = 1
+model = [{ call = "engine.narrate", args = { beat = "Dawn." } }]
+
+[[turn]]
+by = "character.ash"
+player = "I speak after the closing."
+model = [{ call = "engine.narrate", args = { beat = "No session is open." } }]
+
+[[turn]]
+open = true
+by = "character.ash"
+player = "I open what is open already."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]

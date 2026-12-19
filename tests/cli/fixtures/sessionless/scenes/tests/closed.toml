@@ -1,0 +1,13 @@
+# A turn, then a close, which with no [session] plays nothing and ends the test case (BRIEF-S6-13).
+seed = 1
+
+[[turn]]
+player = "I wait in the hall."
+model = [{ call = "engine.narrate", args = { beat = "The hall is quiet." } }]
+narrator = "The hall is quiet."
+
+[[turn]]
+close = true
+
+[expect]
+"scene.hall.title" = "The Long Hall"

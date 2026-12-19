@@ -1,0 +1,27 @@
+# The command-line tests' sessions (BRIEF-S6-13): a copy of tests/game/fixtures/sessions, trimmed to
+# what a session needs. Each session opens with action.wake (a die for each player character, whose
+# Hunger rises on a 5 or less) and closes with action.dawn (the night moves on by 1), both run with
+# no model call, and the Storyteller makes each session's record as a session_record. The
+# Storyteller may also make people. scenes/tests/ holds test cases that pass; problems/tests/ holds
+# one for each problem a session's keys can have.
+name = "Sessions at the Gate"
+start = "scene.elysium_gate"
+scene = { of = "chronicle.main", value = "scene" }
+storyteller = "You are the Storyteller of a short V5 scene for two players, Wren and Ash."
+narrator = "Write in the second person and the present tense."
+players = ["character.wren", "character.ash"]
+
+[session]
+opening = "action.wake"
+closing = "action.dawn"
+record = "session_record"
+
+[[status]]
+label = "Hunger"
+of = "player"
+value = "hunger"
+
+[[status]]
+label = "Night"
+of = "chronicle.main"
+value = "night"

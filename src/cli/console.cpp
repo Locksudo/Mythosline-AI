@@ -2,7 +2,8 @@
 // it goes. Everything the session does is written to the save as it happens, so stopping at any
 // point loses nothing but the turn in progress. At the end it shows what the provider reported
 // over the run (BRIEF-S2-06). It plays only an experience with one player character (design
-// section 16); serve plays any.
+// section 16); serve plays any. From BRIEF-S6-13 it plays a new session's opening before the first
+// prompt, and `/close` plays the closing and ends it.
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -195,7 +196,19 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
     }
 
     out.line(session->scene());
-    print_status(game, *session, out);  // once before the first prompt
+    if (session->needs_opening()) {
+        // A new session's opening (BRIEF-S6-13, choice 9), printed as a turn is, status lines and all.
+        TurnResult opening;
+        try {
+            opening = session->open();
+        } catch (const std::exception& e) {  // the save could not be written, or a DiceError
+            out.line(e.what());
+            return 1;
+        }
+        print_turn(game, *session, opening, out);
+    } else {
+        print_status(game, *session, out);  // once before the first prompt
+    }
     std::string line;
     for (;;) {
         out.write("> ");
@@ -207,6 +220,22 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
         const std::string_view typed = trimmed(line);
         if (typed.empty()) continue;
         if (typed == "/quit") return 0;
+        if (typed == "/close") {
+            // The closing turn, printed as a turn is; then play ends as at /quit (choice 9).
+            TurnResult closing;
+            try {
+                closing = session->close();
+            } catch (const std::exception& e) {
+                out.line(e.what());
+                return 1;
+            }
+            if (closing.turn == 0) {
+                out.line("[The session is closed.]");  // no [session]: no closing turn
+            } else {
+                print_turn(game, *session, closing, out);
+            }
+            return 0;
+        }
 
         TurnResult turn;
         try {

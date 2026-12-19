@@ -72,3 +72,15 @@ foreach(test session_narration_check session_status)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage six's fourth phase (BRIEF-S6-13): sessions, over tests/game/fixtures/sessions (BRIEF-S6-08),
+# read where it is: a session opened and closed, its record made, and the next session's opening; a
+# summary and window kept by a closing that made no record, a run continued with no opening, the
+# ceiling at an opening, and an opening action that fails; and the coterie, which has no [session].
+engine_add_test(session_open_close session open_close_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_open_kept session open_kept_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_without_sessions session without_sessions_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_open_close session_open_kept session_without_sessions)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

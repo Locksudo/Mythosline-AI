@@ -1,5 +1,6 @@
 // Private to the command-line program: a test case (BRIEF-S1-09's format, with BRIEF-S2-06's
-// budget keys, BRIEF-S4-05's `by` and BRIEF-S6-10's `narrator`) read from the loader's Node tree,
+// budget keys, BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator`, and BRIEF-S6-13's `[opening]`, `close`
+// and `open`) read from the loader's Node tree,
 // the check of one tool result against what a test case expects, and the run of one test case.
 // nlohmann/json stays in test_case.cpp.
 #pragma once
@@ -63,6 +64,11 @@ struct TestTurn {
     // replies calls engine.narrate.
     std::optional<Response> narrator{};
     SourcePos narrator_pos{};  // its key; the turn's `model` key if it is left out
+    // Sessions (BRIEF-S6-13, choice 10): `close = true`, a closing turn, played by Session::close;
+    // `open = true`, the opening of the next session in the turn after a closing turn, played by
+    // Session::open once any `resume` is done. Neither has a player's line.
+    bool close = false;
+    bool open = false;
 };
 
 struct TestCase {
@@ -73,6 +79,10 @@ struct TestCase {
     std::optional<std::int64_t> context_at_most;  // the most any turn's context estimate may be
     std::vector<TestTurn> turns;
     std::vector<ExpectedValue> expect;
+    // [opening] (BRIEF-S6-13, choice 10): for an experience with [session], the session's opening,
+    // played by Session::open before the first turn, with the keys of a turn but `player`, `by`,
+    // `correct`, `close`, `resume` and `open`.
+    std::optional<TestTurn> opening{};
 };
 
 // Reads the test case `doc` of a runnable experience. Appends a problem for everything wrong with

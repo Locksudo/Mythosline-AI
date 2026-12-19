@@ -1,0 +1,8 @@
+# An experience with [session] opens each session first, so a test case with turns gives the
+# opening's replies in [opening] (BRIEF-S6-13, choice 10).
+seed = 1
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]

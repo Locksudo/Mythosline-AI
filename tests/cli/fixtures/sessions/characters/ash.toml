@@ -1,0 +1,4 @@
+# Ash Mercer, the second player character, as in tests/game/fixtures/sessions: Hunger 1.
+name = "Ash Mercer"
+clan = "Nosferatu"
+hunger = 1

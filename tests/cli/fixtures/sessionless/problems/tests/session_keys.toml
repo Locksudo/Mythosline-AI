@@ -1,0 +1,15 @@
+# With no [session] there is no opening to give replies for, and a closing plays nothing, so it
+# takes no replies and must be the last turn (BRIEF-S6-13, choice 10).
+seed = 1
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+
+[[turn]]
+close = true
+model = [{ call = "engine.narrate", args = { beat = "Dawn." } }]
+
+[[turn]]
+player = "I wait in the hall."
+model = [{ call = "engine.narrate", args = { beat = "The hall is quiet." } }]
+narrator = "The hall is quiet."

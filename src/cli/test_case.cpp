@@ -1,5 +1,6 @@
 // Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys,
-// BRIEF-S4-05's `by` and BRIEF-S6-10's `narrator`), and checking a tool result against what it expects.
+// BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator` and BRIEF-S6-13's sessions: `[opening]`, `close` and
+// `open`), and checking a tool result against what it expects.
 //
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
@@ -45,6 +46,10 @@ const char* const kNarrate = "engine.narrate";
 // Whose canned reply a table is: one of the thinker's (`model`), which may call a tool; a summary
 // call's, for which `call` and `args` are unknown keys; or the narrator's, which must not hold one.
 enum class ReplyOf { Model, Summary, Narrator };
+
+// What a turn's table plays (BRIEF-S6-13, choice 10): a player's line; a session's opening, from
+// `[opening]` or a turn with `open = true`; or a closing, a turn with `close = true`.
+enum class TurnOf { Player, Opening, Closing };
 
 // The ranges of the budget keys' whole numbers (SessionOptions and Response).
 constexpr std::int64_t kLeastContextTokens = 1000;
@@ -271,6 +276,7 @@ public:
         const Node* seed = nullptr;
         const Node* dice = nullptr;
         bool turns = false;
+        bool opening = false;
         for (std::size_t i = 0; i < root.keys.size() && i < root.values.size(); ++i) {
             const std::string& key = root.keys[i];
             const Node& node = root.values[i];
@@ -284,7 +290,11 @@ public:
                 read_dice(node);
             } else if (key == "turn") {
                 turns = true;
+                turn_pos_ = node.key_pos;
                 read_turns(node);
+            } else if (key == "opening") {
+                opening = true;
+                read_opening(node);
             } else if (key == "expect") {
                 read_expect(node);
             } else if (read_budget_key(key, node, case_.budget)) {
@@ -305,6 +315,10 @@ public:
             for (const SourcePos& pos : resumes_) add(problems_, pos, "'resume' needs 'seed': a save keeps only seeded dice");
         }
         if (!turns) add(problems_, at_file(), "missing key 'turn'");
+        // An experience with [session] opens each session first (BRIEF-S6-13, choice 10).
+        if (turns && !opening && checked_.game.session) {
+            add(problems_, turn_pos_, "the session opens first: give its replies in '[opening]'");
+        }
         return std::move(case_);
     }
 
@@ -412,15 +426,110 @@ private:
             ++k;
             if (!std::holds_alternative<NodeTable>(item.data)) {
                 add(problems_, item.pos, "'turn' must be an array of tables");
+                after_closing_ = false;
                 continue;
             }
-            read_turn(item, k);
+            read_turn(item, k, static_cast<std::size_t>(k) == array->items.size());
         }
     }
 
-    void read_turn(const Node& node, int k) {
+    // [opening] (BRIEF-S6-13, choice 10): the session's opening, read as a turn whose replies are
+    // numbered as turn 0's, for an experience with [session] only.
+    void read_opening(const Node& node) {
+        if (!std::holds_alternative<NodeTable>(node.data)) {
+            add(problems_, node.key_pos, "'opening' must be a table");
+            return;
+        }
+        if (!checked_.game.session) {
+            add(problems_, node.key_pos, "'[opening]' is for an experience with [session]");
+            return;
+        }
+        case_.opening = read_turn_table(node, 0, TurnOf::Opening);
+    }
+
+    // `close` or `open` (BRIEF-S6-13, choice 10): true, or else a problem at the key. False if it is
+    // left out or is not true.
+    bool read_true(const NodeTable& table, const char* key) {
+        const Node* node = table.find(key);
+        if (node == nullptr) return false;
+        const auto* b = std::get_if<bool>(&node->data);
+        if (b != nullptr && *b) return true;
+        add(problems_, node->key_pos, in_quotes(key) + " must be true");
+        return false;
+    }
+
+    // One [[turn]]: a player's line, or from BRIEF-S6-13 a closing (`close = true`) or, in the turn
+    // after a closing turn, the next session's opening (`open = true`). `last` is whether it is the
+    // test case's last turn.
+    void read_turn(const Node& node, int k, bool last) {
         const NodeTable& table = std::get<NodeTable>(node.data);
+        const bool sessions = checked_.game.session.has_value();
+        const bool after_closing = after_closing_;
+        const bool close = read_true(table, "close");
+        const bool open = read_true(table, "open");
+        after_closing_ = close && sessions;
+
+        // A close with no [session] plays no turn: it takes nothing but `close`, and ends the test case.
+        if (close && !sessions) {
+            for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+                if (table.keys[i] == "close") continue;
+                add(problems_, table.values[i].key_pos,
+                    "with no [session], a closing turn takes no " + in_quotes(table.keys[i]));
+            }
+            if (!last) {
+                add(problems_, table.find("close")->key_pos, "with no [session], a closing turn must be the last");
+            }
+            TestTurn turn;
+            turn.pos = node.pos;
+            turn.model_pos = turn.summary_pos = turn.folded_pos = turn.notices_pos = node.pos;
+            turn.budget_spent_pos = turn.by_pos = turn.narrator_pos = node.pos;
+            turn.close = true;
+            case_.turns.push_back(std::move(turn));
+            return;
+        }
+
+        // The turn after a closing turn opens the next session; no other turn may. A turn with both
+        // `close` and `open` is read as a closing turn, which takes no `open`.
+        TurnOf of = close ? TurnOf::Closing : TurnOf::Player;
+        if (after_closing) {
+            if (open && !close) {
+                of = TurnOf::Opening;
+            } else if (table.find("open") == nullptr) {
+                add(problems_, node.pos, "the turn after a closing turn must have open = true");
+            }
+        } else if (open) {
+            add(problems_, table.find("open")->key_pos, "'open' is only for the turn after a closing turn");
+        }
+        case_.turns.push_back(read_turn_table(node, k, of));
+    }
+
+    // The keys a turn of kind `of` refuses, each with the reason (BRIEF-S6-13, choice 10): an
+    // opening takes no player's keys, and neither `close` nor, in [opening], `resume` or `open`; a
+    // closing takes no player's keys, and neither `resume` nor `open`. Empty if `key` is allowed.
+    static std::string refused_key(TurnOf of, bool table_of_opening, const std::string& key) {
+        static const char* const kPlayerKeys[] = {"player", "by", "correct"};
+        bool refused = false;
+        for (const char* k : kPlayerKeys) refused = refused || key == k;
+        if (of == TurnOf::Opening) {
+            refused = refused || key == "close" || (table_of_opening && (key == "resume" || key == "open"));
+            return refused ? "an opening takes no " + in_quotes(key) : std::string();
+        }
+        if (of == TurnOf::Closing) {
+            refused = refused || key == "resume" || key == "open";
+            return refused ? "a closing turn takes no " + in_quotes(key) : std::string();
+        }
+        return "";
+    }
+
+    // A turn's table, read as a turn of kind `of` (`k` is 0 for [opening]): a player's turn needs
+    // `player` (and `by` at a table of more than one); an opening or a closing has no player's line.
+    // Each needs `model` unless the session's ceiling stops its call.
+    TestTurn read_turn_table(const Node& node, int k, TurnOf of) {
+        const NodeTable& table = std::get<NodeTable>(node.data);
+        const bool table_of_opening = k == 0;  // [opening], not a turn with open = true
         TestTurn turn;
+        turn.close = of == TurnOf::Closing;
+        turn.open = of == TurnOf::Opening && !table_of_opening;
         turn.pos = node.pos;
         turn.model_pos = node.pos;
         turn.summary_pos = node.pos;
@@ -436,7 +545,11 @@ private:
         for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
             const std::string& key = table.keys[i];
             const Node& value = table.values[i];
-            if (key == "player") {
+            if (const std::string refused = refused_key(of, table_of_opening, key); !refused.empty()) {
+                add(problems_, value.key_pos, refused);
+            } else if (key == "close" || key == "open") {
+                // Read by read_turn: true, or a problem there.
+            } else if (key == "player") {
                 player = true;
                 read_text(value, turn.player);
             } else if (key == "by") {
@@ -475,10 +588,12 @@ private:
                 add(problems_, value.key_pos, "unknown key " + in_quotes(key));
             }
         }
-        if (!player) add(problems_, node.pos, "missing key 'player'");
+        // An opening or a closing plays no player's line (BRIEF-S6-13, choice 10).
+        const bool player_turn = of == TurnOf::Player;
+        if (!player && player_turn) add(problems_, node.pos, "missing key 'player'");
         // A turn may leave out its player only when the experience has one (design section 16).
         const std::vector<std::string>& players = checked_.game.players;
-        if (!by) {
+        if (!by && player_turn) {
             if (players.size() == 1) {
                 turn.by = players.front();
             } else {
@@ -498,7 +613,7 @@ private:
         } else if (!calls_narrate(turn.replies)) {
             add(problems_, narrator->key_pos, "'narrator' needs a call to engine.narrate in 'model'");
         }
-        case_.turns.push_back(std::move(turn));
+        return turn;
     }
 
     // A turn's `by`, read as the game builder reads experience.toml's `start`: a reference, here to
@@ -764,6 +879,8 @@ private:
     IdSet ids_;                                      // every entity ID: what a reference may name
     std::map<std::string, const Entity*> entities_;  // the game's entities, by ID
     std::vector<SourcePos> resumes_;                 // the key of every `resume` read
+    SourcePos turn_pos_;                             // the `turn` key
+    bool after_closing_ = false;                     // the turn read last is a closing turn (BRIEF-S6-13)
     TestCase case_;
 };
 

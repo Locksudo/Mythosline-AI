@@ -226,8 +226,10 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err);
 // run_serve answers a start failure of its own. Never throws. Returns 1.
 int serve_not_started(Output& out, Output& err, const std::string& reason) noexcept;
 
-// The message loop once the session is made, at protocol 2: sends ready and state, then plays a
-// turn for each turn message, until the input ends (returns 0) or the session fails (returns 1).
+// The message loop once the session is made, at protocol 3: sends ready and state; plays a new
+// session's opening, when Session::needs_opening (BRIEF-S6-13); then plays a turn for each turn
+// message, until the input ends or a close message has been answered with the closing (returns 0), or
+// the session fails (returns 1).
 // Every message but an error is sent once to each player who may see it (design section 17), in the
 // order of game.players, naming that player as its viewer. If `slowest` is not null, raises it to
 // the longest turn. Tests run it with the scripted backend.

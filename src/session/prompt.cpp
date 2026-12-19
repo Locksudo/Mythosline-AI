@@ -4,9 +4,12 @@
 // BRIEF-S4-04's; the engine.create tool is BRIEF-S6-04's; the index in the system text, the cards
 // and the index lines in the fresh part, and the engine.look tool are BRIEF-S6-06's; how the thinker
 // is told to act beside a narrator, and engine.narrate's place last among the tools, are BRIEF-S6-10's.
+// An index and a "made since" for each session, the last session's record in the fresh part, and the
+// opening and closing turns' lines are BRIEF-S6-13's.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -115,14 +118,6 @@ void append_body(std::string& out, const std::string& text) {
     if (text.empty() || text.back() != '\n') out += '\n';
 }
 
-// Whether `id` is one of Game::entities (sorted by ID): an entity the session began with, as phase 2
-// counts a session (D-099), rather than one made in play since.
-bool is_initial(const Game& game, const std::string& id) {
-    const auto at = std::lower_bound(game.entities.begin(), game.entities.end(), id,
-                                     [](const Entity& e, const std::string& key) { return e.id < key; });
-    return at != game.entities.end() && at->id == id;
-}
-
 // "integer from -3 to 3", "integer, at least 0", "boolean" and so on.
 std::string describe(const ValueDecl& decl) {
     std::string out = kind_name(decl.kind);
@@ -210,7 +205,7 @@ bool is_player(const Game& game, std::string_view id) {
 }
 
 std::string sent_line(const Game& game, const std::string& player, const std::string& line) {
-    return is_group(game) ? player + ": " + line : line;
+    return is_group(game) && !player.empty() ? player + ": " + line : line;
 }
 
 Whispers whispers_of(const std::vector<PlayedTurn>& transcript, std::size_t from, std::size_t to) {
@@ -221,12 +216,16 @@ Whispers whispers_of(const std::vector<PlayedTurn>& transcript, std::size_t from
     return out;
 }
 
-std::string system_text(const Game& game) {
+std::string system_text(const Game& game, const Store* began) {
     std::string out = game.storyteller;
     out += "\n\n## How to act\n";
     out += kHowToAct;
     out += ' ';
     out += kCardsWin;
+    if (game.session) {
+        out += ' ';
+        out += kSessionTurns;
+    }
     out += '\n';
 
     out += "\n## The players\n";
@@ -252,14 +251,40 @@ std::string system_text(const Game& game) {
         out += '\n';
     }
 
-    // The index as the session began (D-099: the whole save is one session until phase 4).
+    // The index as the session began: the store just before its opening line, or the save's start
+    // (BRIEF-S6-13, choice 6).
     out += "\n## The index\n";
-    for (const Entity& e : game.entities) out += index_line(game, e);
+    if (began == nullptr) {
+        for (const Entity& e : game.entities) out += index_line(game, e);
+    } else {
+        for (const std::string& id : began->ids()) {
+            if (const Entity* e = began->find(id)) out += index_line(game, *e);
+        }
+    }
     return out;
 }
 
-std::string fresh_part(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
-                       const Whispers& whispers, const std::vector<std::string>& told) {
+std::set<std::string> initial_ids(const Game& game) {
+    std::set<std::string> out;
+    for (const Entity& e : game.entities) out.insert(e.id);
+    return out;
+}
+
+std::string closing_line(const Game& game) {
+    const std::string kind = game.session ? game.session->record : std::string();
+    return "(The session closes, and no player has spoken. Close it: give out what the session earned, move "
+           "offstage threads on, mark to fade each entity made in this session that is not worth carrying forward, "
+           "and make this session's record with engine.create, of kind " +
+           kind + ", from the story so far. Then hand over the brief.)";
+}
+
+std::string session_action_text(const std::string& action, bool opening, const std::string& outcome) {
+    return "The engine ran " + action + (opening ? " as the session opens: " : " as the session closes: ") + outcome;
+}
+
+std::string fresh_part(const Game& game, const Store& store, const std::string& scene,
+                       const std::set<std::string>& began, const std::string& summary, const Whispers& whispers,
+                       const std::vector<std::string>& told, const std::string& record) {
     std::string out = "## Current scene: ";
     out += scene;
     out += "\n\n## Present\n";
@@ -271,12 +296,17 @@ std::string fresh_part(const Game& game, const Store& store, const std::string& 
     out += "## Made since the session began\n";
     std::string made;
     for (const std::string& id : store.ids()) {
-        if (is_initial(game, id)) continue;
+        if (began.count(id) != 0) continue;
         if (const Entity* e = store.find(id)) made += index_line(game, *e);
     }
     append_body(out, made.empty() ? std::string(kNothingMade) : made);
     out += "\n## The story so far\n";
     append_body(out, summary.empty() ? std::string(kNothingYet) : summary);
+    // In an opening turn, the card of the last session's record (BRIEF-S6-13, choice 3).
+    if (const Entity* last = record.empty() ? nullptr : store.find(record)) {
+        out += "\n## The last session's record\n";
+        out += card(game, store, *last, cited);
+    }
     // Never as the model's own earlier narration, so that it does not learn to narrate them.
     out += whisper_section(whispers);
     // Last, what the Storyteller has not yet been told of: the narration check's flags (BRIEF-S6-12).
@@ -321,7 +351,10 @@ std::string fold_prompt(const Game& game, const std::string& summary, const std:
         const PlayedTurn& turn = transcript[i];
         out += "### Turn ";
         out += std::to_string(i + 1);
-        if (group) {
+        if (turn.player.empty()) {
+            // An opening or closing turn: its instruction line alone (BRIEF-S6-13, choice 5).
+            out += '\n';
+        } else if (group) {
             out += "\nPlayer (";
             out += turn.player;
             out += "): ";

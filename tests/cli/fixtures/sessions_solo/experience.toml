@@ -1,0 +1,24 @@
+# The command-line tests' sessions for play (BRIEF-S6-13): tests/cli/fixtures/sessions for one
+# player character, Wren. Each session opens with action.wake (one die for Wren, whose Hunger rises
+# on a 5 or less) and closes with action.dawn (the night moves on by 1), and the Storyteller makes
+# each session's record as a session_record.
+name = "Sessions Alone"
+start = "scene.elysium_gate"
+scene = { of = "chronicle.main", value = "scene" }
+storyteller = "You are the Storyteller of a short V5 scene for one player, Wren."
+players = ["character.wren"]
+
+[session]
+opening = "action.wake"
+closing = "action.dawn"
+record = "session_record"
+
+[[status]]
+label = "Hunger"
+of = "player"
+value = "hunger"
+
+[[status]]
+label = "Night"
+of = "chronicle.main"
+value = "night"

@@ -8,7 +8,8 @@
 // BRIEF-S6-06's. A backend for each role, and each turn played by a thinker, which hands over a
 // brief through engine.narrate, and then a narrator, which writes the narration from the brief
 // alone, are BRIEF-S6-10's. The narration check after each turn, its flags saved and told to the
-// Storyteller in the next turn's fresh part, are BRIEF-S6-12's.
+// Storyteller in the next turn's fresh part, are BRIEF-S6-12's. Sessions (a session's opening and
+// closing turns, its own summary and index, and the record each closing makes) are BRIEF-S6-13's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -191,6 +192,14 @@ LogRecord text_record(RecordType type, std::string text) {
     return r;
 }
 
+// The opening or closing line of a turn numbered `turn` (BRIEF-S6-13, choices 3 and 4).
+LogRecord session_line(RecordType type, int turn) {
+    LogRecord r;
+    r.type = type;
+    r.turn = turn;
+    return r;
+}
+
 // A Player or Whisper record: `text`, from or to the player of `player`; a Player record carries
 // its turn's number.
 LogRecord player_record(RecordType type, const std::string& player, const std::string& text, int turn = 0) {
@@ -370,6 +379,7 @@ struct CallContext {
     Whispers& whispers;      // the turn's whispers so far
     bool create_offered;     // engine.create is among the tools
     AppliedResults& results; // the turn's applied calls to actions so far, for the brief
+    std::vector<std::string>& made;  // the IDs of the entities made in the turn so far, in order (BRIEF-S6-13)
 };
 
 // "<entity>.<value>" of the first operation that holds text that is not valid UTF-8, or "": for a
@@ -434,6 +444,46 @@ void tell_applied(const TurnListener& listener, const ToolCall& call, const Acti
     }
 }
 
+// Runs `action`'s script for `call` with the converted `args`, and logs what it did: every roll, and,
+// when it succeeded, every operation. An applied run's result goes to the brief's results, each
+// entity it made to the turn's made entities, and the listener is told of it after it is logged, so
+// that the save holds what the listener was told. Throws DiceError when a dice list runs out.
+ActionOutcome run_action(CallContext& c, const ToolCall& call, const ActionDecl& action,
+                         const std::map<std::string, Value>& args) {
+    const std::string owner = owner_of(action, args);
+
+    // The store before the run, in case the script writes text a save could not hold: a script can
+    // cut a UTF-8 character in half (string.sub on a name), and the store accepts any bytes.
+    Store before = c.store;
+    ActionOutcome outcome = c.scripts.run(action.script, args, c.store, c.dice);  // may throw DiceError
+    for (RollRecord& roll : outcome.rolls) roll.tag = to_valid_utf8(roll.tag);
+    if (outcome.ok) {
+        if (const std::string bad = first_invalid_text(outcome.ops); !bad.empty()) {
+            outcome.ok = false;
+            outcome.error = bad + ": the script wrote text that is not valid UTF-8";
+            outcome.ops.clear();
+            outcome.result_json.clear();
+            c.store = std::move(before);
+        }
+    }
+
+    if (c.save != nullptr) {
+        // Every die drawn is logged, even for a failed run, so a resume draws the same dice after it.
+        for (const RollRecord& roll : outcome.rolls) c.save->append(roll_record(roll));
+        if (outcome.ok) {
+            for (const Op& op : outcome.ops) c.save->append(op_record(op));
+        }
+    }
+    if (outcome.ok) {
+        c.results.emplace_back(call.name, result_of(outcome));
+        for (const Op& op : outcome.ops) {
+            if (op.type == OpType::Create) c.made.push_back(op.entity);
+        }
+        tell_applied(c.listener, call, outcome, owner, before);
+    }
+    return outcome;
+}
+
 // Handles one tool call, logging what it did, and counts it in `turn`. The listener is told of an
 // applied call after it is logged, so that the save holds what the listener was told.
 ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
@@ -482,6 +532,7 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
         if (reason.empty()) reason = c.store.apply(op);
         if (!reason.empty()) return reject(reason);
         if (c.save != nullptr) c.save->append(op_record(op));
+        c.made.push_back(op.entity);
         if (c.listener.on_create) c.listener.on_create(op);
         result.content = create_json(op.entity);
         ++turn.applied_calls;
@@ -504,38 +555,11 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
 
     const auto found = c.game.actions.find(call.name);
     if (found == c.game.actions.end()) return reject("unknown action " + in_quotes(call.name));
-    const ActionDecl& action = found->second;
     std::map<std::string, Value> args;
-    const std::string reason = read_action_args(action, call.args_json, c.store, args);
+    const std::string reason = read_action_args(found->second, call.args_json, c.store, args);
     if (!reason.empty()) return reject(reason);
-    const std::string owner = owner_of(action, args);
 
-    // The store before the run, in case the script writes text a save could not hold: a script can
-    // cut a UTF-8 character in half (string.sub on a name), and the store accepts any bytes.
-    Store before = c.store;
-    ActionOutcome outcome = c.scripts.run(action.script, args, c.store, c.dice);  // may throw DiceError
-    for (RollRecord& roll : outcome.rolls) roll.tag = to_valid_utf8(roll.tag);
-    if (outcome.ok) {
-        if (const std::string bad = first_invalid_text(outcome.ops); !bad.empty()) {
-            outcome.ok = false;
-            outcome.error = bad + ": the script wrote text that is not valid UTF-8";
-            outcome.ops.clear();
-            outcome.result_json.clear();
-            c.store = std::move(before);
-        }
-    }
-
-    if (c.save != nullptr) {
-        // Every die drawn is logged, even for a failed run, so a resume draws the same dice after it.
-        for (const RollRecord& roll : outcome.rolls) c.save->append(roll_record(roll));
-        if (outcome.ok) {
-            for (const Op& op : outcome.ops) c.save->append(op_record(op));
-        }
-    }
-    if (outcome.ok) {
-        c.results.emplace_back(call.name, result_of(outcome));
-        tell_applied(c.listener, call, outcome, owner, before);
-    }
+    const ActionOutcome outcome = run_action(c, call, found->second, args);
     result.content = outcome_json(outcome);
     if (outcome.ok) {
         ++turn.applied_calls;
@@ -544,6 +568,25 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
         ++turn.rejected_calls;
     }
     return result;
+}
+
+// Runs the session's opening or closing action, `id`, with no arguments and no model call, as an
+// applied call is run (BRIEF-S6-13, choices 3 and 4): its rolls and operations logged, the listener
+// told, and its result kept for the brief. Returns the content a tool result for it would have had,
+// for the thinker: its result and rolls, or, when its script failed, nothing it did kept, its reason.
+// An applied run counts as an applied call; a failed one counts as neither applied nor rejected, so
+// that it takes nothing from the thinker's retries.
+std::string run_session_action(CallContext& c, const std::string& id, TurnResult& turn) {
+    const auto found = c.game.actions.find(id);
+    // Not reached: the game builder sets Game::session only when both actions exist.
+    if (found == c.game.actions.end()) return rejection_json("unknown action " + in_quotes(id));
+    std::map<std::string, Value> args;
+    const std::string reason = read_action_args(found->second, "{}", c.store, args);
+    // Not reached: the game builder refuses an opening or closing action that takes parameters.
+    if (!reason.empty()) return rejection_json(reason);
+    const ActionOutcome outcome = run_action(c, ToolCall{id, id, "{}"}, found->second, args);
+    if (outcome.ok) ++turn.applied_calls;
+    return outcome_json(outcome);
 }
 
 [[noreturn]] void does_not_replay(std::size_t line, const std::string& reason) {
@@ -614,6 +657,7 @@ Session::Session(const Game& game, ModelRoles roles, SessionOptions opts, Store 
         throw std::runtime_error(message);
     }
     system_ = system_text(game);  // from the game alone, so a resumed session sends the same bytes
+    began_with_ = initial_ids(game);
 }
 
 Session::Session(const Game& game, ModelBackend& model, Dice dice, SessionOptions opts, const fs::path& save_dir)
@@ -722,17 +766,27 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
         }
     }
 
-    // Each Player record starts a turn and the next Narration completes it; the Whisper records
-    // between them are its whispers. A turn cut off by a crash has no Narration and keeps an empty
-    // one, and keeps its whispers. The turns are numbered 1, 2, 3 and so on, in order (format 3).
-    // The last Summary record is the story so far, and the Usage records add up to what the session
-    // has used, so no call is made again; the last reported figure is the thinker's last call's, not
-    // a summary call's or the narrator's. Brief lines change nothing here (BRIEF-S6-10, choice 11).
+    // Each Player, Opening or Closing record starts a turn and the next Narration completes it; the
+    // Whisper records between them are its whispers. A turn cut off by a crash has no Narration and
+    // keeps an empty one, and keeps its whispers. The turns are numbered 1, 2, 3 and so on, in order
+    // (format 3). An opening or closing turn is kept with no player and its instruction line
+    // (BRIEF-S6-13, choice 5). The last Summary record is the story so far, and the Usage records add
+    // up to what the session has used, so no call is made again; the last reported figure is the
+    // thinker's last call's, not a summary call's or the narrator's. Brief lines change nothing here
+    // (BRIEF-S6-10, choice 11).
     const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
     Transcript transcript;
     int latest_turn = 0;
     bool open_turn = false;
-    std::size_t last_player = records.size();  // the last Player record, if any
+    std::size_t last_start = records.size();  // the last record that starts a turn, if any
+    // Sessions (BRIEF-S6-13, choice 1): open from an Opening record until a Closing record; the last
+    // entity made of the record kind; and whether the latest closing turn made one, which holds while
+    // no turn has begun since it.
+    const std::string* record_kind = game.session ? &game.session->record : nullptr;
+    bool session_open = false;
+    bool in_closing = false;
+    bool closing_made = false;
+    std::string last_record;
     std::string summary;
     std::size_t folded = 0;
     std::int64_t total = 0;
@@ -743,20 +797,41 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     std::vector<std::string> told_last;
     for (std::size_t i = 0; i < records.size(); ++i) {
         const LogRecord& r = records[i];
+        const bool starts_turn =
+            r.type == RecordType::Player || r.type == RecordType::Opening || r.type == RecordType::Closing;
         if (r.type == RecordType::Flag) {
             told.push_back(told_line(r.turn, r.flag_kind, r.words));
-        } else if (r.type == RecordType::Player) {
+        } else if (starts_turn) {
             told_last = told;
-            if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
+            const bool by_player = r.type == RecordType::Player;
+            if (by_player && !is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
+            if (!by_player && !game.session) {
+                does_not_replay(i + 1, std::string(r.type == RecordType::Opening ? "an opening" : "a closing") +
+                                           " line, but the experience has no [session]");
+            }
             if (r.turn != latest_turn + 1) {
                 does_not_replay(i + 1, "turn " + std::to_string(r.turn) +
                                            (latest_turn == 0 ? std::string(" comes first")
                                                              : " follows turn " + std::to_string(latest_turn)));
             }
             latest_turn = r.turn;
-            transcript.push_back(PlayedTurn{r.player, r.text, std::string(), {}});
+            if (by_player) {
+                transcript.push_back(PlayedTurn{r.player, r.text, std::string(), {}});
+            } else {
+                const bool opens = r.type == RecordType::Opening;
+                transcript.push_back(PlayedTurn{std::string(), opens ? std::string(kOpeningLine) : closing_line(game),
+                                                std::string(), {}});
+                session_open = opens;
+            }
             open_turn = true;
-            last_player = i;
+            last_start = i;
+            in_closing = r.type == RecordType::Closing;
+            closing_made = false;
+        } else if (r.type == RecordType::Op) {
+            if (record_kind != nullptr && r.op.type == OpType::Create && r.op.kind == *record_kind) {
+                last_record = r.op.entity;
+                closing_made = closing_made || in_closing;
+            }
         } else if (r.type == RecordType::Whisper) {
             if (!open_turn) does_not_replay(i + 1, "a whisper with no player input before it");
             if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
@@ -788,26 +863,45 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
 
     // The size of the last turn's fresh part, which the next turn's estimate grows from, as that turn
     // built it (BRIEF-S6-06, choice 11): the scene and the state as they were when it started (the game's start with
-    // every operation logged before its Player record applied), the summary it was played with, and
+    // every operation logged before its first record applied), the summary it was played with, and
     // the whispers of the turns in its window (from the summary's last fold up to that turn), so
     // that the estimate is the same as if the session had never stopped. An operation that does not
     // apply was refused above if it comes after the snapshot; one before it changes only this size.
     // Where the store keeps the current scene, each turn was played in the scene its value named
     // when the turn started, or the scene before when it named none (BRIEF-S6-04, choice 7), so the
     // scene is followed from the start scene through every turn up to the last.
+    //
+    // The same pass finds what the latest session began with (BRIEF-S6-13, choice 6): the store just
+    // before the latest Opening record, from which the system text's index is built again and whose
+    // entities are not "made since the session began"; with no Opening record, the save's start. An
+    // opening turn's fresh part also carried the card of the last record made before it (choice 3).
     std::size_t last_fresh_bytes = 0;
     std::string last_scene = saved.header.start_scene;  // the scene the last turn was played in
-    if (last_player < records.size()) {
+    std::set<std::string> began = initial_ids(game);
+    std::optional<std::string> system;  // the system text the latest opening built, if any
+    if (last_start < records.size()) {
         Store then = initial_store(game);
-        for (std::size_t i = 0; i <= last_player; ++i) {
-            if (records[i].type == RecordType::Op) {
-                then.apply(records[i].op);
-            } else if (records[i].type == RecordType::Player) {
+        std::string record_then;  // the last entity of the record kind made before the record at hand
+        for (std::size_t i = 0; i <= last_start; ++i) {
+            const LogRecord& r = records[i];
+            if (r.type == RecordType::Op) {
+                then.apply(r.op);
+                if (record_kind != nullptr && r.op.type == OpType::Create && r.op.kind == *record_kind) {
+                    record_then = r.op.entity;
+                }
+            } else if (r.type == RecordType::Player || r.type == RecordType::Opening ||
+                       r.type == RecordType::Closing) {
                 last_scene = scene_after(game, then, last_scene);
+                if (r.type == RecordType::Opening) {
+                    const std::vector<std::string> ids = then.ids();
+                    began = std::set<std::string>(ids.begin(), ids.end());
+                    system = system_text(game, &then);
+                }
             }
         }
         const Whispers window = whispers_of(transcript, folded, transcript.size() - 1);
-        last_fresh_bytes = fresh_part(game, then, last_scene, summary, window, told_last).size();
+        const std::string record = records[last_start].type == RecordType::Opening ? record_then : std::string();
+        last_fresh_bytes = fresh_part(game, then, last_scene, began, summary, window, told_last, record).size();
     }
 
     Session session(game, roles, std::move(opts), std::move(store), std::move(dice));
@@ -820,12 +914,18 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     session.last_reported_ = last_reported;
     session.last_fresh_bytes_ = last_fresh_bytes;
     session.told_ = std::move(told);
+    session.session_open_ = session_open;
+    session.closing_made_record_ = in_closing && closing_made;
+    session.last_record_ = std::move(last_record);
+    session.began_with_ = std::move(began);
+    if (system) session.system_ = std::move(*system);
     session.save_.emplace(SaveWriter::open(save_dir));
     return session;
 }
 
 TurnResult Session::play_turn(const std::string& player, const std::string& player_input,
                                const TurnListener& listener) {
+    if (closed_) throw std::logic_error("the session is closed: no turn can be played after it");
     // Each refused before anything is logged or sent: a line from no player character, and one a
     // save cannot hold. A session that is not saved behaves the same, so a test case shows what
     // play would do.
@@ -836,18 +936,87 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     if (bad != std::string::npos) {
         throw std::invalid_argument("the player's input is not valid UTF-8 (byte " + std::to_string(bad + 1) + ")");
     }
+    return play(TurnKind::Player, player, player_input, listener);
+}
 
-    // The turn's number, taken once its Player record is logged, whatever comes of the turn.
+bool Session::needs_opening() const {
+    return game_->session.has_value() && !session_open_;
+}
+
+bool Session::closed() const {
+    return closed_;
+}
+
+TurnResult Session::open(const TurnListener& listener) {
+    if (closed_) throw std::logic_error("the session is closed: it cannot be opened again in this run");
+    if (!game_->session) throw std::logic_error("this experience has no [session], so no session opens");
+    if (session_open_) throw std::logic_error("a session is open already");
+    // The index and "made since the session began" start afresh at each opening (choice 6): from
+    // the store as it stands just before the opening line, which the system text is built from once.
+    const std::vector<std::string> ids = store_.ids();
+    began_with_ = std::set<std::string>(ids.begin(), ids.end());
+    system_ = system_text(*game_, &store_);
+    return play(TurnKind::Opening, std::string(), std::string(kOpeningLine), listener);
+}
+
+TurnResult Session::close(const TurnListener& listener) {
+    if (closed_) throw std::logic_error("the session is closed already");
+    if (!game_->session) {
+        // No closing turn: nothing is played or written, and the session ends (choice 2).
+        if (listener.on_closing) listener.on_closing(std::nullopt);
+        closed_ = true;
+        return TurnResult{};
+    }
+    if (!session_open_) throw std::logic_error("no session is open, so none can close: play open() first");
+    TurnResult turn = play(TurnKind::Closing, std::string(), closing_line(*game_), listener);
+    closed_ = true;
+    return turn;
+}
+
+TurnResult Session::play(TurnKind kind, const std::string& player, const std::string& player_input,
+                         const TurnListener& listener) {
+    const bool player_turn = kind == TurnKind::Player;
+    const bool opening = kind == TurnKind::Opening;
+
+    // The turn's number, taken once its first line (a player line, or an opening or closing line) is
+    // logged, whatever comes of the turn.
     TurnResult turn;
     SaveWriter* save = save_ ? &*save_ : nullptr;
     const int number = latest_turn_ + 1;
-    if (save != nullptr) save->append(player_record(RecordType::Player, player, player_input, number));
+    if (save != nullptr) {
+        save->append(player_turn ? player_record(RecordType::Player, player, player_input, number)
+                                 : session_line(opening ? RecordType::Opening : RecordType::Closing, number));
+    }
     latest_turn_ = number;
     turn.turn = number;
+
+    // A session is open from its opening line until its closing line, whatever comes of either turn
+    // (BRIEF-S6-13, choice 1); the listener is told first of all.
+    if (opening) {
+        session_open_ = true;
+        if (listener.on_opening) listener.on_opening(number);
+    } else if (kind == TurnKind::Closing) {
+        session_open_ = false;
+        if (listener.on_closing) listener.on_closing(number);
+    }
 
     // The scene this turn is played in, read from the store as the turn starts, before any summary
     // call (D-076). It changes only between turns: an action that moves the scene moves the next turn.
     scene_ = scene_after(*game_, store_, scene_);
+
+    // An opening after a closing that made a record (choice 3): the summary empties, written as a
+    // summary line with no text that covers every turn before this one, so the window empties with
+    // it (D-101); the last session reaches this one through its record's card. Otherwise both stay.
+    if (opening) {
+        if (closing_made_record_ && !transcript_.empty()) {
+            summary_.clear();
+            folded_ = transcript_.size();
+            if (save != nullptr) save->append(summary_record(folded_, summary_));
+        }
+        closing_made_record_ = false;
+    }
+    // In an opening turn the fresh part carries the card of the last record made (choice 3).
+    const std::string record = opening ? last_record_ : std::string();
 
     const std::int64_t budget = context_budget(opts_, *game_);
     const std::optional<std::int64_t> ceiling = session_ceiling(opts_, *game_);
@@ -863,8 +1032,11 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     request.system = system_;
     request.tools = tool_defs(*game_);
     request.max_tokens = opts_.max_tokens;
-    std::string fresh =
-        fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()), told_);
+    const auto fresh_now = [&] {
+        return fresh_part(*game_, store_, scene_, began_with_, summary_,
+                          whispers_of(transcript_, folded_, transcript_.size()), told_, record);
+    };
+    std::string fresh = fresh_now();
     request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
 
     // The estimate of this turn's context: the last reported figure held the thinker's whole context
@@ -914,8 +1086,7 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
             folded_ += chosen;
             turn.folded_turns = static_cast<int>(chosen);
             if (save != nullptr) save->append(summary_record(folded_, summary_));
-            fresh = fresh_part(*game_, store_, scene_, summary_, whispers_of(transcript_, folded_, transcript_.size()),
-                               told_);
+            fresh = fresh_now();
             request.messages = turn_messages(*game_, transcript_, folded_, fresh, line);
         } else {
             add_notice(turn, listener, NoticeKind::SummaryFailed, kNotSummarised);
@@ -934,8 +1105,20 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     }
     Whispers whispers;       // this turn's, in the order made
     AppliedResults results;  // this turn's applied calls to actions, in order, for the brief
+    std::vector<std::string> made;  // the entities made this turn, in order
     CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener, whisper_offered, whispers,
-                        create_offered, results};
+                        create_offered, results, made};
+
+    // An opening or closing turn runs its action once any fold is done, with no model call (choices 3
+    // and 4), whatever the session's ceiling. The thinker then sees the state it left, and is told
+    // what came of it after the turn's instruction line.
+    if (!player_turn) {
+        const std::string& action = opening ? game_->session->opening : game_->session->closing;
+        const std::string outcome = run_session_action(context, action, turn);
+        fresh = fresh_now();
+        request.messages = turn_messages(*game_, transcript_, folded_, fresh,
+                                         line + "\n\n" + session_action_text(action, opening, outcome));
+    }
 
     // The thinker's part of the turn (design section 10, D-081): it reads the context and makes the
     // tool calls, until it hands over a brief through engine.narrate. Its replies are never streamed,
@@ -1042,7 +1225,10 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
         if (!text.empty()) said.push_back(text);
     }
     turn.thinker_text = to_valid_utf8(joined(said, "\n\n"));
-    if (brief) turn.brief = to_valid_utf8(brief_text(*game_, store_, scene_, line, results, *brief));
+    // An opening or closing turn's brief names no player (choices 3 and 4).
+    const std::string brief_player =
+        player_turn ? line : std::string(opening ? kOpeningPlayer : kClosingPlayer);
+    if (brief) turn.brief = to_valid_utf8(brief_text(*game_, store_, scene_, brief_player, results, *brief));
     if (save != nullptr && turn.model_calls > 0) save->append(brief_record(turn.brief, turn.thinker_text));
 
     // The narrator's part (choices 9 and 10): one call, with the brief alone and no tools, whose reply
@@ -1110,10 +1296,13 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     // the next turn's fresh part tells the Storyteller of them; a turn with none tells it nothing.
     told_.clear();
     if (!turn.narration.empty() && brief) {
+        // Players' lines only: an opening or closing turn's instruction line is the engine's.
         std::vector<std::string> lines;
         lines.reserve(transcript_.size() + 1);
-        for (const PlayedTurn& played : transcript_) lines.push_back(played.line);
-        lines.push_back(player_input);
+        for (const PlayedTurn& played : transcript_) {
+            if (!played.player.empty()) lines.push_back(played.line);
+        }
+        if (player_turn) lines.push_back(player_input);
         turn.flags = check_narration(*game_, store_, turn.narration, turn.brief, lines);
         for (const NarrationFlag& flag : turn.flags) {
             if (save != nullptr) save->append(flag_record(number, flag));
@@ -1123,6 +1312,20 @@ TurnResult Session::play_turn(const std::string& player, const std::string& play
     }
 
     transcript_.push_back(PlayedTurn{player, player_input, turn.narration, std::move(whispers)});
+
+    // The last entity made of the record kind, whatever turn made it, is the one the next opening
+    // carries; a closing turn made a record when any of its calls made one (choice 4).
+    if (game_->session) {
+        bool made_record = false;
+        for (const std::string& id : made) {
+            const Entity* e = store_.find(id);
+            if (e == nullptr || e->kind != game_->session->record) continue;
+            last_record_ = id;
+            made_record = true;
+        }
+        if (kind == TurnKind::Closing) closing_made_record_ = made_record;
+    }
+
     if (save != nullptr) save->write_snapshot(snapshot_of(store_, dice_, save->log_lines()));
     scene_ = scene_after(*game_, store_, scene_);
     return turn;

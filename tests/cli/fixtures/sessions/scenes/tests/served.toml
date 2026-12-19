@@ -1,0 +1,28 @@
+# One session served (BRIEF-S6-13): engine serve --scripted plays the opening as soon as the session
+# starts, then a turn of Wren's; a close is answered with the closing turn, whose record the
+# Storyteller makes, and serve ends there. With seed 7 the opening's dice raise Wren's Hunger from 2
+# to 3 (a 4) and leave Ash's at 1 (a 9), and the closing moves the night from 1 to 2.
+seed = 7
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "The two of you wake as the night begins." } }]
+narrator = "The two of you wake as the night begins."
+
+[[turn]]
+by = "character.wren"
+player = "I knock at the stage door."
+model = [{ call = "engine.narrate", args = { beat = "No one answers." } }]
+narrator = "No one answers."
+
+[[turn]]
+close = true
+model = [
+  { call = "engine.create", args = { kind = "session_record", name = "night_one", values = { title = "The first night at the gate" } } },
+  { call = "engine.narrate", args = { beat = "Dawn comes." } },
+]
+narrator = "Dawn comes."
+
+[expect]
+"chronicle.main.night" = 2
+"character.wren.hunger" = 3
+"character.ash.hunger" = 1

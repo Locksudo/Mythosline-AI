@@ -1,0 +1,7 @@
+# Dawn: experience.toml's [session] runs it with no model call when a session closes. The night
+# moves on by one. Every player sees it.
+description = """
+Dawn ends the night: the chronicle's night moves on by 1. No die is rolled. Returns night, the new \
+night. Every player sees this call."""
+script = "dawn.lua"
+audience = "everyone"

@@ -391,3 +391,16 @@ target_include_directories(cli_serve_flags_status PRIVATE ${PROJECT_SOURCE_DIR}/
 engine_add_test(cli_play_flags_status cli play_flags_status_tests.cpp LIBS engine_cli)
 target_include_directories(cli_play_flags_status PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_play_flags_status PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_play_flags_status")
+
+# Sessions (BRIEF-S6-13): a test case's [opening], `close = true` and `open = true` with `resume =
+# true`, on fixtures/sessions, and each of their problems at file, line and column, there and on
+# fixtures/sessionless; serve --scripted playing the opening before any line, answering close with
+# closing and the closing turn and then ending, and on the coterie answering close with "turn":null;
+# play on fixtures/sessions_solo playing the opening before the first prompt, and /close.
+engine_add_test(cli_test_sessions cli sessions_test_case_tests.cpp LIBS engine_cli)
+target_include_directories(cli_test_sessions PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+engine_add_test(cli_serve_sessions cli serve_sessions_tests.cpp LIBS engine_cli nlohmann_json)
+target_include_directories(cli_serve_sessions PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+engine_add_test(cli_play_close cli play_close_tests.cpp LIBS engine_cli)
+target_include_directories(cli_play_close PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(cli_play_close PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_play_close")

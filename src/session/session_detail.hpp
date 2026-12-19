@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,7 +51,8 @@ bool is_group(const Game& game);
 bool is_player(const Game& game, std::string_view id);
 
 // A player's line as the model is sent it: "<player>: <line>" in group play, the line alone in a
-// solo session.
+// solo session. An opening or closing turn, whose `player` is empty, is sent as its line alone, with
+// no ID in front (BRIEF-S6-13, choice 5).
 std::string sent_line(const Game& game, const std::string& player, const std::string& line);
 
 // The whispers of the turns of `transcript` from index `from` up to, not including, `to`, in the
@@ -84,20 +86,53 @@ bool is_writable(const ValueDecl& decl);
 // What an earlier turn's narration is sent as when the Storyteller said nothing.
 inline constexpr const char* kNoNarration = "(no narration)";
 
-// The session's system text (BRIEF-S6-06, choice 4), the same for every call of the session and
-// built from the game alone, so that a continued save sends the same bytes: the game's
-// instructions, how to act, the players (BRIEF-S4-04), and "## The index" with the index line of
-// each of Game::entities that has one. Every line ends in '\n'.
-std::string system_text(const Game& game);
+// The session's system text (BRIEF-S6-06, choice 4), the same for every call of the session, so
+// that a continued save sends the same bytes: the game's instructions, how to act (with, for an
+// experience with [session], kSessionTurns at its end: BRIEF-S6-13, choice 7), the players
+// (BRIEF-S4-04), and "## The index" with the index line of each entity the session began with that
+// has one: those of `began`, in the order of their IDs, as it holds them, or, when `began` is null,
+// those of Game::entities (BRIEF-S6-13, choice 6). Every line ends in '\n'.
+std::string system_text(const Game& game, const Store* began = nullptr);
+
+// The sentence "## How to act" ends with for an experience with [session] (BRIEF-S6-13, choice 7).
+inline constexpr std::string_view kSessionTurns =
+    "A session opens and closes with a turn of its own: the engine tells you which, and what to do in it.";
 
 // The part sent fresh each turn (BRIEF-S6-06, choice 5), the first text block of the newest player
 // message: the current scene's ID; the cards of who is present; the index lines of the entities in
-// `store` that are not among Game::entities, or "(Nothing yet.)"; the story so far (`summary`, or a
-// placeholder while it is empty); when there are any, `whispers`: those of the turns in the window
-// (BRIEF-S4-04); and, when there are any, `told`: what the Storyteller has not yet been told of
-// (told_section). Every line ends in '\n'.
-std::string fresh_part(const Game& game, const Store& store, const std::string& scene, const std::string& summary,
-                       const Whispers& whispers, const std::vector<std::string>& told = {});
+// `store` whose IDs are not in `began` (those the session began with), or "(Nothing yet.)"; the story
+// so far (`summary`, or a placeholder while it is empty); when `record` names an entity of `store`,
+// "## The last session's record" and its card (BRIEF-S6-13, choice 3); when there are any,
+// `whispers`: those of the turns in the window (BRIEF-S4-04); and, when there are any, `told`: what
+// the Storyteller has not yet been told of (told_section). Every line ends in '\n'.
+std::string fresh_part(const Game& game, const Store& store, const std::string& scene,
+                       const std::set<std::string>& began, const std::string& summary, const Whispers& whispers,
+                       const std::vector<std::string>& told, const std::string& record);
+
+// The IDs of Game::entities: what a save begins with, and every session of an experience with no
+// [session] (BRIEF-S6-13, choice 6).
+std::set<std::string> initial_ids(const Game& game);
+
+// ---- Sessions (prompt.cpp; BRIEF-S6-13) ----
+
+// The line the thinker is sent in place of a player's line in an opening turn (choice 3).
+inline constexpr std::string_view kOpeningLine =
+    "(The session opens, and no player has spoken. Open it: give the date and the time, what is due, and a "
+    "short recap of the last session from its record. Then hand over the brief.)";
+
+// The line the thinker is sent in place of a player's line in a closing turn (choice 4), naming the
+// record kind of the game's [session]. The game must have one.
+std::string closing_line(const Game& game);
+
+// What the brief's Player line holds in an opening and a closing turn (choices 3 and 4).
+inline constexpr std::string_view kOpeningPlayer = "none (the session opens)";
+inline constexpr std::string_view kClosingPlayer = "none (the session closes)";
+
+// What the thinker is told of the opening or closing action the engine ran before calling it, after
+// the turn's instruction line and a blank line: "The engine ran <action> as the session opens: "
+// (or "closes: ") and `outcome`, the content a tool result for the call would have had: its result
+// and rolls, or, when its script failed, the reason (choice 3).
+std::string session_action_text(const std::string& action, bool opening, const std::string& outcome);
 
 // The end of a fresh part that tells the Storyteller of `told` (BRIEF-S6-12, choice 6):
 // "\n## Told since the last turn\n", then "- <line>" for each, every line ending in '\n'; empty
@@ -109,8 +144,9 @@ std::string told_section(const std::vector<std::string>& told);
 std::string whisper_section(const Whispers& whispers);
 
 // The text of a summary call: the instructions, the story so far, and the `count` turns of
-// `transcript` from index `from`, numbered from 1 at the session's start; in group play, each
-// line's player and each turn's whispers as well. Every line ends in '\n'.
+// `transcript` from index `from`, numbered from 1 at the save's start; in group play, each
+// line's player and each turn's whispers as well. An opening or closing turn gives its instruction
+// line alone, with no "Player" in front (BRIEF-S6-13, choice 5). Every line ends in '\n'.
 std::string fold_prompt(const Game& game, const std::string& summary, const std::vector<PlayedTurn>& transcript,
                         std::size_t from, std::size_t count);
 

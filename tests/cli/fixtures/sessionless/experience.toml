@@ -1,0 +1,6 @@
+# The command-line tests' experience with no [session] (BRIEF-S6-13): no opening or closing turn, so
+# a test case's closing plays nothing and must be its last turn, and [opening] is a problem.
+name = "No Sessions"
+start = "scene.hall"
+storyteller = "You are the Storyteller."
+players = ["character.reeve"]
