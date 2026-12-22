@@ -142,8 +142,26 @@ int run_snapshot(const std::filesystem::path& experience, Output& out, Output& e
 // <words>" (or "unrecorded: <words>"), the words joined by ", "; then "<k> corrections, <m> flags",
 // singular when 1. Changes nothing. A save it cannot read is reported on `out` as play reports one,
 // and it returns 1; else 0.
+// The save may be of format 3 too: the command replays nothing, so it needs no new save (BRIEF-S7-11).
 inline constexpr const char* kCorrectionsUsage = "mythosline corrections <save>";
 int run_corrections(const std::filesystem::path& save, Output& out);
+
+struct CarryOptions {
+    std::filesystem::path experience;
+    std::filesystem::path from;                 // --from: the save to carry over
+    std::string to_text;                        // --to as given, for messages
+    std::optional<std::filesystem::path> to;    // --to: the new save; none: only the report
+};
+
+// mythosline carry (design sections 9 and 13, D-092; BRIEF-S7-11): works out a new save from the one in
+// `from`, of format 3 or 4, for the experience's files as they now stand (engine/carry.hpp), and prints
+// one line on `out` for each thing missing, left out or kept against a changed file, then a count; with
+// `to`, which must not exist or be an empty directory, writes the new save there. The old save is
+// locked, if it has a lock file, and read; nothing is ever written into it. Returns 0 when nothing is
+// missing, and the save, if one was asked for, is written; else 1, having written nothing. An experience
+// with problems and a save that cannot be read are reported as play reports them.
+inline constexpr const char* kCarryUsage = "mythosline carry <experience> --from <save> [--to <new save>]";
+int run_carry(const CarryOptions& opts, Output& out);
 
 struct OwnsOptions {
     std::filesystem::path experience;

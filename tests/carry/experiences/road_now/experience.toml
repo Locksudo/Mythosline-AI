@@ -1,0 +1,34 @@
+# ../road_then after its author changed it, for the carry-over tests (BRIEF-S7-11). What changed:
+# - starting values: Mira's hit points, might and purse, Tam's hit points and pack, and both their luck;
+# - the kind character: oath is gone, purse and mood have limits, scars is a text, bound_for is a
+#   reference, knacks refers to actions, and saves is new;
+# - the kind pledge: worth's limit is lower, sealed_with is gone, and kept is new;
+# - the kind ruling: applies_to refers to actions;
+# - item.map and both rumours are gone, and item.blanket is new.
+name = "The Salt Road"
+start = "scene.inn"
+scene = { of = "journey.main", value = "scene" }
+storyteller = """
+You are the Storyteller of a journey along the salt road for two travellers, Mira (character.mira) \
+and Tam (character.tam). When what one of them tries is uncertain, call action.roll before you \
+narrate it.
+"""
+narrator = """
+Write in the second person and the present tense, in a few short sentences.
+"""
+players = ["character.mira", "character.tam"]
+
+[session]
+opening = "action.set_out"
+closing = "action.make_camp"
+record = "camp_log"
+
+[[status]]
+label = "Hit points"
+of = "player"
+value = "hit_points"
+
+[[status]]
+label = "Day"
+of = "journey.main"
+value = "day"

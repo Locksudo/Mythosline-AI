@@ -1,0 +1,183 @@
+{
+  "log_position": 97,
+  "rng": {"state":"6ef4e5da7dcc5943","inc":"000000000000006d"},
+  "entities": {
+    "attribute.charisma": {
+      "kind": "attribute",
+      "values": {
+        "description": "How readily others warm to the character, believe them and follow their lead.",
+        "label": "Charisma"
+      }
+    },
+    "attribute.resolve": {
+      "kind": "attribute",
+      "values": {
+        "description": "How well the character keeps their focus and sees a long or tedious task through.",
+        "label": "Resolve"
+      }
+    },
+    "attribute.wits": {
+      "kind": "attribute",
+      "values": {
+        "description": "How quickly the character thinks and reacts when something takes them by surprise.",
+        "label": "Wits"
+      }
+    },
+    "character.player": {
+      "kind": "character",
+      "values": {
+        "attribute.charisma": 3,
+        "attribute.resolve": 1,
+        "attribute.wits": 2,
+        "clan": "Tremere",
+        "concept": "A bookbinder who mends what others would burn",
+        "created": true,
+        "health_aggravated": 0,
+        "health_max": 5,
+        "health_superficial": 0,
+        "hunger": 1,
+        "knows": [{"ref":"fact.ledger_page"}],
+        "name": "Edda Marsh",
+        "need": "To stop mending things for people who break them on purpose",
+        "pronoun": "she",
+        "skill.awareness": 1,
+        "skill.intimidation": 0,
+        "skill.persuasion": 2,
+        "voice": "dry, careful, finishes other people's sentences",
+        "want": "To read the page her sire cut out of the ledger",
+        "willpower_aggravated": 0,
+        "willpower_max": 4,
+        "willpower_superficial": 0
+      }
+    },
+    "chronicle.main": {
+      "kind": "chronicle",
+      "values": {
+        "date": "Friday 11 February 2028",
+        "dawn": "06:30",
+        "dusk": "19:00",
+        "night": 2,
+        "scene": {"ref":"scene.sail_loft"},
+        "time": "19:00"
+      }
+    },
+    "fact.ledger_page": {
+      "kind": "fact",
+      "values": {
+        "text": "The page cut from the harbour ledger names the ship that brought the Prince to Bristol."
+      }
+    },
+    "house_rule.compulsion_die": {
+      "kind": "house_rule",
+      "values": {
+        "applies_to": ["action.check","action.sense","action.spot","action.compulsion"],
+        "words": "After a messy critical by the player's character, roll one six-sided die. On a 1, 2 or 3 their clan's Compulsion takes hold of them until the scene ends; on a 4, 5 or 6 the Beast's mark is the messy success alone."
+      }
+    },
+    "person.corwin_thale": {
+      "kind": "person",
+      "values": {
+        "alias": ["Thale","the chandler"],
+        "clan": "Tremere",
+        "epithet": "Corwin Thale, the player's sire, who keeps a chandlery on the docks",
+        "faded": false,
+        "name": "Corwin Thale",
+        "need": "To be forgiven for how he chose her",
+        "notes": "",
+        "pronoun": "he",
+        "voice": "soft, exact, never repeats himself",
+        "want": "To have the harbour ledgers back before anyone reads them"
+      }
+    },
+    "person.dilys_okoro": {
+      "kind": "person",
+      "values": {
+        "alias": ["Okoro","the pilot"],
+        "clan": "",
+        "epithet": "Dilys Okoro, a harbour pilot who knows more than she says, the player's friend",
+        "faded": false,
+        "name": "Dilys Okoro",
+        "need": "",
+        "notes": "",
+        "pronoun": "she",
+        "voice": "warm, loud, swears by the tides",
+        "want": "To know what took her brother"
+      }
+    },
+    "promise.thale_errand": {
+      "kind": "promise",
+      "values": {
+        "faded": false,
+        "kept": false,
+        "made_by": {"ref":"character.player"},
+        "owed_to": {"ref":"person.corwin_thale"},
+        "witnesses": [{"ref":"person.dilys_okoro"}],
+        "words": "I'll carry one parcel for you, unopened, on the night you choose."
+      }
+    },
+    "ruling.messy_critical": {
+      "kind": "ruling",
+      "values": {
+        "applies_to": ["action.check","action.sense","action.spot"],
+        "level": "system",
+        "words": "A messy critical is a success won the Beast's way. The character gets what they were after, but the Hunger in them shapes how: too much force, a flash of fang, a cruelty they did not intend. Narrate the success, then the cost the character would not have chosen."
+      }
+    },
+    "ruling.quay_truce": {
+      "kind": "ruling",
+      "values": {
+        "applies_to": ["action.feed","action.check"],
+        "level": "chronicle",
+        "words": "Nobody feeds on the quays between the bridges: the Prince promised the pilots so, and has it kept."
+      }
+    },
+    "scene.sail_loft": {
+      "kind": "scene",
+      "values": {
+        "characters": [{"ref":"character.player"}],
+        "chronicle": {"ref":"chronicle.main"},
+        "cites": [],
+        "description": "A long room under the roof, its one window painted black, with a bindery bench where the sails were cut.",
+        "title": "The sail loft on Redcliffe Quay"
+      }
+    },
+    "scene.session_zero": {
+      "kind": "scene",
+      "values": {
+        "characters": [{"ref":"character.player"}],
+        "chronicle": {"ref":"chronicle.main"},
+        "cites": [{"ref":"ruling.messy_critical"},{"ref":"house_rule.compulsion_die"}],
+        "description": "Before the first night: the Storyteller and the player sit down together to build the city, the player's character and the people around them. Nothing about the world is settled yet. Whatever is agreed here is so from now on.",
+        "title": "Session zero"
+      }
+    },
+    "session_record.session_one": {
+      "kind": "session_record",
+      "values": {
+        "summary": "Edda Marsh, a bookbinder turned by Corwin Thale, sleeps in the sail loft on Redcliffe Quay. She owes Thale one parcel carried unopened, and has learned from Dilys Okoro what the cut page says.",
+        "title": "Session zero: Edda Marsh in Bristol"
+      }
+    },
+    "skill.awareness": {
+      "kind": "skill",
+      "values": {
+        "description": "Noticing what goes on nearby, from a hidden blade to a sudden change of mood.",
+        "label": "Awareness"
+      }
+    },
+    "skill.intimidation": {
+      "kind": "skill",
+      "values": {
+        "description": "Getting one's way by making someone afraid of what happens if they refuse.",
+        "label": "Intimidation"
+      }
+    },
+    "skill.persuasion": {
+      "kind": "skill",
+      "values": {
+        "description": "Bringing someone round to a point of view by argument, flattery or appeal.",
+        "label": "Persuasion"
+      }
+    }
+  }
+}

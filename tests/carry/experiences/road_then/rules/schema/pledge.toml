@@ -1,0 +1,19 @@
+# A promise made on the road.
+creatable = true
+index = "words"
+
+[values.words]
+kind = "text"
+
+[values.made_by]
+kind = "reference"
+
+[values.worth]
+kind = "integer"
+min = 0
+max = 100
+default = 1
+
+[values.sealed_with]
+kind = "text"
+default = ""

@@ -1,0 +1,31 @@
+# A small d20 experience for the carry-over tests (BRIEF-S7-11), as it was when its chronicle was
+# played. ../road_now is the same experience after its author changed it: each change there is one that
+# a rule of the carry-over speaks of. It says nothing of Vampire: The Masquerade, so that the tests
+# show the same command at work on another kind of game.
+name = "The Salt Road"
+start = "scene.inn"
+scene = { of = "journey.main", value = "scene" }
+storyteller = """
+You are the Storyteller of a journey along the salt road for two travellers, Mira (character.mira) \
+and Tam (character.tam). When what one of them tries is uncertain, call action.roll before you \
+narrate it.
+"""
+narrator = """
+Write in the second person and the present tense, in a few short sentences.
+"""
+players = ["character.mira", "character.tam"]
+
+[session]
+opening = "action.set_out"
+closing = "action.make_camp"
+record = "camp_log"
+
+[[status]]
+label = "Hit points"
+of = "player"
+value = "hit_points"
+
+[[status]]
+label = "Day"
+of = "journey.main"
+value = "day"

@@ -1,0 +1,2 @@
+description = "The travellers make camp, and the journey's day moves on by 1. Returns day."
+script = "make_camp.lua"

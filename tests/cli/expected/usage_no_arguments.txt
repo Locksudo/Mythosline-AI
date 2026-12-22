@@ -1,1 +1,1 @@
-mythosline: no subcommand; usage: mythosline validate|test|play|serve|snapshot|owns <experience> [options], or mythosline --help
+mythosline: no subcommand; usage: mythosline validate|test|play|serve|snapshot|owns|carry <experience> [options], or mythosline --help

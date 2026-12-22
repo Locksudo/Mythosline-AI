@@ -1,0 +1,12 @@
+# How this table plays something the rules leave open.
+creatable = true
+index = "words"
+
+[values.words]
+kind = "text"
+
+# The IDs of the actions it rules on, written as texts, as they were before a value could refer to one.
+[values.applies_to]
+kind = "list"
+items = "text"
+default = []

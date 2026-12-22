@@ -1,0 +1,107 @@
+{"t":"opening","turn":1}
+{"t":"usage","call":"turn","input":5200,"output":60}
+{"t":"brief","text":"Scene: scene.session_zero: Session zero\nPresent:\n- character.player (they)\nPlayer: none (the session opens)\nResults:\n- action.wake: {\"rolled\":false,\"time\":\"19:00\"}\n\nBeat:\nBefore the first night, nothing is settled. Where is this city, and who were you in it?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Before the first night, nothing is settled. Where is this city, and who were you in it?"}
+{"t":"player","turn":2,"player":"character.player","text":"Bristol, now, down at the docks. A chandler called Corwin Thale made me what I am, and my one friend is Dilys Okoro, who pilots ships in."}
+{"t":"usage","call":"turn","input":5300,"output":90}
+{"t":"op","op":"set","entity":"chronicle.main","value":"date","arg":"Friday 11 February 2028"}
+{"t":"op","op":"create","entity":"person.corwin_thale","kind":"person","values":{"alias":["Thale","the chandler"],"clan":"Tremere","epithet":"Corwin Thale, the player's sire, who keeps a chandlery on the docks","faded":false,"name":"Corwin Thale","need":"To be forgiven for how he chose her","notes":"","pronoun":"he","voice":"soft, exact, never repeats himself","want":"To have the harbour ledgers back before anyone reads them"}}
+{"t":"op","op":"create","entity":"person.dilys_okoro","kind":"person","values":{"alias":["Okoro","the pilot"],"clan":"","epithet":"Dilys Okoro, a harbour pilot who knows more than she says, the player's friend","faded":false,"name":"Dilys Okoro","need":"","notes":"","pronoun":"she","voice":"warm, loud, swears by the tides","want":"To know what took her brother"}}
+{"t":"usage","call":"turn","input":5400,"output":40}
+{"t":"brief","text":"Scene: scene.session_zero: Session zero\nPresent:\n- character.player (they)\nPlayer: Bristol, now, down at the docks. A chandler called Corwin Thale made me what I am, and my one friend is Dilys Okoro, who pilots ships in.\nResults: none\n\nBeat:\nBristol, a raw February. Corwin Thale turned you over his ledgers two winters ago, and Dilys Okoro still waves from the pilot boat. Who have you become?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Bristol, a raw February. Corwin Thale turned you over his ledgers two winters ago, and Dilys Okoro still waves from the pilot boat. Who have you become?"}
+{"t":"player","turn":3,"player":"character.player","text":"Edda Marsh, she. A bookbinder. Charisma 3, Wits 2, Resolve 1; Persuasion 2, Awareness 1, no Intimidation."}
+{"t":"usage","call":"turn","input":5500,"output":90}
+{"t":"op","op":"set","entity":"character.player","value":"name","arg":"Edda Marsh"}
+{"t":"op","op":"set","entity":"character.player","value":"concept","arg":"A bookbinder who mends what others would burn"}
+{"t":"op","op":"set","entity":"character.player","value":"clan","arg":"Tremere"}
+{"t":"op","op":"set","entity":"character.player","value":"pronoun","arg":"she"}
+{"t":"op","op":"set","entity":"character.player","value":"voice","arg":"dry, careful, finishes other people's sentences"}
+{"t":"op","op":"set","entity":"character.player","value":"attribute.charisma","arg":3}
+{"t":"op","op":"set","entity":"character.player","value":"attribute.wits","arg":2}
+{"t":"op","op":"set","entity":"character.player","value":"attribute.resolve","arg":1}
+{"t":"op","op":"set","entity":"character.player","value":"skill.awareness","arg":1}
+{"t":"op","op":"set","entity":"character.player","value":"skill.intimidation","arg":0}
+{"t":"op","op":"set","entity":"character.player","value":"skill.persuasion","arg":2}
+{"t":"op","op":"set","entity":"character.player","value":"health_max","arg":5}
+{"t":"op","op":"set","entity":"character.player","value":"health_superficial","arg":0}
+{"t":"op","op":"set","entity":"character.player","value":"health_aggravated","arg":0}
+{"t":"op","op":"set","entity":"character.player","value":"willpower_max","arg":4}
+{"t":"op","op":"set","entity":"character.player","value":"willpower_superficial","arg":0}
+{"t":"op","op":"set","entity":"character.player","value":"willpower_aggravated","arg":0}
+{"t":"op","op":"set","entity":"character.player","value":"hunger","arg":1}
+{"t":"op","op":"set","entity":"character.player","value":"created","arg":true}
+{"t":"op","op":"set","entity":"character.player","value":"want","arg":"To read the page her sire cut out of the ledger"}
+{"t":"op","op":"set","entity":"character.player","value":"need","arg":"To stop mending things for people who break them on purpose"}
+{"t":"usage","call":"turn","input":5600,"output":40}
+{"t":"brief","text":"Scene: scene.session_zero: Session zero\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: Edda Marsh, she. A bookbinder. Charisma 3, Wits 2, Resolve 1; Persuasion 2, Awareness 1, no Intimidation.\nResults:\n- action.create_character: {\"health\":5,\"name\":\"Edda Marsh\",\"willpower\":4}\n\nBeat:\nEdda Marsh: ink on her cuffs, a needle behind her ear. Where do you sleep when the light comes?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Edda Marsh: ink on her cuffs, a needle behind her ear. Where do you sleep when the light comes?"}
+{"t":"player","turn":4,"player":"character.player","text":"The old sail loft on Redcliffe Quay. And I promised Thale I'd carry one parcel for him, unopened. Dilys heard me say it."}
+{"t":"usage","call":"turn","input":5700,"output":90}
+{"t":"op","op":"create","entity":"scene.sail_loft","kind":"scene","values":{"characters":[{"ref":"character.player"}],"chronicle":{"ref":"chronicle.main"},"cites":[],"description":"A long room under the roof, its one window painted black, with a bindery bench where the sails were cut.","title":"The sail loft on Redcliffe Quay"}}
+{"t":"op","op":"create","entity":"promise.thale_errand","kind":"promise","values":{"faded":false,"kept":false,"made_by":{"ref":"character.player"},"owed_to":{"ref":"person.corwin_thale"},"witnesses":[{"ref":"person.dilys_okoro"}],"words":"I'll carry one parcel for you, unopened, on the night you choose."}}
+{"t":"op","op":"set","entity":"chronicle.main","value":"scene","arg":{"ref":"scene.sail_loft"}}
+{"t":"op","op":"set","entity":"chronicle.main","value":"time","arg":"20:30"}
+{"t":"usage","call":"turn","input":5800,"output":40}
+{"t":"brief","text":"Scene: scene.session_zero: Session zero\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: The old sail loft on Redcliffe Quay. And I promised Thale I'd carry one parcel for him, unopened. Dilys heard me say it.\nResults:\n- action.move: {\"scene\":\"scene.sail_loft\",\"title\":\"The sail loft on Redcliffe Quay\"}\n- action.pass_time: {\"at_dawn\":false,\"passed\":90,\"time\":\"20:30\"}\n\nBeat:\nYou climb to the sail loft an hour and a half later, with the promise still in your mouth. The black window rattles. What do you do?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"You climb to the sail loft an hour and a half later, with the promise still in your mouth. The black window rattles. What do you do?"}
+{"t":"player","turn":5,"player":"character.player","text":"I ask Dilys what was on the page Thale cut out, and make it easy for her to tell me."}
+{"t":"usage","call":"turn","input":5900,"output":90}
+{"t":"op","op":"create","entity":"fact.ledger_page","kind":"fact","values":{"text":"The page cut from the harbour ledger names the ship that brought the Prince to Bristol."}}
+{"t":"op","op":"create","entity":"ruling.quay_truce","kind":"ruling","values":{"applies_to":["action.feed","action.check"],"level":"chronicle","words":"Nobody feeds on the quays between the bridges: the Prince promised the pilots so, and has it kept."}}
+{"t":"roll","count":4,"sides":10,"tag":"normal","dice":[5,5,2,6]}
+{"t":"roll","count":1,"sides":10,"tag":"hunger","dice":[6]}
+{"t":"op","op":"add","entity":"character.player","value":"knows","arg":{"ref":"fact.ledger_page"}}
+{"t":"usage","call":"turn","input":6000,"output":40}
+{"t":"brief","text":"Scene: scene.sail_loft: The sail loft on Redcliffe Quay\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: I ask Dilys what was on the page Thale cut out, and make it easy for her to tell me.\nResults:\n- action.check: {\"bestial\":false,\"critical\":false,\"difficulty\":2,\"hunger\":[6],\"messy\":false,\"normal\":[5,5,2,6],\"passed\":true,\"successes\":2,\"total_failure\":false}\n- action.learn: {\"learned\":true}\n\nBeat:\nDilys tells you what the page says, and then what the pilots were promised for keeping quiet about it. The kettle ticks as it cools. What do you do?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Dilys tells you what the page says, and then what the pilots were promised for keeping quiet about it. The kettle ticks as it cools. What do you do?"}
+{"t":"closing","turn":6}
+{"t":"op","op":"adjust","entity":"chronicle.main","value":"night","arg":1}
+{"t":"op","op":"set","entity":"chronicle.main","value":"time","arg":"06:30"}
+{"t":"usage","call":"turn","input":6100,"output":90}
+{"t":"op","op":"create","entity":"session_record.session_one","kind":"session_record","values":{"summary":"Edda Marsh, a bookbinder turned by Corwin Thale, sleeps in the sail loft on Redcliffe Quay. She owes Thale one parcel carried unopened, and has learned from Dilys Okoro what the cut page says.","title":"Session zero: Edda Marsh in Bristol"}}
+{"t":"usage","call":"turn","input":6200,"output":40}
+{"t":"brief","text":"Scene: scene.sail_loft: The sail loft on Redcliffe Quay\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: none (the session closes)\nResults:\n- action.dawn: {\"night\":2,\"time\":\"06:30\"}\n\nBeat:\nGrey light finds the edge of the painted glass. You lie down among the offcuts, and the day closes over you.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Grey light finds the edge of the painted glass. You lie down among the offcuts, and the day closes over you."}
+{"t":"opening","turn":7}
+{"t":"summary","folded":6,"text":""}
+{"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[7]}
+{"t":"op","op":"set","entity":"chronicle.main","value":"time","arg":"19:00"}
+{"t":"usage","call":"turn","input":5400,"output":70}
+{"t":"brief","text":"Scene: scene.sail_loft: The sail loft on Redcliffe Quay\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: none (the session opens)\nResults:\n- action.wake: {\"die\":7,\"hunger\":1,\"rolled\":true,\"rose\":false,\"time\":\"19:00\"}\n\nBeat:\nDusk on Redcliffe Quay. Somebody has pushed a note under the loft door. What do you do?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Dusk on Redcliffe Quay. Somebody has pushed a note under the loft door. What do you do?"}
+{"t":"player","turn":8,"player":"character.player","text":"I hold the note up to the lamp and look at how the paper was made."}
+{"t":"usage","call":"turn","input":5600,"output":90}
+{"t":"roll","count":2,"sides":10,"tag":"normal","dice":[9,7]}
+{"t":"roll","count":1,"sides":10,"tag":"hunger","dice":[3]}
+{"t":"op","op":"create","entity":"person.note_bearer","kind":"person","values":{"alias":[],"clan":"","epithet":"the boy who brought the note","faded":false,"name":"","need":"","notes":"","pronoun":"he","voice":"","want":""}}
+{"t":"usage","call":"turn","input":5700,"output":40}
+{"t":"brief","text":"Scene: scene.sail_loft: The sail loft on Redcliffe Quay\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: I hold the note up to the lamp and look at how the paper was made.\nResults:\n- action.check: {\"bestial\":false,\"critical\":false,\"difficulty\":4,\"hunger\":[3],\"messy\":false,\"normal\":[9,7],\"passed\":false,\"successes\":2,\"total_failure\":false}\n\nBeat:\nThe paper is plain and the hand is nobody's you know. Small feet are already running down the stairs. What do you do?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"The paper is plain and the hand is nobody's you know. Small feet are already running down the stairs. What do you do?"}
+{"t":"replaced","turn":8,"from":80}
+{"t":"correction","turn":8,"by":"character.player","note":"I bind books for a living: reading paper should be easy for me, and nobody was on the stairs.","rewrite":true}
+{"t":"usage","call":"turn","input":5650,"output":90}
+{"t":"roll","count":2,"sides":10,"tag":"normal","dice":[9,7]}
+{"t":"roll","count":1,"sides":10,"tag":"hunger","dice":[3]}
+{"t":"usage","call":"turn","input":5750,"output":40}
+{"t":"brief","text":"Scene: scene.sail_loft: The sail loft on Redcliffe Quay\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: I hold the note up to the lamp and look at how the paper was made.\nResults:\n- action.check: {\"bestial\":false,\"critical\":false,\"difficulty\":1,\"hunger\":[3],\"messy\":false,\"normal\":[9,7],\"passed\":true,\"successes\":2,\"total_failure\":false}\n\nBeat:\nChain lines, a mill mark: this sheet was cut from the back of a ledger. The stairs are empty. What do you do?\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Chain lines, a mill mark: this sheet was cut from the back of a ledger. The stairs are empty. What do you do?"}
+{"t":"player","turn":9,"player":"character.player","text":"I go down through the cargo hatch to see where the ledger came from."}
+{"t":"usage","call":"turn","input":5800,"output":90}
+{"t":"op","op":"set","entity":"character.player","value":"health_superficial","arg":2}
+{"t":"op","op":"set","entity":"person.corwin_thale","value":"notes","arg":"He knows the page is missed. He sent the note himself."}
+{"t":"usage","call":"turn","input":5900,"output":40}
+{"t":"brief","text":"Scene: scene.sail_loft: The sail loft on Redcliffe Quay\nPresent:\n- character.player (she; dry, careful, finishes other people's sentences)\nPlayer: I go down through the cargo hatch to see where the ledger came from.\nResults:\n- action.damage: {\"aggravated\":0,\"impaired\":false,\"max\":5,\"overwhelmed\":false,\"superficial\":2,\"tracker\":\"health\"}\n\nBeat:\nThe hatch comes down on her. A voice above says a name she does not know.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"The hatch comes down across your shoulders. Above it a voice says to somebody, ask Marlowe, and then nothing. What do you do?"}
+{"t":"flag","turn":9,"kind":"unrecorded","words":["Marlowe"]}
+{"t":"correction","turn":5,"by":"character.player","note":"Dilys told me in the pilot house, not in the loft.","rewrite":false}

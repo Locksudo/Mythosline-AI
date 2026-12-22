@@ -1,0 +1,6 @@
+name = "Mira"
+hit_points = 15
+might = 3
+purse = 20
+pack = ["item.rope"]
+knacks = ["action.roll"]

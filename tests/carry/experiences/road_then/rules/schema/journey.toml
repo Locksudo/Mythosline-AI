@@ -1,0 +1,14 @@
+# The journey: where the travellers are, and how far they have come.
+[values.scene]
+kind = "reference"
+storyteller = true
+
+[values.day]
+kind = "integer"
+min = 1
+default = 1
+
+[values.weather]
+kind = "text"
+default = "clear"
+storyteller = true
