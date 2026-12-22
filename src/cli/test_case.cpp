@@ -1,6 +1,7 @@
 // Reading a test case from the loader's Node tree (BRIEF-S1-09, with BRIEF-S2-06's budget keys,
 // BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator`, BRIEF-S6-13's sessions: `[opening]`, `close` and
-// `open`, and BRIEF-S6-14's `correct`), and checking a tool result against what it expects.
+// `open`, BRIEF-S6-14's `correct`, and BRIEF-S7-09's canned failures, `fail`, and `retry`), and
+// checking a tool result against what it expects.
 //
 // Values in [expect] are converted by their declarations as the game builder converts an entity's
 // values, with its messages: that code is private to src/game, so it is repeated here against the
@@ -50,8 +51,9 @@ enum class ReplyOf { Model, Summary, Narrator };
 
 // What a turn's table plays (BRIEF-S6-13, choice 10): a player's line; a session's opening, from
 // `[opening]` or a turn with `open = true`; or a closing, a turn with `close = true`. From BRIEF-S6-14
-// a turn with `correct` is a correction, which plays no new turn.
-enum class TurnOf { Player, Opening, Closing, Correction };
+// a turn with `correct` is a correction, which plays no new turn, and from BRIEF-S7-09 one with
+// `retry = true` plays the turn that was put back again.
+enum class TurnOf { Player, Opening, Closing, Correction, Retry };
 
 // The words of a correction's problems (BRIEF-S6-14, choice 11), as serve refuses a `correct` message.
 const char* const kNotAPlayedTurn = "'turn' must be the number of a turn already played";
@@ -282,7 +284,10 @@ public:
         const Node* seed = nullptr;
         const Node* dice = nullptr;
         bool turns = false;
-        bool opening = false;
+        // The opening is played first, so it is read first, wherever it stands: the turns that may follow
+        // it, and the numbers a correction may name, depend on what came of it.
+        const Node* const opening = root.find("opening");
+        if (opening != nullptr) read_opening(*opening);
         for (std::size_t i = 0; i < root.keys.size() && i < root.values.size(); ++i) {
             const std::string& key = root.keys[i];
             const Node& node = root.values[i];
@@ -299,8 +304,7 @@ public:
                 turn_pos_ = node.key_pos;
                 read_turns(node);
             } else if (key == "opening") {
-                opening = true;
-                read_opening(node);
+                // Read above.
             } else if (key == "expect") {
                 read_expect(node);
             } else if (read_budget_key(key, node, case_.budget)) {
@@ -321,14 +325,8 @@ public:
             for (const SourcePos& pos : resumes_) add(problems_, pos, "'resume' needs 'seed': a save keeps only seeded dice");
         }
         if (!turns) add(problems_, at_file(), "missing key 'turn'");
-        // A correction names a turn already played: [opening] is turn 1, and each turn before the
-        // correction that plays one (a player's, a closing or an opening) is the next (BRIEF-S6-14).
-        const int opened = case_.opening ? 1 : 0;
-        for (const auto& [pos, turn, played] : corrected_) {
-            if (turn > opened + played) add(problems_, pos, kNotAPlayedTurn);
-        }
         // An experience with [session] opens each session first (BRIEF-S6-13, choice 10).
-        if (turns && !opening && checked_.game.session) {
+        if (turns && opening == nullptr && checked_.game.session) {
             add(problems_, turn_pos_, "the session opens first: give its replies in '[opening]'");
         }
         return std::move(case_);
@@ -457,10 +455,26 @@ private:
             return;
         }
         case_.opening = read_turn_table(node, 0, TurnOf::Opening);
+        turn_read(TurnOf::Opening, case_.opening->fails());
     }
 
-    // `close` or `open` (BRIEF-S6-13, choice 10): true, or else a problem at the key. False if it is
-    // left out or is not true.
+    // What comes of a turn of kind `of` (BRIEF-S7-09, choice 10), as far as the test case says: one a call
+    // of which `fails` is put back, so it plays none, and waits; any other plays one, which lets a turn
+    // that waited go. A retried turn plays what waited. A correction plays none, and changes nothing.
+    void turn_read(TurnOf of, bool fails) {
+        if (of == TurnOf::Correction) return;
+        if (of == TurnOf::Retry) of = waiting_.value_or(TurnOf::Player);  // with none waiting, the test fails there
+        after_closing_ = of == TurnOf::Closing && !fails;
+        if (fails) {
+            waiting_ = of;
+        } else {
+            waiting_.reset();
+            ++played_;
+        }
+    }
+
+    // `close` or `open` (BRIEF-S6-13, choice 10), or `retry` (BRIEF-S7-09, choice 9): true, or else a
+    // problem at the key. False if it is left out or is not true.
     bool read_true(const NodeTable& table, const char* key) {
         const Node* node = table.find(key);
         if (node == nullptr) return false;
@@ -471,18 +485,19 @@ private:
     }
 
     // One [[turn]]: a player's line, or from BRIEF-S6-13 a closing (`close = true`) or, in the turn
-    // after a closing turn, the next session's opening (`open = true`). `last` is whether it is the
-    // test case's last turn.
+    // after a closing turn, the next session's opening (`open = true`), or from BRIEF-S7-09 the turn that
+    // was put back, played again (`retry = true`). `last` is whether it is the test case's last turn.
     void read_turn(const Node& node, int k, bool last) {
         const NodeTable& table = std::get<NodeTable>(node.data);
         const bool sessions = checked_.game.session.has_value();
         const bool after_closing = after_closing_;
         const bool close = read_true(table, "close");
         const bool open = read_true(table, "open");
-        after_closing_ = close && sessions;
+        const bool retry = read_true(table, "retry");
+        after_closing_ = false;
 
         // A close with no [session] plays no turn: it takes nothing but `close`, and ends the test case.
-        if (close && !sessions) {
+        if (close && !sessions && !retry) {
             for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
                 if (table.keys[i] == "close") continue;
                 add(problems_, table.values[i].key_pos,
@@ -502,27 +517,33 @@ private:
 
         // The turn after a closing turn opens the next session; no other turn may. A turn with both
         // `close` and `open` is read as a closing turn, which takes no `open`. A turn with `correct`
-        // that is neither is a correction (BRIEF-S6-14).
-        TurnOf of = close ? TurnOf::Closing : TurnOf::Player;
+        // that is neither is a correction (BRIEF-S6-14). A turn with `retry` is read as a retried turn,
+        // which takes none of the three (BRIEF-S7-09, choice 9).
+        TurnOf of = retry ? TurnOf::Retry : close ? TurnOf::Closing : TurnOf::Player;
         if (after_closing) {
-            if (open && !close) {
+            if (open && of == TurnOf::Player) {
                 of = TurnOf::Opening;
             } else if (table.find("open") == nullptr) {
                 add(problems_, node.pos, "the turn after a closing turn must have open = true");
             }
-        } else if (open) {
+        } else if (open && !retry) {
             add(problems_, table.find("open")->key_pos, "'open' is only for the turn after a closing turn");
+        }
+        // Nothing is played before an opening that was put back (BRIEF-S7-09, choice 10).
+        if (waiting_ == TurnOf::Opening && !retry) {
+            add(problems_, node.pos, "the turn after an opening whose call fails must have retry = true");
         }
         if (of == TurnOf::Player && table.find("correct") != nullptr) of = TurnOf::Correction;
         case_.turns.push_back(read_turn_table(node, k, of));
-        // A correction plays no new turn (BRIEF-S6-14); a closing with no [session] returned above.
-        if (of != TurnOf::Correction) ++played_;
+        turn_read(of, case_.turns.back().fails());  // a closing with no [session] returned above
     }
 
     // The keys a turn of kind `of` refuses, each with the reason (BRIEF-S6-13, choice 10): an
     // opening takes no player's keys, and neither `close` nor, in [opening], `resume` or `open`; a
     // closing takes no player's keys, and neither `resume` nor `open`. A correction takes no `player`,
-    // and nothing of a fold, which it never makes (BRIEF-S6-14, choice 11). Empty if `key` is allowed.
+    // and nothing of a fold, which it never makes (BRIEF-S6-14, choice 11). A retried turn takes no key
+    // that says what is played, since that is the turn that waits (BRIEF-S7-09, choice 9). Empty if `key`
+    // is allowed.
     static std::string refused_key(TurnOf of, bool table_of_opening, const std::string& key) {
         if (of == TurnOf::Correction) {
             const bool refused = key == "player" || key == "summary" || key == "folded";
@@ -531,8 +552,13 @@ private:
         static const char* const kPlayerKeys[] = {"player", "by", "correct"};
         bool refused = false;
         for (const char* k : kPlayerKeys) refused = refused || key == k;
+        if (of == TurnOf::Retry) {
+            refused = refused || key == "close" || key == "open";
+            return refused ? "a retried turn takes no " + in_quotes(key) : std::string();
+        }
         if (of == TurnOf::Opening) {
-            refused = refused || key == "close" || (table_of_opening && (key == "resume" || key == "open"));
+            refused = refused || key == "close" ||
+                      (table_of_opening && (key == "resume" || key == "open" || key == "retry"));
             return refused ? "an opening takes no " + in_quotes(key) : std::string();
         }
         if (of == TurnOf::Closing) {
@@ -543,14 +569,15 @@ private:
     }
 
     // A turn's table, read as a turn of kind `of` (`k` is 0 for [opening]): a player's turn needs
-    // `player` (and `by` at a table of more than one); an opening or a closing has no player's line.
-    // Each needs `model` unless the session's ceiling stops its call.
+    // `player` (and `by` at a table of more than one); an opening, a closing or a retried turn has no
+    // player's line. Each needs `model` unless the session's ceiling stops its call.
     TestTurn read_turn_table(const Node& node, int k, TurnOf of) {
         const NodeTable& table = std::get<NodeTable>(node.data);
         const bool table_of_opening = k == 0;  // [opening], not a turn with open = true
         TestTurn turn;
         turn.close = of == TurnOf::Closing;
         turn.open = of == TurnOf::Opening && !table_of_opening;
+        turn.retry = of == TurnOf::Retry;
         turn.pos = node.pos;
         turn.model_pos = node.pos;
         turn.summary_pos = node.pos;
@@ -568,7 +595,7 @@ private:
             const Node& value = table.values[i];
             if (const std::string refused = refused_key(of, table_of_opening, key); !refused.empty()) {
                 add(problems_, value.key_pos, refused);
-            } else if (key == "close" || key == "open") {
+            } else if (key == "close" || key == "open" || key == "retry") {
                 // Read by read_turn: true, or a problem there.
             } else if (key == "player") {
                 player = true;
@@ -600,7 +627,7 @@ private:
                     turn.budget_spent = std::get<bool>(b->data);
                 }
             } else if (key == "resume") {
-                read_resume(value, k, turn);
+                read_resume(value, k == 1 && of != TurnOf::Retry, turn);
             } else if (key == "narrator") {
                 narrator = &value;
                 turn.narrator_pos = value.key_pos;
@@ -644,9 +671,9 @@ private:
     }
 
     // A correction's `correct` (BRIEF-S6-14, choice 11): a table of `turn`, a whole number from 1 and
-    // no more than the turns played before it (checked once [opening] is known), and `note`, a text
-    // that is not empty once spaces are trimmed. A problem is at its key: at `correct`'s, when the
-    // key is missing.
+    // no more than the turns played before it ([opening] is turn 1, and a turn that is put back plays
+    // none), and `note`, a text that is not empty once spaces are trimmed. A problem is at its key: at
+    // `correct`'s, when the key is missing.
     void read_correct(const Node& node, TestTurn& turn) {
         const auto* table = std::get_if<NodeTable>(&node.data);
         if (table == nullptr) {
@@ -662,7 +689,7 @@ private:
             ok = false;
         } else {
             out.turn = static_cast<int>(*whole);
-            corrected_.push_back(Corrected{number->key_pos, out.turn, played_});
+            if (out.turn > played_) add(problems_, number->key_pos, kNotAPlayedTurn);
         }
         const Node* note = table->find("note");
         const auto* text = note != nullptr ? std::get_if<std::string>(&note->data) : nullptr;
@@ -705,28 +732,65 @@ private:
         }
         if (array->items.empty()) return false;
         int n = 0;
+        SourcePos failed;  // the `fail` key of the canned failure read, if any
         for (const Node& item : array->items) {
             ++n;
             if (!std::holds_alternative<NodeTable>(item.data)) {
                 add(problems_, item.pos, "'model' must be an array of tables");
                 continue;
             }
-            turn.replies.push_back(read_reply(item, k, n, ReplyOf::Model));
+            if (turn.model_failure) {
+                add(problems_, failed, "a canned failure must be the last reply of 'model'");
+                turn.model_failure.reset();  // reported once; the replies after it are read as usual
+            }
+            if (is_failure(item)) {
+                failed = std::get<NodeTable>(item.data).find("fail")->key_pos;
+                turn.model_failure = read_failure(item);
+            } else {
+                turn.replies.push_back(read_reply(item, k, n, ReplyOf::Model));
+            }
         }
         return true;
     }
 
-    // The reply to the summary call: a canned reply with no tool call.
+    // Whether a canned reply is a failure (BRIEF-S7-09, choice 8): a table with the key `fail`.
+    static bool is_failure(const Node& node) {
+        const auto* table = std::get_if<NodeTable>(&node.data);
+        return table != nullptr && table->find("fail") != nullptr;
+    }
+
+    // A canned failure: `fail`, a text that is not empty, and no other key. Returns its text, or an empty
+    // one after a problem.
+    std::string read_failure(const Node& node) {
+        const NodeTable& table = std::get<NodeTable>(node.data);
+        std::string reason;
+        for (std::size_t i = 0; i < table.keys.size() && i < table.values.size(); ++i) {
+            const Node& value = table.values[i];
+            if (table.keys[i] != "fail") {
+                add(problems_, value.key_pos, "a canned failure takes no " + in_quotes(table.keys[i]));
+                continue;
+            }
+            if (const auto* text = std::get_if<std::string>(&value.data)) reason = *text;
+            if (reason.empty()) add(problems_, value.key_pos, "'fail' must be a text that is not empty");
+        }
+        return reason;
+    }
+
+    // The reply to the summary call: a canned reply with no tool call, or a failure.
     void read_summary(const Node& node, TestTurn& turn) {
         if (!std::holds_alternative<NodeTable>(node.data)) {
             add(problems_, node.key_pos, "'summary' must be a table");
+            return;
+        }
+        if (is_failure(node)) {
+            turn.summary_failure = read_failure(node);
             return;
         }
         turn.summary = read_reply(node, 0, 0, ReplyOf::Summary);
     }
 
     // The narrator's canned reply (BRIEF-S6-10, choice 13): a text, or a table read as a canned reply
-    // of `model` is, but with no `call` or `args`.
+    // of `model` is, but with no `call` or `args`; or a failure.
     void read_narrator(const Node& node, int k, TestTurn& turn) {
         if (const auto* text = std::get_if<std::string>(&node.data)) {
             Response reply;
@@ -737,6 +801,10 @@ private:
         }
         if (!std::holds_alternative<NodeTable>(node.data)) {
             add(problems_, node.key_pos, "'narrator' must be a text or a table");
+            return;
+        }
+        if (is_failure(node)) {
+            turn.narrator_failure = read_failure(node);
             return;
         }
         turn.narrator = read_reply(node, k, 0, ReplyOf::Narrator);
@@ -773,7 +841,9 @@ private:
     }
 
     // `true`, or a table of `context_tokens` and `session_tokens` that replace the test case's own.
-    void read_resume(const Node& node, int k, TestTurn& turn) {
+    // `too_early` is whether nothing has been played that a save could hold: on the first turn, unless it
+    // plays an opening that was put back again.
+    void read_resume(const Node& node, bool too_early, TestTurn& turn) {
         TestBudget budget;
         const auto* flag = std::get_if<bool>(&node.data);
         if (const auto* table = std::get_if<NodeTable>(&node.data)) {
@@ -786,7 +856,7 @@ private:
             add(problems_, node.key_pos, "'resume' must be true or a table");
             return;
         }
-        if (k == 1) add(problems_, node.key_pos, "'resume' cannot be given on the first turn");
+        if (too_early) add(problems_, node.key_pos, "'resume' cannot be given on the first turn");
         resumes_.push_back(node.key_pos);
         turn.resume = budget;
     }
@@ -944,16 +1014,9 @@ private:
     std::map<std::string, const Entity*> entities_;  // the game's entities, by ID
     std::vector<SourcePos> resumes_;                 // the key of every `resume` read
     SourcePos turn_pos_;                             // the `turn` key
-    bool after_closing_ = false;                     // the turn read last is a closing turn (BRIEF-S6-13)
-    // Corrections (BRIEF-S6-14): the turns [[turn]] has played so far (not counting [opening]), and
-    // each correction's `turn` key, number, and the turns played before it.
-    int played_ = 0;
-    struct Corrected {
-        SourcePos pos;
-        int turn = 0;
-        int played = 0;
-    };
-    std::vector<Corrected> corrected_;
+    bool after_closing_ = false;    // the turn read last is a closing turn that ends its session (BRIEF-S6-13)
+    int played_ = 0;                // the turns played so far, [opening] included (BRIEF-S6-14)
+    std::optional<TurnOf> waiting_;  // the kind of the turn that was put back and waits (BRIEF-S7-09)
     TestCase case_;
 };
 
@@ -1005,6 +1068,15 @@ void compare(const Node& want, const ojson& got, const std::string& path, const 
 
 TestCase read_test_case(const Document& doc, const CheckedExperience& checked, std::vector<Problem>& problems) {
     return Reader(doc, checked, problems).read();
+}
+
+void queue_replies(const TestTurn& turn, ScriptedRoles& backends) {
+    if (turn.summary) backends.summary.push(*turn.summary);
+    if (turn.summary_failure) backends.summary.push_failure(*turn.summary_failure);
+    for (const Response& reply : turn.replies) backends.thinker.push(reply);
+    if (turn.model_failure) backends.thinker.push_failure(*turn.model_failure);
+    if (turn.narrator) backends.narrator.push(*turn.narrator);
+    if (turn.narrator_failure) backends.narrator.push_failure(*turn.narrator_failure);
 }
 
 void check_result(const Node& expected, const std::string* actual, const std::string& prefix,

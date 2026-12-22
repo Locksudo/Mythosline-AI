@@ -1,7 +1,7 @@
 // Private to the command-line program: a test case (BRIEF-S1-09's format, with BRIEF-S2-06's
 // budget keys, BRIEF-S4-05's `by`, BRIEF-S6-10's `narrator`, BRIEF-S6-13's `[opening]`, `close`
-// and `open`, and BRIEF-S6-14's `correct`) read from the loader's Node tree,
-// the check of one tool result against what a test case expects, and the run of one test case.
+// and `open`, BRIEF-S6-14's `correct`, and BRIEF-S7-09's `fail` and `retry`) read from the loader's
+// Node tree, the check of one tool result against what a test case expects, and the run of one test case.
 // nlohmann/json stays in test_case.cpp.
 #pragma once
 #include <chrono>
@@ -79,6 +79,17 @@ struct TestTurn {
     // any `resume` is done. Its `model`, `narrator`, `notices` and `results` are the replay's when it
     // rewrites the latest turn; a correction recorded only is given none.
     std::optional<TestCorrection> correct{};
+    // Canned failures (BRIEF-S7-09, choice 8), each the reason its call fails with: `{ fail = "…" }` as
+    // the last of `model`, after `replies`, or as the whole of `narrator` or `summary`.
+    std::optional<std::string> model_failure{};
+    std::optional<std::string> narrator_failure{};
+    std::optional<std::string> summary_failure{};
+    // `retry = true` (BRIEF-S7-09, choice 9): the turn that waits, played again by Session::retry once
+    // any `resume` is done. It has no player's line of its own.
+    bool retry = false;
+
+    // Whether a call that plays the turn fails, so that the turn is put back and plays none (choice 10).
+    bool fails() const { return model_failure || narrator_failure; }
 };
 
 struct TestCase {
@@ -91,7 +102,7 @@ struct TestCase {
     std::vector<ExpectedValue> expect;
     // [opening] (BRIEF-S6-13, choice 10): for an experience with [session], the session's opening,
     // played by Session::open before the first turn, with the keys of a turn but `player`, `by`,
-    // `correct`, `close`, `resume` and `open`.
+    // `correct`, `close`, `resume`, `open` and `retry`.
     std::optional<TestTurn> opening{};
 };
 
@@ -116,6 +127,9 @@ struct ScriptedRoles {
         summary.keep_requests(false);
     }
 };
+
+// Queues `turn`'s canned replies and failures, each role's in its own backend, after those queued before.
+void queue_replies(const TestTurn& turn, ScriptedRoles& backends);
 
 // Runs a test case that read_test_case found no problem in, with `backends` (empty) as the model.
 // Appends its failures; sets `digest` to the final state's digest if every turn ran; raises

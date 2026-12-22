@@ -42,7 +42,7 @@ struct ModelRoles {
 enum class NoticeKind {
     Refused,           // the model refused; its reply is dropped
     CutShort,          // a reply hit the length limit; its text is kept
-    ModelUnreachable,  // a model call failed
+    ModelUnreachable,  // a model call failed, and the turn was put back (BRIEF-S7-09)
     TooManyRejected,   // more of the model's calls were rejected than the retry limit allows
     TooManyCalls,      // the turn reached its limit of model calls
     SummaryFailed,     // the summary call failed, was refused or gave no text
@@ -78,7 +78,9 @@ struct TurnListener {
     // Never empty and always valid UTF-8; a reply's pieces, joined in order, are its text. From
     // stage six only the narrator's reply is streamed, numbered one past the thinker's calls.
     std::function<void(int reply, std::string_view piece)> on_text;
-    // Reply number `reply`, some of whose text was passed to on_text, has been dropped.
+    // Reply number `reply`, some of whose text was passed to on_text, has been dropped. When the turn
+    // is put back (BRIEF-S7-09) the notice ModelUnreachable follows, and nothing tells of the values
+    // that went back: whoever runs the session reads them from its store, which holds them by then.
     std::function<void(int reply)> on_discard;
     // A call to an action was applied; each operation it applied follows, in the order the script
     // made them: through on_create for an entity it made, and through on_operation for the rest.
@@ -155,6 +157,19 @@ struct TurnResult {
     // What the turn's calls used, one entry for each role and model that answered, in the order of
     // their first calls (stage seven, D-113): it adds up to `tokens_used`. A rewrite's are the replay's.
     std::vector<RoleUsage> usage{};
+    // A call failed, and the turn was undone (stage seven, D-110): `narration`, `brief`, `thinker_text`
+    // and `flags` are then empty, and `turn` is the number it had, which is free again.
+    bool put_back = false;
+};
+
+// A turn that was put back and waits to be played again (design section 16, D-110).
+struct WaitingTurn {
+    enum class Kind { Player, Opening, Closing };
+    Kind kind = Kind::Player;
+    std::string player;   // whose line it was; empty for an opening or a closing
+    std::string line;     // the line; empty for an opening or a closing
+    std::string reason;   // why the call failed, as the save has it
+    friend bool operator==(const WaitingTurn&, const WaitingTurn&) = default;
 };
 
 // What came of a correction (design section 16; BRIEF-S6-14).
@@ -217,13 +232,26 @@ public:
                           const std::filesystem::path& save_dir, SessionOptions opts = {});
 
     // Plays one turn: `player_input`, the line of `player`, one of Game::players. The turn is
-    // numbered one more than the latest turn of the save, whatever comes of it (design section 15),
-    // and the number is saved on its player line and given in TurnResult::turn. Throws
-    // std::invalid_argument, before anything is logged or sent, if `player` is not one of them or
-    // the line is not valid UTF-8. `listener` is told of the turn as it is played; the session
-    // streams the narrator's text only when `listener.on_text` is not empty, and never the thinker's.
+    // numbered one more than the latest turn of the save (design section 15), and the number is saved
+    // on its player line and given in TurnResult::turn. Throws std::invalid_argument, before anything
+    // is logged or sent, if `player` is not one of them or the line is not valid UTF-8, and
+    // std::logic_error once closed() or while an opening waits to be played again. `listener` is told
+    // of the turn as it is played; the session streams the narrator's text only when
+    // `listener.on_text` is not empty, and never the thinker's.
     TurnResult play_turn(const std::string& player, const std::string& player_input,
                          const TurnListener& listener = {});
+
+    // A turn put back (design section 16, D-110; BRIEF-S7-09). When a call to the thinker's or the
+    // narrator's model fails in a player's turn, an opening or a closing, everything the turn did is
+    // undone, and the session is as if it had never been played, but for its lines in the save, its
+    // tokens, which count, and the turn itself, which waits to be played again.
+
+    // The turn that waits: the last one put back, until any turn begins, itself again or another. A
+    // correction leaves it waiting. A continued save has it as the run that stopped had.
+    const std::optional<WaitingTurn>& waiting() const;
+    // Plays the waiting turn again, from its first line, with the same dice: an opening as open()
+    // does, a closing as close() does. Throws std::logic_error when none waits, or once closed().
+    TurnResult retry(const TurnListener& listener = {});
 
     // Sessions (design section 16, D-083; BRIEF-S6-13). For an experience with [session], a save's
     // session is open from an opening line until a closing line. A new session starts with none
@@ -231,16 +259,17 @@ public:
     // played with none open plays as before stage six's sessions, and opens none.
 
     // True when the experience has [session] and no session is open: the caller plays open() before
-    // any line (design section 16).
+    // any line (design section 16). Still true once an opening was put back.
     bool needs_opening() const;
     // Plays the opening turn. Throws std::logic_error unless needs_opening(), or once closed().
     TurnResult open(const TurnListener& listener = {});
-    // Plays the closing turn and ends the session; with no [session] it plays nothing, writes
-    // nothing and returns a TurnResult whose turn is 0. Throws std::logic_error if already closed,
-    // or, for an experience with [session], when no session is open.
+    // Plays the closing turn and ends the session, unless the turn is put back, which leaves it open;
+    // with no [session] it plays nothing, writes nothing and returns a TurnResult whose turn is 0.
+    // Throws std::logic_error if already closed, or, for an experience with [session], when no session
+    // is open.
     TurnResult close(const TurnListener& listener = {});
-    // True once close() has returned in this run; play_turn, open, close and correct then throw
-    // std::logic_error.
+    // True once close() has ended the session in this run; play_turn, open, close, retry and correct
+    // then throw std::logic_error.
     bool closed() const;
 
     // Corrections (design section 16, D-084, D-090; BRIEF-S6-14). Records `player`'s correction of
@@ -250,7 +279,7 @@ public:
     // finishing in its place or, if it cannot, leaving the original turn as it was. Throws
     // std::invalid_argument, before anything is saved or told, if `player` is not one of
     // Game::players, `turn` is not from 1 to latest_turn(), or `note` is empty once spaces are trimmed
-    // or not valid UTF-8; std::logic_error once closed().
+    // or not valid UTF-8; std::logic_error once closed(), or while an opening waits to be played again.
     CorrectionResult correct(const std::string& player, int turn, const std::string& note,
                              const TurnListener& listener = {});
 
@@ -265,11 +294,14 @@ public:
     // every turn; if it names no entity of kind scene, the scene before. Otherwise the scene the
     // session started on.
     const std::string& scene() const;
-    int latest_turn() const;               // the latest turn's number, from 1 across the save; 0 before the first
+    // The latest turn's number, from 1 across the save; 0 before the first. A turn that was put back
+    // gives its number up, so this is then what it was before that turn.
+    int latest_turn() const;
     const std::string& summary() const;    // the running summary; empty until the first fold
     // What the ceiling counts: one session's tokens, input plus output of every call from its opening
-    // turn to the end of its closing turn, across resumes; 0 before the opening, and for a save
-    // continued with no session open. For an experience with no [session], the whole save's.
+    // turn to the end of its closing turn, across resumes, the calls of a turn that was put back
+    // included; 0 before the opening is first played, and for a save continued with no session open
+    // and no opening waiting. For an experience with no [session], the whole save's.
     std::int64_t tokens_used() const;
     std::int64_t tokens_total() const;     // the whole save's tokens, across every session
 
@@ -284,8 +316,11 @@ private:
     // save opened for writing yet. Throws SaveError as resume() does.
     static Session from_save(const Game& game, ModelRoles roles, const LoadedSave& saved, SessionOptions opts);
 
+    // Whether an opening was put back and waits: nothing else can be played before it (BRIEF-S7-09).
+    bool opening_waits() const;
+
     // What a turn plays (BRIEF-S6-13): a player's line, or a session's opening or closing.
-    enum class TurnKind { Player, Opening, Closing };
+    using TurnKind = WaitingTurn::Kind;
 
     // A turn played again (BRIEF-S6-14, choice 5): what its thinker is told, and what came of it.
     struct Replay {
@@ -299,8 +334,12 @@ private:
     // closing, `input` is its instruction line and `player` is empty. With `replay`, the latest turn is
     // played again from its replay point, which the caller has restored (BRIEF-S6-14): no first line is
     // written and nothing is folded; the notice that ends a replay that cannot finish is not added or
-    // told; and no snapshot is written.
-    TurnResult play(TurnKind kind, const std::string& player, const std::string& input, const TurnListener& listener,
+    // told; and no snapshot is written. A turn that is not a replay is put back when a call to the
+    // thinker or the narrator fails (BRIEF-S7-09): its line in the save says so, and no snapshot is
+    // written.
+    // `player` and `input` are copies, since a caller may pass those of the turn that waits, which the
+    // turn's first line lets go.
+    TurnResult play(TurnKind kind, std::string player, std::string input, const TurnListener& listener,
                     Replay* replay = nullptr);
 
     // What the latest turn needs to be played again (BRIEF-S6-14, choice 4): the turn, and the session
@@ -321,36 +360,46 @@ private:
         std::string last_record{};
     };
 
+    // The session as it stands between two turns: everything of it that playing a turn changes, but
+    // for what stands when the turn is put back, which is kept beside it below. play() copies it whole
+    // before a turn and puts it back whole (BRIEF-S7-09, choice 2), so a member that a turn changes
+    // belongs here, and is then put back with the rest.
+    struct State {
+        Store store;
+        Dice dice{};
+        std::string scene{};
+        std::vector<PlayedTurn> transcript{};
+        std::string system{};                 // the unchanging system text, built once per session
+        std::string summary{};
+        std::size_t folded = 0;               // turns of `transcript` the summary covers, from the first
+        std::optional<std::int64_t> last_reported{};  // input + output of the thinker's last call
+        std::size_t last_fresh_bytes = 0;     // size of the last turn's fresh part (BRIEF-S6-06)
+        int latest_turn = 0;                  // the latest turn's number; 0 before the first
+        // What the next turn's fresh part tells the Storyteller under "Told since the last turn": the
+        // flag lines written since the latest narration line (BRIEF-S6-12, choice 6), one line each.
+        std::vector<std::string> told{};
+        // Sessions (BRIEF-S6-13).
+        bool session_open = false;         // [session]: an opening line has been saved, and no closing line since
+        bool closing_made_record = false;  // the latest closing turn made an entity of the record kind
+        std::string last_record{};         // the last entity made of the record kind; empty if none
+        // The IDs of the entities the store held when the current session began (choice 6): just before
+        // its opening line, for an experience with [session] that has one; else Game::entities.
+        std::set<std::string> began_with{};
+        // Corrections (BRIEF-S6-14): the latest turn's replay point, when the session can restore it.
+        std::optional<ReplayPoint> replay_point{};
+    };
+
     const Game* game_;
     ModelRoles roles_;                      // none null
     SessionOptions opts_;
-    Store store_;
-    Dice dice_;
     ScriptHost scripts_;
-    std::string scene_;
-    std::vector<PlayedTurn> transcript_;
     std::optional<SaveWriter> save_;
-    std::string system_;                    // the unchanging system text, built once per session
-    std::string summary_;
-    std::size_t folded_ = 0;                // turns of transcript_ the summary covers, from the first
+    State state_;
+    // What stands when a turn is put back: the tokens counted, and the turn that waits.
     std::int64_t tokens_total_ = 0;         // the whole save's
     std::int64_t tokens_counted_ = 0;       // what the ceiling counts (BRIEF-S7-08, choice 4)
-    std::optional<std::int64_t> last_reported_;  // input + output of the thinker's last call
-    std::size_t last_fresh_bytes_ = 0;      // size of the last turn's fresh part (BRIEF-S6-06)
-    int latest_turn_ = 0;                   // the latest turn's number; 0 before the first
-    // What the next turn's fresh part tells the Storyteller under "Told since the last turn": the
-    // flag lines written since the latest narration line (BRIEF-S6-12, choice 6), one line each.
-    std::vector<std::string> told_;
-    // Sessions (BRIEF-S6-13).
-    bool session_open_ = false;         // [session]: an opening line has been saved, and no closing line since
-    bool closed_ = false;               // close() has returned in this run
-    bool closing_made_record_ = false;  // the latest closing turn made an entity of the record kind
-    std::string last_record_;           // the last entity made of the record kind; empty if none
-    // The IDs of the entities the store held when the current session began (choice 6): just before
-    // its opening line, for an experience with [session] that has one; else Game::entities.
-    std::set<std::string> began_with_;
-    // Corrections (BRIEF-S6-14): the latest turn's replay point, when the session can restore it.
-    std::optional<ReplayPoint> replay_point_;
+    std::optional<WaitingTurn> waiting_;
+    bool closed_ = false;                   // close() has ended the session in this run
 };
 
 }  // namespace engine

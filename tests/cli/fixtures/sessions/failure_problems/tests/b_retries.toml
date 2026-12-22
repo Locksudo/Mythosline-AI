@@ -1,0 +1,24 @@
+# Each problem of a retried turn's keys (BRIEF-S7-09, choice 9), at its key.
+seed = 1
+
+[opening]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+narrator = "Night."
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+retry = false
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."
+
+[[turn]]
+retry = true
+player = "A retried turn has no line of its own."
+by = "character.wren"
+correct = { turn = 1, note = "Nor does it correct one." }
+close = true
+open = true
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."

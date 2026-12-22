@@ -4,7 +4,9 @@
 // over the run (BRIEF-S2-06). It plays only an experience with one player character (design
 // section 16); serve plays any. From BRIEF-S6-13 it plays a new session's opening before the first
 // prompt, and `/close` plays the closing and ends it. From BRIEF-S6-14 `/correct [turn] <note>`
-// corrects a turn, the latest when no number is given, and rewrites it when it is the latest.
+// corrects a turn, the latest when no number is given, and rewrites it when it is the latest. From
+// BRIEF-S7-09 a turn whose call failed is put back: its notice is printed and the next line read, but for
+// an opening, which ends the run.
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -279,6 +281,8 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
             return 1;
         }
         print_turn(game, *session, opening, out);
+        // Nothing can be played before an opening that was put back: the next run plays it when it starts.
+        if (opening.put_back) return 1;
     } else {
         print_status(game, *session, out);  // once before the first prompt
     }
@@ -310,6 +314,7 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
                 out.line("[The session is closed.]");  // no [session]: no closing turn
             } else {
                 print_turn(game, *session, closing, out);
+                if (closing.put_back) continue;  // the session is still open
             }
             return 0;
         }

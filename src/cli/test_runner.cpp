@@ -2,7 +2,8 @@
 // each role (BRIEF-S6-10): the thinker's, the narrator's and the summary's. From BRIEF-S6-13 a test
 // case of an experience with [session] plays its [opening] first, and a turn may close the session
 // or open the next one. From BRIEF-S6-14 a turn may correct an earlier one, which plays the replay
-// when the correction rewrites the latest turn.
+// when the correction rewrites the latest turn. From BRIEF-S7-09 a canned reply may be a failure, which
+// puts its turn back, and a turn may play the one put back again.
 //
 // A test stops at the first turn that leaves the session somewhere the test does not describe: a
 // summary call made or not made against the test, the session's ceiling spent or not against it,
@@ -114,17 +115,18 @@ private:
 //
 // Checks 1 to 3 each leave the session somewhere the test does not describe; only the first that
 // fails is reported, since each scripted backend answers in order and a call made or missed shifts
-// every reply after it in its queue. The session turns a scripted backend's "replies exhausted" into
-// a notice and ends the turn (a summary call's into summary_failed), so running out shows as a
-// call with no reply left to answer it.
+// every reply after it in its queue. The session puts back a turn whose scripted backend's replies are
+// exhausted (a summary call's makes the notice summary_failed), so running out shows as a call with no
+// reply left to answer it. A canned failure is a reply like any other here.
 bool check_turn(const TestTurn& turn, const TestCase& test, const TurnResult& result, const std::string& prefix,
                 const ScriptedRoles& backends, std::size_t pushed, std::size_t narrator_pushed,
                 std::vector<Problem>& failures) {
     bool stop = true;
-    if (turn.summary && !result.summary_call) {
+    const bool summary = turn.summary || turn.summary_failure;
+    if (summary && !result.summary_call) {
         failures.push_back(
             Problem{turn.summary_pos, prefix + "the test gives a summary reply, but the engine made no summary call"});
-    } else if (!turn.summary && result.summary_call) {
+    } else if (!summary && result.summary_call) {
         failures.push_back(
             Problem{turn.pos, prefix + "the engine made a summary call, but the test gives no summary reply"});
     } else if (result.budget_spent && !turn.budget_spent) {
@@ -203,26 +205,25 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         return;
     }
 
-    std::size_t pushed = 0;           // the thinker's replies pushed so far, over every turn
+    std::size_t pushed = 0;           // the thinker's replies and failures pushed so far, over every turn
     std::size_t narrator_pushed = 0;  // the narrator's
 
     // Plays `turn`, whose failures start with `prefix`: a player's line, or an opening or closing
-    // (BRIEF-S6-13, choice 10). Each role's replies go to its own backend (BRIEF-S6-10, choice 13).
+    // (BRIEF-S6-13, choice 10), or the turn that waits (BRIEF-S7-09, choice 9). Each role's replies go to
+    // its own backend (BRIEF-S6-10, choice 13).
     // Returns false when the test must stop: the session is somewhere the test does not describe.
     const auto play = [&](const TestTurn& turn, const std::string& prefix, bool opening) {
-        if (turn.summary) backends.summary.push(*turn.summary);
-        for (const Response& reply : turn.replies) backends.thinker.push(reply);
-        pushed += turn.replies.size();
-        if (turn.narrator) {
-            backends.narrator.push(*turn.narrator);
-            ++narrator_pushed;
-        }
+        queue_replies(turn, backends);
+        pushed += turn.replies.size() + (turn.model_failure ? 1 : 0);
+        if (turn.narrator || turn.narrator_failure) ++narrator_pushed;
 
         TurnResult result;
         const Clock::time_point start = Clock::now();
         try {
             if (opening) {
                 result = session->open();
+            } else if (turn.retry) {
+                result = session->retry();  // throws, saying so, when no turn waits
             } else if (turn.correct) {
                 result = session->correct(turn.by, turn.correct->turn, turn.correct->note).turn;
             } else if (turn.close) {
@@ -231,7 +232,7 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
                 result = session->play_turn(turn.by, turn.player);
             }
         } catch (const std::exception& e) {  // a DiceError: the dice list ran out, or a value does not fit;
-                                             // or a correction the session refused
+                                             // or a correction or a retry the session refused
             const Clock::duration took = Clock::now() - start;
             if (took > slowest) slowest = took;
             failures.push_back(Problem{turn.pos, prefix + e.what()});

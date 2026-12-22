@@ -1,0 +1,21 @@
+# One session served with a closing that fails (BRIEF-S7-09): mythosline serve --scripted answers the first
+# close with the closing's turn put back, and goes on reading; the second plays it. The replies of the
+# retried turn are taken as any turn's are. Seeded, as ../../scenes/tests/served.toml is.
+seed = 7
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "The two of you wake as the night begins." } }]
+narrator = "The two of you wake as the night begins."
+
+[[turn]]
+close = true
+model = [{ call = "engine.narrate", args = { beat = "Dawn comes." } }]
+narrator = { fail = "timed out" }
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "Dawn comes." } }]
+narrator = "Dawn comes."
+
+[expect]
+"chronicle.main.night" = 2

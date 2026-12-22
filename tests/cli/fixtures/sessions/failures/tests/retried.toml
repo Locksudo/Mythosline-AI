@@ -1,0 +1,89 @@
+# Calls that fail, and the turns they put back played again (BRIEF-S7-09, choices 8 and 9). It is
+# ../../scenes/tests/sessions.toml with a failure before each of its turns but the last, at the
+# thinker's call or the narrator's, and with the save continued while a turn waits. Every turn played
+# again starts where the first try did and draws the same dice, so the state at the end is the same as
+# that test case's.
+seed = 7
+
+[opening]
+model = [{ fail = "timed out" }]
+notices = ["The Storyteller could not be reached: timed out"]
+
+[[turn]]
+retry = true
+resume = true
+model = [{ call = "engine.narrate", args = { beat = "The two of you wake as the night begins." } }]
+narrator = "The two of you wake as the night begins."
+notices = []
+
+[[turn]]
+by = "character.wren"
+player = "I knock at the stage door."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "doorman", values = { epithet = "the doorman", pronoun = "he" } } },
+  { fail = "the provider is overloaded" },
+]
+results = [{ ok = true }]
+notices = ["The Storyteller could not be reached: the provider is overloaded"]
+
+[[turn]]
+retry = true
+model = [
+  { call = "engine.create", args = { kind = "person", name = "doorman", values = { epithet = "the doorman", pronoun = "he" } } },
+  { call = "engine.narrate", args = { beat = "The doorman opens the door a crack." } },
+]
+narrator = { fail = "the connection was lost" }
+results = [{ ok = true }]
+notices = ["The Storyteller could not be reached: the connection was lost"]
+
+[[turn]]
+retry = true
+resume = true
+model = [
+  { call = "engine.create", args = { kind = "person", name = "doorman", values = { epithet = "the doorman", pronoun = "he" } } },
+  { call = "engine.narrate", args = { beat = "The doorman opens the door a crack." } },
+]
+narrator = "The doorman opens the door a crack."
+results = [{ ok = true }]
+notices = []
+
+[[turn]]
+close = true
+model = [
+  { call = "engine.create", args = { kind = "session_record", name = "night_one", values = { title = "The first night at the gate", summary = "The two of you reached the stage door, and the doorman let you see him." } } },
+  { call = "engine.narrate", args = { beat = "Dawn comes, and the two of you seek shelter." } },
+]
+narrator = { fail = "timed out" }
+notices = ["The Storyteller could not be reached: timed out"]
+
+[[turn]]
+retry = true
+resume = true
+model = [
+  { call = "engine.create", args = { kind = "session_record", name = "night_one", values = { title = "The first night at the gate", summary = "The two of you reached the stage door, and the doorman let you see him." } } },
+  { call = "engine.narrate", args = { beat = "Dawn comes, and the two of you seek shelter." } },
+]
+narrator = "Dawn comes, and the two of you seek shelter."
+
+[[turn]]
+open = true
+resume = true
+model = [{ fail = "timed out" }]
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "The second night begins at the stage door." } }]
+narrator = "The second night begins at the stage door."
+
+[[turn]]
+by = "character.ash"
+player = "I wait by the door."
+model = [{ call = "engine.narrate", args = { beat = "The doorman watches you wait." } }]
+narrator = "The doorman watches you wait."
+
+[expect]
+"chronicle.main.night" = 2
+"character.wren.hunger" = 4
+"character.ash.hunger" = 2
+"person.doorman.epithet" = "the doorman"
+"session_record.night_one.title" = "The first night at the gate"

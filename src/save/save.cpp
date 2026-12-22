@@ -387,4 +387,24 @@ LoadedSave load_save(const fs::path& dir, bool older_too) {
     }
 }
 
+std::vector<bool> undone_lines(const std::vector<LogRecord>& records) {
+    std::vector<bool> undone(records.size(), false);
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        const LogRecord& r = records[i];
+        if (r.type != RecordType::Replaced && r.type != RecordType::PutBack) continue;
+        for (std::size_t j = r.from; j < i; ++j) undone[j] = true;  // load_save: from < i
+    }
+    return undone;
+}
+
+bool taken_among(const Snapshot& s, const std::vector<bool>& undone) {
+    return s.log_position > 0 && s.log_position <= undone.size() && undone[s.log_position - 1];
+}
+
+const Snapshot* standing_snapshot(const LoadedSave& save, const std::vector<bool>& undone) {
+    if (!taken_among(save.snapshot, undone)) return &save.snapshot;
+    if (save.before && !taken_among(*save.before, undone)) return &*save.before;
+    return nullptr;
+}
+
 }  // namespace engine

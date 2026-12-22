@@ -1,0 +1,11 @@
+# After an opening whose call fails, nothing but its retry can be played (BRIEF-S7-09, choice 10).
+seed = 1
+
+[opening]
+model = [{ fail = "timed out" }]
+
+[[turn]]
+by = "character.wren"
+player = "No session is open."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."

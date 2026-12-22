@@ -425,3 +425,9 @@ target_include_directories(cli_corrections_command PRIVATE ${PROJECT_SOURCE_DIR}
 target_compile_definitions(cli_corrections_command PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_corrections_command")
 engine_add_test(cli_test_correct cli test_correct_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_correct PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+
+# Canned failures and turns played again (BRIEF-S7-09): `fail` in a test case's `model`, `narrator` and
+# `summary`, and `retry = true`, on failures/tests in fixtures/sessions and fixtures/corrections and on
+# fixtures/budget; and each of their problems, on fixtures/sessions's failure_problems/tests.
+engine_add_test(cli_test_case_failures cli test_case_failures_tests.cpp LIBS engine_cli)
+target_include_directories(cli_test_case_failures PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
