@@ -1,4 +1,4 @@
-Revision: 61
+Revision: 62
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -1491,5 +1491,12 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-125: Does the user approve the first five stage-seven briefs, BRIEF-S7-01 to BRIEF-S7-05?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-22, once the design was approved (D-124). The five are the rename (01), the licence, the notices and the front page (02), the public repository (03), save format 4 and the lock (04), and the model layer (05). 01 is built alone; then 02, 04 and 05 run in parallel; 03 follows 02 and waits for the user's word. `notes/stage-seven-briefs-report.md` in the project files lists the choices they make. The other twelve briefs, for the rest of phase 2 and for phases 3 and 4, are planned in every brief's table of files and are written next, for an approval of their own.
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-12-22, by the option "Approve, start building" on the decision card, with no change named. The approval covers `BRIEF-S7-01-rename.md`, `BRIEF-S7-02-licence-notices-front-page.md`, `BRIEF-S7-03-public-repository.md`, `BRIEF-S7-04-save-format-4.md` and `BRIEF-S7-05-model-layer.md`, at revision 1, and the 14 choices listed in `notes/stage-seven-briefs-report.md`. The two named for a second look:
+  - **The public history (6):** commit messages keep their text, with the lines that credit Claude and the links to Claude sessions, which only the user can open; the documents go on calling the owner "Kale".
+  - **The lock (9):** a save open in one program is refused by every other program that would write to it, a second window of the same program included. Reading it is always allowed.
+- **Why:** The five cover phase 1 of stage 7 of the build plan and the start of phase 2, sections 3, 9, 11, 14, 15 and 20 of the design. Each stands alone and quotes the parts of the design it needs, word for word from revision 34. None calls the Anthropic API with a key or spends anything.
+- **Options rejected:** none
+- **Depends on:** D-067, D-092, D-097, D-108, D-109, D-110, D-113, D-116, D-117, D-120, D-121, D-122, D-123, D-124
+- **To verify:** none here; the facts the briefs rest on are recorded on the entries above.
+- **Notes:** The run order: 01 is built alone; then 02, 04 and 05 run in parallel; 03 follows 02 and waits for two further things from the user, that the Dark Pack agreement covers the V5 examples (D-120) and their word to go public (D-122). The answer was also taken as the word to start the build, as the card's option said: one thread and one pull request per brief, as in stages five and six, starting with BRIEF-S7-01. The other twelve briefs, for the rest of phase 2 and for phases 3 and 4, are planned in every brief's table of files and are written next, for an approval of their own.
