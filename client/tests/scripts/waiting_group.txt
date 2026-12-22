@@ -1,0 +1,15 @@
+# A continued group session in whose save a line waits (BRIEF-S7-13, test 5), of a player whose name
+# another's clashes with, so it names the whole ID, as the Players line does. Another line is sent in
+# its place, and plays as any turn.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","npc.wren"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":4,"opening":false,"waiting":{"kind":"turn","player":"npc.wren","text":"I listen."},"status":[]}
+< {"type":"ready","viewer":"npc.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","npc.wren"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":4,"opening":false,"waiting":{"kind":"turn","player":"npc.wren","text":"I listen."},"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"npc.wren","entities":{"npc.wren":{"hunger":1}}}
+> {"type":"turn","player":"character.wren","text":"I speak."}
+< {"type":"turn_start","viewer":"character.wren","turn":5,"player":"character.wren","text":"I speak."}
+< {"type":"turn_start","viewer":"npc.wren","turn":5,"player":"character.wren","text":"I speak."}
+< {"type":"text","viewer":"character.wren","reply":2,"text":"No reply."}
+< {"type":"text","viewer":"npc.wren","reply":2,"text":"No reply."}
+< {"type":"turn_end","viewer":"character.wren","turn":5,"narration":"No reply.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"npc.wren","turn":5,"narration":"No reply.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+eof

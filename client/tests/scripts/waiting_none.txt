@@ -1,0 +1,9 @@
+# A session in which nothing waits, and no opening follows (BRIEF-S7-13, test 5): ready's waiting is
+# null and its opening false, so the client says nothing and prompts at once.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":false,"waiting":null,"status":[]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"I listen."}
+< {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I listen."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Silence."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"Silence.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+eof

@@ -1,0 +1,41 @@
+Playing Client Test (scene.haven).
+[Hunger: 1]
+> The gate opens.
+[Hunger: 1]
+
+> 
+[action.check: normal 7 2 9; hunger 6]
+Marcus glances 
+[The Storyteller's reply was withdrawn.]
+[The Storyteller could not be reached: the connection was lost]
+[Hunger: 1]
+[That turn was put back. Type /retry to play it again, or type another line.]
+
+> 
+[action.check: normal 7 2 9; hunger 6]
+Marcus steps aside.
+[Hunger: 2]
+
+> 
+[The Storyteller could not be reached: timed out]
+[Hunger: 2]
+[That turn was put back. Type /retry to play it again, or type another line.]
+
+> 
+[The Storyteller could not be reached: timed out]
+[Hunger: 2]
+[That turn was put back. Type /retry to play it again, or type another line.]
+
+> 
+[Turn 2 is played again, corrected by player: Marcus never smiles.]
+[action.check: normal 7 2 9; hunger 6]
+Marcus steps aside, unsmiling.
+[Hunger: 2]
+
+> Nothing happens.
+[Hunger: 2]
+
+> 
+[The engine refused a line: no turn is waiting to be played again]
+> 
+State digest: 0000000000000005

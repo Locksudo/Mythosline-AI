@@ -1,0 +1,29 @@
+Playing Client Test (scene.haven).
+[Hunger: 1]
+> The haven is quiet.
+[Hunger: 1]
+
+> 
+[The session closes.]
+[action.dawn: 9]
+Dawn 
+[The Storyteller's reply was withdrawn.]
+[The Storyteller could not be reached: the connection was lost]
+[Hunger: 1]
+[The session is still open. Type /retry to close it again, or /quit to stop.]
+
+> 
+[The session closes.]
+[action.dawn: 9]
+[The Storyteller could not be reached: timed out]
+[Hunger: 1]
+[The session is still open. Type /retry to close it again, or /quit to stop.]
+
+> 
+[The session closes.]
+[action.dawn: 9]
+Dawn comes, and you sleep.
+[Hunger: 2]
+[For the host: turn 2's narration names what is recorded nowhere: Lucien]
+
+State digest: 0000000000000003

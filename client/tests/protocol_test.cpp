@@ -8,8 +8,9 @@
 // to one player is shown, marked, when the next message ends its run of copies, or when the
 // engine's output ends; when a run ends, checked by what has been printed as each engine line is
 // read; a `players` list that makes a session solo; a message with no viewer, or a viewer who is
-// no player character; and a group turn's bytes that are not UTF-8. The expected outputs are
-// written by hand from those rules. Exits 0 if every case passes.
+// no player character; and a group turn's bytes that are not UTF-8. The session at protocol 3
+// follows BRIEF-S7-13: what is read before each prompt, and what only after it. The expected outputs
+// are written by hand from those rules. Exits 0 if every case passes.
 #include "protocol.hpp"
 
 #include <algorithm>
@@ -43,9 +44,6 @@ public:
         engine_.pop_front();
         return true;
     }
-    // Every case here is played at protocol 1 or 2, before which the client never asks; a line that
-    // answers no line sent, as protocol 3 has, is not modelled.
-    bool line_waiting(int) override { return false; }
     bool send_line(const std::string& line) override {
         sent.push_back(line);
         return true;
@@ -328,6 +326,37 @@ int main() {
                   both("turn_end", turn_end_fields)}),
           {{"wren: I \xff.", true}}, false, prompted + "[No viewer.]\nThe gate opens.\n\n> \nState digest: d2\n",
           &replaced_turn);
+
+    // Protocol 3 (BRIEF-S7-13, choice 6): before each prompt the client reads what is due and nothing
+    // more. With no opening announced it prompts before it reads the state after ready; it reads the
+    // flags turn_end counts before it prompts; and it prompts before it reads the state that follows
+    // a turn put back. Engine lines, from 0: ready, state, turn_start, turn_end, two flags, turn_start,
+    // notice, turn_end, state.
+    const auto solo = [](const std::string& type, const std::string& fields) {
+        return addressed(type, "character.a", fields);
+    };
+    const std::string ready_3 = R"("protocol":3,"experience":"Test","scene":"scene.start","continued":false,)"
+                                R"("players":["character.a"],"digest":"d1","turn":0,)";
+    const std::string flag = R"({"type":"flag","turn":1,"kind":"unrecorded","words":["Lucien"]})";
+    const std::string flag_shown = "[For the host: turn 1's narration names what is recorded nowhere: Lucien]\n";
+    const std::vector<Before> prompts = {
+        {1, playing + "> "},
+        {5, playing + "> Seen.\n" + flag_shown},
+        {6, playing + "> Seen.\n" + flag_shown + flag_shown + "\n> "},
+        {9, playing + "> Seen.\n" + flag_shown + flag_shown + "\n> [Timed out.]\n" +
+                "[That turn was put back. Type /retry to play it again, or type another line.]\n\n> "}};
+    check("solo, protocol 3: what is due is read before each prompt, and nothing more",
+          {solo("ready", ready_3 + R"("opening":false,"waiting":null,"status":[])"), solo("state", R"("entities":{})"),
+           solo("turn_start", R"("turn":1,"player":"character.a","text":"I look.")"),
+           solo("turn_end", R"("turn":1,"narration":"Seen.","digest":"d2","put_back":false,"flags":2,"status":[])"),
+           flag, flag, solo("turn_start", R"("turn":2,"player":"character.a","text":"I wait.")"),
+           solo("notice", R"("kind":"model_unreachable","text":"Timed out.")"),
+           solo("turn_end", R"("turn":2,"narration":"","digest":"d2","put_back":true,"flags":0,"status":[])"),
+           solo("state", R"("entities":{})")},
+          {{"I look.", true}, {"I wait.", true}, {"/quit", true}}, false,
+          playing + "> Seen.\n" + flag_shown + flag_shown + "\n> [Timed out.]\n" +
+              "[That turn was put back. Type /retry to play it again, or type another line.]\n\n> State digest: d2\n",
+          nullptr, &prompts);
 
     // Call 4 at a POSIX terminal: the line read after its '\n' was echoed with its line end, and a
     // last line ended by Ctrl+D was not.

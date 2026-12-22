@@ -1,0 +1,40 @@
+Continuing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+[ash's last line was never answered: "I wait by the door.". Type /retry to play it again, or type another line.]
+> 
+[action.sense: normal 9 6] (for ash)
+[Whisper for ash: Someone waits in the alley.]
+The lamp 
+[The Storyteller's reply was withdrawn.]
+[The Storyteller could not be reached: the connection was lost]
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+[That turn was put back. Type /retry to play it again, or type another line.]
+
+> 
+[action.sense: normal 9 6] (for ash)
+[Whisper for ash: Someone waits in the alley.]
+The lamp gutters.
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+
+> 
+[The Storyteller could not be reached: timed out]
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+[That turn was put back. Type /retry to play it again, or type another line.]
+
+> 
+[The Storyteller could not be reached: timed out]
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+[That turn was put back. Type /retry to play it again, or type another line.]
+
+> The door opens.
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+
+> 
+State digest: 0000000000000003

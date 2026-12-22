@@ -1,0 +1,14 @@
+Playing Client Test (scene.haven).
+> The Prince sent him away in 1987.
+[Hunger: 1]
+[For the host: turn 1's narration may reveal a secret: Prince]
+[For the host: turn 1's narration names what is recorded nowhere: 1987]
+
+> You wait.
+[Hunger: 1]
+
+> You leave.
+[Hunger: 1]
+
+> 
+State digest: 0000000000000004

@@ -1,0 +1,54 @@
+# A player's turn put back, and played again (BRIEF-S7-13, test 1), solo at protocol 3, as serve
+# sends it. Turn 1 is played. Turn 2 rolls, sends some narration, and is put back: a discard, the
+# notice, a turn_end with put_back true and an empty narration, whose status lines are those before
+# the turn, and a fresh state. /retry, spaces and a tab around it, plays it with the same dice. Turn 3
+# is put back before any narration, and again when it is retried. The latest turn is then turn 2
+# again, as a turn put back gives its number up: /correct with no number corrects turn 2, and
+# rewrites it. "/retry it", a line of play, is then sent in turn 3's place, and lets it go, so the
+# last /retry is refused, as nothing waits.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":false,"waiting":null,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"I knock at the gate."}
+< {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I knock at the gate."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"The gate opens."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"The gate opens.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+> {"type":"turn","text":"I show Marcus my letter."}
+< {"type":"turn_start","viewer":"character.player","turn":2,"player":"character.player","text":"I show Marcus my letter."}
+< {"type":"action","viewer":"character.player","name":"action.check","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6]}]}
+< {"type":"change","viewer":"character.player","entity":"character.player","value":"hunger","to":2}
+< {"type":"text","viewer":"character.player","reply":3,"text":"Marcus "}
+< {"type":"text","viewer":"character.player","reply":3,"text":"glances "}
+< {"type":"discard","viewer":"character.player","reply":3}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: the connection was lost"}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.player","turn":2,"player":"character.player","text":"I show Marcus my letter."}
+< {"type":"action","viewer":"character.player","name":"action.check","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6]}]}
+< {"type":"change","viewer":"character.player","entity":"character.player","value":"hunger","to":2}
+< {"type":"text","viewer":"character.player","reply":3,"text":"Marcus "}
+< {"type":"text","viewer":"character.player","reply":3,"text":"steps aside."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"Marcus steps aside.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+> {"type":"turn","text":"I walk in."}
+< {"type":"turn_start","viewer":"character.player","turn":3,"player":"character.player","text":"I walk in."}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.player","turn":3,"player":"character.player","text":"I walk in."}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"correct","turn":2,"note":"Marcus never smiles."}
+< {"type":"turn_replaced","viewer":"character.player","turn":2,"by":"character.player","note":"Marcus never smiles.","player":"character.player","text":"I show Marcus my letter."}
+< {"type":"action","viewer":"character.player","name":"action.check","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[7,2,9]},{"sides":10,"tag":"hunger","dice":[6]}]}
+< {"type":"text","viewer":"character.player","reply":3,"text":"Marcus steps aside, unsmiling."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"Marcus steps aside, unsmiling.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000004","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"/retry it"}
+< {"type":"turn_start","viewer":"character.player","turn":3,"player":"character.player","text":"/retry it"}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Nothing happens."}
+< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"Nothing happens.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000005","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+> {"type":"retry"}
+< {"type":"error","kind":"bad_message","text":"no turn is waiting to be played again"}
+eof

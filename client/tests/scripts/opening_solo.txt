@@ -1,10 +1,11 @@
 # An opening shown before the first prompt, and /close (BRIEF-S6-15, test 1), solo at protocol 3,
-# as serve sends them. After ready and the state, the opening turn: opening, the opening action's
-# roll and its change, the narration in two pieces, and turn_end with the status lines. Then one
-# turn for the line typed. Then /close sends close, answered by closing, with the closing turn,
-# whose turn_end is followed by a flag; the engine then ends, and the stand-in checks that the
-# client has sent nothing more ("Never sent." is typed after /close) and closed its input.
-< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"1"},{"label":"Health","text":"7"}]}
+# as serve sends them. After ready, which announces it, and the state, the opening turn: opening,
+# the opening action's roll and its change, the narration in two pieces, and turn_end with the
+# status lines. Then one turn for the line typed. Then /close sends close, answered by closing, with
+# the closing turn, whose turn_end is followed by the flag it counts; the engine then ends, and the
+# stand-in checks that the client has sent nothing more ("Never sent." is typed after /close) and
+# closed its input.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"opening":true,"status":[{"label":"Hunger","text":"1"},{"label":"Health","text":"7"}]}
 < {"type":"state","viewer":"character.player","entities":{"character.player":{"health":7,"hunger":1}}}
 < {"type":"opening","viewer":"character.player","turn":1}
 < {"type":"action","viewer":"character.player","name":"action.wake","args":{},"result":{"passed":false},"rolls":[{"sides":10,"tag":"rouse","dice":[4]}]}
@@ -20,6 +21,6 @@
 < {"type":"closing","viewer":"character.player","turn":3}
 < {"type":"action","viewer":"character.player","name":"action.dawn","args":{},"result":{"passed":true},"rolls":[{"sides":10,"tag":"","dice":[9]}]}
 < {"type":"text","viewer":"character.player","reply":2,"text":"Dawn comes, and you sleep."}
-< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"Dawn comes, and you sleep.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004","status":[{"label":"Hunger","text":"2"},{"label":"Health","text":"6"}]}
+< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"Dawn comes, and you sleep.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000004","flags":1,"status":[{"label":"Hunger","text":"2"},{"label":"Health","text":"6"}]}
 < {"type":"flag","turn":3,"kind":"unrecorded","words":["Lucien"]}
 eof

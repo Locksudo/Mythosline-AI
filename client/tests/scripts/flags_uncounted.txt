@@ -1,0 +1,16 @@
+# An engine older than stage seven (BRIEF-S7-13, choice 6): it says neither whether an opening follows
+# nor how many flags do. The client then prompts at once, and shows the flag where it next reads, with
+# the next line's answer, which it is not taken for. The script opening_late.txt shows the same of an
+# opening.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"status":[]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"I ask for Lucien."}
+< {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I ask for Lucien."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"No one knows him."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"No one knows him.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"flag","turn":1,"kind":"unrecorded","words":["Lucien"]}
+> {"type":"turn","text":"I wait."}
+< {"type":"turn_start","viewer":"character.player","turn":2,"player":"character.player","text":"I wait."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"You wait."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"You wait.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","status":[{"label":"Hunger","text":"1"}]}
+eof

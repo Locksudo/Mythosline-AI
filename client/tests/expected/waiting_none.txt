@@ -1,0 +1,5 @@
+Playing Client Test (scene.haven).
+> Silence.
+
+> 
+State digest: 0000000000000002

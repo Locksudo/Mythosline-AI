@@ -1,0 +1,31 @@
+# A closing put back (BRIEF-S7-13, test 4), solo at protocol 3, as serve sends it. /close is answered
+# by closing, whose turn is put back: the session is still open, so the client prompts. /close plays
+# it again, to be put back again. /retry then plays it to its end, with a flag after it, and the
+# client ends as after any closing: "Never sent." is not sent.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":false,"waiting":null,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"I go home."}
+< {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I go home."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"The haven is quiet."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"The haven is quiet.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+> {"type":"close"}
+< {"type":"closing","viewer":"character.player","turn":2}
+< {"type":"action","viewer":"character.player","name":"action.dawn","args":{},"result":{},"rolls":[{"sides":10,"tag":"","dice":[9]}]}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Dawn "}
+< {"type":"discard","viewer":"character.player","reply":2}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: the connection was lost"}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"close"}
+< {"type":"closing","viewer":"character.player","turn":2}
+< {"type":"action","viewer":"character.player","name":"action.dawn","args":{},"result":{},"rolls":[{"sides":10,"tag":"","dice":[9]}]}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"closing","viewer":"character.player","turn":2}
+< {"type":"action","viewer":"character.player","name":"action.dawn","args":{},"result":{},"rolls":[{"sides":10,"tag":"","dice":[9]}]}
+< {"type":"text","viewer":"character.player","reply":2,"text":"Dawn comes, and you sleep."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"Dawn comes, and you sleep.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":1,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"flag","turn":2,"kind":"unrecorded","words":["Lucien"]}
+eof

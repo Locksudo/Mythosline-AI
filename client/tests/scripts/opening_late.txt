@@ -1,8 +1,8 @@
-# An opening that comes only after the client has prompted (BRIEF-S6-15, test 1): the stand-in
-# waits longer after the state than the client waits before its first prompt, so the line typed
-# is sent while the opening is still to come, as a slow engine would leave it. The engine plays the
-# opening first, then reads the line; and it waits again before the line's turn_start, so a client
-# that took the opening's turn_end as the end of its own line's turn would prompt in that time.
+# An opening that ready does not announce (BRIEF-S6-15, test 1), as an engine older than stage seven
+# sends it: the client prompts at once, so the line typed is sent while the opening is still to
+# come. The engine plays the opening first, then reads the line; and it waits before the line's
+# turn_start, so a client that took the opening's turn_end as the end of its own line's turn would
+# prompt in that time.
 < {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":true,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":4,"status":[]}
 < {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
 sleep 600

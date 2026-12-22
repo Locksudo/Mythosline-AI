@@ -1,10 +1,11 @@
 # An opening and a closing in a group session at protocol 3 (BRIEF-S6-15, test 1), for
 # character.wren and character.ash, every message one copy for each in that order, as serve sends
-# them. Ready, with each player's own status lines; the state; the opening turn, whose action both
-# players see, shown once, and whose turn_end copies each carry their player's lines. One turn of
-# wren's. Then /close, answered by closing with its turn, after which the engine ends.
-< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"1"}]}
-< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"2"}]}
+# them. Ready, which announces the opening, with each player's own status lines; the state; the
+# opening turn, whose action both players see, shown once, and whose turn_end copies each carry
+# their player's lines. One turn of wren's. Then /close, answered by closing with its turn, after
+# which the engine ends.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"opening":true,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"opening":true,"status":[{"label":"Hunger","text":"2"}]}
 < {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
 < {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":2}}}
 < {"type":"opening","viewer":"character.wren","turn":1}

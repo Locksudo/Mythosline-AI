@@ -1,0 +1,10 @@
+# A continued session in whose save a player's turn waits (BRIEF-S7-13, test 5), solo: ready's
+# waiting names the line, which another front-end sent with line breaks in it, shown as spaces. It is
+# said after ready's status lines, and /retry plays it.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":true,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":4,"opening":false,"waiting":{"kind":"turn","player":"character.player","text":"I say:\n\"Let me in.\""},"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.player","turn":5,"player":"character.player","text":"I say:\n\"Let me in.\""}
+< {"type":"text","viewer":"character.player","reply":2,"text":"He does."}
+< {"type":"turn_end","viewer":"character.player","turn":5,"narration":"He does.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+eof

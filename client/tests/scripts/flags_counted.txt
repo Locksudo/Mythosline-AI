@@ -1,0 +1,25 @@
+# Flags counted (BRIEF-S7-13, test 6), solo at protocol 3. Turn 1's turn_end counts two flags, each of
+# which the stand-in sends late, longer than the client once waited: both are shown before the prompt.
+# Turn 2's counts none, so the client prompts at once. Turn 3's counts one, of a kind the client does
+# not know, which shows nothing and is counted all the same.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":false,"waiting":null,"status":[]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"turn","text":"I ask for Lucien."}
+< {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I ask for Lucien."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"The Prince sent him away in 1987."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"The Prince sent him away in 1987.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":2,"status":[{"label":"Hunger","text":"1"}]}
+sleep 400
+< {"type":"flag","turn":1,"kind":"possible_leak","words":["Prince"]}
+sleep 400
+< {"type":"flag","turn":1,"kind":"unrecorded","words":["1987"]}
+> {"type":"turn","text":"I wait."}
+< {"type":"turn_start","viewer":"character.player","turn":2,"player":"character.player","text":"I wait."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"You wait."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"You wait.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+> {"type":"turn","text":"I leave."}
+< {"type":"turn_start","viewer":"character.player","turn":3,"player":"character.player","text":"I leave."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"You leave."}
+< {"type":"turn_end","viewer":"character.player","turn":3,"narration":"You leave.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000004","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":1,"status":[{"label":"Hunger","text":"1"}]}
+sleep 400
+< {"type":"flag","turn":3,"kind":"weather","words":["rain"]}
+eof

@@ -1,15 +1,15 @@
 # Status lines and flags in a solo session at protocol 3 (BRIEF-S6-15, test 3), as serve sends
 # them. Ready's status lines, shown after the "Playing" line. Turn 1: its narration in pieces, its
-# turn_end's status lines, then a flag of each kind, both before the blank line that ends the
-# turn, and a flag of a kind the client does not know, which shows nothing. Turn 2: a turn_end
-# with no status lines, so no status line, and narration that no piece showed.
+# turn_end's status lines, then the three flags it counts: one of each kind, both before the blank
+# line that ends the turn, and one of a kind the client does not know, which shows nothing. Turn 2:
+# a turn_end with no status lines, so no status line, and narration that no piece showed.
 < {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.elysium_gate","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[{"label":"Hunger","text":"1"},{"label":"Health","text":"7"},{"label":"Where","text":"the Elysium gate"}]}
 < {"type":"state","viewer":"character.player","entities":{"character.player":{"health":7,"hunger":1}}}
 > {"type":"turn","text":"I show Marcus my letter."}
 < {"type":"turn_start","viewer":"character.player","turn":1,"player":"character.player","text":"I show Marcus my letter."}
 < {"type":"text","viewer":"character.player","reply":2,"text":"Marcus glances "}
 < {"type":"text","viewer":"character.player","reply":2,"text":"at the Prince's seal."}
-< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"Marcus glances at the Prince's seal.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","status":[{"label":"Hunger","text":"2"},{"label":"Health","text":"7"},{"label":"Where","text":"the Elysium gate"}]}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"Marcus glances at the Prince's seal.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000002","flags":3,"status":[{"label":"Hunger","text":"2"},{"label":"Health","text":"7"},{"label":"Where","text":"the Elysium gate"}]}
 < {"type":"flag","turn":1,"kind":"possible_leak","words":["Prince","seal"]}
 < {"type":"flag","turn":1,"kind":"unrecorded","words":["Lucien","1987"]}
 < {"type":"flag","turn":1,"kind":"weather","words":["rain"]}

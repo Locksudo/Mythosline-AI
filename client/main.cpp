@@ -30,13 +30,14 @@ using namespace client;
 const char* const kUsage = "mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]";
 
 // What a player may type at the prompt besides a line of play, shown by --help (BRIEF-S6-15,
-// choice 7). In a group session a line of play begins with the name of the character who speaks it
-// and a colon, and so does a correction, after the command.
+// choice 7; BRIEF-S7-13). In a group session a line of play begins with the name of the character
+// who speaks it and a colon, and so does a correction, after the command.
 const char* const kCommands =
     "\n"
     "At the prompt:\n"
     "  /quit                            stop playing, leaving the session open\n"
     "  /close                           close the session, with its closing turn if it has one\n"
+    "  /retry                           play again a turn the Storyteller never answered\n"
     "  /correct [turn] <note>           correct a turn, the latest if no number is given\n"
     "  /correct <name>: [turn] <note>   the same in a group session, for the player named\n";
 
@@ -59,8 +60,6 @@ public:
         log("< ", line);
         return true;
     }
-
-    bool line_waiting(int milliseconds) override { return lines_.has_line() || engine_.output_waiting(milliseconds); }
 
     bool send_line(const std::string& line) override {
         log("> ", line);
