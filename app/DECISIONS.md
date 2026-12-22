@@ -1,4 +1,4 @@
-Revision: 3
+Revision: 4
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -192,8 +192,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-016: Which of Qt's two interface kits does the app use?
 
-- **Status:** open
-- **Notes:** For the decision turn: A, Qt Widgets, the older kit, written wholly in C++, with ready-made trees, tables and text editors, in the same package as the rest of Qt's base; plainer to look at, and animation takes more work; B, Qt Quick, the newer kit, written in Qt's own language, QML, beside C++; easier to make striking, but a second language, a further package, and a weaker base for a code editor; C, both, Quick for play and Widgets for the workbench (two kits to learn and test). Recommended: A, since the app is mostly prose, lists and text editing.
+- **Status:** settled
+- **Chosen:** A: Qt Widgets, the older kit, written wholly in C++.
+- **Why:** The app is mostly prose, lists and text editing. Widgets has ready-made trees, tables, long-text views and a plain-text editor for these, in the same package as the rest of Qt's base, and it keeps the app to one language.
+- **Options rejected:** B, Qt Quick, the newer kit (a striking, animated look is easier, but it is written in Qt's own language, QML, beside C++, needs a further package, and leaves more of the workbench's editor to build); C, both, Quick for play and Widgets for the workbench (two kits to learn, style and test, and a join between them). Cost accepted: the app looks like an ordinary desktop program unless work goes into its styling. Closes off rich animation, such as dice tumbling across the screen, without extra work. Changing kit later means rewriting the screens, though not the code behind them (A-019).
+- **Depends on:** A-003, A-004, A-008
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. Colours, fonts and spacing can still give the play screen a mood of its own.
 
 ## A-017: Which Qt modules and which oldest version does the app allow, and on what licence terms?
 
