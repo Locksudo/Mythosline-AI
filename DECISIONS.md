@@ -1,4 +1,4 @@
-Revision: 57
+Revision: 58
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -1033,8 +1033,8 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-087: Should the look-up also search by meaning?
 
-- **Status:** deferred until stage 7
-- **Notes:** Raised on 2026-12-14 with D-077, whose option C it was: the user answered "B with C deferred". Search by meaning (embeddings) would find entities whose words differ from the words searched for, where D-077's look-up matches IDs, index lines and aliases only. It needs a dependency or a second provider service, against R-7 and R-2's thin model interface, and it can be added on top of D-077's look-up without changing it. To be looked at again when stage 7 is planned, or sooner if the index outgrows its share of the budget; the user may name a different stage.
+- **Status:** deferred until stage 8
+- **Notes:** Raised on 2026-12-14 with D-077, whose option C it was: the user answered "B with C deferred". Search by meaning (embeddings) would find entities whose words differ from the words searched for, where D-077's look-up matches IDs, index lines and aliases only. It needs a dependency or a second provider service, against R-7 and R-2's thin model interface, and it can be added on top of D-077's look-up without changing it. To be looked at again when stage 7 is planned, or sooner if the index outgrows its share of the budget; the user may name a different stage. Deferred again on 2026-12-22, until stage 8 (D-109), with the approval of the stage-seven batch (D-123): nothing in the live test needed it, and it adds a dependency or a second provider.
 
 ## D-088: Should narration be held until the leak check passes, with one rewrite?
 
@@ -1048,8 +1048,8 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-089: Should a command write entities made in play back into the experience's files?
 
-- **Status:** deferred until stage 7
-- **Notes:** Raised on 2026-12-14 with D-086, whose option C it was: the user answered "Yes to recommendation" (B, with C deferred). `engine promote <save>` would write the entities a save made in play, such as a world built in session zero, into the experience's files as authored content, so that a played world can be shared or built on. It raises who owns the files it writes (D-019), and changes the content hash that ties a save to its files (D-007). It replaces DF-6 in the stage-six agenda's batch, and belongs with stage 7's packaging and save migration (D-074).
+- **Status:** deferred until stage 8
+- **Notes:** Raised on 2026-12-14 with D-086, whose option C it was: the user answered "Yes to recommendation" (B, with C deferred). `engine promote <save>` would write the entities a save made in play, such as a world built in session zero, into the experience's files as authored content, so that a played world can be shared or built on. It raises who owns the files it writes (D-019), and changes the content hash that ties a save to its files (D-007). It replaces DF-6 in the stage-six agenda's batch, and belongs with stage 7's packaging and save migration (D-074). Deferred again on 2026-12-22, until stage 8 (D-109), with the approval of the stage-seven batch (D-123): useful for sharing a session zero, but the release does not need it, and D-092 comes first.
 
 ## D-090: After a rewrite of the latest turn, what are front-ends and the save given? (extends D-084)
 
@@ -1093,23 +1093,28 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-093: Can several experiences share one ruleset without copying it?
 
-- **Status:** deferred until stage 7
-- **Notes:** Raised on 2026-12-14 as DF-2 of the stage-six batch and deferred with its approval (D-091), to stage 7, where packaging decides where packs live. Until then a ruleset is copied: the coterie sample's `rules/` is a byte copy of the V5 sample's, kept identical by a test (`DESIGN.md` section 7).
+- **Status:** deferred until stage 8
+- **Notes:** Raised on 2026-12-14 as DF-2 of the stage-six batch and deferred with its approval (D-091), to stage 7, where packaging decides where packs live. Until then a ruleset is copied: the coterie sample's `rules/` is a byte copy of the V5 sample's, kept identical by a test (`DESIGN.md` section 7). Deferred again on 2026-12-22, until stage 8 (D-109), with the approval of the stage-seven batch (D-123): only the example experiences share a ruleset today, and a test keeps their copies identical.
 
 ## D-094: Should the engine use the provider's server-side fallback when a request is refused?
 
-- **Status:** deferred until stage 7
-- **Notes:** Raised on 2026-12-14 as DF-3 of the stage-six batch and deferred with its approval (D-091). The `fallbacks` setting (the beta `server-side-fallback-2026-07-01`, in Anthropic's documentation checked on 2026-12-14) has the provider retry a refused request on another model. It needs a live check of how a fallback reply arrives in a stream (D-041). Until then a refused reply ends the turn as D-029 says.
+- **Status:** deferred until stage 8
+- **Notes:** Raised on 2026-12-14 as DF-3 of the stage-six batch and deferred with its approval (D-091). The `fallbacks` setting (the beta `server-side-fallback-2026-07-01`, in Anthropic's documentation checked on 2026-12-14) has the provider retry a refused request on another model. It needs a live check of how a fallback reply arrives in a stream (D-041). Until then a refused reply ends the turn as D-029 says. Deferred again on 2026-12-22, until stage 8 (D-109), with the approval of the stage-seven batch (D-123): no request was refused in the live test's 122 calls, and the feature is still in beta.
 
 ## D-095: Should calls use the one-hour cache lifetime?
 
-- **Status:** deferred until stage 7
-- **Notes:** Raised on 2026-12-14 as D-079's option D, told to the user as deferred with D-079, and deferred with the batch's approval (D-091; the batch's DF-4). A one-hour cache write costs twice the input price, against 1.25 times for five minutes (Claude Opus 5.5, Anthropic's documentation checked on 2026-12-14). To be decided from the live check's figures: whether a five-minute cache survives the pauses at a real table.
+- **Status:** settled
+- **Chosen:** No: calls keep the five-minute cache.
+- **Why:** Writing to the one-hour cache costs twice the input price, against 1.25 times for five minutes, which comes to about what one lapse of the cache costs, and only one of the 14 turns in the live test's second night followed a pause long enough to lose it.
+- **Options rejected:** the one-hour cache lifetime. Closes off nothing.
+- **Depends on:** D-032, D-079, D-123
+- **To verify:** none
+- **Notes:** Raised on 2026-12-14 as D-079's option D, told to the user as deferred with D-079, and deferred with the batch's approval (D-091; the batch's DF-4). A one-hour cache write costs twice the input price, against 1.25 times for five minutes (Claude Opus 5.5, Anthropic's documentation checked on 2026-12-14). To be decided from the live check's figures: whether a five-minute cache survives the pauses at a real table. Closed on 2026-12-22 with the approval of the stage-seven batch (D-123).
 
 ## D-096: Should a corrected turn be replayed against the live model as an evaluation?
 
-- **Status:** deferred until stage 7
-- **Notes:** Raised on 2026-12-14 as DF-5 of the stage-six batch and deferred with its approval (D-091). Replaying a corrected turn against the live model, with the capture of a turn into a test case (D-010), would measure whether a change of instructions fixes a logged slip. D-084's rewrite is a replay in play, not an evaluation.
+- **Status:** deferred until stage 8
+- **Notes:** Raised on 2026-12-14 as DF-5 of the stage-six batch and deferred with its approval (D-091). Replaying a corrected turn against the live model, with the capture of a turn into a test case (D-010), would measure whether a change of instructions fixes a logged slip. D-084's rewrite is a replay in play, not an evaluation. Deferred again on 2026-12-22, until stage 8 (D-109), with the approval of the stage-seven batch (D-123): it spends money on the user's key and needs a collection of corrected turns first.
 
 ## D-098: Does the user approve `DESIGN.md` revision 29, covering stages one to six?
 
@@ -1408,13 +1413,23 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-097: Should any role get a different default model?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-14 as DF-7 of the stage-six batch and deferred with its approval (D-091). The model tests (`docs/storyteller-model-tests.md`, its lead 6) found Claude Fable 5.2 decided at least as well as Claude Opus 5.5, at twice the price. To be decided from a measured test through the engine's own loop, with tool calls and set efforts. Until then any table can choose another model for a role on the command line (D-091, item 11); before Claude Fable 5.2 is chosen for any role, the engine must be confirmed to pass the preserved-thinking check (D-081's to verify), since Claude Fable 5.2 refuses every request that fails it, and the account must keep 30-day data retention. Opened on 2026-12-22 as S7-11 of the stage-seven agenda (`notes/stage-seven-agenda.md`), and moved here in the order of work. Claude Opus 5.6 was released on 2026-12-21 at the price of Claude Opus 5.5. For the decision turn: A, keep Claude Opus 5.5 for the first release and try 5.6 in a live session before it; B, move to 5.6 now; C, a different model for each role. The agenda recommends A.
+- **Status:** settled
+- **Chosen:** B: Claude Opus 5.6 (`claude-opus-5-6`) becomes the default model for every role, built with stage seven's engine changes.
+- **Why:** The user's choice. It is the newest model of the same line, at the price of Claude Opus 5.5.
+- **Options rejected:** A, keep Claude Opus 5.5 until a short live session on 5.6 has gone well (the agenda's recommendation); C, a different model for each role, such as a cheaper narrator (unmeasured, and the narrator's voice is what players read). Cost accepted: the engine has not yet been played with this model. Closes off nothing: any table can choose another model for a role on the command line (D-091, item 11), Claude Opus 5.5 included.
+- **Depends on:** D-009, D-081, D-091, D-109
+- **To verify:** that the user's Anthropic account allows 30-day data retention, which Claude Opus 5.6 requires; and that it accepts the way the engine builds its requests, since it refuses a request that alters earlier turns of a conversation (the engine builds each turn's request once and only adds to it within the turn, which should pass, but no live call has shown it). If either fails, every call is refused. Both are checked by the live session D-116 asks for.
+- **Notes:** Raised on 2026-12-14 as DF-7 of the stage-six batch and deferred with its approval (D-091). The model tests (`docs/storyteller-model-tests.md`, its lead 6) found Claude Fable 5.2 decided at least as well as Claude Opus 5.5, at twice the price. To be decided from a measured test through the engine's own loop, with tool calls and set efforts. Until then any table can choose another model for a role on the command line (D-091, item 11); before Claude Fable 5.2 is chosen for any role, the engine must be confirmed to pass the preserved-thinking check (D-081's to verify), since Claude Fable 5.2 refuses every request that fails it, and the account must keep 30-day data retention. Opened on 2026-12-22 as S7-11 of the stage-seven agenda (`notes/stage-seven-agenda.md`), and moved here in the order of work. Claude Opus 5.6 was released on 2026-12-21 at the price of Claude Opus 5.5. For the decision turn: A, keep Claude Opus 5.5 for the first release and try 5.6 in a live session before it; B, move to 5.6 now; C, a different model for each role. The agenda recommends A. Settled on 2026-12-22: the user's answer "B", against the agenda's recommendation. The live test's waits, 24 to 45 seconds a turn and 33 on average, were put to the user as a question of their own; they said nothing on it, so the wait is taken as acceptable for now.
 
 ## D-116: What must pass before the first release?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-22 with the stage-seven agenda (`notes/stage-seven-agenda.md`, S7-12). Still open by hand: the relay in two browsers on Windows (`RELAY_CHECK.md`), parts 1 to 5 of `LIVE_CHECK.md` and the optional step 8 of part 6, the hardware budget on a real machine with one virtual CPU and 512 MB (D-022), and four failure paths of a streamed call that no test covers (D-047). For the decision turn: A, all of it; B, what a player of the release would meet (the automated tests on both platforms, the archive proven on a machine with no developer tools, the live test's chronicle carried over and one short session played on the release, the relay check on Windows, and tests with no key for the four failures), with the rest named in the release notes; C, the automated tests alone. The agenda recommends B.
+- **Status:** settled
+- **Chosen:** A: everything still open by hand passes before the first release. That is: the automated tests on both platforms, with new tests for the four failure paths of a streamed call (D-047); the archives proven on a machine with no developer tools; the live test's chronicle carried over (D-092) and a session of about ten turns on Claude Opus 5.6 played and closed on the release itself; `LIVE_CHECK.md` parts 1 to 5, and step 8 of part 6 (Claude Fable 5.2 as the thinker); `RELAY_CHECK.md` on Windows, in Edge and one other browser; and the hardware budget (D-022) on a real machine with one virtual CPU and 512 MB of memory.
+- **Why:** The user's choice: the first release claims nothing that has not been checked.
+- **Options rejected:** B, only what a player of the release would meet, with the rest named in the release notes as not yet checked (the agenda's recommendation); C, the automated tests alone (the live test found 17 problems that they had missed, and Claude Opus 5.6 would ship without ever having been called). Cost accepted: several evenings of the user's, API credit, and a small server rented for a short time. Closes off a release while any of these is open.
+- **Depends on:** D-022, D-047, D-092, D-097, D-109
+- **To verify:** what `LIVE_CHECK.md` parts 1 to 5 cost to run on Claude Opus 5.6; the user was promised a figure before any credit is spent.
+- **Notes:** Raised on 2026-12-22 with the stage-seven agenda (`notes/stage-seven-agenda.md`, S7-12). Still open by hand: the relay in two browsers on Windows (`RELAY_CHECK.md`), parts 1 to 5 of `LIVE_CHECK.md` and the optional step 8 of part 6, the hardware budget on a real machine with one virtual CPU and 512 MB (D-022), and four failure paths of a streamed call that no test covers (D-047). For the decision turn: A, all of it; B, what a player of the release would meet (the automated tests on both platforms, the archive proven on a machine with no developer tools, the live test's chronicle carried over and one short session played on the release, the relay check on Windows, and tests with no key for the four failures), with the rest named in the release notes; C, the automated tests alone. The agenda recommends B. Settled on 2026-12-22: the user's answer "A", against the agenda's recommendation. None of it is needed until the release is ready to test. Nothing is spent on the user's API key without their word.
 
 ## D-117: What is the engine called?
 
@@ -1430,3 +1445,31 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 - **Status:** deferred until stage 8
 - **Notes:** Raised on 2026-12-22 with D-111, whose option B it was. A small, cheap model would read the thinker's brief and name any secret in it before the narrator sees it. It costs one more call and a longer wait every turn, neither measured, and it can be wrong too. To be looked at again if slips go on once D-111 is built.
+
+## D-123: What are stage seven's smaller choices? (the stage-seven batch)
+
+- **Status:** settled
+- **Chosen:** the sixteen items of the agenda's batch, as written there. Item n is the batch's B-n; P-numbers are the live test's problems in its report's order (D-108), and N-numbers the desktop app's needs (D-113).
+
+  1. **Dice in `engine play` (P2).** Print each roll the player may see, in the form the client already uses: `[action.check: normal 6 10 9; hunger 3]`. Hidden rolls are not printed.
+  2. **One program per save (P6, N9).** The engine locks a save while it is open and refuses a second program with a plain message and a fixed reason. The operating system holds the lock, so a crash releases it. Commands that only read a save still work.
+  3. **What a roll was for (P7).** The log records each action with its arguments and result beside its dice. No time of day is recorded, because the engine never reads the clock while playing, so that tests repeat exactly.
+  4. **Plain text (P8).** The narrator is told to write plain text with no formatting marks. The engine does not strip any that slip through. The design says that narration is plain text, so that front-ends know what to show.
+  5. **The starter's wording (P9, P10, P14).** Dawn ends the night in the story, but only a closing ends the session; the count of nights is labelled as nights played, and the Storyteller sets the date at each opening; a promise can be marked broken.
+  6. **Room in the large test (P16).** The scripted stand-in for the model keeps a count of requests in place of every request, which is what fills the memory. The snapshot reuses the text of whatever has not changed, if a measurement first shows that this is where the time goes. The limits stay at 100 MB and 50 ms.
+  7. **The live check's instructions (P17).** Step 2's command stops counting replayed turns; steps 3 and 4 follow item 1; step 6 no longer assumes that the night is over. All parts name Claude Opus 5.6.
+  8. **One protocol brief.** Everything front-ends need goes into one brief: whether an opening follows, and how many flags a turn raised, which removes the client's fixed waits; a turn put back (D-110); both token figures (D-112); and what D-113 lets in. The version stays at 3 if all of it can be added without breaking an existing front-end; if not, that comes back to the user.
+  9. **Checks run once per change.** On each pull request and on `main`, not on every push to a branch as well.
+  10. The release draft's items 38 to 44, with these changes: `v5_starter` joins the shipped examples; the build of libcurl that uses Windows' own security library is tried first, since it would remove the need to ship a certificate file, and the draft's plan stays as the fall-back; the Linux archive is still built on Ubuntu 22.04, inside a container, so that it also runs on Debian 12; `--version` also prints the protocol and save format numbers; the archives never carry Qt, since the app is packaged separately; and the steps that build and prove an archive are a script that the release job runs, so that they can be tested before any tag exists.
+  11. **The V5 examples' notice.** The MIT licence says that it does not cover the World of Darkness material in the three V5 examples. They carry the notice, logo and "not official" statement that Paradox's Dark Pack agreement asks for, in the repository and in the archives, and are for non-commercial use only. Whether the agreement covers a game engine's examples is the user's to confirm before anything is made public.
+  12. **The first version is 0.7.0.** The 0 says that formats may still change; the 7 is the stage. From this release on, a new version reads the previous version's saves through D-092's command.
+  13. **Room for a turn's own calls.** Nothing is built: requests may pass the context budget by the 1% that D-106 allows.
+  14. **Tidying.** The comment that says "the five warnings" says seven. The three sentences left for this stage's design pass (sections 9, 11 and 15; D-102's notes) go into the next revision, for approval with it.
+  15. **What goes public.** The code, tests, examples, design, log, briefs and both documents about the user's own chronicle (`docs/storyteller-lessons.md` and `docs/storyteller-model-tests.md`), since the log leans on them and the first says that it holds none of the chronicle's secrets. The alternative is to leave those two out. In the copied history the user's full name becomes Locksudo, as their email addresses are replaced.
+  16. **The new repository's front page.** The README says what the engine is, how to install it and that it needs the user's own Anthropic key, and that the project is run by one person and promises no support.
+
+- **Why:** Each has an obvious answer once the stage's decisions are settled; the reasons are with each item.
+- **Options rejected:** where an item had a real alternative, it is named in the item. Closes off nothing beyond what the items say.
+- **Depends on:** D-006, D-007, D-066, D-082, D-084, D-091, D-092, D-106, D-108, D-109, D-110, D-112, D-113, D-114, D-120, D-121, D-122
+- **To verify:** that Paradox's Dark Pack agreement covers the V5 examples (item 11; also on D-120), which the user confirms before anything is made public; and that MSYS2's libcurl built on Windows' own security library (`curl-winssl`) uses Windows' certificates and streams correctly with the engine (item 10).
+- **Notes:** Settled on 2026-12-22: the user's answer "approve all" to the batch, put to them with items 2, 8, 11, 12 and 15 pointed out for a second look; they named nothing to change. The same answer approved the postponement of D-087, D-089, D-093, D-094 and D-096 until stage 8 and the closing of D-095. The release draft that item 10 takes up is `notes/stage-seven-release-draft.md` in the project files. Written into `DESIGN.md` at the stage-seven design pass.
