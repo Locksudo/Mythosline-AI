@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -7,12 +7,12 @@ The engine in this repository is a program with no display of its own that runs 
 This log records every design decision for the app, in the order the decisions will be worked. "The next open entry" means the first entry below whose status is open. IDs are assigned once and never reused.
 
 - **A-numbers** (A-001 onwards) are the app's decisions. **D-numbers** and **R-numbers** are the engine's decisions and fixed requirements, in `DECISIONS.md` and `DESIGN.md` at the top of the repository.
-- **AP1 to AP7** are the app's proposed build stages, set out in A-011. "Stage 7" and the like, without "AP", are the engine's stages (D-069).
+- **AP1 to AP7** are the app's build stages, set out in A-011. "Stage 7" and the like, without "AP", are the engine's stages (D-069, D-109).
 - **N-numbers** (N1 to N9) are things the app needs from the engine that the engine does not have today. They are listed in `notes/app-protocol-needs.md` in the project files, and described here wherever they matter.
 
 Statuses: open; settled; deferred until AP N; to reconfirm (A-xxx superseded); superseded by A-xxx.
 
-**What the user has and has not agreed.** A-001 to A-010 are the user's answers to an interview held on 2026-12-22, and are settled. A-011 to A-027 are a proposed agenda and a proposed stage outline, which the user has not yet agreed; their wording, order and deferrals may change.
+**Where the entries come from.** A-001 to A-010 are the user's answers to an interview held on 2026-12-22. The user agreed the build stages (A-011) and the agenda below, its order and its deferrals included, on the same day.
 
 Words used below:
 
@@ -129,14 +129,14 @@ Words used below:
 
 ---
 
-# Proposed agenda (not yet agreed)
+# Agenda
 
-The order is most foundational first, with one adjustment: A-012 to A-015 come straight after the stage outline because their answers change what the engine's stage 7 must build, and stage 7 is being planned now.
+Agreed by the user on 2026-12-22. The order is most foundational first, with one adjustment: A-012 to A-015 come straight after the stage outline because their answers change what the engine's stage 7 must build, and stage 7 is being planned now.
 
 ## A-011: What are the app's build stages?
 
-- **Status:** open (proposed on 2026-12-22)
-- **Notes:** Proposed: seven stages, AP1 to AP7, each ending in something that runs and can be tested on both platforms.
+- **Status:** settled
+- **Chosen:** A: seven stages, AP1 to AP7, each ending in something that runs and can be tested on both platforms.
   - **AP1, a solo session in a window.** The app starts the engine on an experience and a save folder, streams the story, takes the player's lines, and shows dice, notices and status lines. The key comes from the environment variable. *Done when* the app plays the sample's scripted scene with no key and ends on the same state digest (the engine's short fingerprint of the whole game state) as `engine test`.
   - **AP2, the whole play screen.** The live sheet, correcting a turn, closing a session, narration flags, and the key typed into the app and kept in the credential store. *Done when* a scripted session is opened, corrected and closed from the window, and a key survives a restart of the app.
   - **AP3, the chronicle.** Picking and starting saves, the story so far, session records, cards, corrections, and tokens or cost. *Done when* a finished save can be browsed with no key and no model call, then continued.
@@ -144,56 +144,60 @@ The order is most foundational first, with one adjustment: A-012 to A-015 come s
   - **AP5, the workbench.** The file tree, the editor, and validator and test runs with a jump to the line. *Done when* a planted mistake in a sample is found, reached by a click, fixed, and the tests pass, all inside the app.
   - **AP6, packaging.** The app's own download for Windows and Linux, with Qt's files and licences, and its name. *Done when* each download runs on a machine with no build tools.
   - **AP7, forms.** Editing an entity through a form built from the ruleset's schema. *Done when* a character edited by form in a V5 sample and in a small d20 fixture passes the validator, with no code for either ruleset.
-- **For the decision turn:** AP1 needs nothing new from the engine, so it does not wait on which of N1 to N9 stage 7 takes. The main alternative is to package straight after AP3, so that players get an app for play and the chronicle before hosting and the workbench exist. Recommended: the order above, since moving one stage later costs little.
+- **Why:** Each stage adds one thing to an app that already runs. AP1 is the smallest slice that works from end to end, and it needs nothing new from the engine, so it does not wait on which of N1 to N9 stage 7 takes.
+- **Options rejected:** B, the same stages with packaging straight after AP3, so that players get an app for play and the chronicle before hosting and the workbench exist. Cost: nobody without build tools can use the app until AP6. Closes off nothing: a stage can be moved by a later decision.
+- **Depends on:** A-002, A-003, A-007, A-008, A-009, A-010
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user answered "A" to one choice covering these stages and the agenda below. The outline is provisional, as the engine's was (D-001), and can be revised.
 
 ## A-012: How does the app reach a session it hosts?
 
-- **Status:** open (proposed on 2026-12-22)
-- **Notes:** When hosting, the relay starts the engine and holds its input and output (D-049). Today it prints join links and flags as text for a person to read, takes `/close` as a typed line, does not say who has joined, and offers the host's own seat only over HTTP. For the decision turn: A, the relay gains a host's channel: started in that mode, it speaks JSON lines to the app, carrying the links, who joins and leaves, flags, and the messages of the host's own seat, so that the app uses one protocol for solo play and hosting (an engine-side change, N6); B, the app joins its own table over HTTP as a browser does, and picks the links and flags out of the relay's printed text (no engine-side change, but two ways of talking, and text that breaks when reworded); C, the app takes the relay's place and serves the guests itself (a second relay to build and test, and Qt's own HTTP server module is GPL only). Recommended: A.
+- **Status:** open
+- **Notes:** When hosting, the relay starts the engine and holds its input and output (D-049). Today it prints join links and flags as text for a person to read, takes `/close` as a typed line, does not say who has joined, and offers the host's own seat only over HTTP. For the decision turn: A, the relay gains a host's channel: started in that mode, it speaks JSON lines to the app, carrying the links, who joins and leaves, flags, and the messages of the host's own seat, so that the app uses one protocol for solo play and hosting (an engine-side change, N6); B, the app joins its own table over HTTP as a browser does, and picks the links and flags out of the relay's printed text (no engine-side change, but two ways of talking, and text that breaks when reworded); C, the app takes the relay's place and serves the guests itself (a second relay to build and test, and Qt's own HTTP server module is GPL only). Recommended: A. This entry chooses the way in. Whether the engine's side is built in stage 7 or with AP4, the first app stage to use it, is part of D-113.
 
 ## A-013: Where does the app get a chronicle's story, records and cards?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** A save is plain text, but its log holds the Storyteller's private briefs and each player's whispers beside the story. For the decision turn: A, the app asks the engine, through a new command that reads a save and sends only what a given viewer may see, with no key and no model call (an engine-side change, N1 and N2); B, the app reads the save's files itself (works today, but copies the engine's visibility rules into a second program and breaks when the save format changes); C, the app shows only what a running session sends (no engine-side change, but no story so far after a restart, and no looking without playing, since starting the engine on a closed session plays the next opening turn). Recommended: A.
 
 ## A-014: May a player see the Storyteller's material?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** Three things that A-002 and A-003 put on screen can spoil a game for the person playing it. Session records in the V5 starter are seen by the Storyteller only. Cards hold values only the Storyteller sees, such as what a person secretly wants. A narration flag names the very words that may be a secret. For the decision turn: A, the player's view only (no spoilers, but the starter's session records could not be shown, and a flag would say only that there is one); B, the player's view by default, with a separate Storyteller's view that the user opens on purpose, behind a warning; C, everything shown to whoever runs the app. Recommended: B, since it keeps play clean and still gives a host or an author what they need. It decides which views N1 must offer. The engine today sends no viewer the whole state (D-014, `DESIGN.md` section 17), so B and C need an engine decision as well.
 
 ## A-015: How does the app draw a character sheet for a ruleset it does not know?
 
-- **Status:** open (proposed on 2026-12-22)
-- **Notes:** The engine is system-agnostic (R-4), and today's `state` message gives names and values without their limits or order. For the decision turn: A, the sheet is drawn from the schema alone, each value labelled by its name and a value with a low maximum shown as a track (needs N3, a description of the experience's values); B, the experience may also carry a layout that names groups, labels and combined tracks, with A as the fall-back (the engine's loader and validator must accept it). A sheet for V5 built into the app is not an option, by R-4. V5 separates A from B: a Health track there is three numbers (size, superficial damage, aggravated damage), which A shows as three lines and B as one row of boxes. A d20 character's current and maximum hit points raise the same point. Recommended: A for AP2, with B logged as deferred until AP2 has been played.
+- **Status:** open
+- **Notes:** The engine is system-agnostic (R-4), and today's `state` message gives names and values without their limits or order. For the decision turn: A, the sheet is drawn from the schema alone, each value labelled by its name and a value with a low maximum shown as a track (needs N3, a description of the experience's values); B, the experience may also carry a layout that names groups, labels and combined tracks, with A as the fall-back (the engine's loader and validator must accept it). A sheet for V5 built into the app is not an option, by R-4. V5 separates A from B: a Health track there is three numbers (size, superficial damage, aggravated damage), which A shows as three lines and B as one row of boxes. A d20 character's current and maximum hit points raise the same point. Recommended: A for AP2, with B logged as deferred until AP2 has been played. Whether N3 is built in stage 7 or with the app is part of D-113.
 
 ## A-016: Which of Qt's two interface kits does the app use?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** For the decision turn: A, Qt Widgets, the older kit, written wholly in C++, with ready-made trees, tables and text editors, in the same package as the rest of Qt's base; plainer to look at, and animation takes more work; B, Qt Quick, the newer kit, written in Qt's own language, QML, beside C++; easier to make striking, but a second language, a further package, and a weaker base for a code editor; C, both, Quick for play and Widgets for the workbench (two kits to learn and test). Recommended: A, since the app is mostly prose, lists and text editing.
 
 ## A-017: Which Qt modules and which oldest version does the app allow, and on what licence terms?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** The dependency entry for Qt that A-004 calls for. Proposed terms: Qt under LGPL version 3, linked as separate library files; only modules offered under the LGPL, so none from the GPL-only list, which would put the whole app under the GPL. The open choice is the oldest version. Packaged versions differ: Ubuntu 22.04 has 6.2.4, Ubuntu 24.04 has 6.4.2, and MSYS2 has 6.12.1. For the decision turn: A, 6.4, so that Ubuntu 24.04's own packages build the app; B, 6.2, so that Ubuntu 22.04's do too, the release the engine's Linux archive is built on (D-066); C, 6.12 everywhere, installed on Linux from Qt's own installer rather than the system. Recommended: A. The engine's own licence is still open (D-068); the LGPL does not decide it.
 
 ## A-018: Which library, if any, keeps the key in the system's credential store?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** For the decision turn: A, QtKeychain, one interface over both platforms' stores (BSD 3-clause; facts on A-009); B, code of the app's own for each store (no Qt add-on, but two platforms' code to write and test, and Linux needs a library for its keyring in any case). Recommended: A. Known cost: [version 0.17](https://raw.githubusercontent.com/frankosterfeld/qtkeychain/main/ChangeLog) changed how keys are stored on Windows, so a key saved by an older version may have to be typed again; the app should treat a missing key as "ask for it", never as a failure.
 
 ## A-019: How is the app divided, and how is it tested without a person at the screen?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** Proposed: a part with no windows (starting programs, the protocol, the state of a session, the list of saves) and a thin part that draws it. The first is tested by CTest, the test runner the project already uses, against `engine serve --scripted`, comparing state digests. The second is tested lightly with Qt's own test module on its "offscreen" display, which needs no screen, and by a short check played by hand. For the decision turn: whether the automated checks build the app on every push, which means installing Qt each time, or only when `app/` or the protocol changes. Recommended: the second.
 
 ## A-020: How are the app's screens arranged?
 
-- **Status:** open (proposed on 2026-12-22)
+- **Status:** open
 - **Notes:** For the decision turn, with a sketch of each: A, one window with three places, Play, Chronicle and Workbench, and one way to move between them; B, a window for each; C, one window of panels that the user docks and rearranges. Recommended: A, the least to learn and to test.
 
 ## A-021: What are the app's smaller choices?
 
-- **Status:** open (proposed on 2026-12-22, for one approval as a batch)
+- **Status:** open (for one approval as a batch)
 - **Notes:** Proposed:
   1. One session at a time in one app.
   2. The app looks for the engine and the relay beside itself, then at paths given in its settings.
@@ -207,30 +211,30 @@ The order is most foundational first, with one adjustment: A-012 to A-015 come s
 
 ## A-022: How do guests outside the host's own network reach a hosted session?
 
-- **Status:** deferred until AP4 (proposed on 2026-12-22)
+- **Status:** deferred until AP4
 - **Notes:** The relay speaks plain HTTP and leaves encryption to a web server placed in front of it (D-049), which is a lot to ask of someone who installed a desktop app. To be weighed then: the local network only, with a clear warning; a written guide to putting a web server in front; or a tunnel run by a third party, which would be a dependency and would see the traffic.
 
 ## A-023: What does the workbench's text editor use?
 
-- **Status:** deferred until AP5 (proposed on 2026-12-22)
+- **Status:** deferred until AP5
 - **Notes:** Either Qt's own plain-text editor with a small highlighter of the app's own for TOML and Lua, or an editor library, which would be a dependency with its own entry.
 
 ## A-024: How does the workbench behave when files change under it, and when an edit would strand a save?
 
-- **Status:** deferred until AP5 (proposed on 2026-12-22)
+- **Status:** deferred until AP5
 - **Notes:** Several AI agents may be writing the same experience on disk while it is open in the app (R-6), and each part has an owner (D-019). The app must not overwrite their work or hide it. An edit also stops every save of that experience from loading (D-007), until the engine decides otherwise (D-092, stage 7).
 
 ## A-025: How is the app packaged?
 
-- **Status:** deferred until AP6 (proposed on 2026-12-22)
+- **Status:** deferred until AP6
 - **Notes:** The app's download must carry Qt's library files, their licence texts and an offer of their source (A-004), and either contain the engine and the relay or say where to find them. It should be separate from the engine's archives (D-066), so that nobody who wants only the engine downloads Qt.
 
 ## A-026: What is the app called?
 
-- **Status:** deferred until AP6 (proposed on 2026-12-22)
+- **Status:** deferred until AP6
 - **Notes:** It should follow the engine's own name, which is open as D-067 in stage 7. Until then it is "the app".
 
 ## A-027: How do the forms work?
 
-- **Status:** deferred until AP7 (proposed on 2026-12-22)
+- **Status:** deferred until AP7
 - **Notes:** The user chose forms as a later stage (A-008). To settle then: which kinds of thing get a form, and how a form saves a file without losing the comments and layout its author wrote. It uses the same description of an experience's values as the sheet (N3, A-015).
