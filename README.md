@@ -40,9 +40,9 @@ To play with the AI, see [Playing at the terminal](#playing-at-the-terminal).
 
 The engine and its own files are under the [MIT licence](LICENSE). It does not cover the third-party
 code in [third_party/](third_party/), which carries its own licences, or the World of Darkness
-material in the three examples, which belongs to Paradox Interactive AB, is used under its Dark Pack
-agreement, and may not be used commercially. This is not official World of Darkness material:
-[examples/NOTICE.md](examples/NOTICE.md) has the notice.
+material in the three examples and its copies in [tests/](tests/), which belongs to Paradox
+Interactive AB, is used under its Dark Pack agreement, and may not be used commercially. This is not
+official World of Darkness material: [examples/NOTICE.md](examples/NOTICE.md) has the notice.
 
 ## Design
 

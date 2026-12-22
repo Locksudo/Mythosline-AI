@@ -21,6 +21,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 This licence covers the engine and its own files. It does not cover the World of Darkness
-material in examples/v5_sample, examples/v5_coterie and examples/v5_starter, which belongs to
-Paradox Interactive AB (see examples/NOTICE.md), or the third-party code in third_party/, which
-carries its own licences.
+material in examples/v5_sample, examples/v5_coterie and examples/v5_starter, or in the copies of it
+in tests/, which belongs to Paradox Interactive AB (see examples/NOTICE.md), or the third-party code
+in third_party/, which carries its own licences.
