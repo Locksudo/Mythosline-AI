@@ -167,8 +167,9 @@ ojson parsed(const std::string& text) {
     return j;
 }
 
-// {"used":…,"ceiling":…,"spent":…}: the tokens the session has used, every call counted and
-// across resumes; the ceiling in force, or null; and whether the ceiling is reached.
+// {"used":…,"ceiling":…,"spent":…}: what the ceiling counts (Session::tokens_used), one session's
+// tokens, every call counted and across resumes, or the whole save's in an experience with no
+// [session]; the ceiling in force, or null; and whether the ceiling is reached.
 ojson budget_json(const Session& session) {
     const std::int64_t used = session.tokens_used();
     const std::optional<std::int64_t> ceiling = session.ceiling();
@@ -295,7 +296,7 @@ void widen(Output& out, const Game& game, const Store& store, const Op& op, cons
     const auto* ref = std::get_if<Ref>(&op.arg.data);
     if (ref == nullptr) return;
     const Entity* seen = store.find(ref->id);
-    if (seen == nullptr) return;  // not reached: the store refuses a reference to no entity
+    if (seen == nullptr) return;  // a reference to an action (D-105), which is no entity and holds no values
     const auto kind = game.schema.kinds.find(seen->kind);
     if (kind == game.schema.kinds.end() || kind->second.seen_through != op.value) return;
     if (references_to(now, seen->id) != 1) return;
@@ -700,6 +701,7 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
             session_opts.context_tokens = test.budget.context_tokens;
             session_opts.session_tokens = test.budget.session_tokens;
             ScriptedRoles& backends = scripted.emplace();
+            backends.keep_no_requests();
             session.emplace(game, backends.roles(),
                             test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice), session_opts);
             // Every canned reply is queued before the first turn and handed to the model calls as

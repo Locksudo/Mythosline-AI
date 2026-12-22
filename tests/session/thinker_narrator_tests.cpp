@@ -248,23 +248,24 @@ void one_turn() {
     // The save: the thinker's usage lines and records, then the brief with the thinker's text, the
     // narrator's usage, and the narration.
     const Lines lines = log_lines(dir);
-    CHECK_EQ(lines.size(), std::size_t{9});
-    if (lines.size() != 9) return;
+    CHECK_EQ(lines.size(), std::size_t{10});
+    if (lines.size() != 10) return;
     CHECK_EQ(lines[0], player_line(1, kAsh, kLine));
-    CHECK_EQ(lines[1], std::string(R"({"t":"usage","call":"turn","input":1200,"output":80})"));
-    CHECK_EQ(lines[2], std::string(R"({"t":"roll","count":5,"sides":10,"tag":"normal","dice":[5,7,6,10,7]})"));
-    CHECK_EQ(lines[3], std::string(R"({"t":"roll","count":1,"sides":10,"tag":"hunger","dice":[8]})"));
-    CHECK_EQ(lines[4], std::string(R"({"t":"whisper","player":"character.ash","text":)") + json_text(kWhisper) + "}");
-    CHECK_EQ(lines[5], std::string(R"({"t":"usage","call":"turn","input":1500,"output":120})"));
-    CHECK_STARTS(lines[6], R"({"t":"brief","text":"Scene: scene.elysium_gate\nPresent:\n)");
-    const json brief = json::parse(lines[6], nullptr, false);
+    CHECK_EQ(lines[1], usage_line("turn", 1200, 80));
+    CHECK_EQ(lines[2], action_line("action.sense", kSenseArgs, kSenseResult));
+    CHECK_EQ(lines[3], std::string(R"({"t":"roll","count":5,"sides":10,"tag":"normal","dice":[5,7,6,10,7]})"));
+    CHECK_EQ(lines[4], std::string(R"({"t":"roll","count":1,"sides":10,"tag":"hunger","dice":[8]})"));
+    CHECK_EQ(lines[5], std::string(R"({"t":"whisper","player":"character.ash","text":)") + json_text(kWhisper) + "}");
+    CHECK_EQ(lines[6], usage_line("turn", 1500, 120));
+    CHECK_STARTS(lines[7], R"({"t":"brief","text":"Scene: scene.elysium_gate\nPresent:\n)");
+    const json brief = json::parse(lines[7], nullptr, false);
     CHECK(brief.is_object() && brief.size() == 3);
     if (brief.is_object()) {
         CHECK_EQ(brief.value("text", ""), kBrief);
         CHECK_EQ(brief.value("thinker", ""), kThinkerFirst + "\n\n" + kThinkerSecond);
     }
-    CHECK_EQ(lines[7], std::string(R"({"t":"usage","call":"narrator","input":900,"output":150})"));
-    CHECK_EQ(lines[8], narration_line(kNarration));
+    CHECK_EQ(lines[8], usage_line("narrator", 900, 150));
+    CHECK_EQ(lines[9], narration_line(kNarration));
 }
 
 // Ended after the first turn and resumed: the same total, and the same requests of the second turn,

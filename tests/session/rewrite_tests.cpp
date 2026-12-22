@@ -140,16 +140,25 @@ void rewritten_with_a_seed() {
     CHECK(contains(fresh_of(replay), "\n## Told since the last turn\n- Turn 1: corrected by character.wren (the turn "
                                      "was played again): " + kNote + "\n\n## This turn is being played again\n"));
 
-    // The save: the original turn, the replaced line, the correction and the replay.
+    // The save: the original turn, the replaced line, the correction and the replay, whose check has a
+    // line of its own, with the new difficulty and what the same dice came to against it.
+    const std::string& checked = c.turn.call_results[0];
+    const std::string before_result = R"({"ok":true,"result":)";
+    CHECK(starts_with(checked, before_result));
+    const std::string replayed_check =
+        action_line("action.check", check_args(kWren, 4),
+                    checked.substr(before_result.size(), checked.find(R"(,"rolls":)") - before_result.size()));
     const Lines saved = log_lines(dir.path());
-    CHECK_EQ(saved.size(), played.size() + 2 + 7);
+    CHECK_EQ(saved.size(), played.size() + 2 + 8);
     CHECK_LINES(Lines(saved.begin(), saved.begin() + static_cast<std::ptrdiff_t>(played.size())), played);
     CHECK_LINES(briefs_marked(log_lines_from(dir.path(), played.size())),
                 (Lines{R"({"t":"replaced","turn":1,"from":1})", correction_line(kNote), kUsage,
-                       saved[2], saved[3],  // the same two rolls, of normal and Hunger dice
+                       replayed_check,
+                       saved[3], saved[4],  // the same two rolls, of normal and Hunger dice
                        kUsage, kBriefMark, kNarratorUsage, narration_line(kReplayNarration)}));
-    CHECK(starts_with(saved[2], R"({"t":"roll",)"));
+    CHECK(starts_with(saved[2], R"({"t":"action","name":"action.check",)"));
     CHECK(starts_with(saved[3], R"({"t":"roll",)"));
+    CHECK(starts_with(saved[4], R"({"t":"roll",)"));
     // snapshot_before.json still holds the turn's start; snapshot.json holds the replay's end.
     CHECK_EQ(read_bytes(dir / "snapshot_before.json"), before);
     const LoadedSave loaded = load_save(dir.path());
@@ -177,11 +186,11 @@ void rewritten_with_a_seed() {
     CHECK(session.store().find("person.ilse") != nullptr);
     CHECK(!wren_sees_the_debt(game, session.store()));
     const Lines twice = log_lines_from(dir.path(), lines_before);
-    CHECK_EQ(twice.size(), std::size_t{2 + 8});
-    if (twice.size() != 10) return;
+    CHECK_EQ(twice.size(), std::size_t{2 + 9});
+    if (twice.size() != 11) return;
     CHECK_EQ(twice[0], std::string(R"({"t":"replaced","turn":1,"from":1})"));
     CHECK_EQ(twice[1], correction_line(kNote2));
-    CHECK_EQ(twice[5], kIlseLine);
+    CHECK_EQ(twice[6], kIlseLine);
     // The second replay is told of this correction alone: the first was played in the turn it replaced.
     const std::string fresh2 = fresh_of(model.requests()[4]);
     CHECK(contains(fresh2, "- Turn 1: corrected by character.wren (the turn was played again): " + kNote2 + "\n"));

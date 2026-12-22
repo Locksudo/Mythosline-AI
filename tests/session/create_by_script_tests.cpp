@@ -36,6 +36,8 @@ void the_fixture_s_swear() {
     CHECK_EQ(turn.applied_calls, 1);
     CHECK_LINES(briefs_marked(log_lines(dir)),
                 (Lines{player_line(1, kWren, "I swear it."), kUsage,
+                       action_line("action.swear", swear_args("safe_passage", "I will see you through the gate."),
+                                   R"({"promise":"promise.safe_passage"})"),
                        R"({"t":"op","op":"create","entity":"promise.safe_passage","kind":"promise","values":{)"
                        R"("faded":false,"owed_to":{"ref":"character.marcus"},"witnesses":[{"ref":"character.wren"}],)"
                        R"("words":"I will see you through the gate."}})",
@@ -46,8 +48,8 @@ void the_fixture_s_swear() {
     CHECK(session.store().find("promise.safe_passage") != nullptr);
 }
 
-// A script that changes another entity, rolls, makes a promise and then changes it: every roll line
-// first, then each operation in the order the script ran it.
+// A script that changes another entity, rolls, makes a promise and then changes it: the action's line
+// first, then every roll line, then each operation in the order the script ran it.
 void operations_in_the_order_run() {
     Game game = made_game();
     game.scripts.at(kSwear) =
@@ -70,10 +72,12 @@ void operations_in_the_order_run() {
     CHECK_EQ(turn.applied_calls, 1);
 
     const Lines lines = briefs_marked(log_lines(dir));
-    CHECK_EQ(lines.size(), std::size_t{11});
-    if (lines.size() != 11) return;
-    CHECK_STARTS(lines[2], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
-    CHECK_LINES(Lines(lines.begin() + 3, lines.end()),
+    CHECK_EQ(lines.size(), std::size_t{12});
+    if (lines.size() != 12) return;
+    CHECK_STARTS(lines[2], R"({"t":"action","name":"action.swear","args":)" + swear_args("oath", "Never again.") +
+                               R"(,"result":{"die":)");
+    CHECK_STARTS(lines[3], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
+    CHECK_LINES(Lines(lines.begin() + 4, lines.end()),
                 (Lines{R"({"t":"op","op":"set","entity":"chronicle.main","value":"night","arg":2})",
                        R"({"t":"op","op":"create","entity":"promise.oath","kind":"promise","values":{"faded":false,)"
                        R"("owed_to":{"ref":"character.marcus"},"witnesses":[{"ref":"character.wren"}],)"
@@ -99,7 +103,7 @@ void operations_in_the_order_run() {
 }
 
 // A script that makes an entity with text a save cannot hold fails, as any such write does: only
-// its dice are logged, and the listener is told nothing.
+// its line, with the reason, and its dice are logged, and the listener is told nothing.
 void text_that_is_not_utf8() {
     Game game = made_game();
     game.scripts.at(kSwear) =
@@ -127,8 +131,12 @@ void text_that_is_not_utf8() {
     CHECK(session.store().find("promise.cut") == nullptr);
     CHECK_EQ(session.store().digest(), digest);
     const Lines lines = log_lines(dir);
-    CHECK_EQ(lines.size(), std::size_t{7});  // Player, Usage, Roll, Usage, Brief, the narrator's Usage, Narration
-    if (lines.size() == 7) CHECK_STARTS(lines[2], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
+    // Player, Usage, Action, Roll, Usage, Brief, the narrator's Usage, Narration
+    CHECK_EQ(lines.size(), std::size_t{8});
+    if (lines.size() != 8) return;
+    CHECK_EQ(lines[2], failed_action_line("action.swear", swear_args("cut", "Half."),
+                                          "promise.cut.words: the script wrote text that is not valid UTF-8"));
+    CHECK_STARTS(lines[3], R"({"t":"roll","count":1,"sides":10,"tag":"oath","dice":[)");
 }
 
 }  // namespace

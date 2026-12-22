@@ -125,6 +125,7 @@ void opened_and_closed() {
                                       "op adjust character.ash.hunger = 2"}));
     CHECK_LINES(briefs_marked(log_lines_from(dir.path(), first_log.size())),
                 (Lines{opening_line(5), R"({"t":"summary","folded":4,"text":""})",
+                       action_line("action.wake", "{}", R"({"risen":["character.wren","character.ash"]})"),
                        R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[4]})",
                        R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[1]})",
                        R"({"t":"op","op":"adjust","entity":"character.wren","value":"hunger","arg":1})",

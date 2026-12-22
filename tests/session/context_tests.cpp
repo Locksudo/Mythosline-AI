@@ -899,14 +899,14 @@ void save_and_resume() {
     while (at < lines.size() && lines[at] != smile) ++at;
     CHECK(at + 8 < lines.size());
     if (at + 8 >= lines.size()) return;
-    CHECK_EQ(lines[at + 1], std::string(R"({"t":"usage","call":"summary","input":500,"output":20})"));
+    CHECK_EQ(lines[at + 1], usage_line("summary", 500, 20));
     CHECK_EQ(lines[at + 2],
              std::string(R"({"t":"summary","folded":1,"text":"Marcus came to the gate, and the blood stirred."})"));
-    CHECK_EQ(lines[at + 3], std::string(R"({"t":"usage","call":"turn","input":300,"output":10})"));
+    CHECK_EQ(lines[at + 3], usage_line("turn", 300, 10));
     CHECK_STARTS(lines[at + 4], R"({"t":"op","op":"set","entity":"character.marcus","value":"attitude")");
-    CHECK_EQ(lines[at + 5], std::string(R"({"t":"usage","call":"turn","input":600,"output":20})"));
+    CHECK_EQ(lines[at + 5], usage_line("turn", 600, 20));
     CHECK_STARTS(lines[at + 6], R"({"t":"brief","text":"Scene: scene.gate)");
-    CHECK_EQ(lines[at + 7], std::string(R"({"t":"usage","call":"narrator","input":0,"output":0})"));
+    CHECK_EQ(lines[at + 7], usage_line("narrator", 0, 0));
     CHECK_EQ(lines[at + 8], std::string(R"({"t":"narration","text":"He warms to you."})"));
 }
 
@@ -970,9 +970,9 @@ void resume_with_a_higher_ceiling() {
     if (lines.size() > 2) lines[2] = "(brief)";
     CHECK(lines == (std::vector<std::string>{
                        R"({"t":"player","turn":1,"player":"character.guard","text":"I approach the gate."})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})",
+                       usage_line("turn", 0, 0),
                        "(brief)",
-                       R"({"t":"usage","call":"narrator","input":450,"output":50})",
+                       usage_line("narrator", 450, 50),
                        R"({"t":"narration","text":"The guard watches."})",
                        R"({"t":"player","turn":2,"player":"character.guard","text":"I wait."})",
                        R"({"t":"narration","text":""})",

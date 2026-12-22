@@ -222,7 +222,7 @@ void changed_experience() {
     Scripted model;
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(changed, model.roles(), dir)),
              "the experience has changed since this save was made (save " + game.content_hash +
-                 ", experience ffffffffffffffff)");
+                 ", experience ffffffffffffffff); 'mythosline carry' makes a new save from it");
 }
 
 void roll_that_no_longer_matches() {
@@ -230,25 +230,26 @@ void roll_that_no_longer_matches() {
     TempDir tmp("roll_mismatch");
     const fs::path dir = tmp / "save";
     std::vector<std::string> lines = save_one_rouse(game, dir);
-    CHECK(lines.size() >= 4);
-    if (lines.size() < 4) return;
-    // Line 3, after the Player record and the first call's Usage record, is the Rouse check's roll:
+    CHECK(lines.size() >= 5);
+    if (lines.size() < 5) return;
+    // Line 4, after the Player record, the first call's Usage record and the Action record, is the
+    // Rouse check's roll:
     // {"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[N]}
     const std::string prefix = R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[)";
-    CHECK_EQ(lines[2].substr(0, prefix.size()), prefix);
-    const std::string die = lines[2].substr(prefix.size(), lines[2].size() - prefix.size() - 2);
+    CHECK_EQ(lines[3].substr(0, prefix.size()), prefix);
+    const std::string die = lines[3].substr(prefix.size(), lines[3].size() - prefix.size() - 2);
     const std::string other = std::to_string(std::stoi(die) % 10 + 1);
-    lines[2] = prefix + other + "]}";
+    lines[3] = prefix + other + "]}";
     write_bytes(dir / "log.jsonl", joined_lines(lines));
     Scripted model;
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
-             "the save does not replay: log line 3: re-rolling 1d10 gives [" + die + "], but the log has [" + other +
+             "the save does not replay: log line 4: re-rolling 1d10 gives [" + die + "], but the log has [" + other +
                  "]");
 
-    lines[2] = R"({"t":"roll","count":101,"sides":10,"tag":"rouse","dice":[1]})";
+    lines[3] = R"({"t":"roll","count":101,"sides":10,"tag":"rouse","dice":[1]})";
     write_bytes(dir / "log.jsonl", joined_lines(lines));
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)),
-             std::string("the save does not replay: log line 3: dice count 101 is outside 0..100"));
+             std::string("the save does not replay: log line 4: dice count 101 is outside 0..100"));
 }
 
 void operation_that_no_longer_applies() {
@@ -393,25 +394,28 @@ void what_a_turn_writes() {
     model.narrator.push(say("The circle is drawn.\n\nIt fails."));
     session.play_turn(kGuard, "I begin the ritual.");
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    CHECK_EQ(lines.size(), std::size_t{8});
-    if (lines.size() != 8) return;
+    CHECK_EQ(lines.size(), std::size_t{9});
+    if (lines.size() != 9) return;
     CHECK_EQ(lines[0],
              std::string(R"({"t":"player","turn":1,"player":"character.guard","text":"I begin the ritual."})"));
     // Each call's Usage record comes before the records of its tool calls (BRIEF-S2-05).
-    CHECK_EQ(lines[1], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
-    // The failed ritual's dice are logged, and its operation is not.
-    CHECK_STARTS(lines[2], R"({"t":"roll","count":2,"sides":10,"tag":"ritual","dice":[)");
-    CHECK_EQ(lines[3], std::string(R"({"t":"op","op":"set","entity":"scene.gate","value":"lit","arg":false})"));
-    CHECK_EQ(lines[4], std::string(R"({"t":"usage","call":"turn","input":0,"output":0})"));
+    CHECK_EQ(lines[1], usage_line("turn", 0, 0));
+    // The failed ritual's line has the reason, and its dice follow it; its operation is not logged
+    // (BRIEF-S7-08).
+    CHECK_STARTS(lines[2], R"({"t":"action","name":"action.ritual","args":{"character":"character.marcus"},"error":")");
+    CHECK(lines[2].find("the ritual is broken") != std::string::npos);
+    CHECK_STARTS(lines[3], R"({"t":"roll","count":2,"sides":10,"tag":"ritual","dice":[)");
+    CHECK_EQ(lines[4], std::string(R"({"t":"op","op":"set","entity":"scene.gate","value":"lit","arg":false})"));
+    CHECK_EQ(lines[5], usage_line("turn", 0, 0));
     // Then the Brief record, with the thinker's text, the narrator's Usage record and the Narration
     // record (BRIEF-S6-10).
-    CHECK_STARTS(lines[5], R"({"t":"brief","text":"Scene: scene.gate)");
+    CHECK_STARTS(lines[6], R"({"t":"brief","text":"Scene: scene.gate)");
     const std::string brief_end = R"(\n\nBeat:\nIt fails.\n","thinker":"The circle is drawn."})";
-    CHECK_EQ(lines[5].substr(lines[5].size() > brief_end.size() ? lines[5].size() - brief_end.size() : 0), brief_end);
-    CHECK_EQ(lines[6], std::string(R"({"t":"usage","call":"narrator","input":0,"output":0})"));
-    CHECK_EQ(lines[7], std::string(R"({"t":"narration","text":"The circle is drawn.\n\nIt fails."})"));
+    CHECK_EQ(lines[6].substr(lines[6].size() > brief_end.size() ? lines[6].size() - brief_end.size() : 0), brief_end);
+    CHECK_EQ(lines[7], usage_line("narrator", 0, 0));
+    CHECK_EQ(lines[8], std::string(R"({"t":"narration","text":"The circle is drawn.\n\nIt fails."})"));
     const LoadedSave after = load_save(dir);
-    CHECK_EQ(after.snapshot.log_position, std::size_t{8});
+    CHECK_EQ(after.snapshot.log_position, std::size_t{9});
 }
 
 void a_turn_the_model_never_answered() {
@@ -454,12 +458,14 @@ void text_that_is_not_utf8_is_never_logged() {
         CHECK_EQ(turn.rejected_calls, 1);
     }
     const std::vector<std::string> lines = lines_of(read_bytes(dir / "log.jsonl"));
-    // Player, Usage, Roll, Usage, Brief, the narrator's Usage, Narration: no Op record for the
+    // Player, Usage, Action, Roll, Usage, Brief, the narrator's Usage, Narration: no Op record for the
     // nickname that was not kept.
-    CHECK_EQ(lines.size(), std::size_t{7});
-    if (lines.size() != 7) return;
-    CHECK_STARTS(lines[2], "{\"t\":\"roll\",\"count\":1,\"sides\":10,\"tag\":\"\xEF\xBF\xBD\",\"dice\":[");
-    CHECK_EQ(lines[6], std::string("{\"t\":\"narration\",\"text\":\"caf\xEF\xBF\xBD au lait\"}"));
+    CHECK_EQ(lines.size(), std::size_t{8});
+    if (lines.size() != 8) return;
+    CHECK_EQ(lines[2], failed_action_line("action.nickname", R"({"character":"character.guard","name":"Ærin"})",
+                                          "character.guard.nickname: the script wrote text that is not valid UTF-8"));
+    CHECK_STARTS(lines[3], "{\"t\":\"roll\",\"count\":1,\"sides\":10,\"tag\":\"\xEF\xBF\xBD\",\"dice\":[");
+    CHECK_EQ(lines[7], std::string("{\"t\":\"narration\",\"text\":\"caf\xEF\xBF\xBD au lait\"}"));
 
     Scripted model;
     Session resumed = Session::resume(game, model.roles(), dir);

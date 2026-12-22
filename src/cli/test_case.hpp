@@ -107,13 +107,22 @@ struct ScriptedRoles {
     ScriptedBackend summary;
 
     ModelRoles roles() { return ModelRoles{&thinker, &narrator, &summary}; }
+
+    // Keeps no request any of them receives, for a run that never reads them: a long chronicle's come
+    // to tens of megabytes (BRIEF-S7-08, choice 10).
+    void keep_no_requests() {
+        thinker.keep_requests(false);
+        narrator.keep_requests(false);
+        summary.keep_requests(false);
+    }
 };
 
 // Runs a test case that read_test_case found no problem in, with `backends` (empty) as the model.
 // Appends its failures; sets `digest` to the final state's digest if every turn ran; raises
 // `slowest` to the longest play_turn call. The test case's file is `path`. A test case with a
 // `resume` is played with a save, in a new directory under std::filesystem::temp_directory_path()
-// that is removed, with everything in it, before this returns.
+// that is removed, with everything in it, before this returns. Whether `backends` keep the requests
+// they receive is the caller's to say: some tests read them afterwards.
 void run_test_case(const Game& game, const TestCase& test, const std::string& path, ScriptedRoles& backends,
                    std::vector<Problem>& failures, std::string& digest, std::chrono::steady_clock::duration& slowest);
 

@@ -113,3 +113,15 @@ foreach(test session_brief_audience session_narration_marks)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage seven (BRIEF-S7-08): the line each action leaves in the save, and each call's tokens by kind and
+# by model; the ceiling, which counts one session; and why a save was not continued, and what trying left
+# behind. Over tests/session/fixtures/gate and made, and tests/game/fixtures/sessions (read where it is).
+engine_add_test(session_action_lines session action_lines_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_usage_kinds session usage_kinds_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_ceiling_one_session session ceiling_one_session_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_resume_reasons session resume_reasons_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_action_lines session_usage_kinds session_ceiling_one_session session_resume_reasons)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

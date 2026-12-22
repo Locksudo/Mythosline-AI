@@ -91,6 +91,7 @@ enum class SaveProblem {
     Newer,       // the save is in a format newer than this engine knows
     Open,        // another program has the save open, or this one has already
     Unreadable,  // the save is damaged, or is not a save
+    Changed,     // the experience's files are not the ones the save was made with
 };
 
 struct SaveError : std::runtime_error {

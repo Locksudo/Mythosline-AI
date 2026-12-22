@@ -35,11 +35,6 @@ std::string check_args(const std::string& character, int difficulty) {
            std::to_string(difficulty) + "}";
 }
 
-std::string usage_line(const std::string& call, int input, int output) {
-    return R"({"t":"usage","call":")" + call + R"(","input":)" + std::to_string(input) + R"(,"output":)" +
-           std::to_string(output) + "}";
-}
-
 Response with_tokens(Response r, int input, int output) {
     r.input_tokens = input;
     r.output_tokens = output;

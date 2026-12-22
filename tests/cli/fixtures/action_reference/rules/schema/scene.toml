@@ -1,0 +1,21 @@
+[values.title]
+kind = "text"
+
+# The action the scene turns on, which everyone sees.
+[values.turns_on]
+kind = "reference"
+default = "action.cite"
+storyteller = true
+
+# What bears on the scene, which everyone sees.
+[values.about]
+kind = "list"
+items = "reference"
+default = []
+
+# What the Storyteller means to use, which no player sees.
+[values.plans]
+kind = "list"
+items = "reference"
+default = []
+audience = "storyteller"
