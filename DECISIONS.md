@@ -1,4 +1,4 @@
-Revision: 56
+Revision: 57
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -1358,13 +1358,53 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-068: Under what licence are the engine's own files released?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-14 by the stage-five design pass. The engine repository has no licence file. D-066's archives carry "the licences", which covers the vendored and shipped libraries, but not the engine itself, so anyone given an archive has no stated right to use it or pass it on. For the decision turn: A, no licence of its own yet: the archives carry a short notice naming the copyright holder and saying that the engine is not offered under any licence, beside the third-party licences, and a licence is chosen before any archive is shared outside the organisation; B, an open-source licence now, such as MIT, the licence of the engine's vendored libraries; C, the organisation's own terms. Recommended: A, since the repository is private and releases reach only the organisation, and how the engine is offered to others is a business choice stage five does not need. This is not legal advice; whatever is chosen, the LGPL libraries in the Windows archive (D-066's to-verify field) carry conditions of their own. `DESIGN.md` revision 24, section 20, is written as option A and marked as waiting on this entry. Deferred until stage 7 on 2026-12-14 (D-069, batch item 4), since no archive is made before then. Opened on 2026-12-22 as S7-9 of the stage-seven agenda (`notes/stage-seven-agenda.md`), and moved here in the order of work.
+- **Status:** superseded by D-120
+- **Chosen:** A: no licence yet. Each archive carries a short notice that names the copyright holder and says that the engine is not offered under any licence, beside the licences of the libraries it ships, and a licence is chosen before any archive leaves the user's organisation.
+- **Why:** The first releases were to stay inside the organisation.
+- **Options rejected:** B, an open-source licence now, such as MIT (it cannot be taken back for what has been released); C, the organisation's own terms (someone has to write them).
+- **Depends on:** D-066, D-109
+- **To verify:** none
+- **Notes:** Raised on 2026-12-14 by the stage-five design pass. The engine repository has no licence file. D-066's archives carry "the licences", which covers the vendored and shipped libraries, but not the engine itself, so anyone given an archive has no stated right to use it or pass it on. For the decision turn: A, no licence of its own yet: the archives carry a short notice naming the copyright holder and saying that the engine is not offered under any licence, beside the third-party licences, and a licence is chosen before any archive is shared outside the organisation; B, an open-source licence now, such as MIT, the licence of the engine's vendored libraries; C, the organisation's own terms. Recommended: A, since the repository is private and releases reach only the organisation, and how the engine is offered to others is a business choice stage five does not need. This is not legal advice; whatever is chosen, the LGPL libraries in the Windows archive (D-066's to-verify field) carry conditions of their own. `DESIGN.md` revision 24, section 20, is written as option A and marked as waiting on this entry. Deferred until stage 7 on 2026-12-14 (D-069, batch item 4), since no archive is made before then. Opened on 2026-12-22 as S7-9 of the stage-seven agenda (`notes/stage-seven-agenda.md`), and moved here in the order of work. Settled on 2026-12-22 by the user's answer "A", and replaced two minutes later, before this log was next issued, by D-120: "Hold. lets change to 9B and 10D". No entry rested on it.
+
+## D-120: Under what licence are the engine's own files released, now that the repository is to be public? (replaces D-068)
+
+- **Status:** settled
+- **Chosen:** B: an open-source licence now, the MIT licence, with Locksudo, the user's GitHub name, as the copyright holder for now. The V5 examples are not under it: they carry a notice of their own.
+- **Why:** The repository is to be public (D-121), where code with no licence gives nobody a right to use it. MIT is short, asks only that its notice is kept, and is the licence of the engine's four vendored libraries.
+- **Options rejected:** A, no licence yet, with a notice that says so (D-068's first answer, which suited releases kept inside the organisation); C, the organisation's own terms (someone has to write them); within B, Apache 2.0 (longer, with an express grant of patent rights that this project has no need of today). Cost accepted: it cannot be taken back for anything already released. Closes off keeping the released engine to the organisation.
+- **Depends on:** D-066, D-109, D-121
+- **To verify:** that Paradox's Dark Pack agreement covers the V5 examples (non-commercial use only, with its logo, its copyright notice and a statement that the material is not official); its page says nothing about game engines or AI. A legal question, for the user.
+- **Notes:** Settled on 2026-12-22. The user changed D-068's answer to "9B", asked what was recommended, and answered "Yes" when asked in the project chat whether the licence is MIT. The copyright holder is the user's words "Use my gits name for the copyright holder for now", read as their GitHub name, Locksudo, and provisional. An MIT licence lets anyone use the code commercially, which the World of Darkness material in `v5_sample`, `v5_coterie` and `v5_starter` cannot be offered for, so the licence file must say that it does not cover them; how the notice is worded and where the examples sit is for the agenda's batch (B-11) and the design pass. The LGPL libraries in the Windows archive keep their own conditions (D-066). For the desktop app: Qt under the LGPL version 3 and QtKeychain under a BSD licence can both be used by a program under MIT, as long as none of Qt's GPL-only modules is used; that is for the app's own log. None of this is legal advice.
 
 ## D-115: How is a release made while GitHub refuses to run the checks?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-22 with the stage-seven agenda (`notes/stage-seven-agenda.md`, S7-10). D-066 has the automated checks build and publish each release, and since 2026-12-15 GitHub has refused to start the repository's jobs because of the account's billing. For the decision turn: A, fix the billing and keep D-066 as it is; B, fix the billing, and make the release a script for each platform that builds, unpacks and proves the archive, run by GitHub on a tag or by a person; C, run the checks on the user's own machine as a self-hosted runner; D, make the repository public. The agenda recommends B, as an extension of D-066. The payment or the spending limit is for the user to put right.
+- **Status:** superseded by D-121
+- **Chosen:** C: the checks, and so the releases, run on the user's own PC, as a self-hosted runner, which GitHub does not charge for. D-066's choice stands, and only the machine changes.
+- **Why:** It needs no payment put right.
+- **Options rejected:** A, fix the billing and keep D-066 as it is; B, fix the billing and make the release a script for each platform, run by GitHub on a tag or by a person (the agenda's recommendation); D, make the repository public.
+- **Depends on:** D-066, D-109
+- **To verify:** none
+- **Notes:** Raised on 2026-12-22 with the stage-seven agenda (`notes/stage-seven-agenda.md`, S7-10). D-066 has the automated checks build and publish each release, and since 2026-12-15 GitHub has refused to start the repository's jobs because of the account's billing. For the decision turn: A, fix the billing and keep D-066 as it is; B, fix the billing, and make the release a script for each platform that builds, unpacks and proves the archive, run by GitHub on a tag or by a person; C, run the checks on the user's own machine as a self-hosted runner; D, make the repository public. The agenda recommends B, as an extension of D-066. The payment or the spending limit is for the user to put right. Settled on 2026-12-22 by the user's answer "C", and replaced a minute later, before this log was next issued, by D-121: "Hold. lets change to 9B and 10D". No entry rested on it. A follow-up question, where the Linux half of the checks would run, had been put to the user and falls away.
+
+## D-121: How is a release made while GitHub refuses to run the checks? (replaces D-115)
+
+- **Status:** settled
+- **Chosen:** D: the repository is made public, where GitHub's standard machines are free. The checks on both platforms, and the release on a version tag, run there as D-066 chose.
+- **Why:** The user wants the project public, with an open-source licence (D-120), and both platforms' checks then cost nothing and depend on no one's PC.
+- **Options rejected:** A, B and C as D-115 lists them. Cost accepted: anyone can read the code, the log and the design. Closes off nothing: the repository can be made private again, though copies made meanwhile cannot be recalled.
+- **Depends on:** D-066, D-109
+- **To verify:** that GitHub starts a public repository's jobs while the account's payment is still in question. GitHub's documentation says that standard runners are free for public repositories, and that a failed payment can lock an account's use of Actions; users report the same refusal on public repositories, and others report that a public one worked. The first run will tell. If the jobs are still refused, the user has to put the payment right.
+- **Notes:** Settled on 2026-12-22: the user's words "Hold. lets change to 9B and 10D". How the repository goes public is D-122. Until it does, pull requests are proven by hand on Linux, as they have been since pull request 53.
+
+## D-122: How does the repository go public?
+
+- **Status:** settled
+- **Chosen:** B: a new public repository under the engine's new name, with this repository's history copied into it and the user's email addresses replaced, straight after the rename (D-067). This repository stays private, as the archive.
+- **Why:** The commits carry the user's full name and two personal email addresses, and editing the history here would not remove them, since GitHub keeps the old commits with their pull requests. A new repository leaves them behind, and the project appears in public once, under its real name.
+- **Options rejected:** A, switch this repository to public (the name, both addresses and every pull request can be read by anyone, and copies cannot be recalled); C, a new repository starting from the current files with no history (nobody can see how the code came about). Cost accepted: the pull requests stay behind, and commit hashes quoted in this log no longer match those in the public repository. Closes off nothing.
+- **Depends on:** D-067, D-117, D-121
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "B", the option recommended. The user was told that their full name in the copied history becomes Locksudo too, unless they want it kept. Checked that day over all 197 commits and 61 pull requests: no real API key (only made-up ones in tests), no path from the user's PC, and no file from the live test's save. Two documents, `docs/storyteller-lessons.md` and `docs/storyteller-model-tests.md`, describe the user's own chronicle and quote them; the user was told so. The check is run again on the copy before it is made public. Nothing is made public without the user's word.
 
 ## D-097: Should any role get a different default model?
 
