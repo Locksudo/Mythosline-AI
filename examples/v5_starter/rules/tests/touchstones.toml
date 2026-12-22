@@ -1,0 +1,76 @@
+# A character's Touchstones and Convictions, action.set_touchstones, on its own: written, refused in
+# each way it refuses, and then written again, each list whole in place of the one before. Turn 1 is the
+# session's opening, which rolls nothing, since the character is not yet made: the two lists do not wait
+# for that. A refusal is a failed call with the script's message, which names the line of
+# set_touchstones.lua that refused it, and nothing is changed. No die is rolled. Each turn has at most
+# two refusals, within the turn's limit of three.
+dice = []
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+# Each Touchstone is made as a person first.
+[[turn]]
+player = "My sister Nell keeps me human, and so does old Mr Osei from the sorting office. I keep my promises, and I don't feed on friends."
+model = [
+  { call = "engine.create", args = { kind = "person", name = "nell_castell", values = { name = "Nell Castell", epithet = "Nell Castell, the character's sister, who drives a night bus", pronoun = "she" } } },
+  { call = "engine.create", args = { kind = "person", name = "kofi_osei", values = { name = "Kofi Osei", epithet = "Kofi Osei, who ran the sorting office and saves her the crossword", pronoun = "he" } } },
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell", "person.kofi_osei"], convictions = ["Keep every promise made aloud.", "Take no blood from anyone who trusts me."] } },
+  { call = "engine.narrate", args = { beat = "Nell and Mr Osei, and two rules. Ask for the ratings." } },
+]
+narrator = "Nell, and Mr Osei, and two rules to live by. What are you good at?"
+results = [
+  { ok = true, id = "person.nell_castell" },
+  { ok = true, id = "person.kofi_osei" },
+  { ok = true, result = { touchstones = ["person.nell_castell", "person.kofi_osei"], convictions = ["Keep every promise made aloud.", "Take no blood from anyone who trusts me."] }, rolls = [] },
+]
+
+# Something that is no person; then a person named twice.
+[[turn]]
+player = "The city itself keeps me human."
+model = [
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell", "chronicle.main"], convictions = ["Keep every promise made aloud."] } },
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell", "person.nell_castell"], convictions = ["Keep every promise made aloud."] } },
+  { call = "engine.narrate", args = { beat = "A Touchstone is a living person. Ask who." } },
+]
+narrator = "A city cannot hold your hand. Who does?"
+results = [
+  { ok = false, error = "rules/actions/set_touchstones.lua:27: 'chronicle.main' is not a person: make a Touchstone as a person first", rolls = [] },
+  { ok = false, error = "rules/actions/set_touchstones.lua:29: 'person.nell_castell' is named twice", rolls = [] },
+]
+
+# Four Convictions; then one longer than 120 characters.
+[[turn]]
+player = "I have a great many principles."
+model = [
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell"], convictions = ["Keep every promise made aloud.", "Take no blood from anyone who trusts me.", "Never burn a letter.", "Pay every debt."] } },
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell"], convictions = ["Never lie to anyone who has trusted me with a name, a key, a secret, a letter or a life, whatever the Prince or my own sire may say."] } },
+  { call = "engine.narrate", args = { beat = "Three at most, and each in a sentence." } },
+]
+narrator = "Three at most, and each short enough to say in one breath."
+results = [
+  { ok = false, error = "rules/actions/set_touchstones.lua:17: a character has at most 3 Convictions, not 4", rolls = [] },
+  { ok = false, error = "rules/actions/set_touchstones.lua:36: a Conviction is 132 characters long, above the maximum 120: 'Never lie to anyone who has trusted me with a name, a key, a secret, a letter or a life, whatever the Prince or my own sire may say.'", rolls = [] },
+]
+
+# A blank Conviction; then both lists written again, with Mr Osei and the second Conviction gone.
+[[turn]]
+player = "Mr Osei died in the spring. There is only Nell now, and only one rule I still keep."
+model = [
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell"], convictions = [" "] } },
+  { call = "action.set_touchstones", args = { character = "character.player", touchstones = ["person.nell_castell"], convictions = ["Keep every promise made aloud."] } },
+  { call = "engine.narrate", args = { beat = "Only Nell, and one rule." } },
+]
+narrator = "Only Nell, then, and one rule."
+results = [
+  { ok = false, error = "rules/actions/set_touchstones.lua:33: a Conviction is blank", rolls = [] },
+  { ok = true, result = { touchstones = ["person.nell_castell"], convictions = ["Keep every promise made aloud."] }, rolls = [] },
+]
+
+[expect]
+"character.player.touchstones" = ["person.nell_castell"]
+"character.player.convictions" = ["Keep every promise made aloud."]
+"character.player.created" = false

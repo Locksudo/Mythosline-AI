@@ -1,5 +1,5 @@
--- Dawn, as each session closes: the chronicle's night moves on by 1, and its time becomes its
--- dawn. No die is rolled.
+-- Dawn, as each session closes or when the player plays on past it: the chronicle's count of nights
+-- moves on by 1, and its time becomes its dawn. No die is rolled.
 --
 -- The script keeps to DESIGN.md section 6: nothing is kept between runs (the only top-level local
 -- is a constant), no library table is changed, no table is walked with pairs, and it rolls no dice.

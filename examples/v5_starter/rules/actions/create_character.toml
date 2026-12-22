@@ -5,11 +5,17 @@
 description = """
 Make the player's character, once, at session zero, from what the player has chosen: name, concept \
 (who they are, in a phrase), clan, pronoun (such as she, he or they) and voice (how they speak, in a \
-few words); and a rating for each attribute, one at 3, one at 2 and one at 1 (charisma, wits, \
-resolve), and for each skill, one at 2, one at 1 and one at 0 (awareness, intimidation, \
-persuasion). Health becomes 3 + Wits and Willpower Charisma + Resolve, with no damage, and Hunger \
-becomes 1. Refused, with the reason, for a character already made, a blank name, concept, clan or \
-pronoun, or ratings that do not fit. No die is rolled. Returns name, health and willpower."""
+few words); then the ratings, naming each trait by its ID on the character's card. Attributes: \
+attribute_4 is the one at 4, attributes_3 the three at 3 and attribute_1 the one at 1; the other \
+four are at 2. Skills: skills_4, skills_3, skills_2 and skills_1 list those at each rating, and the \
+rest are at 0. How many skills at each must be one of three spreads. Broad: 1 at 3, 8 at 2, 10 at 1. \
+Balanced: 3 at 3, 5 at 2, 7 at 1. Specialist: 1 at 4, 3 at 3, 3 at 2, 3 at 1. Health becomes Stamina \
++ 3 and Willpower Composure + Resolve, with no damage, and Hunger becomes 1. When the card shows \
+created true and full_sheet false, the character was made on an older, smaller sheet: call this once \
+more, the same way, to rate the rest. The texts, Hunger and damage then stay as they are, and \
+charisma, wits, resolve, awareness, intimidation and persuasion must be given the ratings they have. \
+Refused, with the reason and nothing changed, when the choices do not fit or the character is already \
+rated in full. No die is rolled. Returns name, health and willpower."""
 script = "create_character.lua"
 audience = "everyone"
 
@@ -28,32 +34,28 @@ kind = "text"        # how they are spoken of, such as she, he or they
 [params.voice]
 kind = "text"        # how they speak, in a few words
 
-[params.charisma]
-kind = "integer"     # the attributes: one at 3, one at 2 and one at 1
-min = 1
-max = 3
+[params.attribute_4]
+kind = "reference"   # the attribute rated 4, such as attribute.wits
 
-[params.wits]
-kind = "integer"
-min = 1
-max = 3
+[params.attributes_3]
+kind = "list"        # the three attributes rated 3
+items = "reference"
 
-[params.resolve]
-kind = "integer"
-min = 1
-max = 3
+[params.attribute_1]
+kind = "reference"   # the attribute rated 1; the other four are rated 2
 
-[params.awareness]
-kind = "integer"     # the skills: one at 2, one at 1 and one at 0
-min = 0
-max = 2
+[params.skills_4]
+kind = "list"        # the skills rated 4, such as skill.stealth; may be empty
+items = "reference"
 
-[params.intimidation]
-kind = "integer"
-min = 0
-max = 2
+[params.skills_3]
+kind = "list"        # the skills rated 3
+items = "reference"
 
-[params.persuasion]
-kind = "integer"
-min = 0
-max = 2
+[params.skills_2]
+kind = "list"        # the skills rated 2
+items = "reference"
+
+[params.skills_1]
+kind = "list"        # the skills rated 1; every skill not named is rated 0
+items = "reference"

@@ -1,9 +1,12 @@
-# Making the player's character, action.create_character, on its own: each way it refuses, then
-# the character made, then refused again, since a character is made once. Turn 1 is the session's
-# opening, which rolls nothing, since the character is not yet made. A refusal is a failed call with
-# the script's message, which names the line of create_character.lua that refused it, or the
-# engine's own message for a rating outside its parameter's numbers; nothing is changed. No die is
-# rolled. Each turn has at most two refusals, within the turn's limit of three.
+# Making the player's character, action.create_character, on its own: each way it refuses, then the
+# character made, first on the broad spread and then, at the player's correction, on the balanced one,
+# and then refused again, since a character is made once. scenes/tests/session_zero.toml makes one on
+# the specialist spread. No test case can rate a character of the starter's first, smaller sheet,
+# which only a save that was carried over holds. Turn 1 is the session's opening, which rolls nothing,
+# since the character is not yet made. A refusal is a failed call with the script's message, which
+# names the line of create_character.lua that refused it, or the engine's own message for an ID that
+# names nothing; nothing is changed. No die is rolled. Each turn has at most two refusals, within the
+# turn's limit of three.
 dice = []
 
 [opening]
@@ -12,39 +15,111 @@ model = [
 ]
 narrator = "Dusk. You wake in the dark."
 
-# Two attributes at 3, then two skills at 2.
+# A skill where an attribute belongs, and an attribute where a skill belongs.
 [[turn]]
-player = "Wren Castell: Charisma 3, Wits 3, Resolve 1."
+player = "Wren Castell, a courier. Put my best into a fight."
 model = [
-  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 3, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
-  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 2, resolve = 1, awareness = 2, intimidation = 2, persuasion = 0 } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "skill.brawl", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "attribute.wits"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
   { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
 ]
-narrator = "Those ratings do not fit. Choose again."
+narrator = "Those choices do not fit. Choose again."
 results = [
-  { ok = false, error = "rules/actions/create_character.lua:53: the attributes must be one at 3, one at 2 and one at 1, not Charisma 3, Wits 3 and Resolve 1", rolls = [] },
-  { ok = false, error = "rules/actions/create_character.lua:58: the skills must be one at 2, one at 1 and one at 0, not Awareness 2, Intimidation 2 and Persuasion 0", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:77: 'skill.brawl', given at 4, is not one of the attributes", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:77: 'attribute.wits', given at 3, is not one of the skills", rolls = [] },
 ]
 
-# A rating past its parameter's maximum, refused before the script runs; then a blank name.
+# An attribute named twice, at 4 and at 1; then a skill named twice, at 3 and at 2.
 [[turn]]
-player = "Charisma 4, then."
+player = "Quick hands, then, and nothing else."
 model = [
-  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 4, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
-  { call = "action.create_character", args = { name = " ", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.dexterity", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.drive", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
   { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
 ]
 narrator = "Not quite. Choose again."
 results = [
-  { ok = false, error = "parameter 'charisma': 4 is above the maximum 3" },
-  { ok = false, error = "rules/actions/create_character.lua:49: the character's name is blank", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:79: 'attribute.dexterity' is named twice", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:79: 'skill.drive' is named twice", rolls = [] },
 ]
 
-# The character made: Health 3 + Wits 2 = 5, Willpower Charisma 3 + Resolve 1 = 4, Hunger 1.
+# Two attributes at 3, then four.
 [[turn]]
-player = "Charisma 3, Wits 2, Resolve 1; Persuasion 2, Intimidation 1, Awareness 0."
+player = "Good company, too."
 model = [
-  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.composure", "attribute.manipulation", "attribute.wits"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
+]
+narrator = "One at four, three at three, one at one. Choose again."
+results = [
+  { ok = false, error = "rules/actions/create_character.lua:129: the attributes must be one at 4, three at 3 and one at 1, and the other four are at 2; 2 were given at 3", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:129: the attributes must be one at 4, three at 3 and one at 1, and the other four are at 2; 4 were given at 3", rolls = [] },
+]
+
+# Skills that fit none of the spreads; then an ID that names nothing, which the engine refuses before
+# the script runs.
+[[turn]]
+player = "And I can drive, and climb, and talk to anyone."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.haggling"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
+]
+narrator = "Pick one of the three spreads, and skills that are on the sheet."
+results = [
+  { ok = false, error = "rules/actions/create_character.lua:140: the skills fit none of the three spreads: 0 at 4, 2 at 3, 5 at 2 and 7 at 1 were given. The spreads are broad, 0 at 4, 1 at 3, 8 at 2 and 10 at 1; balanced, 0 at 4, 3 at 3, 5 at 2 and 7 at 1; specialist, 1 at 4, 3 at 3, 3 at 2 and 3 at 1; every other skill is at 0", rolls = [] },
+  { ok = false, error = "parameter 'skills_3': element 3: unknown reference 'skill.haggling'" },
+]
+
+# A name and a concept left blank.
+[[turn]]
+player = "Never mind who I am."
+model = [
+  { call = "action.create_character", args = { name = " ", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
+]
+narrator = "The night will want to know who you are."
+results = [
+  { ok = false, error = "rules/actions/create_character.lua:120: the character's name is blank", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:120: the character's concept is blank", rolls = [] },
+]
+
+# A clan and a pronoun left blank.
+[[turn]]
+player = "Wren Castell. A neonate courier. That is all I will say."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = " ", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "engine.narrate", args = { beat = "The Storyteller asks Wren's player to choose again." } },
+]
+narrator = "Two more things: your clan, and what they call you."
+results = [
+  { ok = false, error = "rules/actions/create_character.lua:120: the character's clan is blank", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:120: the character's pronoun is blank", rolls = [] },
+]
+
+# The character made, on the broad spread: Health is Stamina 3 + 3 = 6, Willpower Composure 2 + Resolve
+# 2 = 4, Hunger 1.
+[[turn]]
+player = "Wren Castell, Toreador, she. A little of everything."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.wits", attributes_3 = ["attribute.dexterity", "attribute.stamina", "attribute.charisma"], attribute_1 = "attribute.strength", skills_4 = [], skills_3 = ["skill.streetwise"], skills_2 = ["skill.drive", "skill.athletics", "skill.stealth", "skill.larceny", "skill.persuasion", "skill.subterfuge", "skill.insight", "skill.awareness"], skills_1 = ["skill.brawl", "skill.survival", "skill.firearms", "skill.etiquette", "skill.performance", "skill.technology", "skill.intimidation", "skill.finance", "skill.investigation", "skill.politics"] } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+results = [
+  { ok = true, result = { name = "Wren Castell", health = 6, willpower = 4 }, rolls = [] },
+]
+
+# The player thinks again, and the turn is played again from where it began, so the character is still
+# to be made: the balanced spread this time, with Health Stamina 2 + 3 = 5 and Willpower Composure 3 +
+# Resolve 1 = 4.
+[[turn]]
+correct = { turn = 8, note = "I would rather be good at a few things than fair at everything: balanced, not broad." }
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier", clan = "Toreador", pronoun = "she", voice = "quick", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
   { call = "engine.narrate", args = { beat = "Wren is made." } },
 ]
 narrator = "You are Wren Castell, and the night is yours."
@@ -56,27 +131,58 @@ results = [
 [[turn]]
 player = "Actually, can I start again as someone else?"
 model = [
-  { call = "action.create_character", args = { name = "Ash", concept = "A drifter", clan = "Gangrel", pronoun = "he", voice = "slow", charisma = 1, wits = 2, resolve = 3, awareness = 2, intimidation = 1, persuasion = 0 } },
+  { call = "action.create_character", args = { name = "Ash", concept = "A drifter", clan = "Gangrel", pronoun = "he", voice = "slow", attribute_4 = "attribute.wits", attributes_3 = ["attribute.dexterity", "attribute.stamina", "attribute.charisma"], attribute_1 = "attribute.strength", skills_4 = [], skills_3 = ["skill.streetwise"], skills_2 = ["skill.drive", "skill.athletics", "skill.stealth", "skill.larceny", "skill.persuasion", "skill.subterfuge", "skill.insight", "skill.awareness"], skills_1 = ["skill.brawl", "skill.survival", "skill.firearms", "skill.etiquette", "skill.performance", "skill.technology", "skill.intimidation", "skill.finance", "skill.investigation", "skill.politics"] } },
   { call = "engine.narrate", args = { beat = "Wren is already made; the Storyteller says so." } },
 ]
 narrator = "Wren is already made, and the night has begun."
 results = [
-  { ok = false, error = "rules/actions/create_character.lua:45: character.player is already made: action.create_character makes the character once", rolls = [] },
+  { ok = false, error = "rules/actions/create_character.lua:115: character.player is already made: action.create_character makes the character once", rolls = [] },
 ]
 
 [expect]
 "character.player.created" = true
+"character.player.full_sheet" = true
 "character.player.name" = "Wren Castell"
 "character.player.concept" = "A neonate courier"
 "character.player.clan" = "Toreador"
 "character.player.pronoun" = "she"
 "character.player.voice" = "quick"
+"character.player.attribute.strength" = 2
+"character.player.attribute.dexterity" = 4
+"character.player.attribute.stamina" = 2
 "character.player.attribute.charisma" = 3
+"character.player.attribute.manipulation" = 3
+"character.player.attribute.composure" = 3
+"character.player.attribute.intelligence" = 2
 "character.player.attribute.wits" = 2
 "character.player.attribute.resolve" = 1
-"character.player.skill.awareness" = 0
+"character.player.skill.athletics" = 3
+"character.player.skill.brawl" = 1
+"character.player.skill.craft" = 0
+"character.player.skill.drive" = 3
+"character.player.skill.firearms" = 1
+"character.player.skill.larceny" = 2
+"character.player.skill.melee" = 0
+"character.player.skill.stealth" = 2
+"character.player.skill.survival" = 1
+"character.player.skill.animal_ken" = 0
+"character.player.skill.etiquette" = 2
+"character.player.skill.insight" = 1
 "character.player.skill.intimidation" = 1
+"character.player.skill.leadership" = 0
+"character.player.skill.performance" = 1
 "character.player.skill.persuasion" = 2
+"character.player.skill.streetwise" = 3
+"character.player.skill.subterfuge" = 2
+"character.player.skill.academics" = 0
+"character.player.skill.awareness" = 0
+"character.player.skill.finance" = 0
+"character.player.skill.investigation" = 0
+"character.player.skill.medicine" = 0
+"character.player.skill.occult" = 0
+"character.player.skill.politics" = 0
+"character.player.skill.science" = 0
+"character.player.skill.technology" = 1
 "character.player.health_max" = 5
 "character.player.health_superficial" = 0
 "character.player.health_aggravated" = 0

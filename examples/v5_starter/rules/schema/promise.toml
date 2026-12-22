@@ -1,6 +1,7 @@
 # A promise, an oath or a debt, in the words spoken: the Storyteller makes one with engine.create as
-# soon as it is made, and asks the player before a beat breaks it. A promise names the one who made
-# it and the one it is owed to, so it is listed on both their cards as citing them.
+# soon as it is made, asks the player before a beat breaks it, and marks it kept or broken when that
+# happens. A promise names the one who made it and the one it is owed to, so it is listed on both
+# their cards as citing them.
 creatable = true
 index = "words"
 fade = "faded"
@@ -26,6 +27,12 @@ max_items = 8
 
 # True once the promise has been kept.
 [values.kept]
+kind = "boolean"
+default = false
+storyteller = true
+
+# True once the promise has been broken.
+[values.broken]
 kind = "boolean"
 default = false
 storyteller = true

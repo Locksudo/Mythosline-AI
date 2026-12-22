@@ -1,0 +1,10 @@
+# A ruling on the system as written: what a breach of the Masquerade, the secrecy vampires live under,
+# brings about. No action marks a breach; the Storyteller judges when there is one. A check may cause
+# one or cover one up, and so may a feeding that is seen.
+words = """
+Anything that shows mortals that vampires exist breaches the Masquerade: a witness, a recording, a \
+body nobody can explain. Say at once who now knows. Make a clock for how far it spreads, or a \
+secret_clock if the character cannot know. Covering it up takes work and a check. Until it is \
+covered up, the city's vampires hold whoever caused it to account; when the clock fills, they act."""
+level = "system"
+applies_to = ["action.check", "action.feed"]

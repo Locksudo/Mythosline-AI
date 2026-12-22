@@ -1,4 +1,4 @@
--- Waking at dusk, as each session opens.
+-- Waking at dusk, as each session opens, or after action.dawn when the player plays on.
 --
 -- The chronicle's time becomes its dusk. Then the player's character makes the Rouse Check every
 -- vampire makes on waking: one ten-sided die, tagged "rouse", and on a 5 or less Hunger rises by 1,

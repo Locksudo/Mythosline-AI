@@ -2,9 +2,10 @@
 # chronicle's clock on by it, but never past dawn. Every player sees it.
 description = """
 Move the chronicle's time on by minutes, from 1 to 720, when something takes time: a few minutes \
-for a conversation, an hour or more for a journey or a search. The night ends at dawn, and the time \
-never passes it: what is left over is lost. No die is rolled. Returns time, the time now; passed, \
-the minutes that passed; and at_dawn, true when the time now stands at dawn, so the night is over."""
+for a conversation, an hour or more for a journey or a search. The time stops at dawn: what is left \
+over is lost. No die is rolled. Returns time, the time now; passed, the minutes that passed; and \
+at_dawn, true when the time now stands at dawn. The night is then over in the story, but the session \
+is not: ask the player whether they want to stop there."""
 script = "pass_time.lua"
 audience = "everyone"
 

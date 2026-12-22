@@ -972,19 +972,20 @@ private:
         t.number = number;
         if (s == 1 && k == 1) {
             t.line = "I'm Isla Duncan, she/her: a night-shift pharmacist, turned by a Tremere three winters ago. "
-                     "Wits 3, Resolve 2, Charisma 1; Awareness 2, Persuasion 1, Intimidation 0.";
+                     "Intelligence 4; Wits, Stamina and Composure 3; Charisma 1. A specialist, in science.";
             t.thinker.push_back(call("action.create_character",
                                      json{{"name", "Isla Duncan"},
                                           {"concept", "A night-shift pharmacist, turned three winters ago"},
                                           {"clan", "Tremere"},
                                           {"pronoun", "she"},
                                           {"voice", "quiet, exact, a chemist's patience"},
-                                          {"charisma", 1},
-                                          {"wits", 3},
-                                          {"resolve", 2},
-                                          {"awareness", 2},
-                                          {"persuasion", 1},
-                                          {"intimidation", 0}},
+                                          {"attribute_4", "attribute.intelligence"},
+                                          {"attributes_3", json::array({"attribute.wits", "attribute.stamina", "attribute.composure"})},
+                                          {"attribute_1", "attribute.charisma"},
+                                          {"skills_4", json::array({"skill.science"})},
+                                          {"skills_3", json::array({"skill.medicine", "skill.academics", "skill.investigation"})},
+                                          {"skills_2", json::array({"skill.awareness", "skill.insight", "skill.stealth"})},
+                                          {"skills_1", json::array({"skill.persuasion", "skill.drive", "skill.etiquette"})}},
                                      "The ratings fit the spread. Make her."));
             t.thinker.push_back(call("engine.set_value", json{{"entity", kChronicle}, {"value", "date"}, {"to", "Friday 3 March 2028"}}));
             t.thinker.push_back(call("engine.set_value",

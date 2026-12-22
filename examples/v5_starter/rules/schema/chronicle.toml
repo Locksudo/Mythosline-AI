@@ -1,6 +1,6 @@
 # The chronicle: one entity, chronicle.main (setting/chronicles/main.toml), which holds where the
 # story is and when. experience.toml's scene names its `scene` as the current scene, and its status
-# lines show the night, the time and the place. Every scene refers to it (rules/schema/scene.toml),
+# lines show the nights played, the time and the place. Every scene refers to it (rules/schema/scene.toml),
 # so its card is in front of the Storyteller in every scene.
 audience = "everyone"
 
@@ -9,14 +9,15 @@ audience = "everyone"
 kind = "reference"
 storyteller = true
 
-# The nights played, from 1: action.dawn adds one as each session closes.
+# The nights played, from 1: action.dawn adds one as each session closes, and whenever the player
+# plays on past dawn. It is a count, not a date.
 [values.night]
 kind = "integer"
 min = 1
 default = 1
 
 # The date in the story, as the Storyteller writes it, such as "Friday 3 March 2028": empty until
-# session zero settles when the chronicle begins.
+# session zero settles when the chronicle begins, and set again at each opening.
 [values.date]
 kind = "text"
 default = ""

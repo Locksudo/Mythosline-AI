@@ -1,15 +1,46 @@
 # The player's character, blank until session zero: action.create_character writes their name,
-# concept, clan, voice and ratings, sets Health, Willpower and Hunger, and marks them made. Until
-# then every attribute is at 1, every skill at 0 and both trackers have no boxes. The Storyteller
-# writes their want and need (rules/schema/character.toml) at session zero.
+# concept, clan, pronoun, voice and ratings, sets Health, Willpower and Hunger, and marks them made.
+# Until then every attribute is at 1, every skill at 0 and both trackers have no boxes. The
+# Storyteller writes their want and need, their Touchstones and their Convictions
+# (rules/schema/character.toml) at session zero.
 pronoun = "they"
 hunger = 1
+"attribute.strength" = 1
+"attribute.dexterity" = 1
+"attribute.stamina" = 1
 "attribute.charisma" = 1
+"attribute.manipulation" = 1
+"attribute.composure" = 1
+"attribute.intelligence" = 1
 "attribute.wits" = 1
 "attribute.resolve" = 1
-"skill.persuasion" = 0
+"skill.athletics" = 0
+"skill.brawl" = 0
+"skill.craft" = 0
+"skill.drive" = 0
+"skill.firearms" = 0
+"skill.larceny" = 0
+"skill.melee" = 0
+"skill.stealth" = 0
+"skill.survival" = 0
+"skill.animal_ken" = 0
+"skill.etiquette" = 0
+"skill.insight" = 0
 "skill.intimidation" = 0
+"skill.leadership" = 0
+"skill.performance" = 0
+"skill.persuasion" = 0
+"skill.streetwise" = 0
+"skill.subterfuge" = 0
+"skill.academics" = 0
 "skill.awareness" = 0
+"skill.finance" = 0
+"skill.investigation" = 0
+"skill.medicine" = 0
+"skill.occult" = 0
+"skill.politics" = 0
+"skill.science" = 0
+"skill.technology" = 0
 health_max = 0
 health_superficial = 0
 health_aggravated = 0

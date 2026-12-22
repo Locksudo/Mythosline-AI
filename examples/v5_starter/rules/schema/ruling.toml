@@ -16,9 +16,8 @@ max_length = 400
 [values.level]
 kind = "text"
 
-# The IDs of the actions it rules on, such as "action.check", written as texts: a save keeps no
-# actions, so a reference to one would stop the save from loading (README.md).
+# The actions and entities it rules on, such as action.check.
 [values.applies_to]
 kind = "list"
-items = "text"
+items = "reference"
 default = []

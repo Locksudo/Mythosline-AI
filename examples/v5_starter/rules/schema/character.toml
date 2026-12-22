@@ -1,9 +1,9 @@
 # A V5 character. In the starter the only character is the player's own, characters/player.toml,
 # which starts blank and is made at session zero by action.create_character; everyone else the
 # story meets is a person (rules/schema/person.toml), made in play. Every character rates every
-# trait: a value named by the trait's ID, from 1 to 5 for an attribute and from 0 (untrained) to 5
-# for a skill. Adding a trait to rules/ means adding its rating here, to the character file and to
-# action.create_character.
+# trait, the nine attributes and the twenty-seven skills: a value named by the trait's ID, from 1 to
+# 5 for an attribute and from 0 (untrained) to 5 for a skill. Adding a trait to rules/ means adding
+# its rating here, to the character file and to create_character.lua's lists.
 
 # A character's values are seen by every player unless a value says otherwise (design section 17).
 audience = "everyone"
@@ -53,8 +53,32 @@ default = ""
 storyteller = true
 audience = "storyteller"
 
+# The living people who keep the character human, each made as a person, and the principles the
+# character holds to, each in a sentence. action.set_touchstones writes both, at session zero and
+# whenever play changes them; the Storyteller puts them under pressure. No rule here reads either.
+[values.touchstones]
+kind = "list"
+items = "reference"
+default = []
+max_items = 3
+audience = "owner"
+
+[values.convictions]
+kind = "list"
+items = "text"
+default = []
+max_items = 3
+audience = "owner"
+
 # False until action.create_character makes the character, which it does once.
 [values.created]
+kind = "boolean"
+default = false
+
+# True once the character rates the whole sheet, which action.create_character sees to. A character
+# whose save was carried over from the starter's first, smaller sheet of three attributes and three
+# skills has `created` true and this false, until that action has rated the rest (README.md).
+[values.full_sheet]
 kind = "boolean"
 default = false
 
@@ -99,7 +123,38 @@ kind = "integer"
 min = 0
 max = 10
 
+# The nine attributes: physical, social, then mental.
+[values."attribute.strength"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.dexterity"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.stamina"]
+kind = "integer"
+min = 1
+max = 5
+
 [values."attribute.charisma"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.manipulation"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.composure"]
+kind = "integer"
+min = 1
+max = 5
+
+[values."attribute.intelligence"]
 kind = "integer"
 min = 1
 max = 5
@@ -114,7 +169,63 @@ kind = "integer"
 min = 1
 max = 5
 
-[values."skill.persuasion"]
+# The twenty-seven skills: physical, social, then mental.
+[values."skill.athletics"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.brawl"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.craft"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.drive"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.firearms"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.larceny"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.melee"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.stealth"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.survival"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.animal_ken"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.etiquette"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.insight"]
 kind = "integer"
 min = 0
 max = 5
@@ -124,7 +235,72 @@ kind = "integer"
 min = 0
 max = 5
 
+[values."skill.leadership"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.performance"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.persuasion"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.streetwise"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.subterfuge"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.academics"]
+kind = "integer"
+min = 0
+max = 5
+
 [values."skill.awareness"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.finance"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.investigation"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.medicine"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.occult"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.politics"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.science"]
+kind = "integer"
+min = 0
+max = 5
+
+[values."skill.technology"]
 kind = "integer"
 min = 0
 max = 5
