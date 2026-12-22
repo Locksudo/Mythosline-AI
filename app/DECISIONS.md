@@ -182,8 +182,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-015: How does the app draw a character sheet for a ruleset it does not know?
 
-- **Status:** open
-- **Notes:** The engine is system-agnostic (R-4), and today's `state` message gives names and values without their limits or order. For the decision turn: A, the sheet is drawn from the schema alone, each value labelled by its name and a value with a low maximum shown as a track (needs N3, a description of the experience's values); B, the experience may also carry a layout that names groups, labels and combined tracks, with A as the fall-back (the engine's loader and validator must accept it). A sheet for V5 built into the app is not an option, by R-4. V5 separates A from B: a Health track there is three numbers (size, superficial damage, aggravated damage), which A shows as three lines and B as one row of boxes. A d20 character's current and maximum hit points raise the same point. Recommended: A for AP2, with B logged as deferred until AP2 has been played. Whether N3 is built in stage 7 or with the app is part of D-113.
+- **Status:** settled
+- **Chosen:** A: from the ruleset's own declarations. The engine describes the experience's values to the app (each kind of entity and its values in the order declared, with each value's type, limits and audience), and the app turns value names into labels and whole numbers with a small range into tracks. B, a layout that the experience supplies, is deferred as A-028.
+- **Why:** It works for every ruleset with nothing more to author, and a layout can be added on top later.
+- **Options rejected:** C, a plain list of names and numbers, as the relay's page shows (nothing new in the engine, but hard to read as a sheet). Cost accepted: an addition to the engine, and related numbers stay on separate lines. Closes off nothing.
+- **Depends on:** A-003, A-005, R-4, D-006, D-014
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: asked to choose between A, B and C, with A including the deferral of B, the user answered '"A" includes deferring B.', read as A with B deferred. The engine is system-agnostic (R-4), so a sheet for V5 cannot be built into the app, and today's `state` message gives names and values without their limits or order. A V5 Health track is three numbers (size, superficial damage, aggravated damage), which this shows as three lines; a d20 character's current and maximum hit points show as two. The engine's side is N3, and whether stage 7 builds it is part of D-113. The forms of AP7 (A-027) use the same description.
 
 ## A-016: Which of Qt's two interface kits does the app use?
 
@@ -223,6 +228,11 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   7. The app follows the system's light or dark setting, its text size can be changed, and every control can be reached from the keyboard and is named for screen readers.
   8. English only.
   9. The app is outside the engine's hardware budget (`DESIGN.md` section 3). Its own memory target is set from what AP1 measures.
+
+## A-028: May an experience supply a layout for the character sheet?
+
+- **Status:** deferred until AP3
+- **Notes:** Raised on 2026-12-22 as option B of A-015, which the user deferred until AP2 has been played. The layout would name groups, labels and combined tracks, so that V5's three Health numbers show as one row of boxes and a d20 character's hit points as one bar; an experience with none falls back to A-015's sheet. It adds a kind of file, or keys in `experience.toml`, that the engine's loader and validator must accept, so it needs an engine decision too.
 
 ## A-022: How do guests outside the host's own network reach a hosted session?
 
