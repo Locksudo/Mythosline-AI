@@ -1,6 +1,6 @@
 Revision: 34
 
-Status: Draft
+Status: Approved (D-124)
 
 # Architecture: Mythosline-AI, a lightweight C++ engine for AI-run tabletop RPGs
 
