@@ -1,6 +1,6 @@
 # chronicle_scale_within_budget: the second part of the chronicle-scale test (BRIEF-S6-19, choice 1;
 # design section 12), run after acceptance_chronicle_scale, which writes the grown copy of the V5
-# starter and its chronicle (CTest's FIXTURES_REQUIRED). `engine test <it> --stats` passes, the
+# starter and its chronicle (CTest's FIXTURES_REQUIRED). `mythosline test <it> --stats` passes, the
 # chronicle, scenes/tests/chronicle.toml, among its test cases, and its two stats lines are within the
 # design's hardware budget (DESIGN.md section 3): peak resident memory under 100 MB, and the slowest
 # turn, not counting a model call (the scripted backend answers at once), under 50 ms. The chronicle's

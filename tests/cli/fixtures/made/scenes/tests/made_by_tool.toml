@@ -1,7 +1,7 @@
 # The Storyteller makes a person in play (BRIEF-S6-05): in Wren's turn, engine.create makes
 # person.ilse with her epithet, pronoun and voice, her attitude and notes left to their defaults; in
 # Ash's turn, engine.set_value writes her attitude, which the Storyteller may set. Served through
-# engine serve --scripted, each of her values reaches the players its audience gives, in the order
+# mythosline serve --scripted, each of her values reaches the players its audience gives, in the order
 # rules/schema/person.toml declares them: her epithet, pronoun and voice to both, and her attitude
 # and notes, seen by the Storyteller only, to neither. No die is rolled.
 dice = []

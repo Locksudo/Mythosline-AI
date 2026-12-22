@@ -2,7 +2,7 @@
 // answers with the queue of lines, and narration flags, against the client's stand-in engine playing
 // scripts in relay/tests/scripts/.
 //
-//   relay_close_and_flags <engine-relay> <stand-in engine> <scripts directory> <scratch directory>
+//   relay_close_and_flags <mythosline-relay> <stand-in engine> <scripts directory> <scratch directory>
 //
 // 1. close_and_flags.txt: a flag after turn 1 reaches no seat, and appears on the relay's standard
 //    error, as one line, and in its log. Two corrections and a line, posted one after another, wait
@@ -124,7 +124,7 @@ void check_close_and_flags() {
 
     // The host's first close, refused by the engine: the seats play on.
     require(session.relay->write("/close\n"), what + ": cannot type /close at the relay");
-    require(wait_for_text(error_file, "engine-relay: the engine refused the host's close: ", 1, 10s),
+    require(wait_for_text(error_file, "mythosline-relay: the engine refused the host's close: ", 1, 10s),
             what + ": the refusal of the host's close did not reach the relay's standard error");
     require_status(post_line(port, wren, "Three."), 202, what + ": Wren's line after the refused close");
     require(wren_stream.wait_type("turn_end", 2, 10s) && ash_stream.wait_type("turn_end", 2, 10s),
@@ -138,7 +138,7 @@ void check_close_and_flags() {
     require_status(post_correct(port, ash, R"({"turn":2,"note":"Too late."})"), 409,
                    what + ": Ash's correction while the session closes");
     require(session.relay->write("/close\n"), what + ": cannot type /close at the relay a third time");
-    require(wait_for_text(error_file, "engine-relay: the session is already closing\n", 1, 10s),
+    require(wait_for_text(error_file, "mythosline-relay: the session is already closing\n", 1, 10s),
             what + ": a third /close did not say that the session is already closing");
     require(wren_stream.wait_type("relay", 1, 10s) && ash_stream.wait_type("relay", 1, 10s),
             what + ": the refusals while the session closes did not reach their seats");
@@ -188,9 +188,9 @@ void check_close_and_flags() {
     const std::string error = read_file(error_file);
     const std::string error_wanted =
         "flag: turn 1: unrecorded: Lisbon, 1890\n"
-        "engine-relay: the engine refused the host's close: "
+        "mythosline-relay: the engine refused the host's close: "
         "{\"type\":\"error\",\"kind\":\"bad_message\",\"text\":\"The session cannot close yet.\"}\n"
-        "engine-relay: the session is already closing\n"
+        "mythosline-relay: the session is already closing\n"
         "flag: turn 3: possible_leak: Lucien\n";
     require(error == error_wanted, what + ": the relay's standard error is not as expected:\n" + error);
     std::vector<std::string> written;
@@ -249,7 +249,7 @@ void check_budget_spent() {
 
 int main(int argc, char** argv) {
     start_test("relay_close_and_flags");
-    require(argc == 5, "usage: relay_close_and_flags <engine-relay> <stand-in engine> <scripts directory> "
+    require(argc == 5, "usage: relay_close_and_flags <mythosline-relay> <stand-in engine> <scripts directory> "
                        "<scratch directory>");
     relay_program = argv[1];
     fake = argv[2];

@@ -1,10 +1,10 @@
-// engine-relay (BRIEF-S5-06, design section 19): lets players on other machines join one session
-// from a web browser. It starts `engine serve` as a child process, as the text client does, prints
+// mythosline-relay (BRIEF-S5-06, design section 19): lets players on other machines join one session
+// from a web browser. It starts `mythosline serve` as a child process, as the text client does, prints
 // one secret join link per player character, and serves each seat over plain HTTP.
 //
-//   engine-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>]
+//   mythosline-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>]
 //                [--stats] <engine> <experience> [<serve argument>...]
-//   engine-relay --help
+//   mythosline-relay --help
 //
 // <engine> is run with `serve <experience> [<serve argument>...]`. The relay's own options come
 // before it: the first argument that does not start with "--" is <engine>. Exit codes: the
@@ -32,24 +32,24 @@ namespace {
 namespace platform = client::platform;
 
 const char* const kUsage =
-    "engine-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] "
+    "mythosline-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] "
     "<engine> <experience> [<serve argument>...]";
 
 const char* const kHelp =
     "  --listen <address>  listen on this address (default 127.0.0.1, this machine only; 0.0.0.0 for every network)\n"
     "  --port <port>       listen on this port, 0 to 65535 (default 8080; 0 picks a free port)\n"
     "  --url <base>        begin the printed links with this public address, such as an HTTPS reverse proxy's\n"
-    "  --page <file>       serve this page (default page.html beside engine-relay)\n"
+    "  --page <file>       serve this page (default page.html beside mythosline-relay)\n"
     "  --log <file>        record every line read from and written to the engine in this file\n"
     "  --stats             when the session ends, print the relay's peak memory on standard error\n";
 
 int usage_error(const std::string& reason) {
-    platform::write_error("engine-relay: " + reason + "; usage: " + kUsage + "\n");
+    platform::write_error("mythosline-relay: " + reason + "; usage: " + kUsage + "\n");
     return 2;
 }
 
 int fail(const std::string& reason) {
-    platform::write_error("engine-relay: " + reason + "\n");
+    platform::write_error("mythosline-relay: " + reason + "\n");
     return 1;
 }
 
@@ -93,7 +93,7 @@ int run(const std::vector<std::string>& args) {
     for (; i < args.size() && args[i].rfind("--", 0) == 0; ++i) {
         const std::string& a = args[i];
         if (a == "--help") {
-            platform::write_output(std::string(kUsage) + "\nengine-relay --help\n" + kHelp);
+            platform::write_output(std::string(kUsage) + "\nmythosline-relay --help\n" + kHelp);
             return 0;
         }
         if (a == "--stats") {
@@ -143,7 +143,7 @@ int run(const std::vector<std::string>& args) {
     }
     const std::string url = options.url.value_or("");
     if (!is_loopback(address) && url.rfind("https://", 0) != 0) {
-        platform::write_error("engine-relay: warning: listening on " + address + ":" + std::to_string(bound) +
+        platform::write_error("mythosline-relay: warning: listening on " + address + ":" + std::to_string(bound) +
                               ", beyond this machine, over plain HTTP: keys and lines will cross the network "
                               "unencrypted unless an HTTPS reverse proxy in front is named with --url\n");
     }
@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
     try {
         return run(args);
     } catch (const std::exception& e) {
-        client::platform::write_error(std::string("engine-relay: ") + e.what() + "\n");
+        client::platform::write_error(std::string("mythosline-relay: ") + e.what() + "\n");
         return 1;
     }
 }

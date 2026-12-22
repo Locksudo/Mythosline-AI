@@ -170,5 +170,5 @@ endif()
 if(NOT failed STREQUAL "")
     string(REPLACE "|" " " shown "${ARGS}")
     message("${failed}")  # as it is: FATAL_ERROR would rewrap the output's lines
-    message(FATAL_ERROR "engine ${shown}: see above")
+    message(FATAL_ERROR "mythosline ${shown}: see above")
 endif()

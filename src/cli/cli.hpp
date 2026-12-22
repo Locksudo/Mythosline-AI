@@ -112,7 +112,7 @@ std::string count_line(std::size_t problems, std::size_t notes, std::size_t warn
 
 // The whole program but for its streams (main.cpp gives it standard output and standard error):
 // `args` are the program's arguments without its own name. Prints --help, or a usage error as one
-// line on `err` ("engine: <reason>; usage: <usage>", exit code 2, nothing on `out`), or runs one
+// line on `err` ("mythosline: <reason>; usage: <usage>", exit code 2, nothing on `out`), or runs one
 // subcommand (play and serve reading standard input). Returns the exit code.
 int run_command_line(const std::vector<std::string>& args, Output& out, Output& err);
 
@@ -123,25 +123,25 @@ int run_tests(const std::filesystem::path& experience, const std::string& only, 
 
 // The usage of snapshot and owns (BRIEF-S5-03), for main.cpp and for the usage errors owns finds
 // once it has read the owners table or the snapshot.
-inline constexpr const char* kSnapshotUsage = "engine snapshot <experience>";
-inline constexpr const char* kOwnsUsage = "engine owns <experience> --as <owner> [--since <snapshot>]";
+inline constexpr const char* kSnapshotUsage = "mythosline snapshot <experience>";
+inline constexpr const char* kOwnsUsage = "mythosline owns <experience> --as <owner> [--since <snapshot>]";
 
-// engine snapshot (design section 18, D-019): for every ordinary file in the experience, at any
+// mythosline snapshot (design section 18, D-019): for every ordinary file in the experience, at any
 // depth, in byte order of the path, one line on `out`: the 16 hexadecimal digits of fnv1a64 over
 // its bytes as read, a space, and its path from the experience root with '/' separators. Names
 // starting with '.' are skipped; links to directories are followed. If the experience, or anything
 // in it, cannot be read, or a directory links back to one above it, nothing goes to `out`, one line
-// saying why goes to `err` ("engine: cannot read '<path>': <reason>"), and it returns 1; else 0.
+// saying why goes to `err` ("mythosline: cannot read '<path>': <reason>"), and it returns 1; else 0.
 int run_snapshot(const std::filesystem::path& experience, Output& out, Output& err);
 
-// engine corrections (design section 13, D-084; BRIEF-S6-14, choice 10): reads the save in `save`,
+// mythosline corrections (design section 13, D-084; BRIEF-S6-14, choice 10): reads the save in `save`,
 // with no experience, and prints on `out`, in log order, one line for each correction line, "turn
 // <n>: correction by <by>, the turn played again: <note>" or "turn <n>: correction by <by>: <note>",
 // and one for each flag line, "turn <n>: narration flag, a candidate correction: possible leak:
 // <words>" (or "unrecorded: <words>"), the words joined by ", "; then "<k> corrections, <m> flags",
 // singular when 1. Changes nothing. A save it cannot read is reported on `out` as play reports one,
 // and it returns 1; else 0.
-inline constexpr const char* kCorrectionsUsage = "engine corrections <save>";
+inline constexpr const char* kCorrectionsUsage = "mythosline corrections <save>";
 int run_corrections(const std::filesystem::path& save, Output& out);
 
 struct OwnsOptions {
@@ -151,7 +151,7 @@ struct OwnsOptions {
     std::string since_text;                       // the snapshot as given, for messages
 };
 
-// engine owns (design section 18, D-019): takes the owners table of the experience as it stands now
+// mythosline owns (design section 18, D-019): takes the owners table of the experience as it stands now
 // and the changed paths (from `in`, one per line, relative to the current directory or absolute,
 // or with `since`, every file added, removed or changed since the snapshot), and prints on `out`
 // one line for each changed path outside the owner's part, then the count of paths outside the
@@ -225,7 +225,7 @@ struct ServeOptions {
     bool stats = false;                // --stats
 };
 
-// engine serve: starts the session (live against the Anthropic backend, or scripted on a test
+// mythosline serve: starts the session (live against the Anthropic backend, or scripted on a test
 // case), then runs serve_session. Messages go to `out`; text for people (problems, the reason a
 // session could not start, a live session's usage_line once it has made a call, --stats) to `err`.
 // Never throws. Returns the exit code.

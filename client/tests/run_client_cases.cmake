@@ -1,8 +1,8 @@
-# Runs engine-client once for each of several cases, each through run_client.cmake against the
+# Runs mythosline-client once for each of several cases, each through run_client.cmake against the
 # stand-in engine, and fails if any case fails, after running them all (BRIEF-S6-15: each of its
 # three tests is one CTest test that plays several sessions). Run with cmake -P from client/tests.
 #
-#   -DCLIENT=<path>        engine-client
+#   -DCLIENT=<path>        mythosline-client
 #   -DFAKE=<path>          the stand-in engine, client_fake_engine
 #   -DSCRATCH=<dir>        where each case's output is caught, in a directory of its own
 #   -DCASES=<a|b|c>        the cases, separated by '|'. Case <name> plays scripts/<name>.txt with its

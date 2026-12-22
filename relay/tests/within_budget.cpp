@@ -5,7 +5,7 @@
 // example's messages of each type on average, and each player's state is as long as its state.
 // Sixteen streams are open, two per seat, and one line is posted per turn, from each seat in turn.
 //
-//   relay_within_budget <engine-relay> <stand-in engine> <scratch directory>
+//   relay_within_budget <mythosline-relay> <stand-in engine> <scratch directory>
 //
 // It passes if every message reaches both streams of its seat, exactly and in order, and the
 // relay, run with --stats, reports a peak resident memory under 50 MB (design section 3).
@@ -140,7 +140,7 @@ Script make_script() {
 
 int main(int argc, char** argv) {
     start_test("relay_within_budget");
-    require(argc == 4, "usage: relay_within_budget <engine-relay> <stand-in engine> <scratch directory>");
+    require(argc == 4, "usage: relay_within_budget <mythosline-relay> <stand-in engine> <scratch directory>");
     forget_api_key();
     const std::string relay_program = argv[1];
     const std::string fake = argv[2];

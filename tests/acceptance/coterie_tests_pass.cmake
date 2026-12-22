@@ -1,4 +1,4 @@
-# coterie_tests_pass: stage four's third "done when", for engine test: `engine test
+# coterie_tests_pass: stage four's third "done when", for mythosline test: `mythosline test
 # examples/v5_coterie` exits 0 and prints exactly expected_coterie_test_output.txt, state digests
 # included. Its two test cases are scenes/tests/coterie.toml, whose digest coterie_served and
 # client_plays_coterie compare with what serve ends on, and scenes/tests/coterie_resume.toml, which

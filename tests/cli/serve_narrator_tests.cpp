@@ -1,9 +1,9 @@
-// The narration served (BRIEF-S6-10, test 5): `engine serve --scripted`, through run_serve, on two
+// The narration served (BRIEF-S6-10, test 5): `mythosline serve --scripted`, through run_serve, on two
 // converted test cases of the samples, examples/v5_sample's gate_guard.toml and examples/v5_coterie's
 // coterie.toml, each player line sent as the test case gives it. Every `text` message is the
 // narration's, numbered one past the thinker's calls in its turn, which are the turn's `model`
 // replies; none is sent for the thinker's replies; each viewer's pieces of a turn, joined, are that
-// turn's narration in its turn_end; and the last turn_end's digest is the one `engine test` prints.
+// turn's narration in its turn_end; and the last turn_end's digest is the one `mythosline test` prints.
 #include <cstddef>
 #include <iostream>
 #include <map>
@@ -38,7 +38,7 @@ std::vector<std::string> lines_of(const std::string& text) {
     return out;
 }
 
-// The digest `engine test` prints for `test_case` (a path inside the experience), or "".
+// The digest `mythosline test` prints for `test_case` (a path inside the experience), or "".
 std::string engine_test_digest(const std::string& experience, const std::string& test_case) {
     StringOutput out;
     run_tests(experience, "scenes", false, out);

@@ -1,1 +1,1 @@
-engine: unknown option '--strict'; usage: engine test <experience> [--only <directory>] [--stats]
+mythosline: unknown option '--strict'; usage: mythosline test <experience> [--only <directory>] [--stats]

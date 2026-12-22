@@ -8,9 +8,9 @@
 # without running it. The relay is checked once BRIEF-S5-06 has made its target.
 add_executable(windows_manifest_check manifest_check.cpp)
 target_link_libraries(windows_manifest_check PRIVATE engine_warnings shell32)
-set(windows_programs $<TARGET_FILE:engine> $<TARGET_FILE:engine-client>)
-if(TARGET engine-relay)
-    list(APPEND windows_programs $<TARGET_FILE:engine-relay>)
+set(windows_programs $<TARGET_FILE:mythosline> $<TARGET_FILE:mythosline-client>)
+if(TARGET mythosline-relay)
+    list(APPEND windows_programs $<TARGET_FILE:mythosline-relay>)
 endif()
 add_test(NAME windows_manifest COMMAND windows_manifest_check ${windows_programs})
 set_tests_properties(windows_manifest PROPERTIES LABELS windows)
@@ -21,9 +21,9 @@ set_tests_properties(windows_manifest PROPERTIES LABELS windows)
 # time limit. The relay's leg is BRIEF-S5-09's.
 add_test(NAME windows_utf8_paths
          COMMAND ${CMAKE_COMMAND}
-                 -DENGINE=$<TARGET_FILE:engine>
-                 -DCLIENT=$<TARGET_FILE:engine-client>
-                 -DRELAY=$<TARGET_FILE:engine-relay>
+                 -DENGINE=$<TARGET_FILE:mythosline>
+                 -DCLIENT=$<TARGET_FILE:mythosline-client>
+                 -DRELAY=$<TARGET_FILE:mythosline-relay>
                  -DLINES=$<TARGET_FILE:acceptance_player_lines>
                  -DSAMPLE=${PROJECT_SOURCE_DIR}/examples/v5_sample
                  -DACCEPTANCE=${PROJECT_SOURCE_DIR}/tests/acceptance

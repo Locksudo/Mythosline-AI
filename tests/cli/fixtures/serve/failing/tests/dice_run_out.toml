@@ -1,5 +1,5 @@
 # The dice list holds one die, which the first turn's Rouse check uses (2, so Hunger rises to 4).
-# The second turn's Rouse check finds the list empty, and the session cannot go on: engine test
+# The second turn's Rouse check finds the list empty, and the session cannot go on: mythosline test
 # fails the turn, and served, the session ends with an error of kind failed.
 dice = [2]
 

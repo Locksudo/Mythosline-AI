@@ -2,7 +2,7 @@
 # built", the secret cases in the sample ruleset: "a clan seen only by its character's player, a
 # non-player character's attitude and allegiance seen only by the Storyteller, facts whose text no
 # player is sent, a roll that only its character's player sees, and a roll that no player sees",
-# with the sample still a solo experience. `engine serve examples/v5_sample --scripted`, with no
+# with the sample still a solo experience. `mythosline serve examples/v5_sample --scripted`, with no
 # client, plays scenes/tests/gate_guard.toml and then scenes/tests/secrets.toml, each sent its
 # turns as acceptance_player_lines writes them with --turns. Each run passes if
 #   - it exits 0 with nothing on standard error, and is sent one turn_end for each turn, so the
@@ -18,7 +18,7 @@
 # No network: the replies are the test cases', and ANTHROPIC_API_KEY is removed.
 #   -DENGINE=<path>  the engine executable
 #   -DSAMPLE=<dir>   examples/v5_sample
-#   -DCLIENT=<path>  engine-client (not run)
+#   -DCLIENT=<path>  mythosline-client (not run)
 #   -DLINES=<path>   acceptance_player_lines
 #   -DWORK=<dir>     a scratch directory, in the build tree; replaced on every run
 include(${CMAKE_CURRENT_LIST_DIR}/run_client.cmake)

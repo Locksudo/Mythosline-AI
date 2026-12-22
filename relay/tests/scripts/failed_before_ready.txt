@@ -1,4 +1,4 @@
 # relay_endings 1: the session cannot start. The engine sends one error of kind failed before any
-# ready, as engine serve does when the experience has problems, and exits with 1.
+# ready, as mythosline serve does when the experience has problems, and exits with 1.
 < {"type":"error","kind":"failed","text":"The session cannot start: see the problems above."}
 exit 1

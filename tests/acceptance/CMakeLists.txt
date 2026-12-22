@@ -8,7 +8,7 @@ set(acceptance_sample ${PROJECT_SOURCE_DIR}/examples/v5_sample)
 # the sample's path and any further definitions.
 function(acceptance_test name)
     add_test(NAME ${name}
-             COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> -DSAMPLE=${acceptance_sample} ${ARGN}
+             COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline> -DSAMPLE=${acceptance_sample} ${ARGN}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cmake
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(${name} PROPERTIES LABELS acceptance)
@@ -46,18 +46,18 @@ target_link_libraries(acceptance_player_lines PRIVATE engine_cli engine_warnings
 # an engine that waits for a line that never comes fails here, not after CTest's default of 25
 # minutes.
 function(client_acceptance_test name)
-    acceptance_test(${name} -DCLIENT=$<TARGET_FILE:engine-client> -DLINES=$<TARGET_FILE:acceptance_player_lines>
+    acceptance_test(${name} -DCLIENT=$<TARGET_FILE:mythosline-client> -DLINES=$<TARGET_FILE:acceptance_player_lines>
                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/${name} ${ARGN})
     set_tests_properties(${name} PROPERTIES TIMEOUT 300)
 endfunction()
 
 # The client plays the stage-one scene, scenes/tests/gate_guard.toml, through serve --scripted: it
-# prints exactly expected_client_gate_guard.txt, ending on the digest engine test prints for it,
+# prints exactly expected_client_gate_guard.txt, ending on the digest mythosline test prints for it,
 # and its --log file shows the narration sent in pieces.
 client_acceptance_test(client_plays_gate_guard -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_client_gate_guard.txt)
 
 # Every sample test case that serve can play ends on the same digest through the client as under
-# engine test; session_ceiling.toml, which continues from its save part way through, is skipped.
+# mythosline test; session_ceiling.toml, which continues from its save part way through, is skipped.
 client_acceptance_test(serve_digests_match)
 
 # serve --stats, through the client, on the longest sample session stays within the design's
@@ -80,7 +80,7 @@ acceptance_test(coterie_tests_pass -DCOTERIE=${acceptance_coterie}
                 -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_coterie_test_output.txt)
 
 # serve --scripted, with no client, plays scenes/tests/coterie.toml's turns: it prints exactly
-# expected_coterie_served.jsonl, ends on the digest engine test prints, and sends no player a
+# expected_coterie_served.jsonl, ends on the digest mythosline test prints, and sends no player a
 # secret that is not theirs. It runs no client, but needs the helper and a scratch directory.
 client_acceptance_test(coterie_served -DCOTERIE=${acceptance_coterie}
                        -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_coterie_served.jsonl)
@@ -103,7 +103,7 @@ client_acceptance_test(sample_served_secrets)
 # sets an API key.
 
 # Three stand-in agents change their own copies of the sample at once, from the same starting point,
-# and each checks itself with engine owns, from its snapshot and from its own list of the paths it
+# and each checks itself with mythosline owns, from its snapshot and from its own list of the paths it
 # wrote: scenes-agent also changed characters/marcus.toml, and owns reports exactly that file. Each
 # validates its own part with --strict, and the copies, merged, validate with --strict and pass every
 # test case. The agents' changes are under agents/.
@@ -142,7 +142,7 @@ add_test(NAME acceptance_chronicle_scale
 set_tests_properties(acceptance_chronicle_scale PROPERTIES LABELS acceptance FIXTURES_SETUP chronicle_scale
                      TIMEOUT 600)
 
-# engine test --stats on the grown experience, the chronicle included, passes within the design's
+# mythosline test --stats on the grown experience, the chronicle included, passes within the design's
 # hardware budget (section 3): peak memory under 100 MB, slowest turn under 50 ms.
 acceptance_test(chronicle_scale_within_budget -DCHRONICLE=${acceptance_chronicle}/experience)
 set_tests_properties(chronicle_scale_within_budget PROPERTIES FIXTURES_REQUIRED chronicle_scale TIMEOUT 600)
@@ -156,7 +156,7 @@ acceptance_test(starter_tests_pass -DSTARTER=${acceptance_starter}
                 -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/expected_starter_test_output.txt)
 
 # serve --scripted, with no client, plays the starter's session zero up to its closing,
-# scenes/tests/served.toml, sent its turns and its close: it ends on the digest engine test prints, and
+# scenes/tests/served.toml, sent its turns and its close: it ends on the digest mythosline test prints, and
 # sends the player nothing only the Storyteller sees. It runs no client, but needs the helper and a
 # scratch directory.
 client_acceptance_test(starter_served -DSTARTER=${acceptance_starter})

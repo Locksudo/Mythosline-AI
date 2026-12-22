@@ -1,1 +1,1 @@
-engine: play needs '--save <directory>'; usage: engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]
+mythosline: play needs '--save <directory>'; usage: mythosline play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]

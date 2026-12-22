@@ -1,7 +1,7 @@
 # Three turns by both players, with no die rolled. The Storyteller whispers to Ash in the second,
 # and the third continues the session from its save before it is played (resume), so turns that
 # name their player and a whisper made before the stop survive a save and a resume; the Storyteller
-# then sets Marcus's attitude to -1. engine test plays it; engine serve refuses it, as it does every
+# then sets Marcus's attitude to -1. mythosline test plays it; mythosline serve refuses it, as it does every
 # test case that continues from its save part way through. The seed is there because a save keeps
 # only seeded dice.
 seed = 1

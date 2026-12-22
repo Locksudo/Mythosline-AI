@@ -4,7 +4,7 @@ A tiny Vampire: The Masquerade 5th Edition (V5) experience that uses every part 
 proves stage two (the hard V5 cases, and the context and cost of a long session) and keeps stage
 four's secrets in its data. The player's character, Wren Castell, arrives at the stage door of the
 opera house the Prince has made Elysium, and Marcus, who keeps the door, decides whether she gets
-in. It stays a solo experience, with one player character, so `engine play` runs it; the
+in. It stays a solo experience, with one player character, so `mythosline play` runs it; the
 two-player experience built on the same rules is `examples/v5_coterie`. It has:
 
 - six traits, three attributes and three skills, which every character rates (`rules/attributes/`,
@@ -78,7 +78,7 @@ of a turn's context passes it, the oldest turns are folded into a running summar
 is played. `session_tokens = 2000000` is the ceiling on tokens per session: once the session's
 calls, summary calls included, have used that many, the engine stops calling the model and tells
 the player that the session's model budget is spent. The summary and the running total are kept
-in the save, so both carry over when a session is continued. `engine play` takes
+in the save, so both carry over when a session is continued. `mythosline play` takes
 `--context-tokens <n>` and `--session-tokens <n>` to override either for one run.
 
 Two test cases set much smaller numbers of their own, so that a few turns of talk reach them:
@@ -134,7 +134,7 @@ Storyteller narrates, so `experience.toml`'s instructions tell it which values a
 `scenes/tests/secrets.toml` plays them in two turns: the player's character sharpens her senses
 while Marcus, in secret, fails to notice; then she asks whose side he is on, and the Storyteller
 records that she has learned his secret and sets his attitude to -1. Served through
-`engine serve --scripted`, the player is sent `action.sense` and the change to her `knows`, and not
+`mythosline serve --scripted`, the player is sent `action.sense` and the change to her `knows`, and not
 `action.spot`, `action.learn` or the change to Marcus's attitude.
 
 ## Owners and house style
@@ -142,8 +142,8 @@ records that she has learned his secret and sets his attitude to -1. Served thro
 `experience.toml`'s `[owners]` table names an owner for every entry at the top level (design
 section 18): `rules-agent`, `setting-agent`, `scenes-agent` and `characters-agent` each own the
 directory of that name, and `lead-agent` owns `experience.toml`, `lint.toml` and this README.
-`engine owns --as <owner>` reports every changed file outside one owner's part, and
-`engine validate` warns of any entry at the top level that the table does not name.
+`mythosline owns --as <owner>` reports every changed file outside one owner's part, and
+`mythosline validate` warns of any entry at the top level that the table does not name.
 
 `lint.toml` is the sample's house style: checks of its own that `validate` gives as warnings, each
 naming the rule's line and saying why, and that `validate --strict` fails on. It asks for:
@@ -211,8 +211,8 @@ characters/marcus.toml            the gatekeeper, Hunger 1, with 2 superficial W
 From the repository root, after building (see the top-level README):
 
 ```
-./build/engine validate examples/v5_sample --strict
-./build/engine test examples/v5_sample --stats
+./build/mythosline validate examples/v5_sample --strict
+./build/mythosline test examples/v5_sample --stats
 ```
 
 `validate --strict` prints `no problems`: no problem and no warning. `test` prints a `PASS` line with the final state's digest for each
@@ -222,7 +222,7 @@ turn. Neither needs a network or an API key.
 To play it against the Anthropic API, with your key in `ANTHROPIC_API_KEY`:
 
 ```
-./build/engine play examples/v5_sample --save <directory>
+./build/mythosline play examples/v5_sample --save <directory>
 ```
 
 Each turn is saved as it happens; type `/quit` to stop, and run the same command again to continue.

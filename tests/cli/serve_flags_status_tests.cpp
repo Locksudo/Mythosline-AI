@@ -1,4 +1,4 @@
-// Narration flags and status lines served (BRIEF-S6-12, test 3): `engine serve --scripted`, through
+// Narration flags and status lines served (BRIEF-S6-12, test 3): `mythosline serve --scripted`, through
 // run_serve, on fixtures/status's flagged.toml, two turns at a table of two. Turn 1's narration names
 // Lisbon, which nothing records: one flag, naming no viewer, is sent straight after the turn's
 // turn_end copies, and no other flag is sent. Each player's ready and turn_end hold that player's own

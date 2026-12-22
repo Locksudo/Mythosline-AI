@@ -16,7 +16,7 @@ rulings and a record of each session.
 ## How to play
 
 ```
-engine play examples/v5_starter --save <dir>
+mythosline play examples/v5_starter --save <dir>
 ```
 
 `play` talks to the Anthropic API, with the key in `ANTHROPIC_API_KEY`. The save directory holds the
@@ -111,7 +111,7 @@ would stop the save from loading.
 
 ## Test cases
 
-`engine test examples/v5_starter` runs them, with fixed dice and canned model replies:
+`mythosline test examples/v5_starter` runs them, with fixed dice and canned model replies:
 
 - `rules/tests/check_rolls.toml`, `damage.toml` and `hunger.toml`: the sample's test cases of the
   same names, played on a character made in their second turn;
@@ -122,7 +122,7 @@ would stop the save from loading.
 - `scenes/tests/session_zero.toml`: session zero (a sire, an ally, a promise, the character, the
   haven and an hour passing), its closing, a resume, the next session's opening and two turns on the
   world it made, one a look-up of a person marked to fade;
-- `scenes/tests/served.toml`: the same session zero up to its closing, which `engine serve
+- `scenes/tests/served.toml`: the same session zero up to its closing, which `mythosline serve
   --scripted` can play (it cannot continue a save part way through a test case);
 - `scenes/tests/correction.toml`: a check against the wrong difficulty, corrected by the player and
   played again with the same dice.

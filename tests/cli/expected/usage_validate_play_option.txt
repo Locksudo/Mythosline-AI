@@ -1,1 +1,1 @@
-engine: unknown option '--session-tokens'; usage: engine validate <experience> [--only <directory>] [--strict]
+mythosline: unknown option '--session-tokens'; usage: mythosline validate <experience> [--only <directory>] [--strict]

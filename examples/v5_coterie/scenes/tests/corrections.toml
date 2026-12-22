@@ -1,5 +1,5 @@
 # Corrections and a close at the gate (BRIEF-S6-16, design sections 15, 16 and 19): three turns,
-# then two corrections by Wren and the host's close. engine test plays it, and relay_plays_corrections
+# then two corrections by Wren and the host's close. mythosline test plays it, and relay_plays_corrections
 # plays it through the relay, Wren posting both corrections from her own seat and the host closing
 # from the relay's standard input; RELAY_CHECK.md plays it by hand in two browsers. Seeded, so that a
 # rewrite rolls the same dice as the turn it replaces.

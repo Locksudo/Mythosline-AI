@@ -1,4 +1,4 @@
-# The client's tests (BRIEF-S3-02), label client. Most client_<name> tests run engine-client once
+# The client's tests (BRIEF-S3-02), label client. Most client_<name> tests run mythosline-client once
 # through run_client.cmake from this directory, mostly against the stand-in engine playing
 # scripts/<script>, with its standard input from input/<file>, and compare what it prints with
 # expected/<file>; the same expected files serve both platforms. Three do not: client_independent
@@ -23,7 +23,7 @@ set(client_tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp)
 function(client_test name exit_code)
     cmake_parse_arguments(PARSE_ARGV 2 arg "" "STDIN;STDOUT;STDERR;STDERR_MATCHES;LOG" "ARGS")
     string(REPLACE ";" "|" args "${arg_ARGS}")
-    set(options -DCLIENT=$<TARGET_FILE:engine-client> -DFAKE=$<TARGET_FILE:client_fake_engine>
+    set(options -DCLIENT=$<TARGET_FILE:mythosline-client> -DFAKE=$<TARGET_FILE:client_fake_engine>
                 -DEXIT=${exit_code} -DSCRATCH=${client_tmp}/${name})
     if(arg_STDIN)
         list(APPEND options -DSTDIN=${CMAKE_CURRENT_SOURCE_DIR}/input/${arg_STDIN})
@@ -96,9 +96,9 @@ client_test(usage_log_twice 2 ARGS --log <log> --log <log> <fake> scripts/scene.
 # 15. An engine that cannot be started, and a --log file that cannot be written: one line on
 #     standard error each, whose reason is the operating system's and so differs between platforms.
 client_test(no_engine 1 ARGS no-such-dir/no-such-engine scripts/scene.txt
-            STDERR_MATCHES "^engine-client: cannot start 'no-such-dir/no-such-engine': .+$")
+            STDERR_MATCHES "^mythosline-client: cannot start 'no-such-dir/no-such-engine': .+$")
 client_test(log_cannot_open 1 ARGS --log no-such-dir/log.txt <fake> scripts/scene.txt
-            STDERR_MATCHES "^engine-client: cannot write 'no-such-dir/log.txt': .+$")
+            STDERR_MATCHES "^mythosline-client: cannot write 'no-such-dir/log.txt': .+$")
 # 16. The client stands alone.
 add_test(NAME client_independent COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/independent.cmake)
 set_tests_properties(client_independent PROPERTIES LABELS client)
@@ -134,7 +134,7 @@ client_test(between_replies 0 ARGS <fake> scripts/between_replies.txt STDIN betw
 # whether each line was echoed. client/CMakeLists.txt builds it.
 add_test(NAME client_protocol COMMAND client_protocol_test)
 set_tests_properties(client_protocol PROPERTIES LABELS client TIMEOUT 60)
-# The same at a real POSIX terminal: terminal_test.cpp runs engine-client with its standard input on
+# The same at a real POSIX terminal: terminal_test.cpp runs mythosline-client with its standard input on
 # a pseudo-terminal, its standard output on it or in a file, so the check of both streams and of
 # the line's end is the client's own. A Windows console cannot be driven so; it is checked by hand.
 if(NOT WIN32)
@@ -143,7 +143,7 @@ if(NOT WIN32)
         target_compile_options(client_terminal_test PRIVATE -Wall -Wextra)
     endif()
     add_test(NAME client_terminal
-             COMMAND client_terminal_test $<TARGET_FILE:engine-client> $<TARGET_FILE:client_fake_engine>
+             COMMAND client_terminal_test $<TARGET_FILE:mythosline-client> $<TARGET_FILE:client_fake_engine>
                      ${CMAKE_CURRENT_BINARY_DIR}/terminal_output.txt
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(client_terminal PROPERTIES LABELS client TIMEOUT 60)
@@ -184,7 +184,7 @@ client_test(group_continued 0 ARGS <fake> scripts/group_continued.txt STDOUT gro
 function(client_cases name)
     string(REPLACE ";" "|" cases "${ARGN}")
     add_test(NAME client_${name}
-             COMMAND ${CMAKE_COMMAND} -DCLIENT=$<TARGET_FILE:engine-client> -DFAKE=$<TARGET_FILE:client_fake_engine>
+             COMMAND ${CMAKE_COMMAND} -DCLIENT=$<TARGET_FILE:mythosline-client> -DFAKE=$<TARGET_FILE:client_fake_engine>
                      -DSCRATCH=${client_tmp}/${name} -DCASES=${cases}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_client_cases.cmake
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

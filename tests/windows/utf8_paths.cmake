@@ -3,12 +3,12 @@
 # outside code page 1252. It makes <WORK>/Αθήνα-東京/ afresh (Greek and Japanese), copies
 # examples/v5_sample into it as v5_sample, and then, with no ANTHROPIC_API_KEY in any program's
 # environment:
-#   1. `engine validate <copy>` prints "no problems" and exits 0;
-#   2. `engine test <copy>` prints exactly tests/acceptance/expected_test_output.txt and exits 0;
-#   3. `engine-client <engine> <copy> --scripted <copy>/scenes/tests/gate_guard.toml`, given the
+#   1. `mythosline validate <copy>` prints "no problems" and exits 0;
+#   2. `mythosline test <copy>` prints exactly tests/acceptance/expected_test_output.txt and exits 0;
+#   3. `mythosline-client <engine> <copy> --scripted <copy>/scenes/tests/gate_guard.toml`, given the
 #      test case's player line on standard input, prints exactly
 #      tests/acceptance/expected_client_gate_guard.txt, with nothing on standard error, and exits 0;
-#   4. `engine-relay --port 0 <engine> <copy> --scripted <copy>/scenes/tests/gate_guard.toml`, with
+#   4. `mythosline-relay --port 0 <engine> <copy> --scripted <copy>/scenes/tests/gate_guard.toml`, with
 #      an empty standard input, prints exactly one line on standard output,
 #      `character.player http://127.0.0.1:<port>/play/<32 lower-case hexadecimal digits>`, nothing on
 #      standard error, and exits 0. The relay prints a link only once the engine it started has sent
@@ -22,8 +22,8 @@
 # line made from them in the program's active code page: UTF-8 with the manifest, the machine's own
 # code page (1252 on the workflow's runner) without it, where these names cannot be written.
 #   -DENGINE=<path>      the engine executable
-#   -DCLIENT=<path>      engine-client
-#   -DRELAY=<path>       engine-relay
+#   -DCLIENT=<path>      mythosline-client
+#   -DRELAY=<path>       mythosline-relay
 #   -DLINES=<path>       acceptance_player_lines
 #   -DSAMPLE=<dir>       examples/v5_sample
 #   -DACCEPTANCE=<dir>   tests/acceptance, for its helpers and expected outputs
@@ -55,17 +55,17 @@ function(step_failed step what prefix)
 endfunction()
 
 # 1. validate.
-caught_run(validate engine "${WORK}/no_input.txt" "${ENGINE}" validate "${copy}")
+caught_run(validate mythosline "${WORK}/no_input.txt" "${ENGINE}" validate "${copy}")
 if(NOT validate_code STREQUAL "0" OR NOT validate_out STREQUAL "no problems\n" OR NOT validate_err STREQUAL "")
-    step_failed("1. engine validate <copy>" "exit code ${validate_code}; expected 0, \"no problems\" and nothing on standard error" validate)
+    step_failed("1. mythosline validate <copy>" "exit code ${validate_code}; expected 0, \"no problems\" and nothing on standard error" validate)
 endif()
 
 # 2. test.
 file(READ "${ACCEPTANCE}/expected_test_output.txt" expected_test)
 string(REPLACE "\r\n" "\n" expected_test "${expected_test}")
-caught_run(test engine "${WORK}/no_input.txt" "${ENGINE}" test "${copy}")
+caught_run(test mythosline "${WORK}/no_input.txt" "${ENGINE}" test "${copy}")
 if(NOT test_code STREQUAL "0" OR NOT test_out STREQUAL expected_test OR NOT test_err STREQUAL "")
-    step_failed("2. engine test <copy>" "exit code ${test_code}; expected 0, exactly expected_test_output.txt and nothing on standard error" test)
+    step_failed("2. mythosline test <copy>" "exit code ${test_code}; expected 0, exactly expected_test_output.txt and nothing on standard error" test)
 endif()
 
 # 3. The client, with the player line written from the sample itself.
@@ -77,17 +77,17 @@ else()
     string(REPLACE "\r\n" "\n" expected_client "${expected_client}")
     client_run(client "${copy}/${case}" "${WORK}/lines.txt" EXPERIENCE "${copy}")
     if(NOT client_code STREQUAL "0" OR NOT client_out STREQUAL expected_client OR NOT client_err STREQUAL "")
-        step_failed("3. engine-client <engine> <copy> --scripted <copy>/${case}" "exit code ${client_code}; expected 0, exactly expected_client_gate_guard.txt and nothing on standard error" client)
+        step_failed("3. mythosline-client <engine> <copy> --scripted <copy>/${case}" "exit code ${client_code}; expected 0, exactly expected_client_gate_guard.txt and nothing on standard error" client)
     endif()
 endif()
 
 # 4. The relay, which starts the engine on the copy and prints the player's link once it is ready.
 # CMake's regular expressions have no {n}, so the 32 digits are written out.
 string(REPEAT "[0-9a-f]" 32 key_pattern)
-caught_run(relay engine-relay "${WORK}/no_input.txt" "${RELAY}" --port 0 "${ENGINE}" "${copy}" --scripted "${copy}/${case}")
+caught_run(relay mythosline-relay "${WORK}/no_input.txt" "${RELAY}" --port 0 "${ENGINE}" "${copy}" --scripted "${copy}/${case}")
 if(NOT relay_code STREQUAL "0" OR NOT relay_err STREQUAL ""
    OR NOT relay_out MATCHES "^character\\.player http://127\\.0\\.0\\.1:[1-9][0-9]*/play/${key_pattern}\n$")
-    step_failed("4. engine-relay --port 0 <engine> <copy> --scripted <copy>/${case}" "exit code ${relay_code}; expected 0, exactly one line \"character.player http://127.0.0.1:<port>/play/<key>\" and nothing on standard error" relay)
+    step_failed("4. mythosline-relay --port 0 <engine> <copy> --scripted <copy>/${case}" "exit code ${relay_code}; expected 0, exactly one line \"character.player http://127.0.0.1:<port>/play/<key>\" and nothing on standard error" relay)
 endif()
 
 if(NOT failed STREQUAL "")

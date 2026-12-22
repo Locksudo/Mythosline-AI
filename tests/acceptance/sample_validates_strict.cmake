@@ -1,5 +1,5 @@
 # sample_validates_strict: stage five's first "done when" (design sections 2 and 18, D-060), for the
-# sample: `engine validate examples/v5_sample --strict` prints "no problems" and exits 0, so no file
+# sample: `mythosline validate examples/v5_sample --strict` prints "no problems" and exits 0, so no file
 # has a problem and none of the five fixed warnings or the sample's own lint.toml rules gives a
 # warning.
 #   -DENGINE=<path>  the engine executable

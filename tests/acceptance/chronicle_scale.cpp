@@ -1,7 +1,7 @@
 // acceptance_chronicle_scale (BRIEF-S6-19, choice 1; design section 12): the first part of the
 // chronicle-scale test. It writes a copy of the V5 starter grown to 1,000 more entities in its files,
 // plays a long scripted chronicle on it in process, and writes the same chronicle as a test case for
-// the second part, chronicle_scale_within_budget.cmake, to play with `engine test --stats`.
+// the second part, chronicle_scale_within_budget.cmake, to play with `mythosline test --stats`.
 //
 //   acceptance_chronicle_scale <starter directory> <work directory>
 //
@@ -1185,7 +1185,7 @@ std::string test_case_toml(const std::vector<PlayedTurn>& played, const Store& s
         "# Written by acceptance_chronicle_scale (tests/acceptance/chronicle_scale.cpp), which played this\n"
         "# chronicle in process on this copy of the V5 starter, grown to 1,000 more entities in its files,\n"
         "# with every canned reply below and its token figures, a third of the bytes of each request and\n"
-        "# reply. chronicle_scale_within_budget.cmake plays it again with `engine test --stats`. Do not edit.\n"
+        "# reply. chronicle_scale_within_budget.cmake plays it again with `mythosline test --stats`. Do not edit.\n"
         "#\n"
         "# Four sessions, each opened and closed; the session's ceiling is set out of the way, since the\n"
         "# starter's own (2,000,000 tokens in all) would stop the chronicle well before its end.\n";
@@ -1232,7 +1232,7 @@ Response thinker_reply(const Reply& r, int turn, int n) {
     Response out;
     if (!r.text.empty()) out.content.emplace_back(TextBlock{r.text});
     ToolCall call;
-    call.id = "call_" + std::to_string(turn) + "_" + std::to_string(n);  // as engine test names them
+    call.id = "call_" + std::to_string(turn) + "_" + std::to_string(n);  // as mythosline test names them
     call.name = r.call;
     call.args_json = r.args.dump(-1, ' ', false, json::error_handler_t::replace);
     out.content.emplace_back(std::move(call));

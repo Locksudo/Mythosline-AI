@@ -1,1 +1,1 @@
-engine: unknown option '--stats'; usage: engine validate <experience> [--only <directory>] [--strict]
+mythosline: unknown option '--stats'; usage: mythosline validate <experience> [--only <directory>] [--strict]

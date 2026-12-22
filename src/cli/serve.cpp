@@ -1,4 +1,4 @@
-// `engine serve` (BRIEF-S3-05): one session for a front-end, through the API of the design's
+// `mythosline serve` (BRIEF-S3-05): one session for a front-end, through the API of the design's
 // section 15. The front-end sends one JSON message per line on standard input; the engine answers
 // with one per line on standard output, each written and flushed as it happens, and standard
 // output carries nothing else. A live session runs against the Anthropic backend with play's
@@ -683,7 +683,7 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
             std::vector<Problem> problems;
             const TestCase test = read_test_case(*doc, *checked, problems);
             if (!problems.empty()) {
-                sort_problems(problems);  // as engine test prints them
+                sort_problems(problems);  // as mythosline test prints them
                 return not_started(out, err, problems, "the test case has problems");
             }
             for (const TestTurn& turn : test.turns) {
@@ -704,7 +704,7 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
                             test.seed ? Dice::seeded(*test.seed) : Dice::from_list(test.dice), session_opts);
             // Every canned reply is queued before the first turn and handed to the model calls as
             // the session makes them, whatever the player types: each role's replies in its own
-            // queue (BRIEF-S6-10, choice 13), turn by turn in file order, as engine test hands them
+            // queue (BRIEF-S6-10, choice 13), turn by turn in file order, as mythosline test hands them
             // over, the opening's first, and openings' and closings' with the rest (BRIEF-S6-13).
             const auto queue = [&backends](const TestTurn& turn) {
                 if (turn.summary) backends.summary.push(*turn.summary);

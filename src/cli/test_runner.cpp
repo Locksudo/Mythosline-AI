@@ -1,4 +1,4 @@
-// `engine test`: runs every test case of an experience with fixed dice and a scripted backend for
+// `mythosline test`: runs every test case of an experience with fixed dice and a scripted backend for
 // each role (BRIEF-S6-10): the thinker's, the narrator's and the summary's. From BRIEF-S6-13 a test
 // case of an experience with [session] plays its [opening] first, and a turn may close the session
 // or open the next one. From BRIEF-S6-14 a turn may correct an earlier one, which plays the replay

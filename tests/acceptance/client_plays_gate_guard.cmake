@@ -1,16 +1,16 @@
 # client_plays_gate_guard: stage three's first "done when". The client, which links nothing of the
-# engine, starts `engine serve --scripted` on the stage-one scene's test case,
+# engine, starts `mythosline serve --scripted` on the stage-one scene's test case,
 # scenes/tests/gate_guard.toml, sends its one player line, written by acceptance_player_lines, and
 # passes if
 #   - it exits 0 with nothing on standard error;
 #   - its standard output is exactly expected_client_gate_guard.txt, whose last line is
-#     `State digest: <d>`, with <d> the digest `engine test` prints for gate_guard.toml;
+#     `State digest: <d>`, with <d> the digest `mythosline test` prints for gate_guard.toml;
 #   - in its --log file, the narration, reply 4, came in at least two `text` messages, whose texts
 #     joined in order are the narration of the one `turn_end`; and that turn_end's digest is <d>.
 # No network: the replies are the test case's, and ANTHROPIC_API_KEY is removed.
 #   -DENGINE=<path>    the engine executable
 #   -DSAMPLE=<dir>     examples/v5_sample
-#   -DCLIENT=<path>    engine-client
+#   -DCLIENT=<path>    mythosline-client
 #   -DLINES=<path>     acceptance_player_lines
 #   -DWORK=<dir>       a scratch directory, in the build tree; replaced on every run
 #   -DEXPECTED=<file>  expected_client_gate_guard.txt
@@ -24,7 +24,7 @@ set(narration_reply 4)  # the narrator's reply, one past the thinker's three: tw
 
 engine_test_digests()
 if(NOT DEFINED engine_test_digest_${case})
-    message(FATAL_ERROR "engine test printed no PASS line for ${case}")
+    message(FATAL_ERROR "mythosline test printed no PASS line for ${case}")
 endif()
 set(digest "${engine_test_digest_${case}}")
 
@@ -53,7 +53,7 @@ if(NOT run_out STREQUAL expected)
 endif()
 last_line(last "${run_out}")
 if(NOT last STREQUAL "State digest: ${digest}")
-    string(APPEND failed "the last line is '${last}', not 'State digest: ${digest}' as engine test prints\n")
+    string(APPEND failed "the last line is '${last}', not 'State digest: ${digest}' as mythosline test prints\n")
 endif()
 
 # 4. The --log file: the lines received, each after "< ", read one at a time with string(JSON), as
@@ -113,7 +113,7 @@ if(NOT joined STREQUAL narration)
     string(APPEND failed "reply ${narration_reply}'s text messages joined are\n  ${joined}\nbut the turn_end's narration is\n  ${narration}\n")
 endif()
 if(NOT end_digest STREQUAL digest)
-    string(APPEND failed "the turn_end's digest is '${end_digest}', not '${digest}' as engine test prints\n")
+    string(APPEND failed "the turn_end's digest is '${end_digest}', not '${digest}' as mythosline test prints\n")
 endif()
 
 if(NOT failed STREQUAL "")

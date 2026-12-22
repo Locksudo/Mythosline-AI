@@ -34,5 +34,5 @@ endforeach()
 file(REMOVE_RECURSE "${SCRATCH}")
 
 if(NOT failed STREQUAL "")
-    message(FATAL_ERROR "engine validate --only rules failed on:${failed} (see above)")
+    message(FATAL_ERROR "mythosline validate --only rules failed on:${failed} (see above)")
 endif()

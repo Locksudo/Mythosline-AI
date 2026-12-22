@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ttrpg_engine LANGUAGES C CXX)
+project(mythosline LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,10 +51,10 @@ add_subdirectory(relay)
 
 # The UTF-8 manifest in each Windows program (BRIEF-S5-04): the relay's as soon as BRIEF-S5-06 makes
 # its target. Then the Windows-only tests of it, last, so that they see every program.
-engine_utf8_manifest(engine)
-engine_utf8_manifest(engine-client)
-if(TARGET engine-relay)
-    engine_utf8_manifest(engine-relay)
+engine_utf8_manifest(mythosline)
+engine_utf8_manifest(mythosline-client)
+if(TARGET mythosline-relay)
+    engine_utf8_manifest(mythosline-relay)
 endif()
 if(WIN32)
     add_subdirectory(tests/windows)

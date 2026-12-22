@@ -1,6 +1,6 @@
 # Three turns by both players, with no dice rolled: the Storyteller whispers to Ash in the second,
 # and the third continues the session from its save before it is played, so a named turn and a
-# whisper survive a save and a resume. engine test plays it; engine serve refuses it, as it does
+# whisper survive a save and a resume. mythosline test plays it; mythosline serve refuses it, as it does
 # every test case that resumes.
 seed = 1
 

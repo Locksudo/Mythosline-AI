@@ -1,5 +1,5 @@
 # The coterie's house style (design section 18): checks of its own, beyond the engine's, that
-# engine validate gives as warnings and engine validate --strict fails on. Each rule covers the
+# mythosline validate gives as warnings and mythosline validate --strict fails on. Each rule covers the
 # entity files whose paths match `files`. The first four are the sample's (examples/v5_sample/
 # lint.toml); the last is for a table of two. Owned by the lead agent, with experience.toml.
 

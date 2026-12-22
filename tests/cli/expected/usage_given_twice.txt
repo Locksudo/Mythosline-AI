@@ -1,1 +1,1 @@
-engine: '--only' is given twice; usage: engine validate <experience> [--only <directory>] [--strict]
+mythosline: '--only' is given twice; usage: mythosline validate <experience> [--only <directory>] [--strict]

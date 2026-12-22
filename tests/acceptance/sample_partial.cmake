@@ -4,16 +4,16 @@
 #
 # On the first, a line that is not TOML is added at the end of scenes/elysium_gate.toml, the sample's
 # one scene:
-#   - `engine validate <copy> --only rules` prints exactly "no problems" and exits 0: the rules'
+#   - `mythosline validate <copy> --only rules` prints exactly "no problems" and exits 0: the rules'
 #     files and scripts are checked, and are clean, while scenes/ is broken;
-#   - `engine validate <copy> --only scenes` prints exactly the syntax error, at the added line, and
+#   - `mythosline validate <copy> --only scenes` prints exactly the syntax error, at the added line, and
 #     "1 problem", and exits 1;
-#   - `engine validate <copy>` prints the same syntax error, any notes, and a count line starting
+#   - `mythosline validate <copy>` prints the same syntax error, any notes, and a count line starting
 #     "1 problem", and exits 1;
-#   - `engine test <copy>` refuses, as it does for any experience with a problem: its last line is
+#   - `mythosline test <copy>` refuses, as it does for any experience with a problem: its last line is
 #     "tests not run: the experience has problems", and it exits 1.
 # On the second, rules/schema/character.toml gains a value declared with a kind that does not exist:
-#   - `engine validate <copy> --only characters` prints, for each file under characters/ in turn,
+#   - `mythosline validate <copy> --only characters` prints, for each file under characters/ in turn,
 #     one note that it could not be checked because it depends on rules/schema/character.toml, then
 #     "no problems, <n> notes", and exits 0.
 # The line and column of the syntax error's message are worked out here; its wording is the TOML

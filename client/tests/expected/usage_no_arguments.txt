@@ -1,1 +1,1 @@
-engine-client: missing <engine>; usage: engine-client [--log <file>] <engine> <experience> [<serve argument>...]
+mythosline-client: missing <engine>; usage: mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]

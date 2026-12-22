@@ -24,8 +24,8 @@ if(WIN32)
     target_link_libraries(engine_cli PRIVATE psapi)
 endif()
 
-# build/engine (engine.exe on Windows), at the top of the build tree. The generator expression
+# build/mythosline (mythosline.exe on Windows), at the top of the build tree. The generator expression
 # stops a multi-configuration generator from adding a per-configuration directory.
-add_executable(engine main.cpp)
-target_link_libraries(engine PRIVATE engine_cli engine_warnings)
-set_target_properties(engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}$<0:>")
+add_executable(mythosline main.cpp)
+target_link_libraries(mythosline PRIVATE engine_cli engine_warnings)
+set_target_properties(mythosline PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}$<0:>")

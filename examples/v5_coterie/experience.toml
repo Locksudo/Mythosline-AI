@@ -73,7 +73,7 @@ players = ["character.wren", "character.ash"]
 context_tokens = 60000
 session_tokens = 2000000
 
-# Who owns each entry at the top level (design section 18): engine owns --as <owner> reports every
+# Who owns each entry at the top level (design section 18): mythosline owns --as <owner> reports every
 # changed file outside that owner's part. The lead agent owns this file, the rule file lint.toml and
 # README.md; validate warns of any entry at the top level that no line here names.
 [owners]

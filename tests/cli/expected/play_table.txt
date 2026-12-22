@@ -1,1 +1,1 @@
-play is for one player, and this experience has 2 player characters: play it through engine serve with a front-end, such as engine-client
+play is for one player, and this experience has 2 player characters: play it through mythosline serve with a front-end, such as mythosline-client

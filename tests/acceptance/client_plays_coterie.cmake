@@ -1,5 +1,5 @@
 # client_plays_coterie: stage four's sixth "done when". The client, which links nothing of the
-# engine, starts `engine serve --scripted` on the two-player test case, scenes/tests/coterie.toml,
+# engine, starts `mythosline serve --scripted` on the two-player test case, scenes/tests/coterie.toml,
 # and plays it at one terminal: its standard input is the test case's lines as a person types them,
 # each beginning with the whole ID of the character who speaks it and a colon, written by
 # acceptance_player_lines, two by each player in turn. It passes if
@@ -7,7 +7,7 @@
 #   - its standard output is exactly expected_client_coterie.txt, checked by hand against the
 #     client's rules for a group session (BRIEF-S4-03): each message shown once, an action sent to
 #     one player only marked with that player's name, and each whisper as [Whisper for <name>: ...];
-#     its last line is `State digest: <d>`, with <d> the digest `engine test` prints for
+#     its last line is `State digest: <d>`, with <d> the digest `mythosline test` prints for
 #     coterie.toml;
 #   - in its --log file, eight turn_end messages were received, two copies for each of the four
 #     turns; each of the two whispers was received once, by the player it names; and four turn
@@ -18,7 +18,7 @@
 #   -DENGINE=<path>    the engine executable
 #   -DSAMPLE=<dir>     examples/v5_sample
 #   -DCOTERIE=<dir>    examples/v5_coterie
-#   -DCLIENT=<path>    engine-client
+#   -DCLIENT=<path>    mythosline-client
 #   -DLINES=<path>     acceptance_player_lines
 #   -DWORK=<dir>       a scratch directory, in the build tree; replaced on every run
 #   -DEXPECTED=<file>  expected_client_coterie.txt
@@ -39,7 +39,7 @@ set(ash_whisper "Under his calm, Marcus is afraid, and not of you: his eyes keep
 
 engine_test_digests(EXPERIENCE "${COTERIE}")
 if(NOT DEFINED engine_test_digest_${case})
-    message(FATAL_ERROR "engine test printed no PASS line for ${case}")
+    message(FATAL_ERROR "mythosline test printed no PASS line for ${case}")
 endif()
 set(digest "${engine_test_digest_${case}}")
 
@@ -73,7 +73,7 @@ if(NOT run_out STREQUAL expected)
 endif()
 last_line(last "${run_out}")
 if(NOT last STREQUAL "State digest: ${digest}")
-    string(APPEND failed "the last line is '${last}', not 'State digest: ${digest}' as engine test prints\n")
+    string(APPEND failed "the last line is '${last}', not 'State digest: ${digest}' as mythosline test prints\n")
 endif()
 
 # 4. The --log file: each line sent after "> ", each received after "< ", read one at a time with

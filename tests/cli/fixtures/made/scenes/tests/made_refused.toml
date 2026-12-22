@@ -5,7 +5,7 @@
 # max_length of 80. In Wren's next turn action.swear is refused, its run failing, for words past
 # their max_length of 120. Ilse keeps the epithet and voice she was made with, Ash's turn's three
 # rejected calls are within the session's limit, and the state ends as made_by_tool.toml's first
-# turn leaves it. Served through engine serve --scripted, no refused call sends anything: neither a
+# turn leaves it. Served through mythosline serve --scripted, no refused call sends anything: neither a
 # change nor, for the failed run, an action. No die is rolled.
 dice = []
 

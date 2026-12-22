@@ -32,7 +32,7 @@ level: an agent for each of `rules/`, `setting/`, `scenes/` and `characters/`, a
 character's `concept` of at most 100 characters, `knows` written on every character, a fact's
 `text` of at most 500 characters, and a scene's file named `<place>_<spot>`; see
 `examples/v5_sample/README.md`) and one for a table of two: a scene's `characters` lists at most
-three, so that its opening narration leaves room for both players. `engine validate` gives a
+three, so that its opening narration leaves room for both players. `mythosline validate` gives a
 warning for each breach, and `validate --strict` fails on it.
 
 ## The test cases
@@ -52,11 +52,11 @@ warning for each breach, and `validate --strict` fails on it.
   reply is cut short, which gives both players the notice. Ash presses Wren to leave
   (`action.contest`, seen by both), and she takes Willpower damage, which both see. Its opening
   comment works through its dice and what each player is sent; played through
-  `engine serve --scripted`, it ends on the digest `engine test` prints for it.
+  `mythosline serve --scripted`, it ends on the digest `mythosline test` prints for it.
 - `scenes/tests/coterie_resume.toml`: three turns with no die rolled. The Storyteller whispers to
   Ash in the second, and the third continues the session from its save (`resume`) and sets
   Marcus's attitude to -1, so turns that name their player and a whisper made before the stop
-  survive a save and a resume. `engine test` plays it; `engine serve` refuses it, as it does every
+  survive a save and a resume. `mythosline test` plays it; `mythosline serve` refuses it, as it does every
   test case that continues from its save part way through.
 
 ## Layout
@@ -86,20 +86,20 @@ characters/marcus.toml           the gatekeeper, as in the sample: his clan, his
 From the repository root, after building (see the top-level README):
 
 ```
-./build/engine validate examples/v5_coterie --strict
-./build/engine test examples/v5_coterie
+./build/mythosline validate examples/v5_coterie --strict
+./build/mythosline test examples/v5_coterie
 ```
 
 `validate --strict` prints `no problems`: no problem and no warning. `test` prints a `PASS` line
 with the final state's digest for each test case, then `3 tests: 3 passed, 0 failed`. Neither
 needs a network or an API key.
 
-`engine play` is for an experience with one player character, so it refuses this one. To play it
+`mythosline play` is for an experience with one player character, so it refuses this one. To play it
 against the Anthropic API, with your key in `ANTHROPIC_API_KEY`, use the client, which plays both
 players at one terminal:
 
 ```
-./build/engine-client ./build/engine examples/v5_coterie --save <directory>
+./build/mythosline-client ./build/mythosline examples/v5_coterie --save <directory>
 ```
 
 Begin each line with the name of the character who speaks it, `wren:` or `ash:`, as in

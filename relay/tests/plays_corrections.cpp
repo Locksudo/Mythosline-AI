@@ -1,16 +1,16 @@
 // relay_plays_corrections (BRIEF-S6-16, choice 7): protocol 3's corrections and the host's close,
 // played through the relay over HTTP with the real engine. The two-player example's test case
 // scenes/tests/corrections.toml is played on the local machine, with no other network and no API
-// key, and what each seat receives is compared with what `engine serve --scripted` sends that viewer,
+// key, and what each seat receives is compared with what `mythosline serve --scripted` sends that viewer,
 // less the digest.
 //
-//   relay_plays_corrections <engine> <engine-relay> <examples/v5_coterie> <scratch directory>
+//   relay_plays_corrections <engine> <mythosline-relay> <examples/v5_coterie> <scratch directory>
 //
 // 1. The test case's three turn lines, its two corrections and a close, as the relay builds them,
-//    are sent to `engine serve --scripted` directly, and every message it sends is kept: those that
+//    are sent to `mythosline serve --scripted` directly, and every message it sends is kept: those that
 //    name a viewer, less `digest`, are what each seat must receive, and the rest are the narration
 //    flags, which no seat may receive. The lines and notes are written out here, since this test
-//    reads no TOML, and each is checked to be in the test case's file as it stands. `engine test`
+//    reads no TOML, and each is checked to be in the test case's file as it stands. `mythosline test`
 //    gives the state digest.
 // 2. The relay is started with --port 0, --log and its standard error in a file, on the same test
 //    case; it prints two links, and both seats join.
@@ -31,9 +31,9 @@
 // 7. The host types /close at the relay's standard input, which is never ended: both seats receive
 //    `closing` and `ended`, both streams close, and the relay exits with the engine's 0.
 // 8. Each seat's messages, less `ended`, Ash's refusals and the engine's refusal of turn 9, are
-//    exactly what `engine serve` sent that viewer less `digest`, and none is a flag; the relay's log
+//    exactly what `mythosline serve` sent that viewer less `digest`, and none is a flag; the relay's log
 //    holds the lines sent, each naming its seat's character, then every line the engine sent, flags
-//    included; the digest of its last turn_end is the one `engine test` prints.
+//    included; the digest of its last turn_end is the one `mythosline test` prints.
 #include <map>
 #include <string>
 #include <vector>
@@ -112,7 +112,7 @@ std::string flag_line(const json& flag) {
 
 int main(int argc, char** argv) {
     start_test("relay_plays_corrections");
-    require(argc == 5, "usage: relay_plays_corrections <engine> <engine-relay> <examples/v5_coterie> "
+    require(argc == 5, "usage: relay_plays_corrections <engine> <mythosline-relay> <examples/v5_coterie> "
                        "<scratch directory>");
     forget_api_key();
     const std::string engine = argv[1];
@@ -134,10 +134,10 @@ int main(int argc, char** argv) {
     std::vector<std::string> served;
     {
         Child serve(engine, {"serve", coterie, "--scripted", test_case});
-        for (const Sent& sent : kSent) require(serve.write(message_for(sent).dump() + "\n"), "cannot write to engine serve");
-        require(serve.write(close.dump() + "\n"), "cannot write to engine serve");
+        for (const Sent& sent : kSent) require(serve.write(message_for(sent).dump() + "\n"), "cannot write to mythosline serve");
+        require(serve.write(close.dump() + "\n"), "cannot write to mythosline serve");
         // After the close, the engine reads nothing more and exits by itself.
-        require(serve.finish(60s, "engine serve") == 0, "engine serve --scripted did not exit with 0");
+        require(serve.finish(60s, "mythosline serve") == 0, "mythosline serve --scripted did not exit with 0");
         served = serve.lines();
     }
     std::map<std::string, std::vector<json>> expected;
@@ -147,33 +147,33 @@ int main(int argc, char** argv) {
         if (message.contains("viewer")) {
             expected[message["viewer"].get<std::string>()].push_back(without_digest(message));
         } else {
-            require(type_of(message) == "flag", "engine serve sent a message with no viewer: " + line);
+            require(type_of(message) == "flag", "mythosline serve sent a message with no viewer: " + line);
             flags.push_back(message);
         }
     }
     require(expected.size() == 2 && expected.count(kWren) == 1 && expected.count(kAsh) == 1,
-            "engine serve did not address its messages to Wren and Ash alone");
-    require(!flags.empty(), "engine serve sent no flag, so this test cannot show that no seat receives one");
+            "mythosline serve did not address its messages to Wren and Ash alone");
+    require(!flags.empty(), "mythosline serve sent no flag, so this test cannot show that no seat receives one");
     for (const char* type : {"correction", "turn_replaced", "closing"}) {
         require(count_type_of(expected[kWren], type) == 1,
-                std::string("engine serve did not send Wren one ") + type + " message");
+                std::string("mythosline serve did not send Wren one ") + type + " message");
     }
-    note("engine serve sent " + std::to_string(expected[kWren].size()) + " messages to Wren, " +
+    note("mythosline serve sent " + std::to_string(expected[kWren].size()) + " messages to Wren, " +
          std::to_string(expected[kAsh].size()) + " to Ash and " + std::to_string(flags.size()) + " flag(s)");
 
     std::string digest;
     {
         Child tested(engine, {"test", coterie});
-        require(tested.finish(60s, "engine test") == 0, "engine test did not exit with 0");
+        require(tested.finish(60s, "mythosline test") == 0, "mythosline test did not exit with 0");
         const std::string prefix = "PASS " + kCase + " (state ";
         for (const std::string& line : tested.lines()) {
             if (line.rfind(prefix, 0) == 0 && line.size() == prefix.size() + 17 && line.back() == ')') {
                 digest = line.substr(prefix.size(), 16);
             }
         }
-        require(!digest.empty(), "engine test printed no PASS line for " + kCase);
+        require(!digest.empty(), "mythosline test printed no PASS line for " + kCase);
     }
-    note("engine test: state " + digest);
+    note("mythosline test: state " + digest);
 
     // 2. The relay, and both seats.
     const std::string log_path = work + "/relay.log";
@@ -312,10 +312,10 @@ int main(int argc, char** argv) {
         require(type_of(message) != "relay" && type_of(message) != "error",
                 "step 8: Wren received a refusal of Ash's: " + message.dump());
     }
-    require_same_messages(wren_messages, expected[kWren], "step 8, Wren's messages against engine serve's");
-    require_same_messages(ash_messages, expected[kAsh], "step 8, Ash's messages against engine serve's");
+    require_same_messages(wren_messages, expected[kWren], "step 8, Wren's messages against mythosline serve's");
+    require_same_messages(ash_messages, expected[kAsh], "step 8, Ash's messages against mythosline serve's");
     note("step 8: Wren received " + std::to_string(wren_messages.size()) + " and Ash " +
-         std::to_string(ash_messages.size()) + " of engine serve's messages, exactly, less the digest");
+         std::to_string(ash_messages.size()) + " of mythosline serve's messages, exactly, less the digest");
 
     // The log: the lines sent, and every line the engine sent, flags and digests included.
     std::vector<json> sent;
@@ -342,9 +342,9 @@ int main(int argc, char** argv) {
         if (type_of(message) == "turn_end") last_digest = message.value("digest", std::string());
         engine_lines.push_back(line);
     }
-    require(engine_lines == served, "step 8: the lines the log received, less the refusal, are not engine serve's");
+    require(engine_lines == served, "step 8: the lines the log received, less the refusal, are not mythosline serve's");
     require(last_digest == digest, "step 8: the log's last turn_end carries the digest " + last_digest + ", not " +
-                                       digest + " as engine test prints");
+                                       digest + " as mythosline test prints");
     std::string flags_wanted;
     for (const json& flag : flags) flags_wanted += flag_line(flag);
     require(read_file(error_path) == flags_wanted,

@@ -1,5 +1,5 @@
 # broken_reference_reported: in a copy of the sample, the scene's reference to character.marcus
-# becomes character.marcuss; `engine validate` on the copy must print exactly
+# becomes character.marcuss; `mythosline validate` on the copy must print exactly
 #
 #   scenes/elysium_gate.toml:<line>:<column>: unknown reference 'character.marcuss'
 #   1 problem

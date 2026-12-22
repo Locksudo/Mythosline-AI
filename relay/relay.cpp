@@ -196,7 +196,7 @@ bool whole_number(const std::string& text, std::size_t& value) {
 }
 
 void warn(const std::string& what, const std::string& line) {
-    client::platform::write_error("engine-relay: " + what + ": " + line + "\n");
+    client::platform::write_error("mythosline-relay: " + what + ": " + line + "\n");
 }
 
 // One open stream: where it has got to in its seat's messages, and when it last sent anything.
@@ -320,7 +320,7 @@ void Relay::host_close() {
         }
     }
     if (already) {
-        client::platform::write_error("engine-relay: the session is already closing\n");
+        client::platform::write_error("mythosline-relay: the session is already closing\n");
         return;
     }
     write_queued(kCloseMessage);
@@ -443,7 +443,7 @@ void Relay::handle(const std::string& line) {
 
 bool Relay::seat_players() {
     if (readies_.empty()) {
-        client::platform::write_error("engine-relay: the engine's output does not begin with ready, so no seat can be made\n");
+        client::platform::write_error("mythosline-relay: the engine's output does not begin with ready, so no seat can be made\n");
         host_end();
         return false;
     }
@@ -458,7 +458,7 @@ bool Relay::seat_players() {
         unsigned char bytes[16];
         std::string reason;
         if (!system::random_bytes(bytes, sizeof bytes, reason)) {
-            client::platform::write_error("engine-relay: cannot make a key: " + reason + "\n");
+            client::platform::write_error("mythosline-relay: cannot make a key: " + reason + "\n");
             key_failed_ = true;
             host_end();
             return false;

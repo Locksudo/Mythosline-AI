@@ -84,7 +84,7 @@ struct TurnListener {
     // made them: through on_create for an entity it made, and through on_operation for the rest.
     std::function<void(const AppliedAction& action)> on_action;
     // An operation was applied to the store, and `now` is the value's contents after it. Feeds the
-    // state feed (design section 15), which `engine serve` filters by audience (design section 17).
+    // state feed (design section 15), which `mythosline serve` filters by audience (design section 17).
     // Never called for a create, which goes to on_create.
     std::function<void(const Op& op, const Value& now)> on_operation;
     // A notice, at the moment it is added to TurnResult::notices.

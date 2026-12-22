@@ -1,7 +1,7 @@
-# serve_within_budget: stage three's sixth "done when", for `engine serve`. The client plays the
-# longest sample session, scenes/tests/long_session.toml, through `engine serve --scripted ...
+# serve_within_budget: stage three's sixth "done when", for `mythosline serve`. The client plays the
+# longest sample session, scenes/tests/long_session.toml, through `mythosline serve --scripted ...
 # --stats` with the test case's player lines, written by acceptance_player_lines. It passes if the
-# client exits 0, its last line is `State digest: <d>` with <d> the digest `engine test` prints
+# client exits 0, its last line is `State digest: <d>` with <d> the digest `mythosline test` prints
 # for the file, so the whole session was played, and its standard error, which carries the
 # engine's, is the two stats lines serve writes when the session ends, within the design's
 # hardware budget (DESIGN.md section 3): the engine's peak resident memory above 0 and under
@@ -13,7 +13,7 @@
 # within_budget, proves the budget on the machine that runs the tests.
 #   -DENGINE=<path>  the engine executable
 #   -DSAMPLE=<dir>   examples/v5_sample
-#   -DCLIENT=<path>  engine-client
+#   -DCLIENT=<path>  mythosline-client
 #   -DLINES=<path>   acceptance_player_lines
 #   -DWORK=<dir>     a scratch directory, in the build tree; replaced on every run
 include(${CMAKE_CURRENT_LIST_DIR}/run_client.cmake)
@@ -24,7 +24,7 @@ set(case scenes/tests/long_session.toml)
 
 engine_test_digests()
 if(NOT DEFINED engine_test_digest_${case})
-    message(FATAL_ERROR "engine test printed no PASS line for ${case}")
+    message(FATAL_ERROR "mythosline test printed no PASS line for ${case}")
 endif()
 set(digest "${engine_test_digest_${case}}")
 
@@ -41,7 +41,7 @@ if(NOT run_code STREQUAL "0")
 endif()
 last_line(last "${run_out}")
 if(NOT last STREQUAL "State digest: ${digest}")
-    message(FATAL_ERROR "the last line is '${last}', not 'State digest: ${digest}' as engine test prints")
+    message(FATAL_ERROR "the last line is '${last}', not 'State digest: ${digest}' as mythosline test prints")
 endif()
 
 # serve writes the peak in whole megabytes, rounded up, and the slowest turn in milliseconds with

@@ -1,5 +1,5 @@
-engine-client [--log <file>] <engine> <experience> [<serve argument>...]
-engine-client --help
+mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]
+mythosline-client --help
 
 At the prompt:
   /quit                            stop playing, leaving the session open

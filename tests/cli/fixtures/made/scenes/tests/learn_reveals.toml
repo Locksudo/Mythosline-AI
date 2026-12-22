@@ -1,6 +1,6 @@
 # A value seen through a list (BRIEF-S6-05; rules/schema/fact.toml's seen_through = "knows"): Wren
 # learns fact.marcus_debt, which only Marcus knows at the start, and action.learn adds it to her
-# knows. Served through engine serve --scripted, the change of her knows reaches Wren alone, as its
+# knows. Served through mythosline serve --scripted, the change of her knows reaches Wren alone, as its
 # owner, and straight after it Wren alone is sent the fact's text, which she may now see; Ash is
 # sent nothing about it. The call itself is seen by no player. (fact.prince is known to both Wren
 # and Ash from the start, so learning it would widen nothing.) No die is rolled.

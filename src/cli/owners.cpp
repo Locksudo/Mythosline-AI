@@ -1,4 +1,4 @@
-// `engine snapshot` and `engine owns` (BRIEF-S5-03; design section 18, D-019): how an authoring
+// `mythosline snapshot` and `mythosline owns` (BRIEF-S5-03; design section 18, D-019): how an authoring
 // agent shows that it changed only the files it owns. Neither reads version control.
 //
 // Both list an experience's files with one walk: every ordinary file at any depth, in byte order of
@@ -69,7 +69,7 @@ struct OpenDirectory {
 };
 
 // What the walk found: each file's path from the experience root ('/' separators) and on disk.
-// `error` is empty, or the one thing that stopped it, as snapshot prints it after "engine: ".
+// `error` is empty, or the one thing that stopped it, as snapshot prints it after "mythosline: ".
 struct Walk {
     std::vector<std::pair<std::string, fs::path>> files;
     std::string error;
@@ -156,7 +156,7 @@ std::optional<std::uint64_t> hash_file(const fs::path& path, std::string& buffer
 
 // Every file of the experience by its path from the root ('/' separators), with its hash, sorted by
 // path in byte order. Returns "" or the one thing that stopped it, as snapshot prints it after
-// "engine: ".
+// "mythosline: ".
 std::string list_files(const fs::path& root, std::map<std::string, std::uint64_t>& files) {
     const std::string shown = utf8_of(root);
     std::error_code ec;
@@ -182,7 +182,7 @@ std::string list_files(const fs::path& root, std::map<std::string, std::uint64_t
 // A usage error found once owns has read the experience or the snapshot: one line on standard
 // error, nothing on standard output, exit code 2, as main.cpp answers one on the command line.
 int owns_usage_error(Output& err, const std::string& reason) {
-    err.line("engine: " + reason + "; usage: " + kOwnsUsage);
+    err.line("mythosline: " + reason + "; usage: " + kOwnsUsage);
     return 2;
 }
 
@@ -232,7 +232,7 @@ int run_snapshot(const std::filesystem::path& experience, Output& out, Output& e
     std::map<std::string, std::uint64_t> files;
     const std::string error = list_files(experience, files);
     if (!error.empty()) {
-        err.line("engine: " + error);
+        err.line("mythosline: " + error);
         return 1;
     }
     for (const auto& [path, hash] : files) out.line(to_hex16(hash) + " " + path);
@@ -254,7 +254,7 @@ int run_owns(const OwnsOptions& opts, Input& in, Output& out, Output& err) {
         const fs::file_status status = fs::status(opts.experience, ec);
         const std::string shown = utf8_of(opts.experience);
         if (ec || !fs::is_directory(status)) {
-            err.line("engine: " + cannot_read(shown, ec ? ec.message() : std::string("not a directory")));
+            err.line("mythosline: " + cannot_read(shown, ec ? ec.message() : std::string("not a directory")));
             return 1;
         }
     }
@@ -282,7 +282,7 @@ int run_owns(const OwnsOptions& opts, Input& in, Output& out, Output& err) {
         std::map<std::string, std::uint64_t> now;
         const std::string error = list_files(opts.experience, now);
         if (!error.empty()) {
-            err.line("engine: " + error);
+            err.line("mythosline: " + error);
             return 1;
         }
         for (const auto& [path, hash] : now) {

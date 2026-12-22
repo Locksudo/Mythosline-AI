@@ -1,9 +1,9 @@
-# coterie_serve_within_budget: stage four's last "done when", its hardware budget: "engine serve
+# coterie_serve_within_budget: stage four's last "done when", its hardware budget: "mythosline serve
 # stays within the hardware budget in section 3 playing the two-player test case". As
 # serve_within_budget does for the sample's longest session, the client plays the two-player test
-# case, scenes/tests/coterie.toml, through `engine serve --scripted ... --stats`, with the lines a
+# case, scenes/tests/coterie.toml, through `mythosline serve --scripted ... --stats`, with the lines a
 # person types at one terminal, written by acceptance_player_lines. It passes if the client exits 0,
-# its last line is `State digest: <d>` with <d> the digest `engine test` prints for the file, so the
+# its last line is `State digest: <d>` with <d> the digest `mythosline test` prints for the file, so the
 # whole session was played, and its standard error, which carries the engine's, is the two stats
 # lines serve writes when the session ends, within the design's hardware budget (DESIGN.md section
 # 3): the engine's peak resident memory above 0 and under 100 MB, and its slowest turn, not
@@ -17,7 +17,7 @@
 #   -DENGINE=<path>   the engine executable
 #   -DSAMPLE=<dir>    examples/v5_sample
 #   -DCOTERIE=<dir>   examples/v5_coterie
-#   -DCLIENT=<path>   engine-client
+#   -DCLIENT=<path>   mythosline-client
 #   -DLINES=<path>    acceptance_player_lines
 #   -DWORK=<dir>      a scratch directory, in the build tree; replaced on every run
 include(${CMAKE_CURRENT_LIST_DIR}/run_client.cmake)
@@ -31,7 +31,7 @@ set(case scenes/tests/coterie.toml)
 
 engine_test_digests(EXPERIENCE "${COTERIE}")
 if(NOT DEFINED engine_test_digest_${case})
-    message(FATAL_ERROR "engine test printed no PASS line for ${case}")
+    message(FATAL_ERROR "mythosline test printed no PASS line for ${case}")
 endif()
 set(digest "${engine_test_digest_${case}}")
 
@@ -48,7 +48,7 @@ if(NOT run_code STREQUAL "0")
 endif()
 last_line(last "${run_out}")
 if(NOT last STREQUAL "State digest: ${digest}")
-    message(FATAL_ERROR "the last line is '${last}', not 'State digest: ${digest}' as engine test prints")
+    message(FATAL_ERROR "the last line is '${last}', not 'State digest: ${digest}' as mythosline test prints")
 endif()
 
 # serve writes the peak in whole megabytes, rounded up, and the slowest turn in milliseconds with

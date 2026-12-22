@@ -1,5 +1,5 @@
 # coterie_validates_strict: stage five's first "done when" (design sections 2 and 18, D-060), for the
-# two-player example: `engine validate examples/v5_coterie --strict` prints "no problems" and exits
+# two-player example: `mythosline validate examples/v5_coterie --strict` prints "no problems" and exits
 # 0, as sample_validates_strict proves for the sample.
 #   -DENGINE=<path>   the engine executable
 #   -DSAMPLE=<dir>    examples/v5_sample

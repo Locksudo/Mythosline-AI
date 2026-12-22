@@ -1,4 +1,4 @@
-// Sessions served (BRIEF-S6-13, test 5): `engine serve --scripted`, through run_serve. On
+// Sessions served (BRIEF-S6-13, test 5): `mythosline serve --scripted`, through run_serve. On
 // fixtures/sessions's served.toml, a table of two, the session's opening is played as soon as ready
 // and state are sent, before any line is answered: opening to each player, action.wake, and its
 // turn_end. A turn of Wren's follows; then a close is answered with closing to each player and the

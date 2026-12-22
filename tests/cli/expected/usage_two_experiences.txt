@@ -1,1 +1,1 @@
-engine: unexpected argument 'fixtures/mixed'; usage: engine validate <experience> [--only <directory>] [--strict]
+mythosline: unexpected argument 'fixtures/mixed'; usage: mythosline validate <experience> [--only <directory>] [--strict]

@@ -1,8 +1,8 @@
 # The command-line tests' serve experience (BRIEF-S3-05): one crypt, one vampire in it holding a
 # value of every kind, and two actions, a hunt and a Rouse check. Its own ceiling on tokens per
 # session is far above what its test cases use, except where a test case sets a smaller one.
-# scenes/tests holds the runs that pass under engine test, each also played through
-# engine serve --scripted; failing/tests holds the one that cannot pass, whose dice list runs out.
+# scenes/tests holds the runs that pass under mythosline test, each also played through
+# mythosline serve --scripted; failing/tests holds the one that cannot pass, whose dice list runs out.
 name = "Serve Crypt"
 start = "scene.crypt"
 storyteller = "You are the Storyteller."

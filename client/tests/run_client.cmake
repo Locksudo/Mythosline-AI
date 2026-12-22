@@ -1,8 +1,8 @@
-# Runs engine-client once and checks what it did (BRIEF-S3-02), in the manner of
+# Runs mythosline-client once and checks what it did (BRIEF-S3-02), in the manner of
 # tests/cli/run_engine.cmake. Run with cmake -P from client/tests, so a script's path is
 # scripts/<name>.
 #
-#   -DCLIENT=<path>          engine-client
+#   -DCLIENT=<path>          mythosline-client
 #   -DFAKE=<path>            the stand-in engine, client_fake_engine: put for each <fake> in ARGS
 #   -DARGS=<a|b|c>           the client's arguments, separated by '|' (a ';' would split the add_test
 #                            command); <log> in them is the path of the --log file
@@ -136,5 +136,5 @@ endif()
 if(NOT failed STREQUAL "")
     string(REPLACE "|" " " shown "${ARGS}")
     message("${failed}")  # as it is: FATAL_ERROR would rewrap the output's lines
-    message(FATAL_ERROR "engine-client ${shown}: see above")
+    message(FATAL_ERROR "mythosline-client ${shown}: see above")
 endif()

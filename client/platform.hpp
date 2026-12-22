@@ -1,7 +1,7 @@
 // What differs between the platforms (BRIEF-S3-02): the engine as a child process, and the
 // client's own standard streams. platform_posix.cpp and platform_windows.cpp each define all of
 // it, and client/CMakeLists.txt compiles exactly one of them into the static library
-// client_platform, which engine-client and the relay (BRIEF-S5-06) both link. It stays outside
+// client_platform, which mythosline-client and the relay (BRIEF-S5-06) both link. It stays outside
 // the engine: it includes no engine header.
 #pragma once
 #include <cstddef>

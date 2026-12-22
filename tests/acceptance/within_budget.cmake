@@ -1,4 +1,4 @@
-# within_budget: `engine test examples/v5_sample --stats` passes, and its two stats lines are within
+# within_budget: `mythosline test examples/v5_sample --stats` passes, and its two stats lines are within
 # the design's hardware budget (DESIGN.md section 3): peak resident memory under 100 MB, and the
 # slowest turn, not counting a model call (the scripted backend answers at once), under 50 ms.
 #   -DENGINE=<path>  the engine executable

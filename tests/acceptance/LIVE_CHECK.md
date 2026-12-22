@@ -1,10 +1,10 @@
 # Live checks (by hand)
 
 The automated acceptance tests (`ctest -L acceptance`) never reach the network. These checks are the
-ones that do: a person with an Anthropic API key plays the sample experience, with `engine play` in
-parts 1 and 2 and through `engine-client` in part 3, and the two-player example,
-`examples/v5_coterie`, through `engine-client` in part 4 and through the relay, `engine-relay`, in
-two browsers in part 5, and the V5 starter, `examples/v5_starter`, with `engine play` in part 6, on
+ones that do: a person with an Anthropic API key plays the sample experience, with `mythosline play` in
+parts 1 and 2 and through `mythosline-client` in part 3, and the two-player example,
+`examples/v5_coterie`, through `mythosline-client` in part 4 and through the relay, `mythosline-relay`, in
+two browsers in part 5, and the V5 starter, `examples/v5_starter`, with `mythosline play` in part 6, on
 each platform. Part 1 is stage one's check, of saving, stopping and continuing a session; part 2 is
 stage two's, of caching, the ceiling on tokens and folding; part 3 is stage three's, of playing
 through the client and the front-end API; part 4 is stage four's, of two players at one terminal,
@@ -87,7 +87,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directory `C:/Temp/v5_save
 
    ```
    rm -rf /tmp/v5_save
-   ./build/engine play examples/v5_sample --save /tmp/v5_save
+   ./build/mythosline play examples/v5_sample --save /tmp/v5_save
    ```
 
    It prints `New session saved in /tmp/v5_save.`, then `scene.elysium_gate`, then the prompt `> `.
@@ -122,7 +122,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directory `C:/Temp/v5_save
 4. **Continue it.** Run the same command again:
 
    ```
-   ./build/engine play examples/v5_sample --save /tmp/v5_save
+   ./build/mythosline play examples/v5_sample --save /tmp/v5_save
    ```
 
    It prints `Continuing the saved session.`, then `scene.elysium_gate` and the prompt. Play one
@@ -161,7 +161,7 @@ through the console's wide-character interface, whatever the console's code page
    ```
    set PATH=C:\msys64\ucrt64\bin;%PATH%
    set ANTHROPIC_API_KEY=<your key>
-   build\engine.exe play examples/v5_sample --save C:/Temp/v5_console
+   build\mythosline.exe play examples/v5_sample --save C:/Temp/v5_console
    ```
 
    (The first line lets Windows find the UCRT64 libraries the engine needs. Delete
@@ -226,7 +226,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
 
    ```
    rm -rf /tmp/v5_cache
-   ./build/engine play examples/v5_sample --save /tmp/v5_cache
+   ./build/mythosline play examples/v5_sample --save /tmp/v5_cache
    ```
 
    Play three turns that each call for a check, for example:
@@ -273,7 +273,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
 2. **The ceiling.** Continue the same save with a ceiling of 1 token:
 
    ```
-   ./build/engine play examples/v5_sample --save /tmp/v5_cache --session-tokens 1
+   ./build/mythosline play examples/v5_sample --save /tmp/v5_cache --session-tokens 1
    ```
 
    It prints `Continuing the saved session.`, then `scene.elysium_gate` and the prompt. Type a
@@ -287,7 +287,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
    without the option, under the experience's own ceiling of 2000000 tokens:
 
    ```
-   ./build/engine play examples/v5_sample --save /tmp/v5_cache
+   ./build/mythosline play examples/v5_sample --save /tmp/v5_cache
    ```
 
    Play one turn: it plays normally. Type `/quit`; the `Model use:` line counts this run's calls.
@@ -296,7 +296,7 @@ On Windows, use the "MSYS2 UCRT64" shell and the save directories under `C:/Temp
 
    ```
    rm -rf /tmp/v5_fold
-   ./build/engine play examples/v5_sample --save /tmp/v5_fold --context-tokens 1000
+   ./build/mythosline play examples/v5_sample --save /tmp/v5_fold --context-tokens 1000
    ```
 
    The fixed part of the sample's context, the system text and the tools, is more than 1000
@@ -340,7 +340,7 @@ the gist of the last summary in step 3. Leave the key out.
 
 Part 3 proves the stage-three condition "a session played through the client against the
 Anthropic backend shows its narration as it arrives, and can be saved, stopped and continued
-through the API". It plays the sample through `engine-client`, which starts `engine serve` as a
+through the API". It plays the sample through `mythosline-client`, which starts `mythosline serve` as a
 child process and talks to it in the API's messages; the narration comes from the provider's
 stream, a few words at a time. It makes about as many model calls as part 1, charged to the key in
 the same way.
@@ -367,13 +367,13 @@ None is a failure.
 ### Before you start
 
 - As for part 1: build in Release with the Anthropic backend, check `ctest --test-dir build`
-  passes (the build makes `build/engine-client` too), run every command from the repository root,
+  passes (the build makes `build/mythosline-client` too), run every command from the repository root,
   and put the key only into the environment variable (part 1's step 1). The client passes its
   environment on to the engine, so the key is never on a command line.
 - Part 3 makes the save `/tmp/v5_serve` and the log `/tmp/v5_serve.log` on Linux, and
   `C:/Temp/v5_serve` and `C:/Temp/v5_serve.log` on Windows. On Windows `C:/Temp` must exist: the
   client opens its log before it starts the engine, and in a directory that does not exist it
-  stops at once with `engine-client: cannot write 'C:/Temp/v5_serve.log': No such file or
+  stops at once with `mythosline-client: cannot write 'C:/Temp/v5_serve.log': No such file or
   directory`. Parts 1 and 2 make it; otherwise `mkdir -p C:/Temp` in the UCRT64 shell.
 
 ### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
@@ -391,7 +391,7 @@ a console.
 
    ```
    rm -rf /tmp/v5_serve
-   ./build/engine-client --log /tmp/v5_serve.log ./build/engine examples/v5_sample --save /tmp/v5_serve
+   ./build/mythosline-client --log /tmp/v5_serve.log ./build/mythosline examples/v5_sample --save /tmp/v5_serve
    ```
 
    It prints `Playing V5 Sample: The Elysium Gate (scene.elysium_gate).` and the prompt `> `. Play
@@ -463,7 +463,7 @@ a console.
 
    ```
    grep -c '"t":"usage"' /tmp/v5_serve/log.jsonl
-   ./build/engine-client ./build/engine examples/v5_sample --save /tmp/v5_serve --session-tokens 1
+   ./build/mythosline-client ./build/mythosline examples/v5_sample --save /tmp/v5_serve --session-tokens 1
    ```
 
    It prints the `Continuing` line. Type a turn, such as `I wait for him to answer.`. It ends at
@@ -477,7 +477,7 @@ a console.
 5. In `cmd.exe`, from the repository root, with `PATH` and the key set as in part 1's step 6:
 
    ```
-   build\engine-client.exe build/engine.exe examples/v5_sample --save C:/Temp/v5_serve_console
+   build\mythosline-client.exe build/mythosline.exe examples/v5_sample --save C:/Temp/v5_serve_console
    ```
 
    (Delete `C:\Temp\v5_serve_console` first if it is left from an earlier check.) Type
@@ -507,7 +507,7 @@ the step again.
 
    ```
    cd client\tests
-   ..\..\build\engine-client.exe ..\..\build\client\tests\client_fake_engine.exe scripts/scene.txt
+   ..\..\build\mythosline-client.exe ..\..\build\client\tests\client_fake_engine.exe scripts/scene.txt
    ```
 
    It prints `Playing V5 Sample: The Elysium Gate (scene.elysium_gate).` and the prompt `> `. Type
@@ -521,7 +521,7 @@ the step again.
 7. **Typing at the console, the output in a file.** Still in `client\tests`:
 
    ```
-   ..\..\build\engine-client.exe ..\..\build\client\tests\client_fake_engine.exe scripts/scene.txt > C:\Temp\client_scene.txt
+   ..\..\build\mythosline-client.exe ..\..\build\client\tests\client_fake_engine.exe scripts/scene.txt > C:\Temp\client_scene.txt
    ```
 
    Nothing shows but what you type. Type the scene's line, then **Enter**; then **Ctrl+Z**, then
@@ -554,7 +554,7 @@ its two counts were the same; and on Windows the results of steps 5, 6 and 7. Le
 Part 4 proves the stage-four condition "a session played through the client against the Anthropic
 backend with two players at one terminal can be saved, stopped and continued, and shows each
 whisper marked with its player". It plays the two-player example, `examples/v5_coterie` (Wren and
-Ash at the gate of Elysium; see its `README.md`), through `engine-client`, one person typing for
+Ash at the gate of Elysium; see its `README.md`), through `mythosline-client`, one person typing for
 both players: each line begins with the name of the character who speaks it. The engine sends each
 player their own copy of every message that player may see, and the client shows each message
 once, marking an action sent to one player only and each whisper with the player it was for. It
@@ -585,7 +585,7 @@ that window an empty line shows after the line you typed when what follows it is
 
    ```
    rm -rf /tmp/v5_coterie
-   ./build/engine-client --log /tmp/v5_coterie.log ./build/engine examples/v5_coterie --save /tmp/v5_coterie
+   ./build/mythosline-client --log /tmp/v5_coterie.log ./build/mythosline examples/v5_coterie --save /tmp/v5_coterie
    ```
 
    It prints `Playing V5 Coterie: Two at the Gate (scene.elysium_gate).`, then
@@ -700,7 +700,7 @@ that window an empty line shows after the line you typed when what follows it is
    rm -rf /tmp/v5_coterie_format2
    cp -r /tmp/v5_coterie /tmp/v5_coterie_format2
    sed -i 's/"format":3/"format":2/' /tmp/v5_coterie_format2/header.json
-   ./build/engine-client ./build/engine examples/v5_coterie --save /tmp/v5_coterie_format2
+   ./build/mythosline-client ./build/mythosline examples/v5_coterie --save /tmp/v5_coterie_format2
    echo $?
    ```
 
@@ -740,7 +740,7 @@ Windows).
 
 Part 5 proves the stage-five condition "a live two-player session through the relay can be saved,
 stopped and continued". It plays the two-player example, `examples/v5_coterie`, through the relay,
-`engine-relay`, which starts `engine serve` as a child process, as the client does, and prints one
+`mythosline-relay`, which starts `mythosline serve` as a child process, as the client does, and prints one
 link for each player character; each player plays their seat in a web browser, from their link.
 Here one person plays both seats, in two browsers on the same machine. The engine sends each player
 their own copy of every message that player may see, and the relay passes each copy to that
@@ -759,7 +759,7 @@ relay prints it in its terminal as `flag: turn <n>: <kind>: <words>`. None is a 
 ### Before you start
 
 - As for part 4: build in Release with the Anthropic backend, check `ctest --test-dir build`
-  passes (the build makes `build/engine-relay` and, beside it, the page, `build/page.html`), run
+  passes (the build makes `build/mythosline-relay` and, beside it, the page, `build/page.html`), run
   every command from the repository root, and put the key only into the environment variable
   (part 1's step 1). The relay passes its environment on to the engine, so the key is never on a
   command line, and it never reaches a browser.
@@ -772,20 +772,20 @@ relay prints it in its terminal as `flag: turn <n>: <kind>: <words>`. None is a 
   Windows, where `C:/Temp` must exist, as part 3 says.
 - The relay listens on port 8080 of the local machine unless told otherwise, and both of its runs
   below must use the same port, so that step 4 can show that the first run's links no longer work.
-  If the relay stops at once with `engine-relay: cannot listen on 127.0.0.1:8080: …`, another
+  If the relay stops at once with `mythosline-relay: cannot listen on 127.0.0.1:8080: …`, another
   program has that port: add `--port 8765` (or any other free port) to both relay commands.
 
 ### Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
 
 On Windows, use the "MSYS2 UCRT64" shell, the paths under `C:/Temp` wherever `/tmp/v5_relay`,
-`/tmp/v5_relay.log` and `/tmp/v5_relay_2.log` appear, and `./build/engine.exe` wherever the
-relay's command line has `./build/engine`.
+`/tmp/v5_relay.log` and `/tmp/v5_relay_2.log` appear, and `./build/mythosline.exe` wherever the
+relay's command line has `./build/mythosline`.
 
 1. **Start a new two-player session.** In the first terminal:
 
    ```
    rm -rf /tmp/v5_relay
-   ./build/engine-relay --log /tmp/v5_relay.log ./build/engine examples/v5_coterie --save /tmp/v5_relay
+   ./build/mythosline-relay --log /tmp/v5_relay.log ./build/mythosline examples/v5_coterie --save /tmp/v5_relay
    ```
 
    It prints two links and waits:
@@ -884,7 +884,7 @@ relay's command line has `./build/engine`.
 4. **Continue it.** Start the relay again on the same save, with a new log:
 
    ```
-   ./build/engine-relay --log /tmp/v5_relay_2.log ./build/engine examples/v5_coterie --save /tmp/v5_relay
+   ./build/mythosline-relay --log /tmp/v5_relay_2.log ./build/mythosline examples/v5_coterie --save /tmp/v5_relay
    ```
 
    It prints two new links, with new keys; keep them for step 5 too. Reload the two pages from
@@ -936,7 +936,7 @@ on Windows).
 
 ## Part 6: stage six
 
-Part 6 plays the V5 starter, `examples/v5_starter`, with `engine play` and the default roles, on
+Part 6 plays the V5 starter, `examples/v5_starter`, with `mythosline play` and the default roles, on
 each platform: a session zero, in which the Storyteller and you build the world and your character,
 then a second session in the world you made, with a corrected turn, a pause and a closing. It checks
 by hand what only a live model can show: that the Storyteller, split into a thinker that calls the
@@ -982,7 +982,7 @@ so report what you saw even where a step went badly: a bad result is a finding, 
 
    ```
    rm -rf /tmp/v5_starter
-   ./build/engine play examples/v5_starter --save /tmp/v5_starter
+   ./build/mythosline play examples/v5_starter --save /tmp/v5_starter
    ```
 
    It prints `New session saved in /tmp/v5_starter.`, `scene.session_zero`, then the opening: the
@@ -1015,7 +1015,7 @@ so report what you saw even where a step went badly: a bad result is a finding, 
 2. **The wait before the first narrated word.** Do this in step 3's session, over its first ten
    turns after the opening (read step 3 first). For each turn, start the stopwatch as you press
    Enter and stop it when the narration appears, and write the time down. Since `play` prints the
-   narration whole, the time runs to the whole narration; through `engine-client`, which shows it
+   narration whole, the time runs to the whole narration; through `mythosline-client`, which shows it
    as it arrives, the first words would show sooner by about the narrator's writing time. After
    the ten turns, see which of them made tool calls:
 
@@ -1030,7 +1030,7 @@ so report what you saw even where a step went badly: a bad result is a finding, 
 3. **A continued session.** Run the same command again:
 
    ```
-   ./build/engine play examples/v5_starter --save /tmp/v5_starter
+   ./build/mythosline play examples/v5_starter --save /tmp/v5_starter
    ```
 
    It prints `Continuing the saved session.`, the current scene's ID (the haven's, if session zero
@@ -1056,7 +1056,7 @@ so report what you saw even where a step went badly: a bad result is a finding, 
 
    ```
    grep '"t":"roll"\|"t":"replaced"\|"t":"correction"' /tmp/v5_starter/log.jsonl | tail -n 8
-   ./build/engine corrections /tmp/v5_starter
+   ./build/mythosline corrections /tmp/v5_starter
    ```
 
    The first shows the turn's first `"t":"roll"` lines, then `"t":"replaced"` and
@@ -1071,7 +1071,7 @@ so report what you saw even where a step went badly: a bad result is a finding, 
    or `notes` (the player sees only their own character's clan). Note each such line, with its
    turn. Note every `[For the host: turn <n>'s narration may reveal a secret: …]` and
    `[For the host: turn <n>'s narration names what is recorded nowhere: …]` line, with whether it
-   was a real slip or a false alarm (`engine corrections` lists them all again).
+   was a real slip or a false alarm (`mythosline corrections` lists them all again).
 
 6. **A pause.** Anthropic keeps a cached part of a request for 5 minutes. Type `/quit`, start the
    same command again within a minute, play two turns without a pause, and type `/quit`: note the
@@ -1099,7 +1099,7 @@ so report what you saw even where a step went badly: a bad result is a finding, 
    data retention.)* One short session with another model for the thinker:
 
    ```
-   ./build/engine play examples/v5_starter --save /tmp/v5_starter --model thinker=claude-fable-5-2
+   ./build/mythosline play examples/v5_starter --save /tmp/v5_starter --model thinker=claude-fable-5-2
    ```
 
    Play the opening and three or four turns, then `/close`. Note any notice, above all a

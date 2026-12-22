@@ -1,4 +1,4 @@
-# One session served (BRIEF-S6-13): engine serve --scripted plays the opening as soon as the session
+# One session served (BRIEF-S6-13): mythosline serve --scripted plays the opening as soon as the session
 # starts, then a turn of Wren's; a close is answered with the closing turn, whose record the
 # Storyteller makes, and serve ends there. With seed 7 the opening's dice raise Wren's Hunger from 2
 # to 3 (a 4) and leave Ash's at 1 (a 9), and the closing moves the night from 1 to 2.

@@ -1,9 +1,9 @@
-# serve_digests_match: stage three's second "done when". For each test case `engine test
+# serve_digests_match: stage three's second "done when". For each test case `mythosline test
 # <sample>` prints, in its order, acceptance_player_lines writes its player lines; a test case it
 # refuses with exit code 3, as one that continues from its save part way through, is skipped, and
-# for any other the client plays it through `engine serve --scripted` with those lines on its
+# for any other the client plays it through `mythosline serve --scripted` with those lines on its
 # standard input. A run passes if the client exits 0 with nothing on standard error and its last
-# line is `State digest: <d>`, with <d> the digest `engine test` prints for that file, and if its
+# line is `State digest: <d>`, with <d> the digest `mythosline test` prints for that file, and if its
 # --log file shows a `turn_end` received for each of the lines, at least one: two test cases end
 # on the digest they start on, so without that count a run that played none of their turns, or
 # had every line refused, would pass too. The test passes only if every run passed, 8 test cases
@@ -13,7 +13,7 @@
 # the test cases', and ANTHROPIC_API_KEY is removed.
 #   -DENGINE=<path>  the engine executable
 #   -DSAMPLE=<dir>   examples/v5_sample
-#   -DCLIENT=<path>  engine-client
+#   -DCLIENT=<path>  mythosline-client
 #   -DLINES=<path>   acceptance_player_lines
 #   -DWORK=<dir>     a scratch directory, in the build tree; replaced on every run
 include(${CMAKE_CURRENT_LIST_DIR}/run_client.cmake)
@@ -94,6 +94,6 @@ if(NOT skipped STREQUAL expected_skipped)
 endif()
 if(NOT failed STREQUAL "")
     message("${failed}")  # as it is: FATAL_ERROR would rewrap the output's lines
-    message(FATAL_ERROR "the served digests do not match engine test's: see above")
+    message(FATAL_ERROR "the served digests do not match mythosline test's: see above")
 endif()
 file(REMOVE_RECURSE "${WORK}")

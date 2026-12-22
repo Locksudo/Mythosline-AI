@@ -1,4 +1,4 @@
-# coterie_served: stage four's second "done when", and the serve half of its third. `engine serve
+# coterie_served: stage four's second "done when", and the serve half of its third. `mythosline serve
 # examples/v5_coterie --scripted scenes/tests/coterie.toml`, with no client, is sent the test case's
 # four turns, two by each player, as acceptance_player_lines writes them with --turns, and passes
 # if
@@ -7,8 +7,8 @@
 #     design's tables of who is sent what (sections 15 and 17): each player's copy of a message,
 #     Wren's first and then Ash's, a value or an action to its audience only, a whisper to the one
 #     player it names, and turn_start, the narration, the notice, the budget and turn_end to both;
-#   - the digest of the last turn_end sent to each player is the one `engine test` prints for
-#     coterie.toml, so the session ends on the same state through serve as through engine test;
+#   - the digest of the last turn_end sent to each player is the one `mythosline test` prints for
+#     coterie.toml, so the session ends on the same state through serve as through mythosline test;
 #   - no secret leaks, on every line, by its viewer: no line for Wren holds Ash's clan or Ash's
 #     whisper, and no line for Ash holds Wren's clan, fact.marcus_debt or Wren's whisper; no line at
 #     all holds Marcus's clan, his allegiance's words, the Prince's name in fact.prince's text,
@@ -21,7 +21,7 @@
 #   -DENGINE=<path>    the engine executable
 #   -DSAMPLE=<dir>     examples/v5_sample
 #   -DCOTERIE=<dir>    examples/v5_coterie
-#   -DCLIENT=<path>    engine-client (not run)
+#   -DCLIENT=<path>    mythosline-client (not run)
 #   -DLINES=<path>     acceptance_player_lines
 #   -DWORK=<dir>       a scratch directory, in the build tree; replaced on every run
 #   -DEXPECTED=<file>  expected_coterie_served.jsonl
@@ -68,7 +68,7 @@ set(not_for_${ash} Toreador fact.marcus_debt "${wren_whisper}")
 
 engine_test_digests(EXPERIENCE "${COTERIE}")
 if(NOT DEFINED engine_test_digest_${case})
-    message(FATAL_ERROR "engine test printed no PASS line for ${case}")
+    message(FATAL_ERROR "mythosline test printed no PASS line for ${case}")
 endif()
 set(digest "${engine_test_digest_${case}}")
 
@@ -161,7 +161,7 @@ if(NOT ash_whisper_lines EQUAL 1)
 endif()
 foreach(viewer IN ITEMS ${wren} ${ash})
     if(NOT last_digest_${viewer} STREQUAL digest)
-        string(APPEND failed "the last turn_end for ${viewer} has the digest '${last_digest_${viewer}}', not '${digest}' as engine test prints\n")
+        string(APPEND failed "the last turn_end for ${viewer} has the digest '${last_digest_${viewer}}', not '${digest}' as mythosline test prints\n")
     endif()
 endforeach()
 

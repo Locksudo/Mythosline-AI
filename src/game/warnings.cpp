@@ -130,7 +130,7 @@ private:
     }
 
     // 3. validate reads the test cases only for this: each turn's canned replies, and in them the
-    // action each `call` names (BRIEF-S1-09's format). Every other check of a test case is engine
+    // action each `call` names (BRIEF-S1-09's format). Every other check of a test case is mythosline
     // test's.
     void uncalled_actions() {
         std::set<std::string, std::less<>> called;

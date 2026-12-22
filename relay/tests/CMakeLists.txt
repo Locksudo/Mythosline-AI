@@ -17,7 +17,7 @@ add_test(NAME relay_stream_proof COMMAND relay_stream_proof)
 set_tests_properties(relay_stream_proof PROPERTIES LABELS relay TIMEOUT 60)
 
 # The relay itself (BRIEF-S5-06, and two more from BRIEF-S6-16). relay_independent checks that
-# relay/ stands alone. The others are C++ programs that start engine-relay as a child process through
+# relay/ stands alone. The others are C++ programs that start mythosline-relay as a child process through
 # client_platform and speak HTTP to it with cpp-httplib's own client; they share support.cpp. As a
 # front-end's test runs the real engine, as the acceptance tests do, relay_plays_coterie is given the
 # engine, the acceptance helper acceptance_player_lines and the two-player example from the source
@@ -39,21 +39,21 @@ add_test(NAME relay_independent COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOUR
 # 2. The two-player example's scripted test case played through the relay over HTTP.
 relay_test_program(relay_plays_coterie plays_coterie.cpp)
 add_test(NAME relay_plays_coterie
-         COMMAND relay_plays_coterie $<TARGET_FILE:engine> $<TARGET_FILE:engine-relay>
+         COMMAND relay_plays_coterie $<TARGET_FILE:mythosline> $<TARGET_FILE:mythosline-relay>
                  $<TARGET_FILE:acceptance_player_lines> ${PROJECT_SOURCE_DIR}/examples/v5_coterie
-                 $<TARGET_FILE_DIR:engine-relay>/page.html ${CMAKE_CURRENT_BINARY_DIR}/plays_coterie)
+                 $<TARGET_FILE_DIR:mythosline-relay>/page.html ${CMAKE_CURRENT_BINARY_DIR}/plays_coterie)
 
 # 3. How a session ends, how lines are refused and paired with the engine's refusals, and the
 #    command line, against the stand-in engine.
 relay_test_program(relay_endings endings.cpp)
 add_test(NAME relay_endings
-         COMMAND relay_endings $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
+         COMMAND relay_endings $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/endings)
 
 # 4. Eight players with two streams each through twenty turns, within the relay's memory budget.
 relay_test_program(relay_within_budget within_budget.cpp)
 add_test(NAME relay_within_budget
-         COMMAND relay_within_budget $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
+         COMMAND relay_within_budget $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
                  ${CMAKE_CURRENT_BINARY_DIR}/within_budget)
 
 # 5. From BRIEF-S6-16: the two-player example's test case of corrections and a close,
@@ -61,14 +61,14 @@ add_test(NAME relay_within_budget
 #    seat's correct path and the session closed from the relay's standard input.
 relay_test_program(relay_plays_corrections plays_corrections.cpp)
 add_test(NAME relay_plays_corrections
-         COMMAND relay_plays_corrections $<TARGET_FILE:engine> $<TARGET_FILE:engine-relay>
+         COMMAND relay_plays_corrections $<TARGET_FILE:mythosline> $<TARGET_FILE:mythosline-relay>
                  ${PROJECT_SOURCE_DIR}/examples/v5_coterie ${CMAKE_CURRENT_BINARY_DIR}/plays_corrections)
 
 # 6. From BRIEF-S6-16: /close, the pairing of protocol 3's new answers with the queue of lines, and
 #    narration flags, against the stand-in engine.
 relay_test_program(relay_close_and_flags close_and_flags.cpp)
 add_test(NAME relay_close_and_flags
-         COMMAND relay_close_and_flags $<TARGET_FILE:engine-relay> $<TARGET_FILE:client_fake_engine>
+         COMMAND relay_close_and_flags $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/close_and_flags)
 
 set_tests_properties(relay_independent relay_plays_coterie relay_endings relay_within_budget

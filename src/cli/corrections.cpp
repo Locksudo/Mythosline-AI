@@ -1,4 +1,4 @@
-// `engine corrections <save>` (BRIEF-S6-14, choice 10; design section 13): lists every correction a
+// `mythosline corrections <save>` (BRIEF-S6-14, choice 10; design section 13): lists every correction a
 // save records and every narration flag, as a candidate correction, in log order, and changes
 // nothing. It reads the save alone, with no experience, so it can be run on any save.
 #include <cstddef>

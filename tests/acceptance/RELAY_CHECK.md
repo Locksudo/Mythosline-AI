@@ -1,9 +1,9 @@
 # Relay check (by hand)
 
-This check plays the two-player example, `examples/v5_coterie`, through the relay, `engine-relay`,
+This check plays the two-player example, `examples/v5_coterie`, through the relay, `mythosline-relay`,
 in two browsers, one for each player, with no API key. It proves the stage-five condition "the page
 is played by hand in two browsers against the relay running the same scripted test case, with no
-API key". The relay runs `engine serve` with `--scripted` on the example's test case,
+API key". The relay runs `mythosline serve` with `--scripted` on the example's test case,
 `examples/v5_coterie/scenes/tests/coterie.toml`, so the Storyteller's replies and the dice come from
 the test case and no model is called: each page must show exactly what the list below says.
 Nothing reaches the network beyond the local machine. From stage six (BRIEF-S6-16) it also plays the
@@ -21,7 +21,7 @@ Anthropic API.
 
 - Build as the top-level `README.md` says, and check `ctest --test-dir build -L relay` passes. A
   build without libcurl (`-DENGINE_ANTHROPIC=OFF`) will do, since nothing here calls a model. The
-  build makes `build/engine-relay` and `build/page.html`.
+  build makes `build/mythosline-relay` and `build/page.html`.
 - Run every command from the repository root. You need two terminals there: the relay runs in the
   first and reads `/quit` from it; the other commands go in the second.
 - You need two browsers that keep nothing in common, one for Wren and one for Ash: two different
@@ -34,7 +34,7 @@ Anthropic API.
 
 ## What each page shows
 
-Written from what `engine serve --scripted` sends each player for this test case: every message is
+Written from what `mythosline serve --scripted` sends each player for this test case: every message is
 in `tests/acceptance/expected_coterie_served.jsonl`, once for each `viewer`. "Wren's page" is the
 page opened from the link printed for `character.wren`, and "Ash's page" the one for
 `character.ash`.
@@ -144,7 +144,7 @@ order:
 
 ### Corrections and closing (`corrections.toml`, steps 9 to 12)
 
-Written from what `engine serve --scripted` sends each player for
+Written from what `mythosline serve --scripted` sends each player for
 `examples/v5_coterie/scenes/tests/corrections.toml`. The pages start as "At the start" says above,
 with the same sheets, no status box, and **Correct a turn** greyed.
 
@@ -198,14 +198,14 @@ with the same sheets, no status box, and **Correct a turn** greyed.
 
 On Windows, use the "MSYS2 UCRT64" shell, the paths under `C:/Temp` wherever `/tmp/relay_check.log`,
 `/tmp/relay_check_2.log`, `/tmp/relay_check_4.log` and `/tmp/long_line.txt` appear, and
-`./build/engine.exe` wherever the relay's command line has `./build/engine`. Open Wren's page in
+`./build/mythosline.exe` wherever the relay's command line has `./build/mythosline`. Open Wren's page in
 Edge and Ash's in another browser, such as Firefox or Chrome.
 
 1. **Start the relay and join both seats.** In the first terminal:
 
    ```
    rm -f /tmp/relay_check.log
-   ./build/engine-relay --port 0 --log /tmp/relay_check.log ./build/engine examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
+   ./build/mythosline-relay --port 0 --log /tmp/relay_check.log ./build/mythosline examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
    ```
 
    `--port 0` lets the system choose a free port. The relay prints two lines and waits:
@@ -275,7 +275,7 @@ Edge and Ash's in another browser, such as Firefox or Chrome.
 
    They print `5` (the four turns and the line of spaces; the lines the relay refused itself never
    reached the engine), `8` (each turn's end, once for each player), `1`, and
-   `"digest":"b9a48922b76b1a43"`, the state digest `./build/engine test examples/v5_coterie` prints
+   `"digest":"b9a48922b76b1a43"`, the state digest `./build/mythosline test examples/v5_coterie` prints
    for `scenes/tests/coterie.toml`.
 
 5. **A key the relay did not make.** Copy Wren's link and change the last character of its key,
@@ -293,7 +293,7 @@ Edge and Ash's in another browser, such as Firefox or Chrome.
 
    ```
    rm -f /tmp/relay_check_2.log
-   ./build/engine-relay --port 0 --log /tmp/relay_check_2.log ./build/engine examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
+   ./build/mythosline-relay --port 0 --log /tmp/relay_check_2.log ./build/mythosline examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
    ```
 
    Play turns 1 and 2 as in step 2, then press **Ctrl+C** in the first terminal. The same as in
@@ -317,7 +317,7 @@ Windows Terminal).
 
    ```
    set PATH=C:\msys64\ucrt64\bin;%PATH%
-   build\engine-relay.exe --port 0 --log C:/Temp/relay_check_3.log build/engine.exe examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
+   build\mythosline-relay.exe --port 0 --log C:/Temp/relay_check_3.log build/mythosline.exe examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
    ```
 
    (The first line lets Windows find the UCRT64 libraries the programs need.) Open the two links,
@@ -343,7 +343,7 @@ Windows Terminal).
 
    ```
    rm -f /tmp/relay_check_4.log
-   ./build/engine-relay --port 0 --log /tmp/relay_check_4.log ./build/engine examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/corrections.toml
+   ./build/mythosline-relay --port 0 --log /tmp/relay_check_4.log ./build/mythosline examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/corrections.toml
    ```
 
    Open the two new links, Wren's in one browser and Ash's in the other. Each page shows what "At
@@ -392,13 +392,13 @@ Windows Terminal).
 
     print `6` (the three turns, the two corrections and the close; the correction the relay refused
     never reached the engine), `2`, `1`, and `"digest":"c00a476466d1cbfc"`, the state digest
-    `./build/engine test examples/v5_coterie` prints for `scenes/tests/corrections.toml`.
+    `./build/mythosline test examples/v5_coterie` prints for `scenes/tests/corrections.toml`.
 
 13. **The status box.** The example lists no status lines, so this step uses the command-line tests'
     small fixture that does, `tests/cli/fixtures/status`, with no log:
 
     ```
-    ./build/engine-relay --port 0 ./build/engine tests/cli/fixtures/status --scripted tests/cli/fixtures/status/scenes/tests/flagged.toml
+    ./build/mythosline-relay --port 0 ./build/mythosline tests/cli/fixtures/status --scripted tests/cli/fixtures/status/scenes/tests/flagged.toml
     ```
 
     Open the two links. Above the line box, Wren's page shows a box holding `Hunger: 1`,

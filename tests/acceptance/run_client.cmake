@@ -1,12 +1,12 @@
 # Included by each stage-three and stage-four acceptance script (BRIEF-S3-06, BRIEF-S4-07): runs
 # the client, or the engine alone, against the built engine's `serve --scripted` on one of an
 # experience's test cases, runs the helper that writes a test case's player lines, and reads the
-# digests `engine test` prints. Each takes the experience with EXPERIENCE <dir>, and uses the sample
+# digests `mythosline test` prints. Each takes the experience with EXPERIENCE <dir>, and uses the sample
 # without it. Includes run_engine.cmake, so ENGINE, SAMPLE, engine_run and engine_expect are there
 # too.
 #   -DENGINE=<path>  the engine executable
 #   -DSAMPLE=<dir>   examples/v5_sample
-#   -DCLIENT=<path>  engine-client
+#   -DCLIENT=<path>  mythosline-client
 #   -DLINES=<path>   acceptance_player_lines
 #   -DWORK=<dir>     the script's scratch directory, in the build tree; made empty here
 include(${CMAKE_CURRENT_LIST_DIR}/run_engine.cmake)
@@ -20,10 +20,10 @@ endforeach()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
-# engine_test_digests([EXPERIENCE <dir>]): runs `engine test <experience>` once through
+# engine_test_digests([EXPERIENCE <dir>]): runs `mythosline test <experience>` once through
 # engine_run, which must exit 0, and reads its `PASS <path> (state <digest>)` lines: sets
 # engine_test_cases to the paths in the order printed, and engine_test_digest_<path> to each one's
-# digest. These are the digests "that engine test prints". The experience is the sample unless
+# digest. These are the digests "that mythosline test prints". The experience is the sample unless
 # EXPERIENCE gives another.
 macro(engine_test_digests)
     cmake_parse_arguments(engine_test_arg "" "EXPERIENCE" "" ${ARGN})
@@ -53,7 +53,7 @@ endmacro()
 # player_lines(<code variable> <error variable> <test case> <output file> [EXPERIENCE <dir>]
 #              [TURNS]): runs the helper on the experience, the sample unless EXPERIENCE gives
 # another, and the test case, which writes the test case's player lines to the output file: as a
-# person types them into the client, or with TURNS as API `turn` messages for `engine serve`. Sets
+# person types them into the client, or with TURNS as API `turn` messages for `mythosline serve`. Sets
 # the two variables to its exit code (0 written, 3 it continues from its save, 1 anything else) and
 # to what it wrote on standard error.
 function(player_lines code_var err_var test_case output)
@@ -146,7 +146,7 @@ function(client_run prefix test_case input)
     if(arg_STATS)
         list(APPEND args --stats)
     endif()
-    caught_run(run engine-client "${input}" "${CLIENT}" ${args})
+    caught_run(run mythosline-client "${input}" "${CLIENT}" ${args})
     set(${prefix}_out "${run_out}" PARENT_SCOPE)
     set(${prefix}_err "${run_err}" PARENT_SCOPE)
     set(${prefix}_code "${run_code}" PARENT_SCOPE)
@@ -163,7 +163,7 @@ function(serve_run prefix test_case input)
     if(DEFINED arg_EXPERIENCE)
         set(experience "${arg_EXPERIENCE}")
     endif()
-    caught_run(run engine "${input}" "${ENGINE}" serve "${experience}" --scripted "${test_case}")
+    caught_run(run mythosline "${input}" "${ENGINE}" serve "${experience}" --scripted "${test_case}")
     set(${prefix}_out "${run_out}" PARENT_SCOPE)
     set(${prefix}_err "${run_err}" PARENT_SCOPE)
     set(${prefix}_code "${run_code}" PARENT_SCOPE)

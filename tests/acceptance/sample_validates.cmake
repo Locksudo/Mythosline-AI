@@ -1,4 +1,4 @@
-# sample_validates: `engine validate examples/v5_sample` prints "no problems" and exits 0.
+# sample_validates: `mythosline validate examples/v5_sample` prints "no problems" and exits 0.
 #   -DENGINE=<path>  the engine executable
 #   -DSAMPLE=<dir>   examples/v5_sample
 include(${CMAKE_CURRENT_LIST_DIR}/run_engine.cmake)

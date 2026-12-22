@@ -17,7 +17,7 @@
 #
 # The one difference from the client's rules: relay/tests/CMakeLists.txt may name paths in the
 # source tree and the built programs in the arguments of add_test(), such as
-# ${PROJECT_SOURCE_DIR}/examples/v5_coterie, $<TARGET_FILE:engine>,
+# ${PROJECT_SOURCE_DIR}/examples/v5_coterie, $<TARGET_FILE:mythosline>,
 # $<TARGET_FILE:acceptance_player_lines> and $<TARGET_FILE:client_fake_engine>, since a front-end's
 # test runs the real engine, as the acceptance tests do. A test runs those programs as child
 # processes; nothing of them is compiled into or linked with the relay or its tests.

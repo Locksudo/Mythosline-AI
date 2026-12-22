@@ -1,4 +1,4 @@
-# Session zero as `engine serve --scripted` plays it: the first six turns of session_zero.toml, up to
+# Session zero as `mythosline serve --scripted` plays it: the first six turns of session_zero.toml, up to
 # and including the closing turn. serve ends the session at a closing, and cannot continue a save
 # part way through a test case, so it cannot play session_zero.toml's resume and second session;
 # this copy is the part it can. Keep the two alike.

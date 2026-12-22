@@ -1,4 +1,4 @@
-# coterie_validates: stage four's first "done when", for the two-player example: `engine validate
+# coterie_validates: stage four's first "done when", for the two-player example: `mythosline validate
 # examples/v5_coterie` prints "no problems" and exits 0, as sample_validates proves for the sample.
 #   -DENGINE=<path>   the engine executable
 #   -DSAMPLE=<dir>    examples/v5_sample

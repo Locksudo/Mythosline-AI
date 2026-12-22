@@ -39,5 +39,5 @@ endforeach()
 file(REMOVE_RECURSE "${SCRATCH}")
 
 if(NOT failed STREQUAL "")
-    message(FATAL_ERROR "engine validate fixtures/warnings failed in the run(s):${failed} (see above)")
+    message(FATAL_ERROR "mythosline validate fixtures/warnings failed in the run(s):${failed} (see above)")
 endif()

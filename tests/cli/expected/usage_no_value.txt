@@ -1,1 +1,1 @@
-engine: '--only' needs a value; usage: engine validate <experience> [--only <directory>] [--strict]
+mythosline: '--only' needs a value; usage: mythosline validate <experience> [--only <directory>] [--strict]

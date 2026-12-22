@@ -1,9 +1,9 @@
-# TTRPG Engine
+# Mythosline-AI
 
 A small, headless C++20 engine for tabletop role-playing games run by an AI Storyteller. The
 engine holds everything that must be exact: game state, rules and dice, saving and loading, and
 the calls to the AI model. It draws nothing on screen: a front-end runs a session through
-`engine serve` ([DESIGN.md](DESIGN.md) section 15); a small text client is included, and a relay
+`mythosline serve` ([DESIGN.md](DESIGN.md) section 15); a small text client is included, and a relay
 that lets each player play from a web browser. A playable game (an *experience*) is a directory of
 TOML data files plus Lua scripts, so the engine itself knows no ruleset, and several AI agents can
 build one at once, each in its own part. Vampire: The Masquerade 5th Edition is the reference
@@ -60,18 +60,18 @@ Windows 10 or later in any case.
 
 ## Playing at the terminal
 
-The engine is one program, `engine`, with seven subcommands: `validate` and `test` check an
+The engine is one program, `mythosline`, with seven subcommands: `validate` and `test` check an
 experience, `play` and `serve` run a session, `snapshot` and `owns` keep agents to their own parts,
-and `corrections` lists what a save records of corrections; `engine --help` describes each. There
+and `corrections` lists what a save records of corrections; `mythosline --help` describes each. There
 are three examples: [examples/v5_sample](examples/v5_sample/), one player at the gate of Elysium;
 [examples/v5_coterie](examples/v5_coterie/), two players at the same gate; and
 [examples/v5_starter](examples/v5_starter/), a blank V5 chronicle for one player that opens on a
-session zero. `engine play` plays an experience with one player character at this console, against
+session zero. `mythosline play` plays an experience with one player character at this console, against
 the Anthropic API, with the key in `ANTHROPIC_API_KEY`, and saves it in a directory; a save already
 there is continued:
 
 ```
-./build/engine play examples/v5_starter --save /tmp/v5_starter
+./build/mythosline play examples/v5_starter --save /tmp/v5_starter
 ```
 
 The Storyteller plays each turn in three roles (DESIGN.md section 10): the *thinker* plays the turn,
@@ -102,7 +102,7 @@ says how to play it.
 **Corrections.** A player who thinks the Storyteller got a turn wrong says so with `/correct` and a
 note. A correction of the latest turn plays it again from the state before it, with the same dice,
 the Storyteller told what was wrong; a correction of an earlier turn is recorded and told to the
-Storyteller, and the turn stands. `engine corrections <save>` lists every correction a save
+Storyteller, and the turn stands. `mythosline corrections <save>` lists every correction a save
 records, and every narration flag (the engine's check of each narration, for a name recorded nowhere
 or a secret that may have slipped) as a candidate correction; it reads the save alone and needs no
 key.
@@ -116,27 +116,27 @@ is a correction, with the replay's replies when it corrects the latest turn.
 
 ## Playing through the API
 
-`engine serve` runs one session for a front-end, which starts it as a child process and sends and
+`mythosline serve` runs one session for a front-end, which starts it as a child process and sends and
 receives JSON messages, one per line, on its standard input and output (DESIGN.md section 15).
 With `--save`, the session is played against the Anthropic backend, with the API key in
 `ANTHROPIC_API_KEY`, and saved in that directory; a save already there is continued:
 
 ```
-./build/engine serve examples/v5_sample --save /tmp/v5_serve
+./build/mythosline serve examples/v5_sample --save /tmp/v5_serve
 ```
 
 With `--scripted`, it is played instead on a test case's dice and canned replies, with no network
 and no key, so a front-end that sends the test case's player lines ends on the same state digest
-as `engine test`:
+as `mythosline test`:
 
 ```
-./build/engine serve examples/v5_sample --scripted examples/v5_sample/scenes/tests/gate_guard.toml
+./build/mythosline serve examples/v5_sample --scripted examples/v5_sample/scenes/tests/gate_guard.toml
 ```
 
-`engine-client` is a small text client for it:
+`mythosline-client` is a small text client for it:
 
 ```
-engine-client [--log <file>] <engine> <experience> [<serve argument>...]
+mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]
 ```
 
 It runs `<engine> serve <experience> <serve argument>...`, sends each line you type as a turn
@@ -145,10 +145,10 @@ its closing turn; `/correct [turn] <note>` corrects a turn, and `/correct <name>
 a group), shows the narration as it arrives, with the engine's notices and each action's dice, and
 ends on the state digest; `--log` writes every line it sends and receives to a file. It is a
 separate program, in [client/](client/), that includes no engine header and links no engine library,
-and it is built with everything else, at `build/engine-client`:
+and it is built with everything else, at `build/mythosline-client`:
 
 ```
-./build/engine-client ./build/engine examples/v5_sample --save /tmp/v5_serve
+./build/mythosline-client ./build/mythosline examples/v5_sample --save /tmp/v5_serve
 ```
 
 The messages are those of protocol 3, which `ready` names in its `protocol`. Every message but
@@ -168,15 +168,15 @@ An experience lists its player characters in `players` in `experience.toml`, and
 named by the ID of their character. Every value and every action has an audience: `everyone` (the
 default), `owner` (only the player whose character holds the value, or whose character the action's
 `owner` parameter names) or `storyteller` (no player). The Storyteller sees everything, and tells
-one player something privately with the built-in tool `engine.whisper`. `engine play` is for an
-experience with one player character; `engine serve` plays any, sending each player only what they
+one player something privately with the built-in tool `engine.whisper`. `mythosline play` is for an
+experience with one player character; `mythosline serve` plays any, sending each player only what they
 may see ([DESIGN.md](DESIGN.md) sections 16 and 17).
 
 [examples/v5_coterie](examples/v5_coterie/) is a two-player example, Wren and Ash at the gate, on
 a copy of the sample's rules. The client plays both players at one terminal:
 
 ```
-./build/engine-client ./build/engine examples/v5_coterie --save /tmp/v5_coterie
+./build/mythosline-client ./build/mythosline examples/v5_coterie --save /tmp/v5_coterie
 ```
 
 Begin each line with the name of the character who speaks it, `wren:` or `ash:`, as in
@@ -186,20 +186,20 @@ that went to one player only with that player's name, and shows a whisper as
 
 ## Playing in a browser: the relay
 
-`engine-relay` lets each player play their own seat from a web browser, on this machine or another
+`mythosline-relay` lets each player play their own seat from a web browser, on this machine or another
 ([DESIGN.md](DESIGN.md) section 19). Like the client, it is a separate program, in
 [relay/](relay/), that includes no engine header and links no engine library; it is built at
-`build/engine-relay`, with its page, [relay/page.html](relay/page.html), copied beside it.
+`build/mythosline-relay`, with its page, [relay/page.html](relay/page.html), copied beside it.
 
 ```
-engine-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] <engine> <experience> [<serve argument>...]
+mythosline-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] <engine> <experience> [<serve argument>...]
 ```
 
 It runs one session: it starts `<engine> serve <experience> <serve argument>...` and, once the
 engine is ready, prints one join link per player character:
 
 ```
-$ ./build/engine-relay ./build/engine examples/v5_coterie --save /tmp/v5_relay
+$ ./build/mythosline-relay ./build/mythosline examples/v5_coterie --save /tmp/v5_relay
 character.wren http://127.0.0.1:8080/play/<32 hexadecimal digits>
 character.ash http://127.0.0.1:8080/play/<32 hexadecimal digits>
 ```
@@ -224,7 +224,7 @@ would otherwise show `0.0.0.0`. The relay warns on standard error whenever it li
 machine and `--url` does not begin with `https://`.
 
 ```
-./build/engine-relay --listen 0.0.0.0 --url https://play.example.org ./build/engine examples/v5_coterie --save /tmp/v5_relay
+./build/mythosline-relay --listen 0.0.0.0 --url https://play.example.org ./build/mythosline examples/v5_coterie --save /tmp/v5_relay
 ```
 
 ## Building an experience with several agents
@@ -245,18 +245,18 @@ scenes = "scenes-agent"
 characters = "characters-agent"
 ```
 
-**Checking that an agent stayed in its part.** `engine owns <experience> --as <owner>` prints a line
+**Checking that an agent stayed in its part.** `mythosline owns <experience> --as <owner>` prints a line
 for each changed file outside that owner's part, naming its owner, then a count; it exits with
 code 1 if there is any such file, 0 if there is none, and 2 for an owner the table does not name.
-It reads the owners table as it stands now, and neither it nor `engine snapshot` reads version
+It reads the owners table as it stands now, and neither it nor `mythosline snapshot` reads version
 control. It takes the changed paths in one of two ways. With `--since`, from a snapshot that
-`engine snapshot` took before the agent began, kept outside the experience (a snapshot inside it
+`mythosline snapshot` took before the agent began, kept outside the experience (a snapshot inside it
 would itself show as a changed file):
 
 ```
-$ ./build/engine snapshot my_experience > /tmp/before.txt
+$ ./build/mythosline snapshot my_experience > /tmp/before.txt
   (the rules agent works)
-$ ./build/engine owns my_experience --as rules-agent --since /tmp/before.txt
+$ ./build/mythosline owns my_experience --as rules-agent --since /tmp/before.txt
 scenes/elysium_gate.toml: owned by scenes-agent, not rules-agent
 1 path outside rules-agent's part
 ```
@@ -266,7 +266,7 @@ the experience is named; for example, for an agent whose work is committed on it
 (`core.quotepath=off` keeps git from quoting a name outside ASCII):
 
 ```
-git -c core.quotepath=off diff --name-only main -- my_experience | ./build/engine owns my_experience --as rules-agent
+git -c core.quotepath=off diff --name-only main -- my_experience | ./build/mythosline owns my_experience --as rules-agent
 ```
 
 A snapshot shows what changed in a directory, not who changed it. So `--since` names the right
@@ -282,7 +282,7 @@ check that needed a left-out file prints as a *note*, which is never a problem. 
 and exits with code 0 when they have no problem, however broken another agent's part is:
 
 ```
-$ ./build/engine validate my_experience --only characters
+$ ./build/mythosline validate my_experience --only characters
 characters/marcus.toml:8:1: note: could not check: depends on rules/schema/character.toml, which has problems
 characters/player.toml:6:1: note: could not check: depends on rules/schema/character.toml, which has problems
 no problems, 2 notes

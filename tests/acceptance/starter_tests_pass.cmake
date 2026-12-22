@@ -1,4 +1,4 @@
-# starter_tests_pass: `engine test examples/v5_starter` exits 0 and prints exactly
+# starter_tests_pass: `mythosline test examples/v5_starter` exits 0 and prints exactly
 # expected_starter_test_output.txt, state digests included: the starter's scripted session zero
 # (scenes/tests/session_zero.toml), a session on the world it made after a resume, and every other
 # test case pass, with the same digests on Windows and on Linux, as sample_tests_pass proves for the

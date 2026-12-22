@@ -50,7 +50,7 @@ bool has_call(const Response& r) {
     return false;
 }
 
-// `engine test --only <directory>` on the fixture: its exit code and what it printed.
+// `mythosline test --only <directory>` on the fixture: its exit code and what it printed.
 int run_only(const char* directory, std::string& printed) {
     StringOutput out;
     const int code = run_tests(kFixture, directory, false, out);

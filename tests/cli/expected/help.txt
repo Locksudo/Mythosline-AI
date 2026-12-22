@@ -1,12 +1,12 @@
-usage: engine validate <experience> [--only <directory>] [--strict]
-       engine test <experience> [--only <directory>] [--stats]
-       engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]
-       engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
-       engine serve <experience> --scripted <test case> [--stats]
-       engine snapshot <experience>
-       engine owns <experience> --as <owner> [--since <snapshot>]
-       engine corrections <save>
-       engine --help
+usage: mythosline validate <experience> [--only <directory>] [--strict]
+       mythosline test <experience> [--only <directory>] [--stats]
+       mythosline play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]
+       mythosline serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
+       mythosline serve <experience> --scripted <test case> [--stats]
+       mythosline snapshot <experience>
+       mythosline owns <experience> --as <owner> [--since <snapshot>]
+       mythosline corrections <save>
+       mythosline --help
 
 validate  check an experience without running it; each problem is printed as
           file:line:column: message, each warning (something probably a mistake that

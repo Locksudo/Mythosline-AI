@@ -41,7 +41,7 @@ struct RoleOptions {
 ChosenRoles default_roles();
 
 // Works out each role's settings from the options, the defaults filled in where none is given, into
-// `chosen`. Returns "" or the reason for a usage error, without the "engine: " in front. The mistakes
+// `chosen`. Returns "" or the reason for a usage error, without the "mythosline: " in front. The mistakes
 // are looked for in this order, each kind in every option (--model, then --effort, then
 // --reply-tokens) and each option's values in the order given, before the next kind:
 //   '<option>' names no role '<role>': the roles are thinker, narrator and summary

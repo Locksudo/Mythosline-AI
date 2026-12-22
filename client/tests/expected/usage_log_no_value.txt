@@ -1,1 +1,1 @@
-engine-client: '--log' needs a value; usage: engine-client [--log <file>] <engine> <experience> [<serve argument>...]
+mythosline-client: '--log' needs a value; usage: mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]

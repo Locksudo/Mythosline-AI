@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
-  UTF-8 as the active code page of engine, engine-client and engine-relay (BRIEF-S5-04, D-027).
+  UTF-8 as the active code page of mythosline, mythosline-client and mythosline-relay (BRIEF-S5-04, D-027).
   requestedExecutionLevel and every supportedOS are copied from MSYS2's default manifest, which this
   one replaces: mingw-w64-ucrt-x86_64-windows-default-manifest 20260815-1, the version the workflow
   installed on 2026-12-14. Nothing else belongs here; cmake/utf8_manifest.cmake says why.

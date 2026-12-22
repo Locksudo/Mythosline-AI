@@ -1,23 +1,23 @@
-# starter_served: the starter's session zero through the API. `engine serve examples/v5_starter
+# starter_served: the starter's session zero through the API. `mythosline serve examples/v5_starter
 # --scripted scenes/tests/served.toml`, with no client, is sent that test case's lines as
 # acceptance_player_lines writes them with --turns, its closing turn as {"type":"close"}, and ends on
-# the digest `engine test` prints for it. served.toml is session zero up to and including its closing:
+# the digest `mythosline test` prints for it. served.toml is session zero up to and including its closing:
 # serve ends the session at a closing and cannot continue a save part way through a test case, so it
-# cannot play scenes/tests/session_zero.toml, whose resume and second session `engine test` plays
+# cannot play scenes/tests/session_zero.toml, whose resume and second session `mythosline test` plays
 # (starter_tests_pass). The run passes if
 #   - it exits 0 with nothing on standard error;
 #   - every line but an error names "viewer":"character.player", and its one `ready` holds
 #     "protocol":3;
 #   - it sends one `opening`, then a `turn_end` for each of the test case's turns, the opening and the
 #     closing included, then one `closing`, in that order of first appearance; the last `turn_end`'s
-#     digest is the one `engine test` prints for served.toml;
+#     digest is the one `mythosline test` prints for served.toml;
 #   - no line holds a value only the Storyteller sees: the character's want or need, a person's clan,
 #     want, need or notes, or anything of the session's record.
 # No network: the replies are the test case's, and ANTHROPIC_API_KEY is removed.
 #   -DENGINE=<path>    the engine executable
 #   -DSAMPLE=<dir>     examples/v5_sample (not used; run_engine.cmake asks for it)
 #   -DSTARTER=<dir>    examples/v5_starter
-#   -DCLIENT=<path>    engine-client (not run)
+#   -DCLIENT=<path>    mythosline-client (not run)
 #   -DLINES=<path>     acceptance_player_lines
 #   -DWORK=<dir>       a scratch directory, in the build tree; replaced on every run
 include(${CMAKE_CURRENT_LIST_DIR}/run_client.cmake)
@@ -48,7 +48,7 @@ endforeach()
 
 engine_test_digests(EXPERIENCE "${STARTER}")
 if(NOT DEFINED engine_test_digest_${case})
-    message(FATAL_ERROR "engine test printed no PASS line for ${case}")
+    message(FATAL_ERROR "mythosline test printed no PASS line for ${case}")
 endif()
 set(digest "${engine_test_digest_${case}}")
 
@@ -150,12 +150,12 @@ if(NOT turn_ends EQUAL turns_played)
     string(APPEND failed "${turn_ends} turn_end messages, expected ${turns_played}\n")
 endif()
 if(NOT last_digest STREQUAL digest)
-    string(APPEND failed "the last turn_end has the digest '${last_digest}', not '${digest}' as engine test prints\n")
+    string(APPEND failed "the last turn_end has the digest '${last_digest}', not '${digest}' as mythosline test prints\n")
 endif()
 
 if(NOT failed STREQUAL "")
     message("${failed}")  # as it is: FATAL_ERROR would rewrap the output's lines
     message(FATAL_ERROR "serve on ${case}: see above")
 endif()
-message("${line_number} lines served; the last turn_end has state ${digest}, as engine test prints")
+message("${line_number} lines served; the last turn_end has state ${digest}, as mythosline test prints")
 file(REMOVE_RECURSE "${WORK}")

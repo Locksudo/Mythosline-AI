@@ -1,14 +1,14 @@
 // relay_plays_coterie (BRIEF-S5-06, test 2): stage five's "done when" for the relay. The
 // two-player example's scripted test case, scenes/tests/coterie.toml, is played through the relay
 // over HTTP on the local machine, with no other network and no API key, and what each seat receives
-// is compared with what `engine serve --scripted` sends that viewer, less the digest.
+// is compared with what `mythosline serve --scripted` sends that viewer, less the digest.
 //
-//   relay_plays_coterie <engine> <engine-relay> <acceptance_player_lines> <examples/v5_coterie>
+//   relay_plays_coterie <engine> <mythosline-relay> <acceptance_player_lines> <examples/v5_coterie>
 //                       <page.html beside the relay> <scratch directory>
 //
 // 1. The four turn lines that acceptance_player_lines --turns writes for the test case are sent to
-//    `engine serve --scripted` directly, and every message it sends is kept, grouped by viewer:
-//    these, less `digest`, are what each seat must receive. `engine test` gives the state digest.
+//    `mythosline serve --scripted` directly, and every message it sends is kept, grouped by viewer:
+//    these, less `digest`, are what each seat must receive. `mythosline test` gives the state digest.
 // 2. The relay is started with --port 0 and --log on the same test case; it prints two links.
 // 3. Wren's seat joins at once; Ash's does not yet.
 // 4. A key the relay did not make gets 404 and an empty body on each of the three paths, as does a
@@ -25,10 +25,10 @@
 //    with no message twice.
 // 8. Once the fourth turn_end has reached both seats, the relay's standard input is ended: both
 //    open streams receive `ended` and close, and the relay exits with code 0.
-// 9. Each seat's messages, less `ended` and its own refusals, are exactly what `engine serve` sent
+// 9. Each seat's messages, less `ended` and its own refusals, are exactly what `mythosline serve` sent
 //    that viewer less `digest`; no message holds a digest; the relay's log holds the lines sent,
 //    each naming its seat's character, and every line the engine sent, and its last turn_end
-//    carries the digest `engine test` printed.
+//    carries the digest `mythosline test` printed.
 #include <map>
 #include <string>
 #include <vector>
@@ -58,7 +58,7 @@ std::vector<json> messages_of(const std::vector<Event>& events) {
 
 int main(int argc, char** argv) {
     start_test("relay_plays_coterie");
-    require(argc == 7, "usage: relay_plays_coterie <engine> <engine-relay> <acceptance_player_lines> "
+    require(argc == 7, "usage: relay_plays_coterie <engine> <mythosline-relay> <acceptance_player_lines> "
                        "<examples/v5_coterie> <page.html> <scratch directory>");
     forget_api_key();
     const std::string engine = argv[1];
@@ -85,35 +85,35 @@ int main(int argc, char** argv) {
     std::vector<std::string> served;
     {
         Child serve(engine, {"serve", coterie, "--scripted", test_case});
-        for (const std::string& line : turn_lines) require(serve.write(line + "\n"), "cannot write to engine serve");
+        for (const std::string& line : turn_lines) require(serve.write(line + "\n"), "cannot write to mythosline serve");
         serve.close_input();
-        require(serve.finish(60s, "engine serve") == 0, "engine serve --scripted did not exit with 0");
+        require(serve.finish(60s, "mythosline serve") == 0, "mythosline serve --scripted did not exit with 0");
         served = serve.lines();
     }
     std::map<std::string, std::vector<json>> expected;
     for (const std::string& line : served) {
         const json message = json::parse(line);
-        require(message.contains("viewer"), "engine serve sent a message with no viewer: " + line);
+        require(message.contains("viewer"), "mythosline serve sent a message with no viewer: " + line);
         expected[message["viewer"].get<std::string>()].push_back(without_digest(message));
     }
     require(expected.size() == 2 && expected.count(kWren) == 1 && expected.count(kAsh) == 1,
-            "engine serve did not address its messages to Wren and Ash alone");
-    note("engine serve sent " + std::to_string(expected[kWren].size()) + " messages to Wren and " +
+            "mythosline serve did not address its messages to Wren and Ash alone");
+    note("mythosline serve sent " + std::to_string(expected[kWren].size()) + " messages to Wren and " +
          std::to_string(expected[kAsh].size()) + " to Ash");
 
     std::string digest;
     {
         Child tested(engine, {"test", coterie});
-        require(tested.finish(60s, "engine test") == 0, "engine test did not exit with 0");
+        require(tested.finish(60s, "mythosline test") == 0, "mythosline test did not exit with 0");
         const std::string prefix = "PASS " + kCase + " (state ";
         for (const std::string& line : tested.lines()) {
             if (line.rfind(prefix, 0) == 0 && line.size() == prefix.size() + 17 && line.back() == ')') {
                 digest = line.substr(prefix.size(), 16);
             }
         }
-        require(!digest.empty(), "engine test printed no PASS line for " + kCase);
+        require(!digest.empty(), "mythosline test printed no PASS line for " + kCase);
     }
-    note("engine test: state " + digest);
+    note("mythosline test: state " + digest);
 
     // 2. The relay.
     const std::string log_path = work + "/relay.log";
@@ -260,10 +260,10 @@ int main(int argc, char** argv) {
     for (const json& message : ash_messages) {
         require(type_of(message) != "error", "step 9: Ash received the engine's refusal of Wren's line");
     }
-    require_same_messages(wren_messages, expected[kWren], "step 9, Wren's messages against engine serve's");
-    require_same_messages(ash_messages, expected[kAsh], "step 9, Ash's messages against engine serve's");
+    require_same_messages(wren_messages, expected[kWren], "step 9, Wren's messages against mythosline serve's");
+    require_same_messages(ash_messages, expected[kAsh], "step 9, Ash's messages against mythosline serve's");
     note("step 9: Wren received " + std::to_string(wren_messages.size()) + " and Ash " +
-         std::to_string(ash_messages.size()) + " of engine serve's messages, exactly, less the digest");
+         std::to_string(ash_messages.size()) + " of mythosline serve's messages, exactly, less the digest");
 
     // The log: the lines sent, and every line the engine sent, digests included.
     std::vector<json> sent;
@@ -291,9 +291,9 @@ int main(int argc, char** argv) {
         if (type_of(message) == "turn_end") last_digest = message.value("digest", std::string());
         engine_lines.push_back(line);
     }
-    require(engine_lines == served, "step 9: the lines the log received, less the refusal, are not engine serve's");
+    require(engine_lines == served, "step 9: the lines the log received, less the refusal, are not mythosline serve's");
     require(last_digest == digest, "step 9: the log's last turn_end carries the digest " + last_digest +
-                                       ", not " + digest + " as engine test prints");
+                                       ", not " + digest + " as mythosline test prints");
     note("step 9: the log holds the five lines sent and every line received; state " + last_digest);
     note("relay_plays_coterie: all checks passed");
     return 0;

@@ -1,4 +1,4 @@
-// `engine play`: the stage-one text console, one player against the Anthropic backend, saving as
+// `mythosline play`: the stage-one text console, one player against the Anthropic backend, saving as
 // it goes. Everything the session does is written to the save as it happens, so stopping at any
 // point loses nothing but the turn in progress. At the end it shows what the provider reported
 // over the run (BRIEF-S2-06). It plays only an experience with one player character (design
@@ -363,7 +363,7 @@ int run_play(const PlayOptions& opts, Input& in, Output& out) {
     const std::size_t players = checked.game.players.size();
     if (players >= 2) {
         out.line("play is for one player, and this experience has " + std::to_string(players) +
-                 " player characters: play it through engine serve with a front-end, such as engine-client");
+                 " player characters: play it through mythosline serve with a front-end, such as mythosline-client");
         return 1;
     }
 

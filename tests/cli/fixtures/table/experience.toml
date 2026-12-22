@@ -1,8 +1,8 @@
 # The command-line tests' table (BRIEF-S4-05): two player characters at one table, for group play
-# through engine test and engine serve. Values and actions seen by everyone, by their owner and by
+# through mythosline test and mythosline serve. Values and actions seen by everyone, by their owner and by
 # the Storyteller only, a fact no player sees, and test cases whose turns name their player with
 # `by`. Wren is listed first, though ash sorts first, so that the copies of a message follow this
-# list and not the alphabet. scenes/tests holds the runs that pass under engine test;
+# list and not the alphabet. scenes/tests holds the runs that pass under mythosline test;
 # problems/tests holds one the reader refuses.
 name = "Serve Table"
 start = "scene.alley"

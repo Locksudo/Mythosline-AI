@@ -1,7 +1,7 @@
 # agents_parallel: stage five's third "done when" (design sections 2 and 18, D-019). Three stand-in
 # agents build one experience at once, each in its own copy of the sample made from the same
 # starting point, as three agents on their own branches or worktrees would. Each checks with
-# `engine owns` that it stayed in its own part, by the owners table in the sample's experience.toml;
+# `mythosline owns` that it stayed in its own part, by the owners table in the sample's experience.toml;
 # one of them, on purpose, did not. Then the three copies are merged, and the result must validate
 # with no warning and pass every test case. Nothing here needs the network or an API key.
 #
@@ -23,31 +23,31 @@
 #
 # A file an agent changes, rather than adds, is a whole copy of the sample's file with the agent's
 # edit made in it, so a later change to that file in the sample would be undone by the agent's copy.
-# tests/acceptance/agents/<agent>.base guards against that: it holds the line `engine snapshot`
+# tests/acceptance/agents/<agent>.base guards against that: it holds the line `mythosline snapshot`
 # prints for each such file as the sample had it when the agent's copy was made, and step 2 fails if
 # the sample's file has changed since. Then make the sample's change in the agent's copy too, and
-# take the new line from `engine snapshot examples/v5_sample`.
+# take the new line from `mythosline snapshot examples/v5_sample`.
 #
 # The steps, in a scratch directory WORK that is replaced on every run. Every program is run with
 # WORK as its current directory, and is given each copy by its name there, as an agent working
 # beside the others would give it. Steps 2 to 6 are run agent by agent for each step in turn, as
 # three agents working at once on copies that share nothing would interleave them.
 #   1. The sample is copied to start/, and start/ to rules_copy/, setting_copy/ and scenes_copy/.
-#   2. Each agent takes a snapshot of its copy: `engine snapshot <copy> > <agent>.snapshot`.
+#   2. Each agent takes a snapshot of its copy: `mythosline snapshot <copy> > <agent>.snapshot`.
 #   3. Each agent makes its change. Every file it writes must be new or differ from start/'s.
-#   4. Each agent runs `engine owns <copy> --as <agent> --since <agent>.snapshot`. rules-agent and
+#   4. Each agent runs `mythosline owns <copy> --as <agent> --since <agent>.snapshot`. rules-agent and
 #      setting-agent must print exactly "no paths outside <agent>'s part" and exit 0; scenes-agent
 #      must print exactly "characters/marcus.toml: owned by characters-agent, not scenes-agent" and
 #      "1 path outside scenes-agent's part", and exit 1.
-#   5. Each agent runs `engine owns <copy> --as <agent>` with, on standard input, the paths it wrote,
+#   5. Each agent runs `mythosline owns <copy> --as <agent>` with, on standard input, the paths it wrote,
 #      relative to WORK, as its own record of its work would give them: the same output and exit code
 #      as step 4.
-#   6. Each agent runs `engine validate <copy> --only <its directory> --strict`: exactly
+#   6. Each agent runs `mythosline validate <copy> --only <its directory> --strict`: exactly
 #      "no problems", exit 0.
 #   7. The copies are merged into merged/: a copy of start/ with every file an agent added or changed
 #      copied in, and every file it removed removed. No two agents may have changed the same path.
-#   8. `engine validate merged --strict` prints exactly "no problems" and exits 0, and
-#      `engine test merged` exits 0 with a last line "<n> tests: <n> passed, 0 failed", <n> being
+#   8. `mythosline validate merged --strict` prints exactly "no problems" and exits 0, and
+#      `mythosline test merged` exits 0 with a last line "<n> tests: <n> passed, 0 failed", <n> being
 #      the sample's test cases and the agents' new ones together.
 # The first step that fails stops the script, naming the step and the agent, with what the engine
 # printed on standard output and standard error and its exit code.
@@ -178,7 +178,7 @@ foreach(agent IN LISTS agents)
     file(READ "${WORK}/${agent}.snapshot" snapshot_out)
     string(REPLACE "\r\n" "\n" snapshot_out "${snapshot_out}")
     if(NOT snapshot_code STREQUAL "0" OR NOT snapshot_err STREQUAL "" OR snapshot_out STREQUAL "")
-        step_failed("2. ${agent}: engine snapshot ${copy} > ${agent}.snapshot"
+        step_failed("2. ${agent}: mythosline snapshot ${copy} > ${agent}.snapshot"
                     "exit code 0, a line per file and nothing on standard error" snapshot)
     endif()
     file(STRINGS "${AGENTS}/${agent}.base" base_lines REGEX "^[0-9a-f]+ ")
@@ -192,7 +192,7 @@ foreach(agent IN LISTS agents)
             message(FATAL_ERROR "2. ${agent}: the sample's ${path} has changed since "
                     "tests/acceptance/agents/${agent}/${path} was made from it, and writing the agent's "
                     "copy over it would undo that change. Make the sample's change in the agent's copy "
-                    "too, then put the file's line from `engine snapshot examples/v5_sample` in "
+                    "too, then put the file's line from `mythosline snapshot examples/v5_sample` in "
                     "tests/acceptance/agents/${agent}.base.")
         endif()
     endforeach()
@@ -223,7 +223,7 @@ endforeach()
 foreach(agent IN LISTS agents)
     set(copy ${${agent}_copy})
     work_run(owns "${WORK}/no_input.txt" owns ${copy} --as ${agent} --since ${agent}.snapshot)
-    expect_run("4. ${agent}: engine owns ${copy} --as ${agent} --since ${agent}.snapshot"
+    expect_run("4. ${agent}: mythosline owns ${copy} --as ${agent} --since ${agent}.snapshot"
                owns "${${agent}_owns}" ${${agent}_owns_code})
 endforeach()
 
@@ -231,7 +231,7 @@ endforeach()
 foreach(agent IN LISTS agents)
     set(copy ${${agent}_copy})
     work_run(owns "${WORK}/${agent}.written" owns ${copy} --as ${agent})
-    expect_run("5. ${agent}: engine owns ${copy} --as ${agent} < ${agent}.written"
+    expect_run("5. ${agent}: mythosline owns ${copy} --as ${agent} < ${agent}.written"
                owns "${${agent}_owns}" ${${agent}_owns_code})
 endforeach()
 
@@ -240,7 +240,7 @@ foreach(agent IN LISTS agents)
     set(copy ${${agent}_copy})
     set(part ${${agent}_part})
     work_run(validate "${WORK}/no_input.txt" validate ${copy} --only ${part} --strict)
-    expect_run("6. ${agent}: engine validate ${copy} --only ${part} --strict" validate "no problems\n" 0)
+    expect_run("6. ${agent}: mythosline validate ${copy} --only ${part} --strict" validate "no problems\n" 0)
 endforeach()
 
 # 7. The merge: start/, with each agent's added and changed files copied in and its removed files
@@ -279,7 +279,7 @@ endforeach()
 
 # 8. The merged experience validates with no warning and passes every test case, old and new.
 work_run(validate "${WORK}/no_input.txt" validate merged --strict)
-expect_run("8. engine validate merged --strict" validate "no problems\n" 0)
+expect_run("8. mythosline validate merged --strict" validate "no problems\n" 0)
 
 set(start_tests "${start_files}")
 list(FILTER start_tests INCLUDE REGEX "(^|/)tests/[^/]+\\.toml$")
@@ -292,7 +292,7 @@ math(EXPR last_start "${last_newline} + 1")
 string(SUBSTRING "${test_trimmed}" ${last_start} -1 test_last)
 set(expected_last "${all_tests} tests: ${all_tests} passed, 0 failed")
 if(NOT test_code STREQUAL "0" OR NOT test_err STREQUAL "" OR NOT test_last STREQUAL expected_last)
-    step_failed("8. engine test merged"
+    step_failed("8. mythosline test merged"
                 "exit code 0, nothing on standard error, and a last line \"${expected_last}\" (${sample_tests} of the sample's test cases and ${added_tests} the agents added)"
                 test)
 endif()

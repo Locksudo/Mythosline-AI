@@ -1,4 +1,4 @@
-// `engine corrections <save>` (BRIEF-S6-14, test 5), through run_command_line. A save is made of the
+// `mythosline corrections <save>` (BRIEF-S6-14, test 5), through run_command_line. A save is made of the
 // session test 4 serves (fixtures/corrections's served.toml, seeded, through serve_session with a
 // session that saves): the command lists, in log order, its four corrections (one that played the
 // turn again, and three recorded only, the last a rewrite that could not finish) and the two narration
@@ -101,7 +101,7 @@ void listed() {
                          "turn 2: correction by character.wren: Ash was under the lamp, not by the door.\n"
                          "turn 2: correction by character.ash: I waited under the lamp.\n"
                          "4 corrections, 2 flags\n"));
-    std::cout << "==== engine corrections on the save of test 4's session ====\n" << printed << "==== end ====\n";
+    std::cout << "==== mythosline corrections on the save of test 4's session ====\n" << printed << "==== end ====\n";
     fs::remove_all(dir);
 }
 
@@ -130,14 +130,14 @@ void not_a_save() {
     StringOutput out;
     StringOutput err;
     CHECK_EQ(run_command_line({"corrections"}, out, err), 2);
-    CHECK_EQ(err.text, std::string("engine: missing <save>; usage: engine corrections <save>\n"));
+    CHECK_EQ(err.text, std::string("mythosline: missing <save>; usage: mythosline corrections <save>\n"));
 }
 
 void help_lists_it() {
     StringOutput out;
     StringOutput err;
     CHECK_EQ(run_command_line({"--help"}, out, err), 0);
-    CHECK(out.text.find("       engine corrections <save>\n") != std::string::npos);
+    CHECK(out.text.find("       mythosline corrections <save>\n") != std::string::npos);
     CHECK(out.text.find("\ncorrections\n          list every correction recorded in a save") != std::string::npos);
 }
 

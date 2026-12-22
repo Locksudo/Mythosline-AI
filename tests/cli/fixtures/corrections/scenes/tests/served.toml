@@ -1,5 +1,5 @@
-# Corrections served (BRIEF-S6-14): engine serve --scripted plays this test case's replies, queued in
-# file order, as the front-end's lines ask for them; engine test plays it too. Seeded, so that a save
+# Corrections served (BRIEF-S6-14): mythosline serve --scripted plays this test case's replies, queued in
+# file order, as the front-end's lines ask for them; mythosline test plays it too. Seeded, so that a save
 # can be made of it: Wren's Charisma 3 + Persuasion 2 rolls 5, 7 and 6 and, as Hunger dice, 10 and 7.
 #
 # Turn 1: Wren talks to Marcus, a check against 2, and learns his secret, whose text she then sees.

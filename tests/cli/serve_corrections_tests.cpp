@@ -1,4 +1,4 @@
-// Corrections served (BRIEF-S6-14, test 4): `engine serve --scripted`, through run_serve, on
+// Corrections served (BRIEF-S6-14, test 4): `mythosline serve --scripted`, through run_serve, on
 // fixtures/corrections's served.toml, a table of two. Each correct is answered with exactly one of
 // bad_message, correction (to every player) or turn_replaced (to every player): a correct naming no
 // player character, no turn already played or an empty note is refused in the words of choice 8; a

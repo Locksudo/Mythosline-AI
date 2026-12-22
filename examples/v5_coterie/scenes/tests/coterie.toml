@@ -1,5 +1,5 @@
 # A coterie of two at the gate (design sections 16 and 17): four turns, two by each player, each
-# naming its player with `by`. Served through engine serve --scripted, each player is sent their
+# naming its player with `by`. Served through mythosline serve --scripted, each player is sent their
 # own copy of every message they may see, Wren's first and then Ash's, as `players` lists them:
 # turn_start, every piece of narration, the notice and every turn_end to both.
 #

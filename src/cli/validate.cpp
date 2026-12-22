@@ -1,4 +1,4 @@
-// `engine validate`, and the check of an experience that `test` and `play` start with.
+// `mythosline validate`, and the check of an experience that `test` and `play` start with.
 #include <algorithm>
 #include <cstddef>
 #include <iterator>

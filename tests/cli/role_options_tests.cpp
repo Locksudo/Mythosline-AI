@@ -1,6 +1,6 @@
 // A model, an effort and a reply limit for each role (BRIEF-S6-11; design sections 11 and 13): the
 // settings choose_roles works out from --model, --effort and --reply-tokens, defaults filled in; the
-// mistakes `engine play` and `engine serve` report for them, in their words, with exit code 2, and
+// mistakes `mythosline play` and `mythosline serve` report for them, in their words, with exit code 2, and
 // their refusal alongside --scripted; --help; the reply limits reaching the session for each role; and
 // the Model use: line adding up the three backends. The command line is run in-process through
 // run_command_line, as main() runs it, and never gets as far as the API key or standard input: every
@@ -210,12 +210,12 @@ Run run(const std::vector<std::string>& args) {
 }
 
 const std::string kPlayUsage =
-    "engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
+    "mythosline play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]";
 const std::string kServeUsage =
-    "engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
+    "mythosline serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats], or "
-    "engine serve <experience> --scripted <test case> [--stats]";
+    "mythosline serve <experience> --scripted <test case> [--stats]";
 
 // `extra` after "<command> <experience> --save <dir>", for play and for serve: exit code 2, the one
 // line of `reason` on standard error, nothing on standard output, and no save made.
@@ -228,13 +228,13 @@ void refused(const std::vector<std::string>& extra, const std::string& reason) {
         const Run r = run(args);
         const std::string usage = std::string(command) == "play" ? kPlayUsage : kServeUsage;
         CHECK_EQ(r.code, 2);
-        CHECK_EQ(r.err, "engine: " + reason + "; usage: " + usage + "\n");
+        CHECK_EQ(r.err, "mythosline: " + reason + "; usage: " + usage + "\n");
         CHECK_EQ(r.out, std::string());
         CHECK(!fs::exists(save));
     }
 }
 
-// The mistakes of choice 3, from engine play and engine serve, in their words.
+// The mistakes of choice 3, from mythosline play and mythosline serve, in their words.
 void command_line_mistakes() {
     refused({"--model"}, "'--model' needs a value");
     refused({"--model", "x", "--effort"}, "'--effort' needs a value");
@@ -269,8 +269,8 @@ void command_line_mistakes() {
     for (const char* option : {"--model", "--effort", "--reply-tokens"}) {
         const Run r = run({"test", "fixtures/broken_ref", option, "low"});
         CHECK_EQ(r.code, 2);
-        CHECK_EQ(r.err, "engine: unknown option '" + std::string(option) +
-                            "'; usage: engine test <experience> [--only <directory>] [--stats]\n");
+        CHECK_EQ(r.err, "mythosline: unknown option '" + std::string(option) +
+                            "'; usage: mythosline test <experience> [--only <directory>] [--stats]\n");
     }
 }
 
@@ -283,7 +283,7 @@ void with_scripted() {
         args.insert(args.end(), extra.begin(), extra.end());
         const Run r = run(args);
         CHECK_EQ(r.code, 2);
-        CHECK_EQ(r.err, "engine: '--scripted' cannot be given with '" + std::string(option) + "'; usage: " +
+        CHECK_EQ(r.err, "mythosline: '--scripted' cannot be given with '" + std::string(option) + "'; usage: " +
                             kServeUsage + "\n");
         CHECK_EQ(r.out, std::string());
     };

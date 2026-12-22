@@ -9,7 +9,7 @@ function(cli_test name exit_code)
     cmake_parse_arguments(PARSE_ARGV 2 arg "STATS;STATS_STDERR;START_FAILURE" "STDOUT;STDERR;STDIN;ABSENT;API_KEY"
                           "ARGS;COPY")
     string(REPLACE ";" "|" args "${arg_ARGS}")
-    set(command ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DARGS=${args}" -DEXIT=${exit_code}
+    set(command ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline> "-DARGS=${args}" -DEXIT=${exit_code}
                 "-DSCRATCH=${cli_tmp}/output/${name}")
     if(arg_STDOUT)
         list(APPEND command -DSTDOUT=${CMAKE_CURRENT_SOURCE_DIR}/expected/${arg_STDOUT})
@@ -129,7 +129,7 @@ cli_test(snapshot_owned 0 ARGS snapshot fixtures/owned STDOUT snapshot_owned.txt
 cli_test(owns_inside 0 ARGS owns fixtures/owned --as rules-agent STDIN owns_inside.txt STDOUT owns_inside.txt)
 cli_test(owns_outside 1 ARGS owns fixtures/owned --as rules-agent STDIN owns_outside.txt STDOUT owns_outside.txt)
 add_test(NAME cli_owns_since
-         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DSCRATCH=${cli_tmp}/output/owns_since"
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline> "-DSCRATCH=${cli_tmp}/output/owns_since"
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/owns_since.cmake
          WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(cli_owns_since PROPERTIES LABELS cli)
@@ -164,7 +164,7 @@ cli_test(validate_partial_full 1 ARGS validate fixtures/partial_schema STDOUT va
 # The action file's problem and a note at its script's 1:1; then, with a syntax error in the script
 # too, that problem as well, since the script is loaded whatever its action file holds.
 add_test(NAME cli_validate_partial_action
-         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DSCRATCH=${cli_tmp}/output/validate_partial_action"
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline> "-DSCRATCH=${cli_tmp}/output/validate_partial_action"
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/validate_partial_action.cmake
          WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(cli_validate_partial_action PROPERTIES LABELS cli)
@@ -192,7 +192,7 @@ cli_test(test_partial_refused 1 ARGS test fixtures/partial_scenes --only rules S
 cli_test(validate_warnings 0 ARGS validate fixtures/warnings STDOUT validate_warnings.txt)
 cli_test(validate_warnings_strict 1 ARGS validate fixtures/warnings --strict STDOUT validate_warnings.txt)
 add_test(NAME cli_validate_warnings_only
-         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine> "-DSCRATCH=${cli_tmp}/output/validate_warnings_only"
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline> "-DSCRATCH=${cli_tmp}/output/validate_warnings_only"
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/validate_warnings_only.cmake
          WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(cli_validate_warnings_only PROPERTIES LABELS cli)
@@ -227,7 +227,7 @@ if(NOT ENGINE_ANTHROPIC)
              API_KEY not-a-real-key STDOUT play_no_backend.txt ABSENT ${cli_tmp}/play_no_backend)
 endif()
 
-# serve (BRIEF-S3-05). The fixture's test cases pass under engine test, and each ends on the digest
+# serve (BRIEF-S3-05). The fixture's test cases pass under mythosline test, and each ends on the digest
 # of the last turn_end of its served run below.
 cli_test(serve_fixture_tests 0 ARGS test fixtures/serve --only scenes STDOUT serve_fixture_tests.txt)
 
@@ -242,7 +242,7 @@ cli_test(serve_dice_run_out 1 ARGS serve fixtures/serve --scripted fixtures/serv
 # Protocol 3 opened (BRIEF-S6-05). fixtures/made is tests/game/fixtures/made byte for byte, with
 # five test cases of its own under scenes/tests/: an entity made by the Storyteller's engine.create
 # and by an action's script, made entities refused, the current scene moved by an action, and a
-# fact seen through Wren's knows once she learns it. Each passes under engine test, and each served
+# fact seen through Wren's knows once she learns it. Each passes under mythosline test, and each served
 # run sends a made entity's values to the players who may see them, in its schema's order, and,
 # in learn_reveals, the fact's text to Wren alone straight after the change of her knows.
 cli_test(made_tests 0 ARGS test fixtures/made --only scenes STDOUT made_tests.txt)
@@ -255,7 +255,7 @@ endforeach()
 cli_test(serve_named 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/bad_lines.toml
          STDIN serve_named.jsonl STDOUT serve_named.jsonl)
 # A table of two: each message sent once to each player who may see it, in the order of the
-# experience's players, and nothing else; the last turn_end's digest is engine test's for table.toml.
+# experience's players, and nothing else; the last turn_end's digest is mythosline test's for table.toml.
 cli_test(serve_table 0 ARGS serve fixtures/table --scripted fixtures/table/scenes/tests/table.toml
          STDIN serve_table.jsonl STDOUT serve_table.jsonl)
 # Turns refused for their player (none named, not a string, not a player character) or their empty
@@ -370,7 +370,7 @@ engine_add_test(cli_test_narrator cli narrator_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 
 # serve --scripted on the samples' converted test cases (BRIEF-S6-10): the narration's text messages
-# numbered one past the thinker's calls, none for the thinker's replies, and engine test's digest.
+# numbered one past the thinker's calls, none for the thinker's replies, and mythosline test's digest.
 engine_add_test(cli_serve_narrator cli serve_narrator_tests.cpp LIBS engine_cli nlohmann_json)
 target_include_directories(cli_serve_narrator PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 
@@ -408,7 +408,7 @@ target_compile_definitions(cli_play_close PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_p
 # Corrections and the rewrite of the latest turn (BRIEF-S6-14), on fixtures/corrections (a copy of
 # tests/game/fixtures/made with test cases that correct turns): serve --scripted answering each correct
 # with one of bad_message, correction or turn_replaced, a rewrite's replay and fresh state, and one that
-# cannot finish, and play's /correct on fixtures/sessions_solo; engine corrections on a save of that session, on one with none and on a directory
+# cannot finish, and play's /correct on fixtures/sessions_solo; mythosline corrections on a save of that session, on one with none and on a directory
 # that is not a save; and test cases with `correct` turns, and each problem of their keys.
 engine_add_test(cli_serve_corrections cli serve_corrections_tests.cpp LIBS engine_cli nlohmann_json)
 target_include_directories(cli_serve_corrections PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)

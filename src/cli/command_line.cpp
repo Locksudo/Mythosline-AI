@@ -1,17 +1,17 @@
 // The command-line program (BRIEF-S1-09): reads the arguments and runs one subcommand. main.cpp
 // gives it the program's two streams; tests call it with strings (BRIEF-S6-11).
 //
-//   engine validate <experience> [--only <directory>] [--strict]
-//   engine test <experience> [--only <directory>] [--stats]
-//   engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>]
+//   mythosline validate <experience> [--only <directory>] [--strict]
+//   mythosline test <experience> [--only <directory>] [--stats]
+//   mythosline play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>]
 //               [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]
-//   engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>]
+//   mythosline serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>]
 //                [--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]
-//   engine serve <experience> --scripted <test case> [--stats]
-//   engine snapshot <experience>
-//   engine owns <experience> --as <owner> [--since <snapshot>]
-//   engine corrections <save>
-//   engine --help
+//   mythosline serve <experience> --scripted <test case> [--stats]
+//   mythosline snapshot <experience>
+//   mythosline owns <experience> --as <owner> [--since <snapshot>]
+//   mythosline corrections <save>
+//   mythosline --help
 //
 // Exit codes: 0 no problems, 1 problems (or a failed test or session, for validate --strict a
 // warning, or for owns a path outside the owner's part), 2 a usage error. A usage error is one
@@ -44,17 +44,17 @@ namespace engine::cli {
 
 namespace {
 
-const char* const kValidateUsage = "engine validate <experience> [--only <directory>] [--strict]";
-const char* const kTestUsage = "engine test <experience> [--only <directory>] [--stats]";
+const char* const kValidateUsage = "mythosline validate <experience> [--only <directory>] [--strict]";
+const char* const kTestUsage = "mythosline test <experience> [--only <directory>] [--stats]";
 const char* const kPlayUsage =
-    "engine play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
+    "mythosline play <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>]";
 const char* const kServeLiveUsage =
-    "engine serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
+    "mythosline serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]";
-const char* const kServeScriptedUsage = "engine serve <experience> --scripted <test case> [--stats]";
+const char* const kServeScriptedUsage = "mythosline serve <experience> --scripted <test case> [--stats]";
 const char* const kAnyUsage =
-    "engine validate|test|play|serve|snapshot|owns <experience> [options], or engine --help";
+    "mythosline validate|test|play|serve|snapshot|owns <experience> [options], or mythosline --help";
 
 // The usage of a subcommand, or "" if there is no such subcommand.
 std::string usage_of(const std::string& command) {
@@ -69,7 +69,7 @@ std::string usage_of(const std::string& command) {
 }
 
 int usage_error(Output& err, const std::string& reason, const std::string& usage) {
-    err.line("engine: " + reason + "; usage: " + usage);
+    err.line("mythosline: " + reason + "; usage: " + usage);
     return 2;
 }
 
@@ -82,7 +82,7 @@ void print_help(Output& out) {
     out.line(std::string("       ") + kSnapshotUsage);
     out.line(std::string("       ") + kOwnsUsage);
     out.line(std::string("       ") + kCorrectionsUsage);
-    out.line("       engine --help");
+    out.line("       mythosline --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
     out.line("          file:line:column: message, each warning (something probably a mistake that");
@@ -350,14 +350,14 @@ int snapshot_command(const Arguments& args, Output& out, Output& err) {
         try {
             experience = std::filesystem::path(*args.experience);
         } catch (const std::exception& e) {
-            err.line("engine: cannot read '" + *args.experience + "': " + e.what());
+            err.line("mythosline: cannot read '" + *args.experience + "': " + e.what());
             return 1;
         }
         return run_snapshot(experience, out, err);
     } catch (const std::exception& e) {
-        err.line(std::string("engine: ") + e.what());
+        err.line(std::string("mythosline: ") + e.what());
     } catch (...) {
-        err.line("engine: the program stopped on an unexpected error");
+        err.line("mythosline: the program stopped on an unexpected error");
     }
     return 1;
 }
@@ -377,15 +377,15 @@ int owns_command(const Arguments& args, Output& out, Output& err) {
         try {
             opts.experience = std::filesystem::path(*args.experience);
         } catch (const std::exception& e) {
-            err.line("engine: cannot read '" + *args.experience + "': " + e.what());
+            err.line("mythosline: cannot read '" + *args.experience + "': " + e.what());
             return 1;
         }
         StdInput in;  // not read with --since
         return run_owns(opts, in, out, err);
     } catch (const std::exception& e) {
-        err.line(std::string("engine: ") + e.what());
+        err.line(std::string("mythosline: ") + e.what());
     } catch (...) {
-        err.line("engine: the program stopped on an unexpected error");
+        err.line("mythosline: the program stopped on an unexpected error");
     }
     return 1;
 }

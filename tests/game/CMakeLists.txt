@@ -35,7 +35,7 @@ target_compile_definitions(game_warnings_stage_six PRIVATE
 # command-line test, with the cli label, run from tests/cli as the others are; it is registered here
 # because tests/cli/CMakeLists.txt is not among the files BRIEF-S6-17 may change.
 add_test(NAME cli_validate_stage_six_warnings
-         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:engine>
+         COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline>
                  "-DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/tmp/cli_validate_stage_six_warnings"
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/validate_stage_six_warnings.cmake
          WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests/cli)

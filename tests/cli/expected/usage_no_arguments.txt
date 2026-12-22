@@ -1,1 +1,1 @@
-engine: no subcommand; usage: engine validate|test|play|serve|snapshot|owns <experience> [options], or engine --help
+mythosline: no subcommand; usage: mythosline validate|test|play|serve|snapshot|owns <experience> [options], or mythosline --help

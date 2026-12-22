@@ -74,12 +74,12 @@ execute_process(
     ERROR_VARIABLE err
 )
 if(NOT code STREQUAL "0" OR NOT err STREQUAL "")
-    message(FATAL_ERROR "engine snapshot ${copy}: exit code ${code}\n${err}")
+    message(FATAL_ERROR "mythosline snapshot ${copy}: exit code ${code}\n${err}")
 endif()
 file(STRINGS "${snapshot}" lines)
 list(LENGTH lines count)
 if(count EQUAL 0)
-    message(FATAL_ERROR "engine snapshot ${copy} wrote nothing")
+    message(FATAL_ERROR "mythosline snapshot ${copy} wrote nothing")
 endif()
 
 # The rules agent's work: a changed script, a new scene, a removed character, and the owners table

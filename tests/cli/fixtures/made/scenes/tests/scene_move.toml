@@ -1,5 +1,5 @@
 # An action moves the current scene (BRIEF-S6-05): action.move writes scene.court to the
-# chronicle's scene, the value experience.toml names as the current scene. Served through engine
+# chronicle's scene, the value experience.toml names as the current scene. Served through mythosline
 # serve --scripted, ready names the start scene, scene.elysium_gate, and the change of
 # chronicle.main's scene reaches both players, as its audience gives. No die is rolled.
 dice = []

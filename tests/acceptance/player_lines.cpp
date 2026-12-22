@@ -1,6 +1,6 @@
 // acceptance_player_lines (BRIEF-S3-06, BRIEF-S4-07, BRIEF-S6-19): writes the player's lines of one of an
 // experience's test cases, one a line, so that a front-end can send them to
-// `engine serve --scripted` and play the session `engine test` plays. The lines count towards the
+// `mythosline serve --scripted` and play the session `mythosline test` plays. The lines count towards the
 // context estimate, so they decide when a fold happens: copying them by hand could change the
 // session.
 //
@@ -11,13 +11,13 @@
 // player, a colon, a space, the line) in one with two or more, the group form the client reads
 // (BRIEF-S4-03). With --turns it writes one API `turn` message a line,
 // {"type":"turn","player":"<by>","text":"<line>"}, keys in that order, compact, with `player`
-// always given, for sending to `engine serve` without the client; the player and the line are
+// always given, for sending to `mythosline serve` without the client; the player and the line are
 // written as JSON strings, escaped as the client escapes them. From BRIEF-S6-19, a closing turn
-// (`close = true`) is written with --turns as {"type":"close"}, the API's close; `engine serve` plays
+// (`close = true`) is written with --turns as {"type":"close"}, the API's close; `mythosline serve` plays
 // the test case's [opening] itself, before it reads a line. Without --turns a closing turn, and in
 // either form a correction (`correct`), is refused, naming the turn.
 //
-// The test case is found as `engine serve --scripted` finds it, and read as `engine test` reads it.
+// The test case is found as `mythosline serve --scripted` finds it, and read as `mythosline test` reads it.
 // Exit codes: 0 the lines are written, each followed by '\n'; 3 the test case has a turn with
 // `resume`, so serve cannot play it, and nothing is written; 1 anything else wrong, a line that
 // could not be sent as it is included, with one line on standard error saying which, and nothing
@@ -81,7 +81,7 @@ std::string_view trimmed(std::string_view text) {
     return text.substr(begin, end - begin + 1);
 }
 
-// Why the client could not send `line` as it is, as engine-client reads a line of its standard
+// Why the client could not send `line` as it is, as mythosline-client reads a line of its standard
 // input: one ends at a line feed, a carriage return before it is dropped, a line that is blank
 // once spaces and tabs are trimmed is skipped, and "/quit" ends the session. In a group session
 // (`group`), where the line is typed after its player's ID and a colon, the client takes the text
@@ -101,7 +101,7 @@ std::string unsendable(const std::string& line, bool group) {
     return "";
 }
 
-// Why `engine serve` would refuse `line` sent in a turn message, as it reads one: text that is
+// Why `mythosline serve` would refuse `line` sent in a turn message, as it reads one: text that is
 // empty or only spaces and tabs. A line feed or a carriage return is escaped in the JSON string,
 // so it reaches serve as it is. "" if it would not.
 std::string unservable(const std::string& line) {

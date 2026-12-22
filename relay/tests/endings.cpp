@@ -2,7 +2,7 @@
 // and paired with the engine's refusals, and the relay's command line, against the client's
 // stand-in engine playing the scripts in relay/tests/scripts/.
 //
-//   relay_endings <engine-relay> <stand-in engine> <scripts directory> <scratch directory>
+//   relay_endings <mythosline-relay> <stand-in engine> <scripts directory> <scratch directory>
 //
 // 1. An engine that fails before any ready, and one that exits with 0 having sent nothing: no link
 //    is printed, and the relay exits with 1.
@@ -43,7 +43,7 @@ using nlohmann::json;
 namespace {
 
 const std::string kUsage =
-    "engine-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] "
+    "mythosline-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>] [--stats] "
     "<engine> <experience> [<serve argument>...]";
 
 std::string relay_program;
@@ -254,7 +254,7 @@ void check_command_line() {
                 what + ": " + name + ": standard error is not one line starting \"" + start + "\":\n" + error);
     };
     const auto require_usage = [&](const std::string& error, const std::string& reason, const std::string& name) {
-        require(error == "engine-relay: " + reason + "; usage: " + kUsage + "\n",
+        require(error == "mythosline-relay: " + reason + "; usage: " + kUsage + "\n",
                 what + ": " + name + ": standard error is not the usage error expected:\n" + error);
     };
 
@@ -268,26 +268,26 @@ void check_command_line() {
     // The page is read before the engine starts: an engine that cannot be started is not reported.
     const std::string page = work + "/no-such-page.html";
     require_one_line(run({"--page", page, "no-such-dir/no-such-engine", "x"}, 1, "no_page"),
-                     "engine-relay: cannot read the page '" + page + "': ", "a missing --page");
+                     "mythosline-relay: cannot read the page '" + page + "': ", "a missing --page");
 
     // A second relay on a port the first is listening on.
     {
         Session first = start_session("one_seat.txt", 1, {}, what + ", the first relay");
         const std::string port = std::to_string(first.port);
         require_one_line(run({"--port", port, fake, scripts + "/one_seat.txt"}, 1, "port_in_use"),
-                         "engine-relay: cannot listen on 127.0.0.1:" + port + ": ", "a port in use");
+                         "mythosline-relay: cannot listen on 127.0.0.1:" + port + ": ", "a port in use");
         first.relay->close_input();
         require(first.relay->finish(30s, what + ", the first relay") == 0, what + ": the first relay did not exit with 0");
     }
 
     require_one_line(run({"--port", "0", "no-such-dir/no-such-engine", "x"}, 1, "no_engine"),
-                     "engine-relay: cannot start 'no-such-dir/no-such-engine': ", "an engine that cannot be started");
+                     "mythosline-relay: cannot start 'no-such-dir/no-such-engine': ", "an engine that cannot be started");
 
     Child help(relay_program, {"--help"});
     const std::int64_t code = help.finish(30s, what + ", --help");
     require(code == 0, what + ": --help exited with " + std::to_string(code));
     const auto lines = help.lines();
-    require(lines.size() == 8 && lines[0] == kUsage && lines[1] == "engine-relay --help",
+    require(lines.size() == 8 && lines[0] == kUsage && lines[1] == "mythosline-relay --help",
             what + ": --help did not print the two usage lines and six options");
     for (const char* option : {"--listen", "--port", "--url", "--page", "--log", "--stats"}) {
         bool found = false;
@@ -392,7 +392,7 @@ void check_interrupt() {
 
 int main(int argc, char** argv) {
     start_test("relay_endings");
-    require(argc == 5, "usage: relay_endings <engine-relay> <stand-in engine> <scripts directory> <scratch directory>");
+    require(argc == 5, "usage: relay_endings <mythosline-relay> <stand-in engine> <scripts directory> <scratch directory>");
     forget_api_key();
     relay_program = argv[1];
     fake = argv[2];

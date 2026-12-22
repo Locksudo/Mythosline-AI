@@ -38,7 +38,7 @@ const Document* find_document(const Experience& exp, std::string_view path) {
     return nullptr;
 }
 
-// `engine test --only <directory>` on `experience`: its exit code and what it printed.
+// `mythosline test --only <directory>` on `experience`: its exit code and what it printed.
 int run_only(const char* experience, const char* directory, std::string& printed) {
     StringOutput out;
     const int code = run_tests(experience, directory, false, out);

@@ -1,4 +1,4 @@
-// engine-client at a POSIX terminal (test client_terminal, not built on Windows): the client run
+// mythosline-client at a POSIX terminal (test client_terminal, not built on Windows): the client run
 // with its standard input or output on a pseudo-terminal, against the stand-in engine playing
 // scripts/scene.txt or scripts/type_ahead.txt. It checks the platform half of Kale's call 4 of
 // 2026-11-25 on BRIEF-S3-02: after a line read from a terminal, the player's echoed Enter has
@@ -11,7 +11,7 @@
 // the two type-ahead cases, which is typed with the first on purpose. The expected outputs are
 // written by hand from the rules.
 //
-//   client_terminal_test <engine-client> <stand-in engine> <scratch file>
+//   client_terminal_test <mythosline-client> <stand-in engine> <scratch file>
 //
 // Run from client/tests, so that the scripts are under scripts/ and the expected file of a session
 // whose standard output is a file is expected/scene.txt. Exits 0 if every case passes.
@@ -106,7 +106,7 @@ struct Terminal {
     }
 };
 
-// engine-client <stand-in> <script>, with `in` as its standard input and `out` as its standard
+// mythosline-client <stand-in> <script>, with `in` as its standard input and `out` as its standard
 // output; its standard error is the test's. -1 if it cannot be started.
 pid_t start_client(int in, int out, const char* script_path = "scripts/scene.txt") {
     std::string client = client_path;
@@ -351,7 +351,7 @@ void input_from_pipe(const std::string& name) {
 
 int main(int argc, char** argv) {
     if (argc != 4) {
-        std::fprintf(stderr, "usage: client_terminal_test <engine-client> <stand-in engine> <scratch file>\n");
+        std::fprintf(stderr, "usage: client_terminal_test <mythosline-client> <stand-in engine> <scratch file>\n");
         return 2;
     }
     client_path = argv[1];
