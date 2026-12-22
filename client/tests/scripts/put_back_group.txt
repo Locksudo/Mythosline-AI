@@ -1,0 +1,60 @@
+# A turn put back in a group session (BRIEF-S7-13, test 2), for character.wren and character.ash,
+# every message one copy for each, as serve sends it. A continued session in whose save a line of
+# ash's waits, which each copy of ready names: it is said once, after both players' status lines, with
+# the name the client shows ash by. /retry, typed with no name, plays it: ash's own action, a whisper,
+# some narration, and then it is put back. /retry again plays it to its end. A line of wren's is then
+# put back twice, and a line of ash's is sent in its place.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":2,"opening":false,"waiting":{"kind":"turn","player":"character.ash","text":"I wait by the door."},"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":true,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":2,"opening":false,"waiting":{"kind":"turn","player":"character.ash","text":"I wait by the door."},"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.wren","turn":3,"player":"character.ash","text":"I wait by the door."}
+< {"type":"turn_start","viewer":"character.ash","turn":3,"player":"character.ash","text":"I wait by the door."}
+< {"type":"action","viewer":"character.ash","name":"action.sense","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[9,6]}]}
+< {"type":"whisper","viewer":"character.ash","text":"Someone waits in the alley."}
+< {"type":"text","viewer":"character.wren","reply":3,"text":"The lamp "}
+< {"type":"text","viewer":"character.ash","reply":3,"text":"The lamp "}
+< {"type":"discard","viewer":"character.wren","reply":3}
+< {"type":"discard","viewer":"character.ash","reply":3}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: the connection was lost"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: the connection was lost"}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","put_back":true,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","put_back":true,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.wren","turn":3,"player":"character.ash","text":"I wait by the door."}
+< {"type":"turn_start","viewer":"character.ash","turn":3,"player":"character.ash","text":"I wait by the door."}
+< {"type":"action","viewer":"character.ash","name":"action.sense","args":{},"result":{},"rolls":[{"sides":10,"tag":"normal","dice":[9,6]}]}
+< {"type":"whisper","viewer":"character.ash","text":"Someone waits in the alley."}
+< {"type":"text","viewer":"character.wren","reply":3,"text":"The lamp gutters."}
+< {"type":"text","viewer":"character.ash","reply":3,"text":"The lamp gutters."}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"The lamp gutters.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"The lamp gutters.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+> {"type":"turn","player":"character.wren","text":"I knock."}
+< {"type":"turn_start","viewer":"character.wren","turn":4,"player":"character.wren","text":"I knock."}
+< {"type":"turn_start","viewer":"character.ash","turn":4,"player":"character.wren","text":"I knock."}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.wren","turn":4,"player":"character.wren","text":"I knock."}
+< {"type":"turn_start","viewer":"character.ash","turn":4,"player":"character.wren","text":"I knock."}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":1}}}
+> {"type":"turn","player":"character.ash","text":"I knock instead."}
+< {"type":"turn_start","viewer":"character.wren","turn":4,"player":"character.ash","text":"I knock instead."}
+< {"type":"turn_start","viewer":"character.ash","turn":4,"player":"character.ash","text":"I knock instead."}
+< {"type":"text","viewer":"character.wren","reply":2,"text":"The door opens."}
+< {"type":"text","viewer":"character.ash","reply":2,"text":"The door opens."}
+< {"type":"turn_end","viewer":"character.wren","turn":4,"narration":"The door opens.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":4,"narration":"The door opens.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+eof

@@ -199,18 +199,6 @@ std::size_t Engine::read(char* buffer, std::size_t size) {
     return handles_->output >= 0 ? read_fd(handles_->output, buffer, size) : 0;
 }
 
-bool Engine::output_waiting(int milliseconds) {
-    if (handles_->output < 0) return true;  // read gives its end at once
-    pollfd waiting{handles_->output, POLLIN, 0};
-    for (;;) {
-        // POLLHUP and POLLERR count too: the read that follows finds the end.
-        const int ready = ::poll(&waiting, 1, milliseconds);
-        if (ready >= 0) return ready > 0;
-        if (errno != EINTR) return true;  // taken as the end, as read takes a failure
-        // Interrupted: waited again in full, which at worst waits a little longer.
-    }
-}
-
 void Engine::close_input() {
     close_fd(handles_->input);
 }

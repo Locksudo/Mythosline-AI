@@ -1,0 +1,11 @@
+Playing Client Test (scene.haven).
+> No one knows him.
+[Hunger: 1]
+
+> 
+[For the host: turn 1's narration names what is recorded nowhere: Lucien]
+You wait.
+[Hunger: 1]
+
+> 
+State digest: 0000000000000003

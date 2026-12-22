@@ -1,7 +1,7 @@
 # A closing with no turn (BRIEF-S6-15, test 1): an experience with no [session], so no opening
-# comes after ready, and the client prompts once the engine has been quiet a moment. One turn,
-# then /close, answered by closing with "turn":null, after which the engine ends at once: the
-# client prompts no more, sends nothing more and exits 0.
+# comes after ready, and the client prompts at once. One turn, then /close, answered by closing with
+# "turn":null, after which the engine ends at once: the client prompts no more, sends nothing more
+# and exits 0.
 < {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.start","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"0000000000000001","turn":0,"status":[]}
 < {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
 > {"type":"turn","text":"I listen."}

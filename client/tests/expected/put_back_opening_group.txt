@@ -1,0 +1,26 @@
+Playing Two at the Gate (scene.stage_door).
+Players: wren, ash. Begin each line with a name and a colon, such as "wren: I look around."
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+[The session opens.]
+[The Storyteller could not be reached: timed out]
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+[The session has not opened yet. Type /retry to play its opening again, or /quit to stop.]
+
+> 
+[The session has not opened yet. Type /retry to play its opening again, or /quit to stop.]
+> 
+[The session has not opened yet. Type /retry to play its opening again, or /quit to stop.]
+> 
+[The session opens.]
+Night falls.
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+
+> No one answers.
+[wren: Hunger: 1]
+[ash: Hunger: 3]
+
+> 
+State digest: 0000000000000003

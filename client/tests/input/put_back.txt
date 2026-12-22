@@ -1,0 +1,8 @@
+I knock at the gate.
+I show Marcus my letter.
+  /retry	
+I walk in.
+/retry
+/correct Marcus never smiles.
+/retry it
+/retry

@@ -4,5 +4,6 @@ mythosline-client --help
 At the prompt:
   /quit                            stop playing, leaving the session open
   /close                           close the session, with its closing turn if it has one
+  /retry                           play again a turn the Storyteller never answered
   /correct [turn] <note>           correct a turn, the latest if no number is given
   /correct <name>: [turn] <note>   the same in a group session, for the player named

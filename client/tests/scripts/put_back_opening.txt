@@ -1,0 +1,31 @@
+# An opening put back (BRIEF-S7-13, test 3), solo at protocol 3, as serve sends it: ready announces
+# it, and it rolls, sends some narration and is put back before the first prompt. While it waits,
+# nothing else can be played: a line, /close, /correct with a note and without, and "/retry it" send
+# nothing, and a blank line is passed over without a word. /retry plays the opening again, which is
+# put back once more; the next one plays it to its end, which answers that retry, and so the client
+# prompts and the session goes on.
+< {"type":"ready","viewer":"character.player","protocol":3,"experience":"Client Test","scene":"scene.haven","continued":false,"players":["character.player"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":true,"waiting":null,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+< {"type":"opening","viewer":"character.player","turn":1}
+< {"type":"action","viewer":"character.player","name":"action.wake","args":{},"result":{},"rolls":[{"sides":10,"tag":"rouse","dice":[4]}]}
+< {"type":"text","viewer":"character.player","reply":2,"text":"You "}
+< {"type":"discard","viewer":"character.player","reply":2}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: the connection was lost"}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"opening","viewer":"character.player","turn":1}
+< {"type":"action","viewer":"character.player","name":"action.wake","args":{},"result":{},"rolls":[{"sides":10,"tag":"rouse","dice":[4]}]}
+< {"type":"notice","viewer":"character.player","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"state","viewer":"character.player","entities":{"character.player":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"opening","viewer":"character.player","turn":1}
+< {"type":"action","viewer":"character.player","name":"action.wake","args":{},"result":{},"rolls":[{"sides":10,"tag":"rouse","dice":[4]}]}
+< {"type":"text","viewer":"character.player","reply":2,"text":"You wake."}
+< {"type":"turn_end","viewer":"character.player","turn":1,"narration":"You wake.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+> {"type":"turn","text":"I go out."}
+< {"type":"turn_start","viewer":"character.player","turn":2,"player":"character.player","text":"I go out."}
+< {"type":"text","viewer":"character.player","reply":2,"text":"You step into the night."}
+< {"type":"turn_end","viewer":"character.player","turn":2,"narration":"You step into the night.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+eof

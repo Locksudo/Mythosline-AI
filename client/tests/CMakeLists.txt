@@ -177,9 +177,10 @@ client_test(group_continued 0 ARGS <fake> scripts/group_continued.txt STDOUT gro
 # run_client_cases.cmake: case <name> plays scripts/<name>.txt against the stand-in engine, with
 # its standard input from input/<name>.txt if there is one, and must print expected/<name>.txt and
 # exit with 0. The stand-in's `>` lines check every line the client sends, so a case also fails if
-# the client sends a message it should not, or a line in place of nothing. From protocol 3 the
-# client reads on before each prompt while lines keep coming (protocol.hpp), so each script's lines
-# up to its next `>` are read before the prompt that follows them.
+# the client sends a message it should not, or a line in place of nothing. Before each prompt the
+# client reads what is due and no more: the opening that ready announces, all of a turn begun, and
+# the flags its turn_end counts (BRIEF-S7-13). Lines after those, as each state is, it reads once the
+# next line is sent.
 # client_cases(<name> <case>...)
 function(client_cases name)
     string(REPLACE ";" "|" cases "${ARGN}")
@@ -193,8 +194,8 @@ endfunction()
 # 1. An opening shown before the first prompt, solo and in a group, its status lines after it;
 #    /close sending close, shown with its closing turn, after which the client sends nothing more
 #    and exits 0 as the engine does; a closing with "turn":null, which ends the session at once;
-#    and an opening that comes only after the first line is sent, whose turn_end is not taken as
-#    the end of that line's turn.
+#    and an opening that ready does not announce, as an older engine sends it, which comes after the
+#    first line is sent and whose turn_end is not taken as the end of that line's turn.
 client_cases(opening_closing opening_solo opening_group closing_none opening_late)
 # 2. /correct, solo and in a group, with a turn's number and without, sending the right correct
 #    message; each mistake, which sends nothing; a correction recorded, a rewritten turn and a
@@ -205,3 +206,22 @@ client_cases(corrections correct_solo correct_group)
 #    has no line; and a flag of each kind after the turn's narration, before the blank line that
 #    ends the turn.
 client_cases(status_flags status_solo status_group)
+
+# A turn the model never answered, put back and played again, and the end of the waits on the clock
+# (BRIEF-S7-13).
+# 1. A player's turn put back after some narration, and /retry, which plays it; then one put back
+#    twice, a correction of the turn before it, and another line in its place, after which /retry is
+#    refused.
+client_cases(put_back put_back)
+# 2. The same in a group session, with a line of the other player's that waits in ready, and /retry
+#    typed with no name.
+client_cases(put_back_group put_back_group)
+# 3. The opening put back, solo and in a group: nothing typed but /retry is sent until it is played.
+client_cases(put_back_opening put_back_opening put_back_opening_group)
+# 4. /close, put back: the client still prompts, and /retry closes.
+client_cases(put_back_closing put_back_closing)
+# 5. Each form of ready's waiting: a player's turn, solo and in a group; a closing; and none.
+client_cases(waiting waiting_turn waiting_group waiting_closing waiting_none)
+# 6. A turn's flags read, however late, before the prompt, as many as its turn_end counts; and those
+#    an older engine does not count shown with the next line's answer.
+client_cases(flags_counted flags_counted flags_uncounted)

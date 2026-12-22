@@ -6,14 +6,18 @@
 // played exactly as in stage three.
 //
 // Protocol 3 (BRIEF-S6-15) adds a session's opening and closing, status lines, corrections, a
-// rewritten turn and narration flags. Two of its messages answer no line the client sends: an
-// opening turn, played after ready and before any line is read, and a flag, sent after a turn's
-// last turn_end. So from protocol 3, before each prompt, the client reads every line the engine
-// sends within a short time of the last (protocol.hpp), and the whole of any turn begun among
-// them. An opening that comes only after a line was sent is shown where it comes, and its
-// turn_end does not end the wait for that line's answer. Each line sent is answered by one
-// message (design section 15): `bad_message`, or `turn_start`, `correction`, `turn_replaced` or
-// `closing`, one copy to each player.
+// rewritten turn and narration flags. Each line sent is answered by one message (design section
+// 15): `bad_message`, or `turn_start`, `correction`, `turn_replaced`, `closing` or `opening`, one
+// copy to each player. Two things answer no line: the opening turn played after ready, before any
+// line is read, and a flag, sent after a turn's last turn_end. From BRIEF-S7-13 the engine says
+// when either is coming, in ready's `opening` and turn_end's `flags`, so the client reads exactly
+// what is due before each prompt and never waits on the clock. An engine older than stage seven
+// says neither: its opening or its flag is then shown with the next line's answer, where it comes,
+// and is not taken for that answer.
+//
+// From BRIEF-S7-13 a turn the model never answered may be put back (D-110), as turn_end's `put_back`
+// says, and waits to be played again, in the save too, as ready's `waiting` says. The client says
+// so, and `/retry` asks for it.
 #include "protocol.hpp"
 
 #include <cstddef>
@@ -230,6 +234,30 @@ std::string close_line() {
     return written(close);
 }
 
+// {"type":"retry"}: play again the turn that was put back.
+std::string retry_line() {
+    nlohmann::ordered_json retry;
+    retry["type"] = "retry";
+    return written(retry);
+}
+
+// What a player may do about a turn that waits to be played again (BRIEF-S7-13, choice 3), in the
+// words `mythosline play` uses.
+const char* const kTurnPutBack = "[That turn was put back. Type /retry to play it again, or type another line.]";
+const char* const kOpeningWaits =
+    "[The session has not opened yet. Type /retry to play its opening again, or /quit to stop.]";
+const char* const kClosingWaits =
+    "[The session is still open. Type /retry to close it again, or /quit to stop.]";
+
+// `text` on one line, each line break as a space, as `play` shows it: a line that another front-end
+// sent may hold them.
+std::string one_line(std::string text) {
+    for (char& c : text) {
+        if (c == '\n' || c == '\r') c = ' ';
+    }
+    return text;
+}
+
 // {"type":"correct","player":"<ID>","turn":<n>,"note":"<note>"}, in that order, the player only in
 // a group session.
 std::string correct_line(const std::string* player, std::int64_t turn, const std::string& note) {
@@ -299,8 +327,8 @@ private:
     // 1. The engine's first message, read without prompting: true if it is `ready`. The first
     // `ready` decides whether the session is solo or a group; in a group, only a copy that a group
     // session shows (the first player character's, or one with no viewer) is the `ready` shown. Its
-    // status lines follow at once in a solo session, and in a group once the last player
-    // character's copy has come.
+    // status lines, and the turn that waits, follow at once in a solo session, and in a group once
+    // the last player character's copy has come, which from protocol 3 is read before the prompt.
     bool wait_for_ready(bool& ended) {
         json message;
         for (;;) {
@@ -324,15 +352,19 @@ private:
             }
             const std::size_t viewer = group() ? viewer_of(message) : 0;
             keep_status(message, viewer);
-            if (!group() || viewer + 1 == players_.size()) print_status();
+            if (!group() || viewer + 1 == players_.size()) {
+                ready_over(message);
+            } else {
+                ready_due_ = viewer != kNobody && integer_field(message, "protocol") >= 3;
+            }
             return true;
         }
     }
 
-    // 2 and 3. The player's lines, each sent as a turn, a correction or a close and followed by
-    // what answers it, until the session ends.
+    // 2 and 3. The player's lines, each sent as a turn, a correction, a close or a retry and
+    // followed by what answers it, until the session ends. What ready announces comes first.
     void play(bool& ended) {
-        if (!settle(ended, kOpeningMilliseconds)) return;
+        if (!read_due(ended)) return;
         std::string typed;
         for (;;) {
             write("> ");
@@ -351,7 +383,12 @@ private:
 
             std::string line;
             std::string_view rest;
-            if (command == "/close") {
+            if (command == "/retry") {
+                line = retry_line();
+            } else if (opening_waits_) {  // nothing else can be played or corrected before it
+                print_line(kOpeningWaits);
+                continue;
+            } else if (command == "/close") {
                 line = close_line();
             } else if (correct_command(typed, rest)) {
                 if (!correction(rest, line)) continue;  // a mistake, printed: nothing is sent
@@ -375,32 +412,20 @@ private:
                 ended = true;
                 return;
             }
-            // The line's answer, and the whole of any turn it begins; an opening that comes first
-            // is shown as it comes, and is not the answer.
             awaiting_ = true;
-            while (awaiting_ || in_turn_) {
-                json message;
-                if (!next(message)) {
-                    print_line("[The engine stopped in the middle of a turn.]");
-                    ended = true;
-                    return;
-                }
-                receive(message);
-                if (over_) return;  // the session failed, or closed
-            }
-            if (!settle(ended, kQuietMilliseconds)) return;
+            if (!read_due(ended)) return;
         }
     }
 
-    // From protocol 3, before a prompt: every line the engine sends within `milliseconds` of the
-    // last, and all of a turn begun among them, as an opening is, to its last turn_end. False if
-    // the session is over: it failed or closed, or the engine's output ended.
-    bool settle(bool& ended, int milliseconds) {
-        if (!waits_) return true;
+    // Everything due before the next prompt, and nothing after it: the rest of ready's copies, the
+    // opening it announced, the answer to the line sent, the whole of any turn begun, and the flags
+    // its turn_end counted. False if the session is over: it failed or closed, or the engine's
+    // output ended.
+    bool read_due(bool& ended) {
         json message;
-        while (!over_ && (in_turn_ || channel_.line_waiting(milliseconds))) {
+        while (!over_ && (ready_due_ || opening_due_ || awaiting_ || in_turn_ || flags_due_ > 0)) {
             if (!next(message)) {
-                if (in_turn_) print_line("[The engine stopped in the middle of a turn.]");
+                if (opening_due_ || awaiting_ || in_turn_) print_line("[The engine stopped in the middle of a turn.]");
                 ended = true;
                 return false;
             }
@@ -488,13 +513,13 @@ private:
         if (type == "turn_end") {
             keep_status(message, viewer);
             if (first) show_turn_end(message);
-            if (last) turn_over();
+            if (last) turn_over(message);
             return;
         }
         if (type == "ready") {  // after the first, which wait_for_ready shows
             keep_status(message, viewer);
             if (first) show_ready(message);
-            if (last) print_status();
+            if (last) ready_over(message);
             return;
         }
         if (type == "turn_start") {
@@ -537,6 +562,8 @@ private:
         if (type == "flag") {
             const std::string line = flag_line(message);
             if (first && !line.empty()) trailing_line(line);
+            // One of a kind the client does not know shows nothing, but was counted too.
+            if (flags_due_ > 0 && --flags_due_ == 0) say_put_back();
             return;
         }
         if (type == "error") {
@@ -576,9 +603,26 @@ private:
         const char* verb = bool_field(message, "continued") ? "Continuing " : "Playing ";
         print_line(verb + text_field(message, "experience") + " (" + text_field(message, "scene") + ").");
         ready_ = true;
-        waits_ = integer_field(message, "protocol") >= 3;
-        keep_turn(message);
+        opening_due_ = bool_field(message, "opening");
+        latest_turn_ = integer_field(message, "turn");
         keep_digest(message);
+    }
+
+    // The last copy of a ready: every player's status lines, then the turn that was put back and
+    // still waits, if there is one (BRIEF-S7-13, choice 3).
+    void ready_over(const json& message) {
+        ready_due_ = false;
+        print_status();
+        const auto waiting = message.find("waiting");
+        if (waiting == message.end() || !waiting->is_object()) return;
+        const std::string kind = text_field(*waiting, "kind");
+        if (kind == "closing") {
+            trailing_line(kClosingWaits);
+        } else if (kind == "turn") {
+            trailing_line("[" + (group() ? name_of(text_field(*waiting, "player")) + "'s" : std::string("Your")) +
+                          " last line was never answered: \"" + one_line(text_field(*waiting, "text")) +
+                          "\". Type /retry to play it again, or type another line.]");
+        }
     }
 
     // The turn's narration, if no piece of it was shown, or if a rewrite failed, when it is the
@@ -598,11 +642,13 @@ private:
     }
 
     // A turn begins: by a line's turn_start, an opening, a closing with a turn, or turn_replaced.
-    // Each answers the line sent, but the opening, which answers none.
+    // Each answers the line sent, but an opening does so only if one was put back, when the only
+    // line sent is a retry: the opening that follows ready answers none (BRIEF-S7-13, choice 5).
     void begin(Begun begun) {
         begun_ = begun;
         in_turn_ = true;
-        if (begun != Begun::opening) awaiting_ = false;
+        opening_due_ = false;
+        if (begun != Begun::opening || opening_waits_) awaiting_ = false;
     }
 
     // The bracketed line that begins an opening, a closing or a rewrite, shown before its turn.
@@ -611,15 +657,32 @@ private:
         print_line(text);
     }
 
-    // The last copy of a turn_end: every player's status lines, then the turn is over. A closing
-    // turn's end is the session's.
-    void turn_over() {
+    // The last copy of a turn_end: every player's status lines, then the turn is over, but for the
+    // flags it counts. A closing turn's end is the session's, unless it was put back, which leaves
+    // the session open; an opening that was put back leaves it unopened (BRIEF-S7-13).
+    void turn_over(const json& message) {
         print_status();
-        const bool opening = in_turn_ && begun_ == Begun::opening;
-        if (in_turn_ && begun_ == Begun::closing) over_ = true;
+        const Begun begun = in_turn_ ? begun_ : Begun::line;
+        const bool put_back = bool_field(message, "put_back");
+        put_back_line_ = nullptr;
+        if (begun == Begun::opening) {
+            opening_waits_ = put_back;
+            if (put_back) put_back_line_ = kOpeningWaits;
+        } else {
+            awaiting_ = false;  // a turn_end ends the line's turn, with or without a turn_start
+            if (begun == Begun::closing && !put_back) over_ = true;
+            if (put_back) put_back_line_ = begun == Begun::closing ? kClosingWaits : kTurnPutBack;
+        }
         in_turn_ = false;
         begun_ = Begun::line;
-        if (!opening) awaiting_ = false;  // a turn_end ends the line's turn, with or without a turn_start
+        flags_due_ = integer_field(message, "flags");
+        if (flags_due_ <= 0) say_put_back();
+    }
+
+    // What the player may do about the turn just ended, if it was put back, once its flags are shown.
+    void say_put_back() {
+        if (put_back_line_ != nullptr) trailing_line(put_back_line_);
+        put_back_line_ = nullptr;
     }
 
     // A piece of narration, as it came. The first piece of a reply stands a blank line after the
@@ -649,10 +712,11 @@ private:
         have_digest_ = true;
     }
 
-    // The latest turn played, from ready's and every turn_end's `turn`, from protocol 3.
+    // The latest turn played, from every turn_end's `turn`, from protocol 3. A turn that was put back
+    // gives its number up, so the one before it stays the latest.
     void keep_turn(const json& message) {
         const std::int64_t turn = integer_field(message, "turn");
-        if (turn > 0 || text_field(message, "type") == "ready") latest_turn_ = turn;
+        if (turn > 0 && !bool_field(message, "put_back")) latest_turn_ = turn;
     }
 
     // The status lines of a copy of ready or turn_end, for its viewer.
@@ -816,12 +880,16 @@ private:
     std::int64_t last_reply_ = 0;       // the reply of the last piece shown
     bool rewrite_failed_ = false;       // a rewrite_failed notice came during it
 
-    // Where the session stands (BRIEF-S6-15).
-    bool waits_ = false;     // protocol 3 or later: settle before each prompt
-    bool awaiting_ = false;  // a line was sent and its answer has not all come
-    bool in_turn_ = false;   // a turn has begun and its last turn_end has not come
-    Begun begun_ = Begun::line;  // what began it
-    bool over_ = false;      // the session failed, or closed: nothing more is sent
+    // Where the session stands (BRIEF-S6-15). The first five say what is due before the next prompt.
+    bool ready_due_ = false;       // the last player character's copy of ready has not come
+    bool opening_due_ = false;     // ready announced an opening, which has not begun
+    bool awaiting_ = false;        // a line was sent and its answer has not all come
+    bool in_turn_ = false;         // a turn has begun and its last turn_end has not come
+    std::int64_t flags_due_ = 0;   // the flags that the last turn_end counted and that have not come
+    Begun begun_ = Begun::line;    // what began the turn being shown
+    bool over_ = false;            // the session failed, or closed: nothing more is sent
+    bool opening_waits_ = false;   // the opening was put back: only a retry is sent until it is played
+    const char* put_back_line_ = nullptr;  // said once the turn just put back has all been shown
     std::int64_t latest_turn_ = 0;  // the latest turn played, 0 if none
     std::vector<std::vector<StatusLine>> status_;  // each player's, from their last ready or turn_end
 

@@ -1,0 +1,8 @@
+Continuing Client Test (scene.haven).
+[Hunger: 1]
+[Your last line was never answered: "I say: "Let me in."". Type /retry to play it again, or type another line.]
+> He does.
+[Hunger: 1]
+
+> 
+State digest: 0000000000000002

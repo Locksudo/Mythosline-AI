@@ -1,0 +1,30 @@
+# An opening put back in a group session (BRIEF-S7-13, test 3), for character.wren and character.ash.
+# It is over at the last player's copies, and said once. A line of wren's and /close send nothing;
+# /retry, typed with no name, plays the opening, and wren's line is then sent.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":true,"waiting":null,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Two at the Gate","scene":"scene.stage_door","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","turn":0,"opening":true,"waiting":null,"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":1}}}
+< {"type":"opening","viewer":"character.wren","turn":1}
+< {"type":"opening","viewer":"character.ash","turn":1}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000001","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+< {"type":"state","viewer":"character.wren","entities":{"character.wren":{"hunger":1}}}
+< {"type":"state","viewer":"character.ash","entities":{"character.ash":{"hunger":1}}}
+> {"type":"retry"}
+< {"type":"opening","viewer":"character.wren","turn":1}
+< {"type":"opening","viewer":"character.ash","turn":1}
+< {"type":"text","viewer":"character.wren","reply":2,"text":"Night falls."}
+< {"type":"text","viewer":"character.ash","reply":2,"text":"Night falls."}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Night falls.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Night falls.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000002","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+> {"type":"turn","player":"character.wren","text":"I knock."}
+< {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.wren","text":"I knock."}
+< {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.wren","text":"I knock."}
+< {"type":"text","viewer":"character.wren","reply":2,"text":"No one answers."}
+< {"type":"text","viewer":"character.ash","reply":2,"text":"No one answers."}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"No one answers.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"No one answers.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0000000000000003","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"}]}
+eof

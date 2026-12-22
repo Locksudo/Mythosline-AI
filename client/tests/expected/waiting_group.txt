@@ -1,0 +1,7 @@
+Continuing Two at the Gate (scene.stage_door).
+Players: character.wren, npc.wren. Begin each line with a name and a colon, such as "character.wren: I look around."
+[npc.wren's last line was never answered: "I listen.". Type /retry to play it again, or type another line.]
+> No reply.
+
+> 
+State digest: 0000000000000002

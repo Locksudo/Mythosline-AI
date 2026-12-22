@@ -1,0 +1,7 @@
+Continuing Client Test (scene.haven).
+[The session is still open. Type /retry to close it again, or /quit to stop.]
+> 
+[The session closes.]
+Dawn comes.
+
+State digest: 0000000000000002
