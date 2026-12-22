@@ -1,4 +1,4 @@
-Revision: 8
+Revision: 9
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -310,6 +310,32 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   7. The app's own files are under the MIT licence, as the rest of the repository is (D-120, which left this to this log; section 3).
 
   The next step is the briefs for AP1. They are written now, and built after the engine's stage 7 is built (A-010).
+
+## A-032: Does the user approve the five briefs for AP1, and the three changes they make to the design?
+
+- **Status:** open
+- **Chosen:**
+- **Why:**
+- **Options rejected:**
+- **Depends on:** A-010, A-011, A-013, A-016 to A-021, A-031, D-110, D-113, D-124
+- **To verify:** none here. What AP1 has to show is in its "Done when" list and on A-007.
+- **Notes:** Raised on 2026-12-22, once A-031 was settled. The briefs are `Briefs/BRIEF-AP1-01-build-and-empty-window.md`, `-02-session-without-a-window.md`, `-03-window-start-and-settings.md`, `-04-play-screen.md` and `-05-acceptance-and-check.md`. They run in the order 01; then 02 and 03 side by side, which touch no file in common; then 04; then 05. Nothing is built before the engine's stage 7 is (A-010).
+
+  **Three changes to `app/DESIGN.md`**, found while writing them, and made in its next revision if this is approved:
+  1. Section 5, "One player character", now says that `ready` shows how many there are. By then the save has been made and the opening turn is already calling the model. It would read: "Solo play is for an experience with one player character. Before it starts a session the app asks `mythosline describe <experience>`, which names the player characters and makes no save and no model call. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet."
+  2. Section 14's table gives `mythosline describe` as first used by AP2. It would say "AP1 for the player characters, AP2 for the values".
+  3. Section 3 says that CMake finds Qt and QtKeychain. It would say that it finds Qt, "and from AP2 QtKeychain", since AP1 stores no key.
+
+  **Choices in the briefs that a user would notice**, approved with them:
+  1. While a turn waits to be tried again, *Send* reads "Send, and drop the waiting turn", and Enter only moves to it, so that a new line takes a second, deliberate press (AP1-04, choice 8). That is the warning A-031 asks for.
+  2. At the token ceiling the app offers to carry on with twice the ceiling (AP1-04, choice 9). Closing the session there comes with *Close*, in AP2.
+  3. Cancelling while the engine starts ends it at once (AP1-02, choice 10). Shutting the window during a turn waits for the turn to end, and offers to stop at once (AP1-03, choice 11).
+  4. The start panel begins with the last game and save, until AP3 has the list of chronicles (AP1-03, choice 6).
+  5. A continued game shows its story from that point on, and says so, until AP3 reads the rest back (AP1-04, choice 15).
+  6. Enter sends a line and Shift and Enter begins a new one. A dice line opens in place to show what was asked and what came of it (AP1-04, choices 5 and 7).
+  7. The app's tests have a small game of their own, in a made-up system, so that nothing in the app can lean on V5 (AP1-02).
+
+  **Tried in advance**, on Ubuntu 24.04 with Qt 6.4.2, in a throwaway build that was not kept: the sample's scene played to the engine's digest; an opening put back and tried again, against a stand-in for the engine; a story of 200 turns redrawn in 8 milliseconds a piece, in 33 MB; and dark colours taken from a dark GTK theme on a virtual screen. Nothing has been tried on Windows. Qt 6.4.2's source says that no console window opens for the engine there, and AP1-01 has to prove it.
 
 ## A-028: May an experience supply a layout for the character sheet?
 
