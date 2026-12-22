@@ -193,6 +193,15 @@ std::string read_action_args(const ActionDecl& action, const std::string& args_j
     return "";
 }
 
+std::string owner_in(const ActionDecl& action, const std::string& args_json) {
+    json obj;
+    if (action.audience != Audience::Owner || !parse_object(args_json, obj)) return "";
+    // The game builder has checked that `owner` names a reference parameter, but a save may hold a call
+    // made when the action's file was different: it was carried over.
+    const auto found = obj.find(action.owner);
+    return found != obj.end() && found->is_string() ? found->get<std::string>() : std::string();
+}
+
 std::string read_set_value(const std::string& args_json, const Store& store, Op& op) {
     json obj;
     if (!parse_object(args_json, obj)) return kNotAnObject;

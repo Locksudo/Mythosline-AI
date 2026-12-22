@@ -2,8 +2,10 @@
 // out here, once, for Session::resume, which plays on from it, and for read_chronicle, which only tells
 // it, so that the two never tell a different story. The parts of it are the briefs' that session.cpp
 // names; this file opens nothing for writing and takes no lock.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <optional>
@@ -120,6 +122,29 @@ std::optional<SavedPoint> rebuilt_point(const Game& game, const Snapshot& before
     return SavedPoint{.position = at, .store = std::move(then), .dice = std::move(*drawn)};
 }
 
+// Which role's call a usage line is for.
+const char* role_of(const LogRecord& usage) {
+    if (usage.summary_call) return "summary";
+    return usage.narrator_call ? "narrator" : "thinker";
+}
+
+// The turns as a session keeps them: an opening or a closing with its instruction line, and of what
+// happened in a turn only its whispers.
+std::vector<PlayedTurn> transcript_of(const Game& game, const std::vector<ChronicleTurn>& turns) {
+    std::vector<PlayedTurn> transcript;
+    transcript.reserve(turns.size());
+    for (const ChronicleTurn& turn : turns) {
+        PlayedTurn played{turn.player, turn.line, turn.narration, {}};
+        if (turn.kind == WaitingTurn::Kind::Opening) played.line = std::string(kOpeningLine);
+        if (turn.kind == WaitingTurn::Kind::Closing) played.line = closing_line(game);
+        for (const ChronicleEvent& event : turn.events) {
+            if (event.whisper) played.whispers.push_back(*event.whisper);
+        }
+        transcript.push_back(std::move(played));
+    }
+    return transcript;
+}
+
 }  // namespace
 
 bool is_scene(const Store& store, const std::string& id) {
@@ -151,6 +176,19 @@ std::int64_t plus(std::int64_t a, std::int64_t b) {
 
 std::int64_t tokens_of(const LogRecord& usage) {
     return plus(usage.input_tokens, usage.output_tokens);
+}
+
+void add_usage(std::vector<RoleUsage>& entries, const LogRecord& usage) {
+    const std::string role = role_of(usage);
+    auto entry = std::find_if(entries.begin(), entries.end(), [&](const RoleUsage& e) {
+        return e.role == role && e.model == usage.model;
+    });
+    if (entry == entries.end()) entry = entries.insert(entries.end(), RoleUsage{role, usage.model});
+    ++entry->calls;
+    entry->fresh = plus(entry->fresh, usage.input_tokens - usage.cached_tokens - usage.written_tokens);
+    entry->cached = plus(entry->cached, usage.cached_tokens);
+    entry->written = plus(entry->written, usage.written_tokens);
+    entry->output = plus(entry->output, usage.output_tokens);
 }
 
 SavedSession read_saved(const Game& game, const LoadedSave& saved) {
@@ -220,18 +258,23 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
     }
 
     // Each Player, Opening or Closing record starts a turn and the next Narration completes it; the
-    // Whisper records between them are its whispers. A turn cut off by a crash has no Narration and
-    // keeps an empty one, and keeps its whispers. The turns are numbered 1, 2, 3 and so on, in order
-    // (format 3). An opening or closing turn is kept with no player and its instruction line
-    // (BRIEF-S6-13, choice 5). The last Summary record is the story so far, and the Usage records add
+    // Whisper and Action records between them are what happened in it. A turn cut off by a crash has no
+    // Narration and keeps an empty one, and keeps what happened. The turns are numbered 1, 2, 3 and so
+    // on, in order (format 3). An opening or closing turn is kept with no player (BRIEF-S6-13, choice 5).
+    // The last Summary record is the story so far, and the Usage records add
     // up to what the save has used, and to what the ceiling counts, so no call is made again; the last
-    // reported figure is the thinker's last call's, not a summary call's or the narrator's. Brief and
-    // action lines change nothing here (BRIEF-S6-10, choice 11; BRIEF-S7-08, choice 1). Undone lines are
-    // skipped, but for their usage lines and, for the first line of a turn that was put back, the checks
-    // every first line has; a correction line is told to the Storyteller as a flag line is (BRIEF-S6-14,
+    // reported figure is the thinker's last call's, not a summary call's or the narrator's. Brief lines
+    // change nothing here (BRIEF-S6-10, choice 11). Undone lines are skipped, but for their usage lines;
+    // for the first line of a turn that was put back, the checks every first line has; and for a
+    // correction, which a player made whatever a later rewrite replaced. A standing correction line is told to the Storyteller as a flag line is (BRIEF-S6-14,
     // choices 6 and 7). A turn put back leaves the last reported figure as it was before the turn.
     const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
-    std::vector<PlayedTurn> transcript;
+    std::vector<ChronicleTurn> turns;
+    std::vector<RoleUsage> usage;  // the whole save's calls, and those saved before format 4 (BRIEF-S7-12)
+    std::vector<RoleUsage> older;
+    // The rolls of the applied action whose line, or whose last roll's, is the line before; else null. A
+    // roll with no action line before it, saved before format 4, is no one's (BRIEF-S7-12, choice 5).
+    std::vector<RollRecord>* rolls = nullptr;
     int latest_turn = 0;
     bool open_turn = false;
     std::size_t last_start = records.size();  // the last record that starts a turn, if any
@@ -259,8 +302,10 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
     std::vector<std::string> told_last;
     for (std::size_t i = 0; i < records.size(); ++i) {
         const LogRecord& r = records[i];
+        if (r.type != RecordType::Roll) rolls = nullptr;
         if (r.type == RecordType::Usage) {
             const std::int64_t used = tokens_of(r);
+            add_usage(r.by_kind ? usage : older, r);
             total = plus(total, used);
             in_session = plus(in_session, used);
             if (!r.summary_call && !r.narrator_call) last_reported = used;
@@ -285,10 +330,16 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
             }
         } else if (r.type == RecordType::PutBack) {
             last_reported = reported_before;
+        } else if (r.type == RecordType::Correction && !turns.empty()) {
+            turns.back().corrections.push_back(ChronicleCorrection{r.turn, r.by, r.note, r.rewrite});
         }
         if (undone[i]) continue;
         if (r.type == RecordType::Flag) {
             told.push_back(told_line(r.turn, r.flag_kind, r.words));
+            // Of the latest turn, in any log the engine wrote; the reader refuses a number below 1.
+            if (r.turn <= latest_turn) {
+                turns[static_cast<std::size_t>(r.turn - 1)].flags.push_back(NarrationFlag{r.flag_kind, r.words});
+            }
         } else if (r.type == RecordType::Correction) {
             if (!is_player(game, r.by)) does_not_replay(i + 1, not_a_player(r.by));
             if (r.turn > latest_turn) {
@@ -305,14 +356,8 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
         } else if (starts_turn(r)) {
             told_last = told;
             latest_turn = r.turn;
-            if (by_player) {
-                transcript.push_back(PlayedTurn{r.player, r.text, std::string(), {}});
-            } else {
-                const bool opens = r.type == RecordType::Opening;
-                transcript.push_back(PlayedTurn{std::string(), opens ? std::string(kOpeningLine) : closing_line(game),
-                                                std::string(), {}});
-                session_open = opens;
-            }
+            turns.push_back(ChronicleTurn{.kind = kind_of(r), .turn = r.turn, .player = r.player, .line = r.text});
+            if (!by_player) session_open = r.type == RecordType::Opening;
             open_turn = true;
             last_start = i;
             in_closing = r.type == RecordType::Closing;
@@ -326,22 +371,33 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
         } else if (r.type == RecordType::Whisper) {
             if (!open_turn) does_not_replay(i + 1, "a whisper with no player input before it");
             if (!is_player(game, r.player)) does_not_replay(i + 1, not_a_player(r.player));
-            transcript.back().whispers.emplace_back(r.player, r.text);
+            turns.back().events.push_back(ChronicleEvent{std::nullopt, std::pair(r.player, r.text)});
+        } else if (r.type == RecordType::Action) {
+            // One whose script failed did nothing, and no player was told of it.
+            if (!open_turn || !r.error.empty()) continue;
+            const auto decl = game.actions.find(r.name);
+            std::string owner = decl != game.actions.end() ? owner_in(decl->second, r.args_json) : std::string();
+            turns.back().events.push_back(
+                ChronicleEvent{AppliedAction{r.name, r.args_json, r.result_json, {}, std::move(owner)}, std::nullopt});
+            rolls = &turns.back().events.back().action->rolls;
+        } else if (r.type == RecordType::Roll) {
+            if (rolls != nullptr) rolls->push_back(RollRecord{r.count, r.sides, r.tag, r.dice});
         } else if (r.type == RecordType::Narration) {
             if (!open_turn) does_not_replay(i + 1, "a narration with no player input before it");
-            transcript.back().narration = r.text;
+            turns.back().narration = r.text;
             open_turn = false;
             told.clear();
         } else if (r.type == RecordType::Summary) {
             // The reader refuses a count below 1, so the cast keeps the count.
-            if (static_cast<std::size_t>(r.folded) > transcript.size()) {
+            if (static_cast<std::size_t>(r.folded) > turns.size()) {
                 does_not_replay(i + 1, "the summary covers " + std::to_string(r.folded) + " turns, but only " +
-                                           std::to_string(transcript.size()) + " came before it");
+                                           std::to_string(turns.size()) + " came before it");
             }
             summary = r.text;
             folded = static_cast<std::size_t>(r.folded);
         }
     }
+    std::vector<PlayedTurn> transcript = transcript_of(game, turns);
 
     if (!is_scene(store, saved.header.start_scene)) {
         throw SaveError("the save's start scene " + in_quotes(saved.header.start_scene) +
@@ -429,7 +485,28 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
                         .last_fresh_bytes = last_fresh_bytes,
                         .tokens_total = total,
                         .tokens_used = !game.session ? total : counting ? in_session : 0,
-                        .point = std::move(point)};
+                        .point = std::move(point),
+                        .turns = std::move(turns),
+                        .usage = std::move(usage),
+                        .older = std::move(older)};
 }
 
 }  // namespace engine::session_detail
+
+namespace engine {
+
+Chronicle read_chronicle(const Game& game, const std::filesystem::path& save_dir) {
+    session_detail::SavedSession saved = session_detail::read_saved(game, load_save(save_dir));
+    return Chronicle{.store = std::move(saved.store),
+                     .scene = std::move(saved.scene),
+                     .latest_turn = saved.latest_turn,
+                     .session_open = saved.session_open,
+                     .waiting = std::move(saved.waiting),
+                     .tokens_used = saved.tokens_used,
+                     .tokens_total = saved.tokens_total,
+                     .usage = std::move(saved.usage),
+                     .older = std::move(saved.older),
+                     .turns = std::move(saved.turns)};
+}
+
+}  // namespace engine

@@ -314,6 +314,10 @@ std::int64_t estimate(const std::vector<ToolDef>& tools);
 std::string read_action_args(const ActionDecl& action, const std::string& args_json, const Store& store,
                              std::map<std::string, Value>& args);
 
+// The entity whose player sees an applied call to `action` (design section 17), read from its arguments
+// as a save holds them: for an action seen by its owner, what its owner parameter names; else empty.
+std::string owner_in(const ActionDecl& action, const std::string& args_json);
+
 // Checks an engine.set_value call and turns it into a Set operation, which the caller still has to
 // apply. Returns "" and fills `op`, or returns the reason the call is rejected.
 std::string read_set_value(const std::string& args_json, const Store& store, Op& op);
@@ -357,6 +361,10 @@ std::int64_t plus(std::int64_t a, std::int64_t b);
 // What the call of a usage line used in all: its whole prompt and its reply.
 std::int64_t tokens_of(const LogRecord& usage);
 
+// Adds the call of a usage line to `entries`: to the entry of its role and model, or as a new entry,
+// last, when it is the first of them (BRIEF-S7-08, choice 3).
+void add_usage(std::vector<RoleUsage>& entries, const LogRecord& usage);
+
 // The latest turn's replay point (BRIEF-S6-14, choice 4), as a save holds it: just after the turn's first
 // line and its fold, where a correction plays it again from.
 struct SavedPoint {
@@ -391,6 +399,10 @@ struct SavedSession {
     std::int64_t tokens_total = 0;          // the whole save's
     std::int64_t tokens_used = 0;           // what the ceiling counts (BRIEF-S7-08, choice 4)
     std::optional<SavedPoint> point{};      // when the session can restore it
+    // What only read_chronicle needs: the turns `transcript` was made from, and every call of the save.
+    std::vector<ChronicleTurn> turns{};
+    std::vector<RoleUsage> usage{};
+    std::vector<RoleUsage> older{};         // the calls saved before format 4, their whole input in `fresh`
 };
 
 // Reads the session `saved` holds. Throws SaveError, as Session::resume says it does, when the save was

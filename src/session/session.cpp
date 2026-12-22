@@ -208,18 +208,6 @@ LogRecord action_record(const ToolCall& call, const ActionOutcome& outcome) {
 // Which call a usage line is for: one of the thinker's, a summary call or the narrator's.
 enum class CallOf { Thinker, Summary, Narrator };
 
-const char* role_of(CallOf call) {
-    switch (call) {
-        case CallOf::Thinker:
-            return "thinker";
-        case CallOf::Summary:
-            return "summary";
-        case CallOf::Narrator:
-            return "narrator";
-    }
-    return "";  // not reached
-}
-
 // What a call used, by kind (BRIEF-S7-08, choice 2). A count below 0 means nothing, and the cached and
 // the written tokens are parts of the input: a save cannot hold any others, so a count that does not
 // fit is brought to the nearest that does.
@@ -235,21 +223,6 @@ LogRecord usage_record(const Response& reply, CallOf call) {
     r.cached_tokens = std::clamp<std::int64_t>(reply.cached_tokens, 0, r.input_tokens);
     r.written_tokens = std::clamp<std::int64_t>(reply.written_tokens, 0, r.input_tokens - r.cached_tokens);
     return r;
-}
-
-// Adds the call of a usage line to `entries`: to the entry of its role and model, or as a new entry,
-// last, when it is the first of them (BRIEF-S7-08, choice 3).
-void add_usage(std::vector<RoleUsage>& entries, CallOf call, const LogRecord& usage) {
-    const std::string role = role_of(call);
-    auto entry = std::find_if(entries.begin(), entries.end(), [&](const RoleUsage& e) {
-        return e.role == role && e.model == usage.model;
-    });
-    if (entry == entries.end()) entry = entries.insert(entries.end(), RoleUsage{role, usage.model});
-    ++entry->calls;
-    entry->fresh = plus(entry->fresh, usage.input_tokens - usage.cached_tokens - usage.written_tokens);
-    entry->cached = plus(entry->cached, usage.cached_tokens);
-    entry->written = plus(entry->written, usage.written_tokens);
-    entry->output = plus(entry->output, usage.output_tokens);
 }
 
 // The turn's brief line (BRIEF-S6-10, choice 11): the brief, empty when none was handed over, and the
@@ -1101,7 +1074,7 @@ TurnResult Session::play(TurnKind kind, std::string player, std::string player_i
         tokens_total_ = plus(tokens_total_, tokens);
         if (counted) tokens_counted_ = plus(tokens_counted_, tokens);
         turn.tokens_used = plus(turn.tokens_used, tokens);
-        add_usage(turn.usage, call, usage);
+        add_usage(turn.usage, usage);
         if (save != nullptr) save->append(usage);
         if (replay != nullptr) replay->usage.push_back(usage);
         return tokens;
