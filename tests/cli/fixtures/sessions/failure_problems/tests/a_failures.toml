@@ -1,0 +1,51 @@
+# Each problem a canned failure can have (BRIEF-S7-09, choice 8), at its key.
+seed = 1
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+narrator = "Night."
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [
+  { fail = "timed out" },
+  { call = "engine.narrate", args = { beat = "Rain." } },
+]
+narrator = "Rain."
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [
+  { fail = "timed out" },
+  { fail = "timed out again" },
+]
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ fail = "" }]
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ fail = 3 }]
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ fail = "timed out", input_tokens = 40, call = "engine.narrate" }]
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = { fail = "timed out", text = "Rain." }
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+summary = { text = "So far.", fail = "" }
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."

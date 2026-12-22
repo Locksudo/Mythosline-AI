@@ -1,7 +1,7 @@
 // Turn numbers (BRIEF-S6-04, test 6): every turn is numbered from 1 across the whole save, whatever
-// comes of it; the number is on the turn's player line, in TurnResult::turn and in latest_turn();
-// a continued save goes on from its latest turn, and one whose turns are not numbered 1, 2, 3 and
-// so on in order is refused.
+// comes of it, unless it is put back, when the next has its number (BRIEF-S7-09); the number is on the
+// turn's player line, in TurnResult::turn and in latest_turn(); a continued save goes on from its
+// latest turn, and one whose turns are not numbered 1, 2, 3 and so on in order is refused.
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -70,8 +70,9 @@ void numbered_across_the_save() {
     CHECK_EQ(later.play_turn(kWren, "I wait.").turn, 5);
 }
 
-// A turn ended by a refusal, a failed call, too many rejected calls or a spent budget still takes
-// its number, saved or not.
+// A turn ended by a refusal, too many rejected calls or a spent budget still takes its number, saved or
+// not. One ended by a failed call is put back and gives its number up, so the next turn has it
+// (BRIEF-S7-09).
 void every_turn_takes_its_number() {
     const Game game = made_game();
     TempDir tmp("turn_numbers_ended");
@@ -89,31 +90,37 @@ void every_turn_takes_its_number() {
 
     turn = session.play_turn(kWren, "Turn two.");  // no reply queued: the call fails
     CHECK_EQ(turn.turn, 2);
+    CHECK(turn.put_back);
     CHECK(turn.notices.size() == 1 && turn.notices[0].kind == NoticeKind::ModelUnreachable);
+    CHECK_EQ(session.latest_turn(), 1);
 
     std::vector<ToolCall> calls;
     for (int i = 1; i <= 4; ++i) calls.push_back(call("c" + std::to_string(i), "action.nothing", "{}"));
     model.push(counted(ask(calls), 900, 200));
     turn = session.play_turn(kWren, "Turn three.");
-    CHECK_EQ(turn.turn, 3);
+    CHECK_EQ(turn.turn, 2);
     CHECK(turn.notices.size() == 1 && turn.notices[0].kind == NoticeKind::TooManyRejected);
 
     turn = session.play_turn(kWren, "Turn four.");  // 1,100 tokens used of 1,000
-    CHECK_EQ(turn.turn, 4);
+    CHECK_EQ(turn.turn, 3);
     CHECK(turn.budget_spent);
-    CHECK_EQ(session.latest_turn(), 4);
+    CHECK_EQ(session.latest_turn(), 3);
     CHECK_LINES(player_lines(dir), (Lines{player_line(1, kWren, "Turn one."), player_line(2, kWren, "Turn two."),
-                                          player_line(3, kWren, "Turn three."),
-                                          player_line(4, kWren, "Turn four.")}));
+                                          player_line(2, kWren, "Turn three."),
+                                          player_line(3, kWren, "Turn four.")}));
     { const Session ended = std::move(session); }  // a save is open in one session at a time
     ScriptedBackend again;
-    CHECK_EQ(Session::resume(game, again, dir, opts).latest_turn(), 4);
+    CHECK_EQ(Session::resume(game, again, dir, opts).latest_turn(), 3);
 
     // A session that is not saved numbers its turns too.
     Table t("made", Dice::seeded(kSeed));
     CHECK_EQ(t.s().latest_turn(), 0);
     push_narration(t, "Rain falls.");
     CHECK_EQ(t.s().play_turn(kAsh, "I wait.").turn, 1);
+    CHECK_EQ(t.s().play_turn(kAsh, "I wait.").turn, 2);  // no reply queued: put back
+    CHECK_EQ(t.s().latest_turn(), 1);
+    t.model.push(narrate("No."));
+    t.narrator.push(say("No.", StopReason::Refused));
     CHECK_EQ(t.s().play_turn(kAsh, "I wait.").turn, 2);
     CHECK_EQ(t.s().latest_turn(), 2);
 }

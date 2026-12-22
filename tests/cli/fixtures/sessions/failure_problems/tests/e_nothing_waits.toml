@@ -1,0 +1,18 @@
+# A retry when no turn waits (BRIEF-S7-09, choice 9): the test fails there, and its later turns are not
+# played.
+seed = 1
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+narrator = "Night."
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+narrator = "Night."
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."

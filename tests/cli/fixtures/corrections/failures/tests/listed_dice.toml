@@ -1,0 +1,48 @@
+# A turn that rolled, put back and played again, with a list of dice (BRIEF-S7-09; design section 12): the
+# list goes back with the turn, so the retry's check rolls the same dice, and the next turn's the ones
+# after them. The turn is put back twice, at the thinker's second call and at the narrator's.
+dice = [5, 7, 6, 10, 7, 1, 2, 3, 8, 9]
+
+[[turn]]
+by = "character.wren"
+player = "I tell Marcus the Prince is expecting me."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { fail = "timed out" },
+]
+results = [{ ok = true, result = { normal = [5, 7, 6], hunger = [10, 7] } }]
+notices = ["The Storyteller could not be reached: timed out"]
+
+[[turn]]
+retry = true
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.create", args = { kind = "person", name = "ilse", values = { epithet = "the ferryman's widow", pronoun = "she" } } },
+  { call = "engine.narrate", args = { beat = "Marcus waves Wren through." } },
+]
+narrator = { fail = "the connection was lost" }
+results = [
+  { ok = true, result = { normal = [5, 7, 6], hunger = [10, 7] } },
+  { ok = true },
+]
+notices = ["The Storyteller could not be reached: the connection was lost"]
+
+[[turn]]
+retry = true
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "Marcus waves Wren through." } },
+]
+narrator = "Marcus waves Wren through."
+results = [{ ok = true, result = { normal = [5, 7, 6], hunger = [10, 7] } }]
+notices = []
+
+[[turn]]
+by = "character.wren"
+player = "I try him again."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "engine.narrate", args = { beat = "Marcus frowns." } },
+]
+narrator = "Marcus frowns."
+results = [{ ok = true, result = { normal = [1, 2, 3], hunger = [8, 9] } }]

@@ -448,6 +448,7 @@ void a_failed_summary() {
         play_three_turns(t.s());
         const TurnResult turn = t.s().play_turn(kGuard, "I knock.");  // no replies left: both calls throw
         expect_not_folded(t, turn);
+        CHECK(turn.put_back);  // by the thinker's failure, not the summary call's (BRIEF-S7-09)
         CHECK(turn.notices ==
               (std::vector<Notice>{{NoticeKind::SummaryFailed, kNotSummarised},
                                    {NoticeKind::ModelUnreachable,

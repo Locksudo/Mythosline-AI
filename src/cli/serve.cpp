@@ -16,9 +16,11 @@
 // opening turn is played after ready and state, before any line is read, and begins with opening;
 // a close is answered with closing and the closing turn, and ends the session. From BRIEF-S6-14, a
 // correct is answered with correction when it is recorded only, or with turn_replaced, the replayed
-// turn and a fresh state for each player when it rewrites the latest turn. It starts no thread: it handles
-// one message at a time, so a line sent while a turn is played waits in the pipe until the turn
-// ends, and nothing cancels a turn.
+// turn and a fresh state for each player when it rewrites the latest turn. From BRIEF-S7-09, a turn whose
+// call failed is put back: its notice and turn_end are followed by a fresh state for each player, a
+// closing put back leaves the session going on, and an opening put back ends the run. It starts no
+// thread: it handles one message at a time, so a line sent while a turn is played waits in the pipe
+// until the turn ends, and nothing cancels a turn.
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -563,42 +565,48 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
                   Clock::duration* slowest) {
     ojson ready = ready_message(game, session, continued);
     send_with_status(out, ready, game, session);
-    // Each player's own state feed, filtered by audience (design section 17), after every ready.
-    for (const std::string& viewer : game.players) send(out, state_message(game, session.store(), viewer));
+    // Each player's own state feed, filtered by audience (design section 17), as the store stands: after
+    // every ready, and after a turn some of whose changes, already sent, no longer hold.
+    const auto send_states = [&] {
+        for (const std::string& viewer : game.players) send(out, state_message(game, session.store(), viewer));
+    };
+    send_states();
 
     const TurnListener listener = message_listener(game, session, out);
     // A turn's end, once it has been played: every player's turn_end, each with that player's status
-    // lines, then any narration flag.
+    // lines, then any narration flag; and after a turn that was put back (BRIEF-S7-09), a fresh state.
     const auto end_turn = [&](const TurnResult& turn) {
         ojson turn_end = turn_end_message(turn.turn, turn.narration, session);
         send_with_status(out, turn_end, game, session);
         for (const NarrationFlag& flag : turn.flags) send(out, flag_message(turn.turn, flag));
+        if (turn.put_back) send_states();
     };
     // Plays a session's opening or closing turn with `play`, timing it. Anything it throws ends the
-    // session with a failed error, as a turn's failure does. True if it failed.
+    // session with a failed error, as a turn's failure does.
+    enum class Came { Played, PutBack, Failed };
     const auto session_turn = [&](auto play) {
         const Clock::time_point start = Clock::now();
-        bool failed = false;
+        Came came = Came::Failed;
         try {
             const TurnResult turn = play();
             if (turn.turn > 0) end_turn(turn);  // a close with no [session] plays no turn
+            came = turn.put_back ? Came::PutBack : Came::Played;
         } catch (const std::exception& e) {
             send(out, error_message("failed", e.what()));
-            failed = true;
         } catch (...) {
             send(out, error_message("failed", kUnexpected));
-            failed = true;
         }
         if (slowest != nullptr) {
             const Clock::duration took = Clock::now() - start;
             if (took > *slowest) *slowest = took;
         }
-        return failed;
+        return came;
     };
 
     // A new session's opening (BRIEF-S6-13, choice 8): after ready and state, before any line is
-    // read, and answering none. Its on_opening sends opening to every player first.
-    if (session.needs_opening() && session_turn([&] { return session.open(listener); })) return 1;
+    // read, and answering none. Its on_opening sends opening to every player first. One that is put back
+    // ends the run, since nothing can be played before it: the next run plays it when it starts.
+    if (session.needs_opening() && session_turn([&] { return session.open(listener); }) != Came::Played) return 1;
 
     std::string line;
     while (in.read_line(line)) {  // the end of input ends the session, with nothing more written
@@ -611,9 +619,11 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
         }
         // A close (choice 8): closing to every player, through on_closing, then the closing turn, if
         // the experience has one. Then the session ends as when the input closes: no line still
-        // waiting is read or answered.
+        // waiting is read or answered. A closing turn that is put back ends nothing (BRIEF-S7-09).
         if (request.kind == Asked::Kind::Close) {
-            return session_turn([&] { return session.close(listener); }) ? 1 : 0;
+            const Came came = session_turn([&] { return session.close(listener); });
+            if (came == Came::PutBack) continue;
+            return came == Came::Failed ? 1 : 0;
         }
 
         bool failed = false;
@@ -628,9 +638,7 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
                     session.correct(request.player, request.turn, request.text, listener);
                 if (corrected.rewrite) {
                     end_turn(corrected.turn);
-                    for (const std::string& viewer : game.players) {
-                        send(out, state_message(game, session.store(), viewer));
-                    }
+                    send_states();
                 }
             } else {
                 // Every player hears the line, before anything the turn does, a summary call included.
@@ -708,13 +716,8 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
             // the session makes them, whatever the player types: each role's replies in its own
             // queue (BRIEF-S6-10, choice 13), turn by turn in file order, as mythosline test hands them
             // over, the opening's first, and openings' and closings' with the rest (BRIEF-S6-13).
-            const auto queue = [&backends](const TestTurn& turn) {
-                if (turn.summary) backends.summary.push(*turn.summary);
-                for (const Response& reply : turn.replies) backends.thinker.push(reply);
-                if (turn.narrator) backends.narrator.push(*turn.narrator);
-            };
-            if (test.opening) queue(*test.opening);
-            for (const TestTurn& turn : test.turns) queue(turn);
+            if (test.opening) queue_replies(*test.opening, backends);
+            for (const TestTurn& turn : test.turns) queue_replies(turn, backends);
         } else {
             // As run_play: the one environment variable serve reads.
             const char* key = std::getenv("ANTHROPIC_API_KEY");

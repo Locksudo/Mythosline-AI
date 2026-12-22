@@ -5,7 +5,9 @@
 // narration, and ends play, reading no more lines. Continuing that save needs a new opening, played
 // before the first prompt again. With seed 1, the first opening's rouse die leaves Wren's Hunger at 2
 // and the second's raises it to 3. On fixtures/status_solo, which has no [session], there is no
-// opening and /close prints "[The session is closed.]" and ends.
+// opening and /close prints "[The session is closed.]" and ends. An opening whose call fails is put back,
+// which ends play with exit code 1, and the next run plays it; a closing put back leaves the session open,
+// and /close plays it again (BRIEF-S7-09).
 #include <cstddef>
 #include <filesystem>
 #include <sstream>
@@ -138,6 +140,64 @@ void opened_and_closed() {
     fs::remove_all(opts.save, ignored);
 }
 
+// Calls that fail (BRIEF-S7-09). The first run's opening is put back, and the run ends before a line is
+// read. The next plays the same opening; its first /close fails at the narrator's call, so the line after
+// it is read and answered, and the second /close ends the session. The night moved on only once.
+void put_back() {
+    const CheckedExperience checked = check_experience("fixtures/sessions_solo");
+    CHECK(checked.runnable);
+    if (!checked.runnable) return;
+    PlayOptions opts;
+    opts.experience = "fixtures/sessions_solo";
+    opts.save = fresh_dir("put_back");
+    opts.save_text = "the save";
+    opts.seed = 1;
+
+    ScriptedBackend silent;
+    silent.push_failure("timed out");
+    std::istringstream unread("I knock at the stage door.\n");
+    StreamInput first(unread);
+    StringOutput out;
+    CHECK_EQ(play_session(checked.game, silent, opts, first, out), 1);
+    CHECK_EQ(silent.requests().size(), std::size_t{1});
+    CHECK_EQ(out.text, std::string("New session saved in the save.\n"
+                                   "scene.elysium_gate\n"
+                                   "[The Storyteller could not be reached: timed out]\n"
+                                   "[Hunger: 2 | Night: 1]\n"
+                                   "\n"));
+
+    ScriptedBackend backend;  // one for every role
+    backend.push(call_reply("engine.narrate", R"({"beat":"Wren wakes."})"));
+    backend.push(text_reply("Wren wakes as the night begins."));
+    backend.push(call_reply("engine.narrate", R"({"beat":"Dawn comes."})"));
+    backend.push_failure("timed out");
+    backend.push(call_reply("engine.narrate", R"({"beat":"No one answers."})"));
+    backend.push(text_reply("No one answers the door."));
+    backend.push(call_reply("engine.narrate", R"({"beat":"Dawn comes."})"));
+    backend.push(text_reply("Dawn comes, and Wren sleeps."));
+    std::istringstream in_stream("/close\nI knock at the stage door.\n/close\nI knock again.\n");
+    StreamInput in(in_stream);
+    StringOutput continued;
+    CHECK_EQ(play_session(checked.game, backend, opts, in, continued), 0);
+    CHECK_EQ(backend.remaining(), std::size_t{0});
+    CHECK_EQ(continued.text, std::string("Continuing the saved session.\n"
+                                         "scene.elysium_gate\n"
+                                         "Wren wakes as the night begins.\n"
+                                         "[Hunger: 2 | Night: 1]\n"
+                                         "\n"
+                                         "> [The Storyteller could not be reached: timed out]\n"
+                                         "[Hunger: 2 | Night: 1]\n"
+                                         "\n"
+                                         "> No one answers the door.\n"
+                                         "[Hunger: 2 | Night: 1]\n"
+                                         "\n"
+                                         "> Dawn comes, and Wren sleeps.\n"
+                                         "[Hunger: 2 | Night: 2]\n"
+                                         "\n"));
+    std::error_code ignored;
+    fs::remove_all(opts.save, ignored);
+}
+
 // With no [session]: no opening, and /close ends play with a line of its own and no turn.
 void no_sessions() {
     const CheckedExperience checked = check_experience("fixtures/status_solo");
@@ -166,6 +226,7 @@ void no_sessions() {
 
 int main() {
     opened_and_closed();
+    put_back();
     no_sessions();
     return test_result();
 }

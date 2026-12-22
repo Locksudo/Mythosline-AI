@@ -4,7 +4,9 @@
 // turn_end. A turn of Wren's follows; then a close is answered with closing to each player and the
 // closing turn, whose record the Storyteller makes, and serve exits with code 0 without answering
 // the line sent after the close. On the coterie, which has no [session], there is no opening, and a
-// close is answered with closing and "turn":null alone.
+// close is answered with closing and "turn":null alone. On failures/tests's served.toml, a closing whose
+// call fails is put back, and a second close plays it; on its unopened.toml, an opening put back ends the
+// run (BRIEF-S7-09).
 #include <cstddef>
 #include <iostream>
 #include <sstream>
@@ -175,10 +177,78 @@ void without_sessions() {
     CHECK(raw.size() >= closing.size() && raw.compare(raw.size() - closing.size(), closing.size(), closing) == 0);
 }
 
+// A turn put back (BRIEF-S7-09): its notice and its turn_end, then a fresh state for each player, in which
+// nothing the turn did shows. A closing put back leaves the session open, so the line after it is read:
+// here the close again, answered as a closing always is.
+void a_closing_put_back() {
+    const std::string input = R"({"type":"close"})" "\n" R"({"type":"close"})" "\n";
+    std::vector<json> messages;
+    std::string err;
+    CHECK_EQ(served("fixtures/sessions", "fixtures/sessions/failures/tests/served.toml", input, messages, err), 0);
+    CHECK_EQ(err, std::string());
+    std::vector<std::string> after_opening = outline(messages);
+    if (after_opening.size() > 14) after_opening.erase(after_opening.begin(), after_opening.begin() + 14);
+    check_outline(after_opening, {
+        "closing character.wren turn 2", "closing character.ash turn 2",
+        "action character.wren action.dawn", "action character.ash action.dawn",
+        "change character.wren chronicle.main.night", "change character.ash chronicle.main.night",
+        "notice character.wren", "notice character.ash",
+        "turn_end character.wren turn 2", "turn_end character.ash turn 2",
+        "state character.wren", "state character.ash",
+        // The second close, with the same number.
+        "closing character.wren turn 2", "closing character.ash turn 2",
+        "action character.wren action.dawn", "action character.ash action.dawn",
+        "change character.wren chronicle.main.night", "change character.ash chronicle.main.night",
+        "text character.wren", "text character.ash",
+        "turn_end character.wren turn 2", "turn_end character.ash turn 2",
+    });
+    const json* put_back = find_message(messages, "turn_end", kWren, 2);  // the first of the two
+    CHECK(put_back != nullptr);
+    if (put_back == nullptr) return;
+    CHECK_EQ(put_back->at("narration"), json(""));
+    CHECK_EQ(put_back->at("status"),
+             json::array({json{{"label", "Hunger"}, {"text", "3"}}, json{{"label", "Night"}, {"text", "1"}}}));
+    // The state after ready is before the opening, which raised Wren's Hunger; the fresh one is after it.
+    std::vector<const json*> states;
+    for (const json& m : messages) {
+        if (m.at("type") == "state" && m.at("viewer") == kWren) states.push_back(&m);
+    }
+    CHECK_EQ(states.size(), std::size_t{2});
+    if (states.size() != 2) return;
+    CHECK_EQ(states[0]->at("entities").at(kWren).at("hunger"), json(2));
+    CHECK_EQ(states[1]->at("entities").at(kWren).at("hunger"), json(3));
+    CHECK_EQ(states[1]->at("entities").at("chronicle.main").at("night"), json(1));
+}
+
+// An opening put back ends the run, with exit code 1 and no line read: nothing can be played before it.
+void an_opening_put_back() {
+    const std::string input = R"({"type":"turn","player":"character.wren","text":"Never read."})" "\n";
+    std::vector<json> messages;
+    std::string err;
+    CHECK_EQ(served("fixtures/sessions", "fixtures/sessions/failures/tests/unopened.toml", input, messages, err), 1);
+    CHECK_EQ(err, std::string());
+    check_outline(outline(messages), {
+        "ready character.wren turn 0", "ready character.ash turn 0",
+        "state character.wren", "state character.ash",
+        "opening character.wren turn 1", "opening character.ash turn 1",
+        "action character.wren action.wake", "action character.ash action.wake",
+        "change character.wren character.wren.hunger", "change character.ash character.wren.hunger",
+        "notice character.wren", "notice character.ash",
+        "turn_end character.wren turn 1", "turn_end character.ash turn 1",
+        "state character.wren", "state character.ash",
+    });
+    const json* notice = find_message(messages, "notice", kWren);
+    CHECK(notice != nullptr && notice->at("kind") == "model_unreachable" &&
+          notice->at("text") == "The Storyteller could not be reached: timed out");
+    CHECK(!messages.empty() && messages.back().at("entities").at(kWren).at("hunger") == 2);
+}
+
 }  // namespace
 
 int main() {
     with_sessions();
     without_sessions();
+    a_closing_put_back();
+    an_opening_put_back();
     return test_result();
 }

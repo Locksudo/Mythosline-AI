@@ -418,6 +418,8 @@ void what_a_turn_writes() {
     CHECK_EQ(after.snapshot.log_position, std::size_t{9});
 }
 
+// The turn is put back (BRIEF-S7-09): the save says so, and the next turn, whatever it is, takes its
+// number and never hears of it.
 void a_turn_the_model_never_answered() {
     const Game game = load_game("gate");
     TempDir tmp("never_answered");
@@ -429,14 +431,12 @@ void a_turn_the_model_never_answered() {
     }
     CHECK_EQ(read_bytes(dir / "log.jsonl"),
              std::string("{\"t\":\"player\",\"turn\":1,\"player\":\"character.guard\",\"text\":\"Hello?\"}\n"
-                         "{\"t\":\"brief\",\"text\":\"\",\"thinker\":\"\"}\n"
-                         "{\"t\":\"narration\",\"text\":\"\"}\n"));
+                         "{\"t\":\"put_back\",\"turn\":1,\"from\":0,\"reason\":\"scripted replies exhausted\"}\n"));
     Scripted model;
     Session resumed = Session::resume(game, model.roles(), dir);
     push_narration(model, "Yes?");
-    resumed.play_turn(kGuard, "Is anyone there?");
-    CHECK_EQ(render_turns(model.requests().back()),
-             std::string("user text: Hello?\nassistant text: (no narration)\nuser text: Is anyone there?\n"));
+    CHECK_EQ(resumed.play_turn(kGuard, "Is anyone there?").turn, 1);
+    CHECK_EQ(render_turns(model.requests().back()), std::string("user text: Is anyone there?\n"));
 }
 
 void text_that_is_not_utf8_is_never_logged() {

@@ -18,12 +18,14 @@ engine_add_test(save_start_snapshot save start_snapshot_tests.cpp LIBS engine_sa
 engine_add_test(save_lock save lock_tests.cpp LIBS engine_save)
 engine_add_test(save_read_while_written save read_while_written_tests.cpp LIBS engine_save)
 engine_add_test(save_snapshot_text save snapshot_text_tests.cpp LIBS engine_save engine_dice)
+# BRIEF-S7-09: which lines of a log a rewrite or a turn put back undid, and the snapshot that stands.
+engine_add_test(save_undone_lines save undone_lines_tests.cpp LIBS engine_save)
 
 # Each test executable makes its temporary directories under its own folder of the build tree.
 foreach(test save_format save_writer save_format_three save_create_record save_turn_field
              save_stage_six_records save_two_snapshots save_held_lines save_format_four
              save_other_formats save_start_snapshot save_lock save_read_while_written
-             save_snapshot_text)
+             save_snapshot_text save_undone_lines)
     target_compile_definitions(${test} PRIVATE
         SAVE_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()

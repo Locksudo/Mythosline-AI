@@ -1,0 +1,50 @@
+# What the reader works out from a failure (BRIEF-S7-09, choice 10): a turn put back plays none, so a
+# correction may not name it; it may once the turn has been played again. After a closing that was put
+# back no session has closed, so there is none to open; after its retry, the next turn opens one.
+seed = 1
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+narrator = "Night."
+
+[[turn]]
+by = "character.wren"
+player = "I wait."
+model = [{ fail = "timed out" }]
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 2, note = "Wetter." }
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 2, note = "Wetter." }
+
+[[turn]]
+close = true
+model = [{ fail = "timed out" }]
+
+[[turn]]
+open = true
+model = [{ call = "engine.narrate", args = { beat = "Night." } }]
+narrator = "Night."
+
+[[turn]]
+close = true
+model = [{ fail = "timed out" }]
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "Dawn." } }]
+narrator = "Dawn."
+
+[[turn]]
+by = "character.wren"
+player = "No session is open."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."

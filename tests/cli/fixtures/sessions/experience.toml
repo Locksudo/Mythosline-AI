@@ -4,6 +4,8 @@
 # no model call, and the Storyteller makes each session's record as a session_record. The
 # Storyteller may also make people. scenes/tests/ holds test cases that pass; problems/tests/ holds
 # one for each problem a session's keys can have.
+# failures/tests/ holds test cases whose calls fail and whose turns are put back, some played again, and
+# failure_problems/tests/ the problems of their keys (BRIEF-S7-09).
 name = "Sessions at the Gate"
 start = "scene.elysium_gate"
 scene = { of = "chronicle.main", value = "scene" }

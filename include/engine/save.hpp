@@ -206,6 +206,16 @@ struct LoadedSave {
 // snapshots disagree, it begins again, up to three times in all with a short pause between.
 LoadedSave load_save(const std::filesystem::path& dir, bool older_too = false);  // throws SaveError
 
+// Which lines of a log still stand, for whoever reads one (design section 9; BRIEF-S7-09): for each
+// line, whether a later `replaced` or `put_back` line undid it. Usage lines are marked like any other,
+// and the reader counts them all the same.
+std::vector<bool> undone_lines(const std::vector<LogRecord>& records);
+// Whether `s` was taken among undone lines: it then holds what they did, and cannot be used.
+bool taken_among(const Snapshot& s, const std::vector<bool>& undone);
+// The snapshot to rebuild the store from: the latest, or the one before it when the latest was taken
+// among undone lines; nullptr when neither can be used.
+const Snapshot* standing_snapshot(const LoadedSave& save, const std::vector<bool>& undone);
+
 // Replaces `to` with `from` in one step, on both target platforms, even if `to` exists. On Windows a
 // file that another program is reading cannot be replaced, so a replacement refused for that is
 // tried again for up to one second.

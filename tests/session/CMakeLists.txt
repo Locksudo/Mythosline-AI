@@ -125,3 +125,13 @@ foreach(test session_action_lines session_usage_kinds session_ceiling_one_sessio
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage seven (BRIEF-S7-09): a turn whose call to the model fails, put back; played again, or let go; and
+# both continued from the save. Over tests/game/fixtures/sessions (read where it is).
+engine_add_test(session_put_back session put_back_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_retry session retry_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_put_back_resume session put_back_resume_tests.cpp LIBS engine_session engine_loader)
+foreach(test session_put_back session_retry session_put_back_resume)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

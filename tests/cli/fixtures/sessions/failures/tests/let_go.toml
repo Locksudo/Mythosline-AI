@@ -1,0 +1,54 @@
+# Turns that were put back and not played again (BRIEF-S7-09, choices 5 and 10), with a list of dice: the
+# opening's two, drawn twice, since the list goes back with the turn. Wren's line fails, and Ash's is played
+# instead, as turn 2; the correction may name it, and Wren's, which plays none, does not count. A closing
+# that fails leaves the session open, so the next turn is a player's, with no `open = true`; and a closing
+# that waits is played by `close = true` as well as by `retry = true`.
+dice = [4, 9]
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "The two of you wake." } }]
+narrator = { fail = "timed out" }
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "The two of you wake." } }]
+narrator = "The two of you wake."
+
+[[turn]]
+by = "character.wren"
+player = "I knock at the stage door."
+model = [{ fail = "timed out" }]
+
+[[turn]]
+by = "character.ash"
+player = "I wait by the door."
+model = [{ call = "engine.narrate", args = { beat = "Rain." } }]
+narrator = "Rain."
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 2, note = "It was sleet, not rain." }
+
+[[turn]]
+close = true
+model = [{ fail = "timed out" }]
+
+[[turn]]
+by = "character.wren"
+player = "I knock, then."
+model = [{ call = "engine.narrate", args = { beat = "No one answers." } }]
+narrator = "No one answers."
+
+[[turn]]
+close = true
+model = [{ fail = "timed out" }]
+
+[[turn]]
+close = true
+model = [{ call = "engine.narrate", args = { beat = "Dawn comes." } }]
+narrator = "Dawn comes."
+
+[expect]
+"chronicle.main.night" = 2
+"character.wren.hunger" = 3
+"character.ash.hunger" = 1

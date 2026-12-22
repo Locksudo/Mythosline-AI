@@ -572,6 +572,7 @@ void failed_part_way() {
         CHECK(turn.notices ==
               (std::vector<Notice>{{NoticeKind::ModelUnreachable, kUnreachable + "connection dropped"}}));
         CHECK_EQ(turn.narration, std::string());
+        CHECK(turn.put_back);
     }
     {
         // The thinker's call fails, which is never streamed.

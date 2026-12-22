@@ -282,7 +282,8 @@ void narrator_refused_and_unreachable() {
         CHECK(contains(turn.brief, "\nBeat:\nThe guard turns away.\n"));
     }
     {
-        // Unreachable: nothing was streamed, so nothing is discarded.
+        // Unreachable: nothing was streamed, so nothing is discarded, and the turn is put back
+        // (BRIEF-S7-09).
         Table t("gate", Dice::from_list({}));
         t.model.push(narrate("The guard turns away."));
         Heard heard;
@@ -291,6 +292,8 @@ void narrator_refused_and_unreachable() {
         CHECK_LINES(heard.lines, (Lines{"notice " + unreachable}));
         CHECK(turn.notices.size() == 1 && turn.notices[0].kind == NoticeKind::ModelUnreachable);
         CHECK_EQ(turn.narration, std::string());
+        CHECK(turn.put_back);
+        CHECK_EQ(turn.brief, std::string());
         CHECK_EQ(t.narrator.requests().size(), std::size_t{1});
     }
 }

@@ -640,19 +640,24 @@ void model_error() {
               {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
     CHECK_EQ(turn.narration, std::string());
     CHECK_EQ(turn.model_calls, 1);
+    CHECK(turn.put_back);
 }
 
+// What the turn did before the call that failed is undone (BRIEF-S7-09): session_put_back has the rest.
 void model_error_after_a_call() {
     Table t("gate", Dice::from_list({3}));
     t.model.push(ask({call("c1", "action.rouse", "{" + kMarcus + "}")}, "Marcus strains."));
+    const std::string before = t.store().digest();
     const TurnResult turn = t.s().play_turn(kGuard, "I steady myself.");
     CHECK(turn.notices ==
           (std::vector<Notice>{
               {NoticeKind::ModelUnreachable, "The Storyteller could not be reached: scripted replies exhausted"}}));
-    CHECK_EQ(turn.narration, std::string());  // no brief, so no narration (BRIEF-S6-10)
-    CHECK_EQ(turn.thinker_text, std::string("Marcus strains."));
+    CHECK_EQ(turn.narration, std::string());
+    CHECK(turn.put_back);
+    CHECK_EQ(turn.thinker_text, std::string());  // empty in a turn that was put back
     CHECK_EQ(turn.applied_calls, 1);
     CHECK_EQ(turn.model_calls, 2);
+    CHECK_EQ(t.store().digest(), before);
 }
 
 // A reply that stops for tool use but holds no call hands over no brief, so the thinker is asked
