@@ -1,5 +1,7 @@
 # V5 starter
 
+World of Darkness material, used under the Dark Pack agreement: see [../NOTICE.md](../NOTICE.md).
+
 A blank chronicle of Vampire: The Masquerade 5th Edition (V5) for one player, ready to play. Nothing
 about the world is written in its files: it opens on a **session zero**, in which the Storyteller and
 the player build the city, the player's character and the people around them, played in the engine

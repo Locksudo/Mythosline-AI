@@ -1,8 +1,18 @@
 name: build
 
+# Once for each change: on every pull request, and on every push to main. A push to any other branch
+# runs nothing by itself; workflow_dispatch lets a person start a run by hand.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A newer commit on a pull request cancels the run for its older one. Every other run is in a group
+# of its own, so none is cancelled.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   linux:

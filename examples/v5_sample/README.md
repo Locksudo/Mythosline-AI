@@ -1,5 +1,7 @@
 # V5 sample: the Elysium Gate
 
+World of Darkness material, used under the Dark Pack agreement: see [../NOTICE.md](../NOTICE.md).
+
 A tiny Vampire: The Masquerade 5th Edition (V5) experience that uses every part of stage one,
 proves stage two (the hard V5 cases, and the context and cost of a long session) and keeps stage
 four's secrets in its data. The player's character, Wren Castell, arrives at the stage door of the

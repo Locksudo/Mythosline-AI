@@ -1,5 +1,7 @@
 # V5 coterie: two at the gate
 
+World of Darkness material, used under the Dark Pack agreement: see [../NOTICE.md](../NOTICE.md).
+
 The sample's scene played by two: a **coterie** (a small group of vampires who act together) of
 two player characters arrives at the stage door of Elysium, where Marcus keeps the gate. Wren
 Castell is the sample's courier; Ash Mercer is an informant who knows the city's back ways. Both are

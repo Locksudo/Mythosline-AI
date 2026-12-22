@@ -1,13 +1,50 @@
 # Mythosline-AI
 
-A small, headless C++20 engine for tabletop role-playing games run by an AI Storyteller. The
-engine holds everything that must be exact: game state, rules and dice, saving and loading, and
-the calls to the AI model. It draws nothing on screen: a front-end runs a session through
-`mythosline serve` ([DESIGN.md](DESIGN.md) section 15); a small text client is included, and a relay
-that lets each player play from a web browser. A playable game (an *experience*) is a directory of
-TOML data files plus Lua scripts, so the engine itself knows no ruleset, and several AI agents can
-build one at once, each in its own part. Vampire: The Masquerade 5th Edition is the reference
-system.
+Mythosline-AI is a small engine for tabletop role-playing games in which an AI runs the game, as
+its *Storyteller*, for one player or a small group. The AI narrates, plays everyone the players
+meet and judges what a situation calls for; the engine, a C++ program that draws nothing on screen,
+holds everything that must be exact: the state of the game, its rules and dice, its saves and the
+calls to the AI model. A playable game (an *experience*) is a directory of TOML data files plus Lua
+scripts, so the engine itself knows no ruleset, and several AI agents can build one at once, each in
+its own part. You play at a terminal or in a web browser, and the three examples are for Vampire:
+The Masquerade 5th Edition (V5), the reference system.
+
+- **This is version 0**, so anything about it may still change. There is no release yet: you build
+  it from its source. One person runs the project, and promises no support.
+- **Playing needs your own Anthropic API key, and costs you money:** Anthropic charges you for what
+  you use. The tests and the scripted examples need no key and cost nothing.
+
+## Trying it without a key
+
+At the top of a clone of this repository, on Debian or Ubuntu (for Windows, see
+[Building and testing](#building-and-testing)):
+
+```
+sudo apt update
+sudo apt install g++ cmake ninja-build libcurl4-openssl-dev
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/mythosline-client ./build/mythosline examples/v5_sample --scripted examples/v5_sample/scenes/tests/gate_guard.toml
+```
+
+The last command plays one turn of a scene. Its dice and the Storyteller's replies were written in
+advance, so the answer is the same whatever you type. At the `>`, type this line, then `/quit`:
+
+```
+I show Marcus the Prince's seal on my letter and ask him, politely, to let me through.
+```
+
+To play with the AI, see [Playing at the terminal](#playing-at-the-terminal).
+
+## Licence
+
+The engine and its own files are under the [MIT licence](LICENSE). It does not cover the third-party
+code in [third_party/](third_party/), which carries its own licences, or the World of Darkness
+material in the three examples, which belongs to Paradox Interactive AB, is used under its Dark Pack
+agreement, and may not be used commercially. This is not official World of Darkness material:
+[examples/NOTICE.md](examples/NOTICE.md) has the notice.
+
+## Design
 
 The design documents are the source of truth: [DESIGN.md](DESIGN.md) is the architecture and
 staged build plan, [DECISIONS.md](DECISIONS.md) records every decision behind it, and
@@ -80,7 +117,7 @@ players read from that brief alone; and the *summary* folds older turns into the
 when the context grows past its budget. `--model`, `--effort` and `--reply-tokens` set the model,
 how deeply it reasons and its longest reply for every role, or, written `<role>=<value>`, for one:
 `--model thinker=claude-fable-5-2` changes the thinker's model alone. The defaults are Claude Opus
-5.5 for every role, effort medium for the thinker and the summary and low for the narrator.
+5.6 for every role, effort medium for the thinker and the summary and low for the narrator.
 
 At the prompt, `/quit` (or the end of input) stops playing and leaves the session open: the next
 run carries on where it stopped. `/close` closes the session with its closing turn, and
