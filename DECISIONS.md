@@ -1,4 +1,4 @@
-Revision: 58
+Revision: 59
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -1433,8 +1433,13 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 
 ## D-117: What is the engine called?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-22 with D-067, whose option B the user chose without giving a word. The name must be one word, lower case, short, easy to type, and not already a common command. Offered: `talespine`, `talebones` and `astragal`. Checked that day: no Ubuntu 24.04 package has any of the three names; the first two turned up nothing on GitHub, PyPI, npm or crates.io, while `astragal` is taken on PyPI and is part of 54 GitHub project names. Trademarks were not checked. Needed before stage seven's first brief, the rename, is built; nothing else waits on it.
+- **Status:** settled
+- **Chosen:** Mythosline-AI. The project and its public repository carry that name, and the programs are `mythosline`, `mythosline-client` and `mythosline-relay`.
+- **Why:** It is the user's own name for the project. Dropping the ending from the commands keeps them short to type. Checked on 2026-12-22: neither `mythosline` nor `mythosline-ai` matches anything on GitHub, PyPI, npm or crates.io, or any Ubuntu 24.04 package, and a web search found no use of the word.
+- **Options rejected:** `mythosline-ai` in every command as well (one spelling everywhere, but longer to type each time); a name without "Mythos" in it (it would avoid the risk below); and `talespine`, `talebones` and `astragal`, offered first. Closes off changing the name cheaply once a release is out.
+- **Depends on:** D-067
+- **To verify:** none
+- **Notes:** Raised on 2026-12-22 with D-067, whose option B the user chose without giving a word. The name must be one word, lower case, short, easy to type, and not already a common command. Offered: `talespine`, `talebones` and `astragal`. Checked that day: no Ubuntu 24.04 package has any of the three names; the first two turned up nothing on GitHub, PyPI, npm or crates.io, while `astragal` is taken on PyPI and is part of 54 GitHub project names. Trademarks were not checked. Needed before stage seven's first brief, the rename, is built; nothing else waits on it. Settled the same day: the user pressed "I'll pick my own" on the card that offered the three names, wrote "Mythosline-AI" in the project chat, and chose "mythosline, project Mythosline-AI" on a second card. They were told of a risk before choosing. "Mythos" is in a live dispute over trademarks for AI software: Anthropic, whose API the engine uses, has a model family named Claude Mythos, and its trademark applications for that name have been refused, though not finally; a software company with a registered "Mythos" mark sued Anthropic over it in November 2026. For a small free project an objection is thought unlikely, and the worst expected is a forced change of name after a release. This is a judgement, not legal advice.
 
 ## D-118: When does the relay gain a channel for the program that started it?
 
@@ -1473,3 +1478,8 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Depends on:** D-006, D-007, D-066, D-082, D-084, D-091, D-092, D-106, D-108, D-109, D-110, D-112, D-113, D-114, D-120, D-121, D-122
 - **To verify:** that Paradox's Dark Pack agreement covers the V5 examples (item 11; also on D-120), which the user confirms before anything is made public; and that MSYS2's libcurl built on Windows' own security library (`curl-winssl`) uses Windows' certificates and streams correctly with the engine (item 10).
 - **Notes:** Settled on 2026-12-22: the user's answer "approve all" to the batch, put to them with items 2, 8, 11, 12 and 15 pointed out for a second look; they named nothing to change. The same answer approved the postponement of D-087, D-089, D-093, D-094 and D-096 until stage 8 and the closing of D-095. The release draft that item 10 takes up is `notes/stage-seven-release-draft.md` in the project files. Written into `DESIGN.md` at the stage-seven design pass.
+
+## D-124: Does the user approve `DESIGN.md` revision 34, which covers stage seven?
+
+- **Status:** open
+- **Notes:** Raised on 2026-12-22, when the stage's decisions had all been answered (D-067, D-092, D-097, D-105, D-108 to D-114, D-116, D-117 and D-120 to D-123). Revision 34 writes stage seven into section 2 as four phases, adds section 20 on releases, gives the programs their new names throughout, and changes sections 3, 4, 7 to 17 and 19. `notes/stage-seven-design-report.md` in the project files lists what changed in each section, the choices that the design makes and no entry settles, and the facts still to verify. Until it is approved, revision 33 stands (D-107).
