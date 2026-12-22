@@ -1,7 +1,7 @@
-# fold.toml's session checked against 700 tokens instead of its budget of 1250: the fourth and
+# fold.toml's session checked against 700 tokens instead of its budget of 1350: the fourth and
 # fifth turns' estimates are within the budget but not within 700. Neither stops the test.
 seed = 1
-context_tokens = 1250
+context_tokens = 1350
 context_at_most = 700
 
 [[turn]]
@@ -16,7 +16,7 @@ narrator = "The portraits are old. Their painters were careful with the eyes and
 
 [[turn]]
 player = "I listen at the far door."
-model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1100, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1200, output_tokens = 150 } ]
 narrator = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's."
 
 [[turn]]
