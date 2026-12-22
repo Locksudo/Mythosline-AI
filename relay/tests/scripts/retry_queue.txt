@@ -1,0 +1,72 @@
+# relay_retry_refusals 1 (BRIEF-S7-14): which place in the queue each answer to a retry takes.
+# - `ready` announces an opening, and Ash's line is read before it begins: that opening answers no
+#   line, so the refusal that comes after it is Ash's.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Relay retry","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0123456789abcdef","turn":0,"opening":true,"waiting":null,"status":[]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Relay retry","scene":"scene.gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0123456789abcdef","turn":0,"opening":true,"waiting":null,"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"turn","player":"character.ash","text":"Early."}
+< {"type":"opening","viewer":"character.wren","turn":1}
+< {"type":"opening","viewer":"character.ash","turn":1}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0123456789abcdef","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0123456789abcdef","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+< {"type":"error","kind":"bad_message","text":"Ash was too early."}
+# - Wren's retry and Ash's line wait together. The later opening answers the retry, so the refusal that
+#   comes after it is Ash's again.
+> {"type":"retry"}
+> {"type":"turn","player":"character.ash","text":"Behind."}
+< {"type":"opening","viewer":"character.wren","turn":1}
+< {"type":"opening","viewer":"character.ash","turn":1}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"It opens.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"1111111111111111","put_back":false,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"It opens.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"1111111111111111","put_back":false,"usage":[],"flags":0,"status":[]}
+< {"type":"error","kind":"bad_message","text":"Ash was behind the opening."}
+# - Wren's turn is put back, and both seats ask for it at once, Ash first: it is played once, and the
+#   refusal of the second retry is Wren's.
+> {"type":"turn","player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.wren","text":"One."}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"1111111111111111","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"1111111111111111","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"retry"}
+> {"type":"retry"}
+< {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.wren","text":"One."}
+< {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.wren","text":"One."}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"The first.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"2222222222222222","put_back":false,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"The first.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"2222222222222222","put_back":false,"usage":[],"flags":0,"status":[]}
+< {"type":"error","kind":"bad_message","text":"Wren was second."}
+# - The host closes the session, and the closing is put back. Then Wren's retry and the host's second
+#   close wait together: the retry is answered by the closing, which is put back again, and the close
+#   still waits, so the seats may send nothing. It is answered once the test has tried, and has ended the
+#   relay's input.
+> {"type":"close"}
+< {"type":"closing","viewer":"character.wren","turn":3}
+< {"type":"closing","viewer":"character.ash","turn":3}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"2222222222222222","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"2222222222222222","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"retry"}
+> {"type":"close"}
+< {"type":"closing","viewer":"character.wren","turn":3}
+< {"type":"closing","viewer":"character.ash","turn":3}
+< {"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"2222222222222222","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"2222222222222222","put_back":true,"usage":[],"flags":0,"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+eof
+< {"type":"closing","viewer":"character.wren","turn":3}
+< {"type":"closing","viewer":"character.ash","turn":3}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"It closes.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"3333333333333333","put_back":false,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"It closes.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"3333333333333333","put_back":false,"usage":[],"flags":0,"status":[]}

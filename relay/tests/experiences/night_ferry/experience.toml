@@ -1,0 +1,25 @@
+# The relay's own test experience (BRIEF-S7-14): two players cross a river by night. It has a
+# [session], so its opening and its closing can be put back, which examples/v5_coterie cannot show.
+# action.cast_off opens each session and action.land closes it, both run with no model call.
+# scenes/tests/put_back.toml has an opening, a player's turn and the closing each put back once;
+# relay_plays_put_back plays it, and tests/acceptance/RELAY_CHECK.md by hand.
+name = "The Night Ferry"
+start = "scene.crossing"
+storyteller = "You are the Storyteller of a short crossing by night for two players, Ada and Finn."
+narrator = "Write in the second person and the present tense."
+players = ["character.ada", "character.finn"]
+
+[session]
+opening = "action.cast_off"
+closing = "action.land"
+record = "crossing_record"
+
+[[status]]
+label = "Nerve"
+of = "player"
+value = "nerve"
+
+[[status]]
+label = "Crossings"
+of = "scene.crossing"
+value = "crossings"

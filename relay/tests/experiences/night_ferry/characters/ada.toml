@@ -1,0 +1,4 @@
+# Ada, the first player character.
+name = "Ada Quill"
+secret = "The parcel under your coat is not yours."
+nerve = 4

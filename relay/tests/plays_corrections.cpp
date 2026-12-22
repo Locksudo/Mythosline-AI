@@ -2,13 +2,13 @@
 // played through the relay over HTTP with the real engine. The two-player example's test case
 // scenes/tests/corrections.toml is played on the local machine, with no other network and no API
 // key, and what each seat receives is compared with what `mythosline serve --scripted` sends that viewer,
-// less the digest.
+// less the digest and, from BRIEF-S7-14, turn_end's count of flags.
 //
 //   relay_plays_corrections <engine> <mythosline-relay> <examples/v5_coterie> <scratch directory>
 //
 // 1. The test case's three turn lines, its two corrections and a close, as the relay builds them,
 //    are sent to `mythosline serve --scripted` directly, and every message it sends is kept: those that
-//    name a viewer, less `digest`, are what each seat must receive, and the rest are the narration
+//    name a viewer, as a seat is sent them, are what each seat must receive, and the rest are the narration
 //    flags, which no seat may receive. The lines and notes are written out here, since this test
 //    reads no TOML, and each is checked to be in the test case's file as it stands. `mythosline test`
 //    gives the state digest.
@@ -31,7 +31,7 @@
 // 7. The host types /close at the relay's standard input, which is never ended: both seats receive
 //    `closing` and `ended`, both streams close, and the relay exits with the engine's 0.
 // 8. Each seat's messages, less `ended`, Ash's refusals and the engine's refusal of turn 9, are
-//    exactly what `mythosline serve` sent that viewer less `digest`, and none is a flag; the relay's log
+//    exactly what `mythosline serve` sent that viewer less `digest` and `flags`, and none is a flag; the relay's log
 //    holds the lines sent, each naming its seat's character, then every line the engine sent, flags
 //    included; the digest of its last turn_end is the one `mythosline test` prints.
 #include <map>
@@ -66,10 +66,6 @@ const std::vector<Sent> kSent = {
      3},
 };
 
-std::string type_of(const json& message) {
-    return message.is_object() ? message.value("type", std::string()) : std::string();
-}
-
 std::size_t count_type_of(const std::vector<json>& messages, const std::string& type) {
     std::size_t count = 0;
     for (const json& message : messages) count += type_of(message) == type ? 1 : 0;
@@ -80,20 +76,6 @@ std::size_t count_type_of(const std::vector<json>& messages, const std::string& 
 json message_for(const Sent& sent) {
     if (sent.turn == 0) return json{{"type", "turn"}, {"player", sent.player}, {"text", sent.text}};
     return json{{"type", "correct"}, {"player", sent.player}, {"turn", sent.turn}, {"note", sent.text}};
-}
-
-std::vector<json> messages_of(const Stream& stream, const std::string& what) {
-    require(stream.problem().empty(), what + ": " + stream.problem());
-    const std::vector<Event> events = stream.events();
-    require_numbered(events, 1, what);
-    std::vector<json> messages;
-    for (const Event& event : events) messages.push_back(event.message);
-    return messages;
-}
-
-void require_status(int status, int expected, const std::string& what) {
-    require(status == expected, what + " was answered " + std::to_string(status) + ", expected " +
-                                    std::to_string(expected));
 }
 
 // "flag: turn <n>: <kind>: <words joined by ", ">", as the relay writes a flag for the host.
@@ -145,7 +127,7 @@ int main(int argc, char** argv) {
     for (const std::string& line : served) {
         const json message = json::parse(line);
         if (message.contains("viewer")) {
-            expected[message["viewer"].get<std::string>()].push_back(without_digest(message));
+            expected[message["viewer"].get<std::string>()].push_back(as_a_seat_receives(message));
         } else {
             require(type_of(message) == "flag", "mythosline serve sent a message with no viewer: " + line);
             flags.push_back(message);
@@ -285,6 +267,7 @@ int main(int argc, char** argv) {
         for (const json& message : *messages) {
             require(!message.contains("digest"), "step 8: a message sent by the relay holds a digest: " + message.dump());
             require(type_of(message) != "flag", "step 8: a seat received a flag: " + message.dump());
+            require(!message.contains("flags"), "step 8: a seat received a count of flags: " + message.dump());
         }
     }
     const json ended = relay_message("ended", "The session is over.");
@@ -315,7 +298,7 @@ int main(int argc, char** argv) {
     require_same_messages(wren_messages, expected[kWren], "step 8, Wren's messages against mythosline serve's");
     require_same_messages(ash_messages, expected[kAsh], "step 8, Ash's messages against mythosline serve's");
     note("step 8: Wren received " + std::to_string(wren_messages.size()) + " and Ash " +
-         std::to_string(ash_messages.size()) + " of mythosline serve's messages, exactly, less the digest");
+         std::to_string(ash_messages.size()) + " of mythosline serve's messages, exactly, less digest and flags");
 
     // The log: the lines sent, and every line the engine sent, flags and digests included.
     std::vector<json> sent;

@@ -1,0 +1,18 @@
+# relay_retry_refusals 2 (BRIEF-S7-14): a session whose closing, put back in an earlier run, waits.
+# Ash's retry is answered by the closing, so from then on, and once it has been played, the relay
+# refuses what the seats send, though the host has typed no /close. The host then types /quit: once its
+# input has ended the stand-in says so, and stays a little while, so that the test can ask once more after
+# the relay has ended the session.
+< {"type":"ready","viewer":"character.wren","protocol":3,"experience":"Relay retry","scene":"scene.gate","continued":true,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0123456789abcdef","turn":4,"opening":false,"waiting":{"kind":"closing"},"status":[]}
+< {"type":"ready","viewer":"character.ash","protocol":3,"experience":"Relay retry","scene":"scene.gate","continued":true,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"0123456789abcdef","turn":4,"opening":false,"waiting":{"kind":"closing"},"status":[]}
+< {"type":"state","viewer":"character.wren","entities":{}}
+< {"type":"state","viewer":"character.ash","entities":{}}
+> {"type":"retry"}
+< {"type":"closing","viewer":"character.wren","turn":5}
+< {"type":"closing","viewer":"character.ash","turn":5}
+< {"type":"turn_end","viewer":"character.wren","turn":5,"narration":"It closes.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"4444444444444444","put_back":false,"usage":[],"flags":0,"status":[]}
+< {"type":"turn_end","viewer":"character.ash","turn":5,"narration":"It closes.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"4444444444444444","put_back":false,"usage":[],"flags":0,"status":[]}
+eof
+< {"type":"notice","viewer":"character.wren","kind":"input_ended","text":"The input has ended."}
+< {"type":"notice","viewer":"character.ash","kind":"input_ended","text":"The input has ended."}
+sleep 2000

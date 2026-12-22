@@ -1,0 +1,4 @@
+# Finn, the second player character.
+name = "Finn Marsh"
+secret = "You cannot swim."
+nerve = 3

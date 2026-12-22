@@ -12,9 +12,11 @@
   posts each line the player types (POST <this path>/line, the line as the body). From BRIEF-S6-16
   it plays protocol 3: each turn under its number, the opening and the closing, the player's status
   lines, corrections, a turn played again, and a fresh state; and it posts a correction of a turn
-  (POST <this path>/correct, {"turn":…,"note":…} as the body). Every piece of text from a message is
-  put on the page as text, never as HTML. Types, kinds and fields the page does not know are
-  ignored. It loads nothing from anywhere else.
+  (POST <this path>/correct, {"turn":…,"note":…} as the body). From BRIEF-S7-14 it shows a turn that
+  was put back as not played, with a button that asks for it to be played again (POST
+  <this path>/retry, no body). Every piece of text from a message is put on the page as text, never
+  as HTML. Types, kinds and fields the page does not know are ignored. It loads nothing from
+  anywhere else.
 -->
 <style>
 :root {
@@ -77,6 +79,8 @@ main { flex: 1; min-height: 0; display: flex; }
   background: var(--whisper-bg); font-style: italic;
 }
 .refusal { padding: 0.45rem 0.7rem; border-left: 5px solid var(--refusal); background: var(--refusal-bg); }
+.put-back .line, .put-back .whisper, .put-back .correction, .put-back .system:not(.notice) { opacity: 0.7; }
+.again { margin: 0.3rem 0 0.2rem; }
 .label { display: block; font-style: normal; font-weight: 700; font-size: 0.85rem; color: var(--whisper); }
 form { border-top: 1px solid var(--rule); background: var(--panel); padding: 0.5rem 1rem 0.7rem; }
 form label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.25rem; }
@@ -154,6 +158,9 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   var eventsPath = path + '/events';
   var linePath = path + '/line';
   var correctPath = path + '/correct';
+  var retryPath = path + '/retry';
+
+  var SPENT = "The session's model budget is spent, so no more lines can be played.";
 
   function byId(id) { return document.getElementById(id); }
   var log = byId('log'), title = byId('title'), who = byId('who'), connection = byId('connection');
@@ -170,12 +177,16 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   var rows = new Map();      // value name -> its row in the sheet
   var turn = null;           // the turn being shown: its narration block and its replies
   var current = null;        // the section of the turn being shown, where its messages go
-  var sections = new Map();  // turn number -> { el: its section, narrations: its narration blocks }
+  // Turn number -> { el: its section, heading: its heading, narrations: its narration blocks }.
+  var sections = new Map();
   var latest = 0;            // the number of the latest turn played
   var ready = false;         // `ready` has arrived
   var stopped = false;       // the session is over, has failed, or the link is not valid
   var spent = false;         // the session's model budget is spent
   var closing = false;       // the session is closing
+  // The turn that was put back and waits to be played again, or null: { kind: 'turn', 'opening' or
+  // 'closing', button: its button, asking: this page has asked for it and has no answer yet }.
+  var waiting = null;
   var sending = false;       // a line is being posted
   var correcting = false;    // a correction is being posted
   var source = null;
@@ -301,6 +312,11 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 
   function controls() {
     var open = ready && !stopped && !spent && !closing;
+    if (waiting) waiting.button.disabled = !open || waiting.asking;
+    // While the session's opening waits, nothing else can be played.
+    var unopened = waiting !== null && waiting.kind === 'opening';
+    if (ready) lineLabel.textContent = unopened ? 'The session has not opened yet.' : 'Your line, as ' + nameOf(me);
+    open = open && !unopened;
     input.disabled = !open;
     input.readOnly = sending;
     sendButton.disabled = !open || sending;
@@ -330,8 +346,48 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   function budgetSpent(m) {
     if (!isObject(m.budget) || m.budget.spent !== true || spent) return;
     spent = true;
-    say("The session's model budget is spent, so no more lines can be played.");
+    say(SPENT);
     controls();
+  }
+
+  // ---- A turn that was put back, and waits to be played again ----
+
+  // Shows that the turn in the section `el` waits: what it did is dimmed, and a button at its end asks
+  // for it to be played again.
+  function wait(kind, el) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'again';
+    button.textContent = 'Play it again';
+    var asked = { kind: kind, button: button, asking: false };
+    button.addEventListener('click', function () { playAgain(asked); });
+    waiting = asked;
+    el.classList.add('put-back');
+    update(function () { el.appendChild(button); });
+    controls();
+  }
+  // The turn being shown, number `n`, was put back: it stays on the page as not played, and its number
+  // is free again, so the turn before it is the latest.
+  function putBack(n) {
+    var rec = turn.rec;
+    rec.heading.textContent += ' (not played)';
+    sections.delete(n);
+    if (latest === n) latest = n - 1;
+    if (turn.kind === 'closing') {
+      closing = false;  // the session is still open
+      say(spent ? SPENT : '');
+    }
+    wait(turn.kind, rec.el);
+  }
+  // A turn begins, the one that waited or another: nothing waits any more, and the button goes.
+  function letGo() {
+    if (!waiting) return;
+    var asked = waiting;
+    waiting = null;
+    asked.button.remove();
+    controls();
+    // The player who pressed the button goes back to the line box.
+    if (asked.asking && document.activeElement === document.body && !input.disabled) input.focus();
   }
 
   // ---- The messages, by type ----
@@ -340,8 +396,16 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     if (whole(n) > latest) latest = whole(n);
     controls();
   }
-  // A turn begins: with `heading`, in a section of its own headed so; `n` is its number, 0 if unknown.
-  function startTurn(n, heading) {
+  // A player's line, or `player`'s line that waits to be played again.
+  function spoken(player, words) {
+    var el = entry('line' + (player === me ? ' own' : ''));
+    el.appendChild(span('speaker', nameOf(player)));
+    el.appendChild(document.createTextNode(': ' + words));
+    return el;
+  }
+  // A turn begins: with `heading`, in a section of its own headed so; `n` is its number, 0 if unknown,
+  // and `kind` 'turn', 'opening' or 'closing'.
+  function startTurn(n, heading, kind) {
     var rec = null;
     if (heading) {
       var el = document.createElement('section');
@@ -351,12 +415,17 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
       h.textContent = heading;
       el.appendChild(h);
       update(function () { log.appendChild(el); });
-      rec = { el: el, narrations: [] };
+      rec = { el: el, heading: h, narrations: [] };
       if (n > 0) sections.set(n, rec);
       current = el;
     }
-    turn = { block: null, replies: new Map(), rec: rec, original: null, failed: false };
+    turn = { kind: kind, block: null, replies: new Map(), rec: rec, original: null, failed: false };
     log.setAttribute('aria-busy', 'true');
+  }
+  function endTurn() {
+    turn = null;
+    current = null;
+    log.setAttribute('aria-busy', 'false');
   }
 
   var handlers = {
@@ -372,18 +441,23 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
         (players.length > 1 ? ' Players: ' + players.map(nameOf).join(', ') + '.' : '') +
         (continued ? ' Continued from a save.' : ' A new session.');
       sheetTitle.textContent = 'Your sheet (' + nameOf(me) + ')';
-      lineLabel.textContent = 'Your line, as ' + nameOf(me);
       system((continued ? 'Continuing ' : 'Playing ') + experience + ' (' + text(m, 'scene') + ').');
       ready = true;
       budgetSpent(m);
       fillSheet();
       showStatus(m.status);
       noteTurn(m.turn);
-      controls();
+      if (isObject(m.waiting) && (m.waiting.kind === 'turn' || m.waiting.kind === 'closing')) {
+        // A turn put back before the session was continued still waits.
+        startTurn(0, 'Not played yet', m.waiting.kind);
+        if (m.waiting.kind === 'turn') add(spoken(text(m.waiting, 'player'), text(m.waiting, 'text')));
+        wait(m.waiting.kind, current);
+        endTurn();
+      }
     },
     state: function (m) {
-      // The first state, after ready, and from protocol 3 a fresh one after a turn is played again:
-      // either replaces the sheet, and a fresh one marks what it changed.
+      // The first state, after ready, and from protocol 3 a fresh one after a turn is played again or
+      // put back: either replaces the sheet, and a fresh one marks what it changed.
       if (!me) me = text(m, 'viewer');
       var before = entities.get(me);
       entities = new Map();
@@ -396,17 +470,19 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     },
     opening: function (m) {
       var n = whole(m.turn);
-      startTurn(n, n > 0 ? 'Turn ' + n + ': the session opens' : 'The session opens');
+      letGo();
+      startTurn(n, n > 0 ? 'Turn ' + n + ': the session opens' : 'The session opens', 'opening');
       noteTurn(n);
     },
     closing: function (m) {
-      // The engine reads nothing more: no line or correction can be sent.
+      // The engine reads nothing more, unless this turn is put back: no line or correction can be sent.
       closing = true;
+      letGo();
       say('The session is closing.');
       controls();
       var n = whole(m.turn);
       if (n > 0) {
-        startTurn(n, 'Turn ' + n + ': the session closes');
+        startTurn(n, 'Turn ' + n + ': the session closes', 'closing');
         noteTurn(n);
       } else {
         system('[The session is closed.]');
@@ -428,10 +504,10 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
       var n = whole(m.turn), rec = sections.get(n);
       if (rec) {
         current = rec.el;
-        turn = { block: null, replies: new Map(), rec: rec, original: null, failed: false };
+        turn = { kind: 'turn', block: null, replies: new Map(), rec: rec, original: null, failed: false };
         log.setAttribute('aria-busy', 'true');
       } else {
-        startTurn(n, n > 0 ? 'Turn ' + n : null);
+        startTurn(n, n > 0 ? 'Turn ' + n : null, 'turn');
       }
       turn.original = turn.rec ? turn.rec.narrations.slice() : [];
       turn.original.forEach(function (block) { block.classList.add('replaced'); });
@@ -442,13 +518,10 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     },
     turn_start: function (m) {
       var n = whole(m.turn);
-      startTurn(n, n > 0 ? 'Turn ' + n : null);
+      letGo();
+      startTurn(n, n > 0 ? 'Turn ' + n : null, 'turn');
       noteTurn(n);
-      var player = text(m, 'player');
-      var el = entry('line' + (player === me ? ' own' : ''));
-      el.appendChild(span('speaker', nameOf(player)));
-      el.appendChild(document.createTextNode(': ' + text(m, 'text')));
-      add(el);
+      add(spoken(text(m, 'player'), text(m, 'text')));
     },
     summarising: function (m) {
       var turns = whole(m.turns);
@@ -457,7 +530,7 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     text: function (m) {
       var piece = text(m, 'text');
       if (!piece) return;
-      if (!turn) startTurn();
+      if (!turn) startTurn(0, null, 'turn');
       var reply = whole(m.reply);
       if (!turn.block) {
         turn.block = entry('narration');
@@ -524,7 +597,7 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
       system('[' + text(m, 'text') + ']', 'notice');
     },
     turn_end: function (m) {
-      if (!turn) startTurn();
+      if (!turn) startTurn(0, null, 'turn');
       var narration = text(m, 'narration');
       var block = turn.block;
       if (turn.failed && turn.original.length > 0) {
@@ -543,17 +616,19 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
       } else if (block && !turn.failed) {
         block.remove();
       }
-      turn = null;
-      current = null;
-      log.setAttribute('aria-busy', 'false');
+      if (m.put_back === true && turn.rec) putBack(whole(m.turn));
+      else noteTurn(m.turn);
+      endTurn();
       showStatus(m.status);
-      noteTurn(m.turn);
       budgetSpent(m);
     },
     error: function (m) {
       var kind = text(m, 'kind');
       if (kind === 'bad_message') {
         refusal('[The engine refused a line: ' + text(m, 'text') + ']');
+        // It may be the answer to this page's retry, which can then be asked for again.
+        if (waiting) waiting.asking = false;
+        controls();
       } else if (kind === 'failed') {
         refusal('[The session failed: ' + text(m, 'text') + ']');
         stop('The session has failed.');
@@ -601,6 +676,35 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     };
   }
 
+  // ---- Posting to the relay ----
+
+  // Posts `body`, or nothing if it is null, to one of the seat's addresses, and says why if it was not
+  // sent; `what` names it in that. The promise gives whether the relay accepted it.
+  function post(address, contentType, body, what) {
+    function notSent(why) { say(what + ' was not sent: ' + why); }
+    return fetch(address, {
+      method: 'POST',
+      headers: body === null ? {} : { 'Content-Type': contentType },
+      body: body,
+      cache: 'no-store'
+    }).then(function (res) {
+      if (res.status === 202) return true;
+      if (res.status === 410) {
+        notSent('the session is over.');
+        stop('The session is over.');
+      } else if (res.status === 404) {
+        notSent('this link is not valid.');
+        stop('This link is not valid: the relay does not know it.');
+      } else if (res.status !== 400 && res.status !== 409) {
+        notSent('the relay answered ' + res.status + '.');
+      }
+      return false;  // 400 and 409 are refusals, whose reason arrives on the stream
+    }, function () {
+      notSent('the relay could not be reached.');
+      return false;
+    });
+  }
+
   // ---- Sending a line ----
 
   form.addEventListener('submit', function (event) {
@@ -611,33 +715,28 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     sending = true;
     say('');
     controls();
-    fetch(linePath, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      body: line,
-      cache: 'no-store'
-    }).then(function (res) {
-      if (res.status === 202) {
-        input.value = '';
-      } else if (res.status === 400 || res.status === 409) {
-        // Refused: the reason arrives on the stream, and the box keeps the line.
-      } else if (res.status === 410) {
-        say('The line was not sent: the session is over.');
-        stop('The session is over.');
-      } else if (res.status === 404) {
-        say('The line was not sent: this link is not valid.');
-        stop('This link is not valid: the relay does not know it.');
-      } else {
-        say('The line was not sent: the relay answered ' + res.status + '.');
-      }
-    }, function () {
-      say('The line was not sent: the relay could not be reached.');
-    }).then(function () {
+    post(linePath, 'text/plain; charset=utf-8', line, 'The line').then(function (accepted) {
+      if (accepted) input.value = '';  // if not, the box keeps the line
       sending = false;
       controls();
       if (!input.disabled) input.focus();
     });
   });
+
+  // ---- Asking for the turn that was put back ----
+
+  function playAgain(asked) {
+    asked.asking = true;
+    say('');
+    controls();
+    post(retryPath, '', null, 'The request').then(function (accepted) {
+      // Once accepted, the button stays grey until the turn begins, which takes it away, or the engine
+      // refuses the request.
+      if (accepted) return;
+      asked.asking = false;
+      controls();
+    });
+  }
 
   // ---- Correcting a turn ----
 
@@ -668,29 +767,12 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
     correcting = true;
     say('');
     controls();
-    fetch(correctPath, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ turn: Number(number), note: words }),
-      cache: 'no-store'
-    }).then(function (res) {
-      if (res.status === 202) {
+    post(correctPath, 'application/json', JSON.stringify({ turn: Number(number), note: words }),
+         'The correction').then(function (accepted) {
+      if (accepted) {  // if not, the box keeps the correction
         correctNote.value = '';
         showCorrect(false);
-      } else if (res.status === 400 || res.status === 409) {
-        // Refused: the reason arrives on the stream, and the box keeps the correction.
-      } else if (res.status === 410) {
-        say('The correction was not sent: the session is over.');
-        stop('The session is over.');
-      } else if (res.status === 404) {
-        say('The correction was not sent: this link is not valid.');
-        stop('This link is not valid: the relay does not know it.');
-      } else {
-        say('The correction was not sent: the relay answered ' + res.status + '.');
       }
-    }, function () {
-      say('The correction was not sent: the relay could not be reached.');
-    }).then(function () {
       correcting = false;
       controls();
       if (!correctForm.hidden) correctNote.focus();

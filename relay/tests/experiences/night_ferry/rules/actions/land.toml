@@ -1,0 +1,6 @@
+# Landing: experience.toml's [session] runs it with no model call when a session closes.
+description = """
+The ferry lands: the count of its crossings goes up by 1. No die is rolled. Returns crossings, the new count. \
+Every player sees this call."""
+script = "land.lua"
+audience = "everyone"

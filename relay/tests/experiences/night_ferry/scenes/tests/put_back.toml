@@ -1,0 +1,62 @@
+# An opening, a player's turn and the closing, each put back once because the narrator's call fails,
+# and each played again with the same dice (BRIEF-S7-14, choice 10). relay_plays_put_back plays it
+# through the relay with the same lines, and compares the state at its end with this test's.
+#
+# With seed 22 the opening's two dice are 1 for Ada, whose nerve falls from 4 to 3, and 6 for Finn. In
+# turn 2 Finn's three dice are 5, 6 and 1, and his nerve falls from 3 to 2. The closing, turn 3, counts
+# the crossing. Each of the three is undone when its turn is put back, and done again by the retry.
+seed = 22
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "The ferry leaves the bank." } }]
+narrator = { fail = "timed out" }
+notices = ["The Storyteller could not be reached: timed out"]
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "The ferry leaves the bank." } }]
+narrator = "The rope goes taut, and the bank slides away behind you into the dark."
+notices = []
+
+[[turn]]
+by = "character.finn"
+player = "I lean out over the rail to see what is following us."
+model = [
+  { call = "action.dare", args = { character = "character.finn" } },
+  { call = "engine.whisper", args = { player = "character.finn", text = "Something pale turns over, just under the water, and it is keeping pace with you." } },
+  { call = "engine.narrate", args = { beat = "Finn leans out, sees something, and steps back." } },
+]
+narrator = { fail = "the connection was lost" }
+notices = ["The Storyteller could not be reached: the connection was lost"]
+
+[[turn]]
+retry = true
+model = [
+  { call = "action.dare", args = { character = "character.finn" } },
+  { call = "engine.whisper", args = { player = "character.finn", text = "Something pale turns over, just under the water, and it is keeping pace with you." } },
+  { call = "engine.narrate", args = { beat = "Finn leans out, sees something, and steps back." } },
+]
+narrator = "Finn leans out over the rail, looks down for a long moment, and steps back without a word."
+notices = []
+
+[[turn]]
+close = true
+model = [{ call = "engine.narrate", args = { beat = "The ferry lands at dawn." } }]
+narrator = { fail = "timed out" }
+notices = ["The Storyteller could not be reached: timed out"]
+
+# Finn's turn, not Ada's, so it is recorded only, and the closing still waits.
+[[turn]]
+by = "character.ada"
+correct = { turn = 2, note = "Finn was at the stern, not the rail." }
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "The ferry lands at dawn." } }]
+narrator = "The ferry grounds on the far bank as the sky begins to pale."
+notices = []
+
+[expect]
+"character.ada.nerve" = 3
+"character.finn.nerve" = 2
+"scene.crossing.crossings" = 1

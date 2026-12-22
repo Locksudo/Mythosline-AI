@@ -10,7 +10,10 @@ Nothing reaches the network beyond the local machine. From stage six (BRIEF-S6-1
 example's test case of corrections, `examples/v5_coterie/scenes/tests/corrections.toml`: a
 correction recorded only, a turn played again, and the host closing the session at the relay's
 terminal (steps 9 to 12), and shows the status box with a small fixture that has status lines
-(step 13). It takes about twenty-five minutes on each platform.
+(step 13). From stage seven (BRIEF-S7-14) it also plays the relay's own small two-player experience,
+`relay/tests/experiences/night_ferry`, in which the Storyteller cannot be reached three times: the
+opening, a player's turn and the closing are each put back, and each played again (steps 14 to 18).
+It takes about thirty-five minutes on each platform.
 
 The page is `relay/page.html`. The build copies it beside the relay, as `build/page.html`, and the
 relay serves it at each player's link. No automated test looks at what the page shows; this check
@@ -27,10 +30,10 @@ Anthropic API.
 - You need two browsers that keep nothing in common, one for Wren and one for Ash: two different
   browsers, such as Firefox and Chrome, or one browser and a private window of it. Note each
   browser's name and version (in its About page).
-- The check makes `/tmp/relay_check.log`, `/tmp/relay_check_2.log`, `/tmp/relay_check_4.log` and
-  `/tmp/long_line.txt` on Linux, and the same files under `C:/Temp` on Windows, where `C:/Temp` must
-  exist (`mkdir -p C:/Temp` in the UCRT64 shell). Delete them first if they are left from an earlier
-  run.
+- The check makes `/tmp/relay_check.log`, `/tmp/relay_check_2.log`, `/tmp/relay_check_4.log`,
+  `/tmp/relay_check_5.log` and `/tmp/long_line.txt` on Linux, and the same files under `C:/Temp` on
+  Windows, where `C:/Temp` must exist (`mkdir -p C:/Temp` in the UCRT64 shell). Delete them first if
+  they are left from an earlier run.
 
 ## What each page shows
 
@@ -48,7 +51,7 @@ How the page shows things:
 - **A turn's heading**: each turn begins under a small grey heading with its number, `Turn 1`,
   `Turn 2` and so on; everything the turn adds to the log comes under it. (A session's opening and
   closing turns are headed `Turn <n>: the session opens` and `Turn <n>: the session closes`, but
-  the example has no opening or closing turn.)
+  the example has no opening or closing turn; steps 14 to 18 show both.)
 - **A player's line**: a shaded box holding the speaker's name in bold, a colon and the line, such
   as `wren: I walk up to …`. Lines from the page's own player are shaded a little differently.
 - **Narration**: plain text, shown as it arrives and replaced by the turn's whole narration when
@@ -68,6 +71,11 @@ How the page shows things:
   corrects, such as `Corrected by wren: …`. When a turn is played again, its narration is struck
   through and kept, and below it come `Played again, corrected by wren: …` and the turn as it was
   played again.
+- **A turn that was put back** (steps 14 to 18), because the Storyteller could not be reached: its
+  heading gains ` (not played)`; its line, rolls and whispers stay, dimmed; the notice says why, not
+  dimmed; and a button, **Play it again**, stands at its end on every page. The button is greyed on the
+  page that pressed it until the relay's answer, and goes from every page once any turn begins. The
+  turn that is played again comes below, under a heading of its own with the same number.
 - **The status box**, above the line box: the player's own status lines, `<label>: <text>` each,
   replaced at each turn's end. The example lists no status lines, so its pages show no status box;
   step 13 shows one with a fixture that lists some.
@@ -194,12 +202,69 @@ with the same sheets, no status box, and **Correct a turn** greyed.
   `[The session is over.]`; the status line under the header says `The session is over.`, and the
   line box, **Send** and **Correct a turn** are greyed out.
 
+### Turns put back (`night_ferry`, steps 14 to 18)
+
+Written from what `mythosline serve --scripted` sends each player for
+`relay/tests/experiences/night_ferry/scenes/tests/put_back.toml`. The players are Ada and Finn. "Ada's
+page" is the page opened from the link printed for `character.ada`, and "Finn's page" the one for
+`character.finn`.
+
+**At the start**, before anything is typed, both pages show:
+
+- `Playing The Night Ferry (scene.crossing).`
+- `Turn 1: the session opens (not played)`; dimmed, `[action.cast_off: nerve 1; nerve 6]`;
+  `[The Storyteller could not be reached: timed out]`; and the button **Play it again**.
+- The line box, **Send** and **Correct a turn** are greyed, and the line box's label says
+  `The session has not opened yet.`
+- Ada's sheet holds `name` Ada Quill, `nerve` 4 and `secret` The parcel under your coat is not yours.
+  Her status box holds `Nerve: 4` and `Crossings: 0`. (The die of 1 cost her a point of nerve, and
+  putting the turn back gave it back.) Finn's sheet holds `name` Finn Marsh, `nerve` 3 and `secret` You
+  cannot swim.; his status box, `Nerve: 3` and `Crossings: 0`.
+
+**The opening, played again:**
+
+- Both pages: the button goes. Below comes `Turn 1: the session opens`, with
+  `[action.cast_off: nerve 1; nerve 6]`, the same dice, and the narration
+  `The rope goes taut, and the bank slides away behind you into the dark.`
+- The line box works, and its label is `Your line, as ada` or `Your line, as finn`. In Ada's sheet
+  `nerve` becomes 3 and flashes, and her status box holds `Nerve: 3`.
+
+**Finn's line, put back**, typed on Finn's page:
+`I lean out over the rail to see what is following us.`
+
+- Both pages: `Turn 2 (not played)`; dimmed,
+  `finn: I lean out over the rail to see what is following us.` and `[action.dare: nerve 5 6 1]`; then
+  `[The Storyteller could not be reached: the connection was lost]` and **Play it again**.
+- Finn's page only, dimmed, after the action: the whisper `Whisper for finn (only you see this)` /
+  `Something pale turns over, just under the water, and it is keeping pace with you.`
+- The line box still works on both pages. Finn's `nerve` is still 3.
+
+**Finn's line, played again:**
+
+- Both pages: the button goes. Below comes `Turn 2`, with Finn's line, `[action.dare: nerve 5 6 1]`,
+  the same dice, on Finn's page the same whisper, and the narration
+  `Finn leans out over the rail, looks down for a long moment, and steps back without a word.`
+- In Finn's sheet `nerve` becomes 2 and flashes, and his status box holds `Nerve: 2`.
+
+**The closing, put back:**
+
+- Both pages: `Turn 3: the session closes (not played)`; dimmed, `[action.land]`;
+  `[The Storyteller could not be reached: timed out]`; and **Play it again**. The line box and
+  **Correct a turn** still work, and both status boxes still hold `Crossings: 0`.
+
+**The closing, played again:**
+
+- Both pages: the button goes. Below comes `Turn 3: the session closes`, with `[action.land]` and the
+  narration `The ferry grounds on the far bank as the sky begins to pale.`; both status boxes hold
+  `Crossings: 1`. Then `[The session is over.]`; the status line under the header says
+  `The session is over.`, and the line box, **Send** and **Correct a turn** are greyed.
+
 ## Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
 
 On Windows, use the "MSYS2 UCRT64" shell, the paths under `C:/Temp` wherever `/tmp/relay_check.log`,
-`/tmp/relay_check_2.log`, `/tmp/relay_check_4.log` and `/tmp/long_line.txt` appear, and
-`./build/mythosline.exe` wherever the relay's command line has `./build/mythosline`. Open Wren's page in
-Edge and Ash's in another browser, such as Firefox or Chrome.
+`/tmp/relay_check_2.log`, `/tmp/relay_check_4.log`, `/tmp/relay_check_5.log` and `/tmp/long_line.txt`
+appear, and `./build/mythosline.exe` wherever the relay's command line has `./build/mythosline`. Open
+Wren's page in Edge and Ash's in another browser, such as Firefox or Chrome.
 
 1. **Start the relay and join both seats.** In the first terminal:
 
@@ -409,6 +474,68 @@ Windows Terminal).
     change. The relay's terminal prints `flag: turn 1: unrecorded: Lisbon`. Type `/quit` in the
     first terminal to end it.
 
+### Turns put back, from stage seven (Linux, and Windows in the UCRT64 shell)
+
+Compare each step with the list for `night_ferry` above.
+
+14. **Start the relay on a session whose opening is put back.** In the first terminal:
+
+    ```
+    rm -f /tmp/relay_check_5.log
+    ./build/mythosline-relay --port 0 --log /tmp/relay_check_5.log ./build/mythosline relay/tests/experiences/night_ferry --scripted relay/tests/experiences/night_ferry/scenes/tests/put_back.toml
+    ```
+
+    Open the two links, Ada's in the browser Wren had and Finn's in the other. Each page shows what "At
+    the start" says: the opening was not played, and nothing can be typed. On Finn's page, press **Play
+    it again**: both pages show the opening played again.
+
+15. **A turn put back, and asked for on the other player's page.** Type Finn's line into Finn's box and
+    press Enter. Both pages show it put back, each with the button. Reload Ada's page: it shows the
+    whole session again, the button included, exactly as it did. On Ada's page, press **Play it again**:
+    both pages show Finn's turn played again, and the button has gone from both.
+
+16. **A retry with nothing to play again.** In the first terminal, type `/retry` and press Enter. The
+    relay prints one line and neither page shows anything new:
+
+    ```
+    mythosline-relay: the engine refused the host's retry: {"type":"error","kind":"bad_message","text":"no turn is waiting to be played again"}
+    ```
+
+17. **A closing put back, which ends nothing.** In the first terminal, type `/close` and press Enter.
+    Both pages show the closing put back, and the relay goes on running. On Ada's page, click **Correct a
+    turn** (`Turn` holds `2`), type `Finn was at the stern, not the rail.` into the note box and press
+    Enter: both pages show `Corrected by ada: Finn was at the stern, not the rail.` at the end of turn 2
+    as it was played, not of `Turn 2 (not played)`, and the button stays under the closing. Then, in the
+    first terminal, type `/retry` and press Enter. Both pages show the closing played again and that the
+    session is over, and do not reconnect. The relay prints nothing more and ends by itself; `echo $?`
+    prints `0`.
+
+18. **The log.**
+
+    ```
+    grep '^> ' /tmp/relay_check_5.log
+    grep -c '^< {"type":"turn_end".*"put_back":true' /tmp/relay_check_5.log
+    grep -c '^< {"type":"turn_end".*"put_back":false' /tmp/relay_check_5.log
+    grep -o '"digest":"[0-9a-f]*"' /tmp/relay_check_5.log | tail -1
+    ```
+
+    The first prints the seven lines the relay sent the engine, in order:
+
+    ```
+    > {"type":"retry"}
+    > {"type":"turn","player":"character.finn","text":"I lean out over the rail to see what is following us."}
+    > {"type":"retry"}
+    > {"type":"retry"}
+    > {"type":"close"}
+    > {"type":"correct","player":"character.ada","turn":2,"note":"Finn was at the stern, not the rail."}
+    > {"type":"retry"}
+    ```
+
+    The next two print `6` and `6`: three turns put back and three played, each once for each player. The
+    last prints `"digest":"74332ae65fa30270"`, the state digest
+    `./build/mythosline test relay/tests/experiences/night_ferry` prints for
+    `scenes/tests/put_back.toml`.
+
 Afterwards stop any relay still running and delete the logs and `/tmp/long_line.txt` (the files
 under `C:/Temp` on Windows, `relay_check_3.log` among them).
 
@@ -420,7 +547,7 @@ For each platform, and say which:
 - each step's result, and any difference from the list in "What each page shows": a line, action,
   whisper, notice or sheet value missing from a page, shown on the wrong page, or in a different
   order;
-- step 4's four lines, step 7's two and step 12's four;
-- the exit codes of steps 6, 7 and 12, and on Windows step 8's, for Ctrl+C and for Ctrl+Break;
-- the lines the relay printed on its terminal in steps 10 and 13 (one flag each);
+- step 4's four lines, step 7's two, step 12's four and step 18's ten;
+- the exit codes of steps 6, 7, 12 and 17, and on Windows step 8's, for Ctrl+C and for Ctrl+Break;
+- the lines the relay printed on its terminal in steps 10 and 13 (one flag each) and in step 16;
 - anything the page showed that the list does not mention, such as a message in the status line.

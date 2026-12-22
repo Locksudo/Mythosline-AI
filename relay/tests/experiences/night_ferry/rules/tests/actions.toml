@@ -1,0 +1,20 @@
+# The two actions the engine runs by itself, called here by the Storyteller, so that each is tried by a
+# call as well.
+seed = 22
+
+[opening]
+model = [{ call = "engine.narrate", args = { beat = "The ferry leaves the bank." } }]
+narrator = "The ferry leaves the bank."
+
+[[turn]]
+by = "character.ada"
+player = "I ask the ferryman to go round again."
+model = [
+  { call = "action.land", args = {} },
+  { call = "action.cast_off", args = {} },
+  { call = "engine.narrate", args = { beat = "The ferry touches the bank and casts off again." } },
+]
+narrator = "The ferry touches the bank and casts off again."
+
+[expect]
+"scene.crossing.crossings" = 1

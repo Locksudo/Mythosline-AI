@@ -52,32 +52,15 @@ std::string scripts;
 std::string work;
 
 // What each viewer is sent in a script: every message the stand-in writes that names a viewer, as a
-// seat receives it, less the digest.
+// seat receives it.
 std::map<std::string, std::vector<json>> script_messages(const std::string& script) {
     std::map<std::string, std::vector<json>> messages;
     for (const std::string& line : split_lines(read_file(scripts + "/" + script))) {
         if (line.rfind("< ", 0) != 0) continue;
         const json message = json::parse(line.substr(2));
-        if (message.contains("viewer")) messages[message["viewer"].get<std::string>()].push_back(without_digest(message));
+        if (message.contains("viewer")) messages[message["viewer"].get<std::string>()].push_back(as_a_seat_receives(message));
     }
     return messages;
-}
-
-std::vector<json> messages_of(const Stream& stream, const std::string& what) {
-    require(stream.problem().empty(), what + ": " + stream.problem());
-    const std::vector<Event> events = stream.events();
-    require_numbered(events, 1, what);
-    std::vector<json> messages;
-    for (const Event& event : events) messages.push_back(event.message);
-    return messages;
-}
-
-std::vector<std::string> sent_lines(const std::string& log) {
-    std::vector<std::string> sent;
-    for (const std::string& line : split_lines(read_file(log))) {
-        if (line.rfind("> ", 0) == 0) sent.push_back(line.substr(2));
-    }
-    return sent;
 }
 
 // A relay started on the stand-in playing `script`, on a free port, whose links have been printed.
@@ -189,7 +172,7 @@ void check_budget_spent() {
     ash_wanted.push_back(ended);
     require_same_messages(messages_of(*streams[0], what), wren_wanted, what + ", Wren");
     require_same_messages(messages_of(*streams[1], what), ash_wanted, what + ", Ash");
-    require(sent_lines(log).size() == 2, what + ": the log shows " + std::to_string(sent_lines(log).size()) +
+    require(log_lines(log, "> ").size() == 2, what + ": the log shows " + std::to_string(log_lines(log, "> ").size()) +
                                              " lines written to the engine, expected 2");
     note("check 3 passed: 409 and a refusal to Wren alone, and nothing written to the engine");
 }
@@ -227,7 +210,7 @@ void check_queue() {
         wanted.push_back(ended);
         require_same_messages(messages_of(*streams[i], what), wanted, what + ", " + character);
     }
-    const auto sent = sent_lines(log);
+    const auto sent = log_lines(log, "> ");
     require(sent.size() == 3, what + ": the log shows " + std::to_string(sent.size()) + " lines sent, expected 3");
     for (std::size_t i = 0; i < 3; ++i) {
         const json turn = json::parse(sent[i]);
