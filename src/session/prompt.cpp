@@ -26,13 +26,17 @@ namespace engine::session_detail {
 namespace {
 
 // The first part of "## How to act" (BRIEF-S6-10, choice 12): the thinker runs the game and a
-// narrator writes what the players read.
+// narrator writes what the players read. What the brief is given of a hidden action, and what it must
+// never hold, are BRIEF-S7-07's (D-111).
 const char* const kHowToAct =
     "You run the game, and a narrator writes what the players read. Anything the rules decide, ask the engine for "
     "with a tool call; never invent dice or results. If a tool call is rejected, read the reason and try again or "
     "work around it. No player reads your own text. When the turn's other calls are done, call engine.narrate once, "
     "with the brief: the narrator sees the brief and nothing else, so give it everything the narration needs and "
-    "nothing a player must not learn. Write no rules brackets, asides or status block.";
+    "nothing a player must not learn. The engine adds to the brief the result of each action that every player may "
+    "see, and of no other: for a hidden one, write only what the players' characters would notice. Never write into "
+    "the brief words, choices or feelings for a player's character beyond what their own player's line gives, nor a "
+    "secret that the players' characters do not know. Write no rules brackets, asides or status block.";
 
 // Follows kHowToAct after a space (BRIEF-S6-06, choice 7; D-077): the cards win over the summary,
 // and the rest is found by look-up.

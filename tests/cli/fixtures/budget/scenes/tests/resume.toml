@@ -3,9 +3,9 @@
 # and the token total back from the save. It plays on, and on the seventh folds the three oldest
 # turns of the window, keeping the two most recent.
 seed = 7
-context_tokens = 1250
+context_tokens = 1350
 session_tokens = 3000
-context_at_most = 1250
+context_at_most = 1350
 
 [[turn]]
 player = "I step into the hall."
@@ -19,7 +19,7 @@ narrator = "The portraits are old. Their painters were careful with the eyes and
 
 [[turn]]
 player = "I listen at the far door."
-model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1100, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1200, output_tokens = 150 } ]
 narrator = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's."
 
 [[turn]]
@@ -39,7 +39,7 @@ player = "I step through, again."
 resume = { session_tokens = 10000 }
 model = [
   { call = "engine.set_value", args = { entity = "scene.hall", value = "mood", to = "uneasy" }, input_tokens = 640, output_tokens = 30 },
-  { call = "engine.narrate", args = { beat = "Beyond the door a stair goes down into the earth." }, input_tokens = 1150, output_tokens = 100 },
+  { call = "engine.narrate", args = { beat = "Beyond the door a stair goes down into the earth." }, input_tokens = 1250, output_tokens = 100 },
 ]
 narrator = "Beyond the door a stair goes down into the earth."
 results = [ { ok = true } ]

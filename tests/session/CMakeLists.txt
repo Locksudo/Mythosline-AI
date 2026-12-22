@@ -102,3 +102,14 @@ engine_add_test(session_action_references session action_references_tests.cpp LI
                 nlohmann_json)
 target_compile_definitions(session_action_references PRIVATE
     SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/session_action_references")
+
+# Stage seven (BRIEF-S7-07): which actions' results the brief holds, by who may see them, over
+# tests/session/fixtures/made and tests/game/fixtures/sessions (read where it is); and the narration
+# check, which reads past marks around words and counts earlier narration as seen.
+engine_add_test(session_brief_audience session brief_audience_tests.cpp LIBS engine_session engine_loader)
+engine_add_test(session_narration_marks session narration_marks_tests.cpp LIBS engine_session engine_loader)
+target_include_directories(session_narration_marks PRIVATE ${PROJECT_SOURCE_DIR}/src/session)
+foreach(test session_brief_audience session_narration_marks)
+    target_compile_definitions(${test} PRIVATE
+        SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
+endforeach()

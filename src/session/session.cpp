@@ -10,7 +10,8 @@
 // alone, are BRIEF-S6-10's. The narration check after each turn, its flags saved and told to the
 // Storyteller in the next turn's fresh part, are BRIEF-S6-12's. Sessions (a session's opening and
 // closing turns, its own summary and index, and the record each closing makes) are BRIEF-S6-13's.
-// Corrections, and the rewrite of the latest turn from its replay point, are BRIEF-S6-14's.
+// Corrections, and the rewrite of the latest turn from its replay point, are BRIEF-S6-14's. Which
+// results the brief is given, and earlier narration in the narration check, are BRIEF-S7-07's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -408,7 +409,7 @@ struct CallContext {
     bool whisper_offered;    // engine.whisper is among the tools
     Whispers& whispers;      // the turn's whispers so far
     bool create_offered;     // engine.create is among the tools
-    AppliedResults& results; // the turn's applied calls to actions so far, for the brief
+    AppliedResults& results; // the turn's applied actions that every player may see so far, for the brief
     std::vector<std::string>& made;  // the IDs of the entities made in the turn so far, in order (BRIEF-S6-13)
 };
 
@@ -475,9 +476,11 @@ void tell_applied(const TurnListener& listener, const ToolCall& call, const Acti
 }
 
 // Runs `action`'s script for `call` with the converted `args`, and logs what it did: every roll, and,
-// when it succeeded, every operation. An applied run's result goes to the brief's results, each
-// entity it made to the turn's made entities, and the listener is told of it after it is logged, so
-// that the save holds what the listener was told. Throws DiceError when a dice list runs out.
+// when it succeeded, every operation. An applied run's result goes to the brief's results when every
+// player may see the action (BRIEF-S7-07, choice 1; D-111): the whole table hears the narration, so
+// the narrator is not shown a result hidden from any of them. Each entity it made goes to the turn's
+// made entities, and the listener is told of the run after it is logged, so that the save holds what
+// the listener was told. Throws DiceError when a dice list runs out.
 ActionOutcome run_action(CallContext& c, const ToolCall& call, const ActionDecl& action,
                          const std::map<std::string, Value>& args) {
     const std::string owner = owner_of(action, args);
@@ -505,7 +508,9 @@ ActionOutcome run_action(CallContext& c, const ToolCall& call, const ActionDecl&
         }
     }
     if (outcome.ok) {
-        c.results.emplace_back(call.name, result_of(outcome));
+        if (viewers_of(c.game, action.audience, owner).size() == c.game.players.size()) {
+            c.results.emplace_back(call.name, result_of(outcome));
+        }
         for (const Op& op : outcome.ops) {
             if (op.type == OpType::Create) c.made.push_back(op.entity);
         }
@@ -602,10 +607,10 @@ ToolResult handle_call(CallContext& c, const ToolCall& call, TurnResult& turn) {
 
 // Runs the session's opening or closing action, `id`, with no arguments and no model call, as an
 // applied call is run (BRIEF-S6-13, choices 3 and 4): its rolls and operations logged, the listener
-// told, and its result kept for the brief. Returns the content a tool result for it would have had,
-// for the thinker: its result and rolls, or, when its script failed, nothing it did kept, its reason.
-// An applied run counts as an applied call; a failed one counts as neither applied nor rejected, so
-// that it takes nothing from the thinker's retries.
+// told, and its result kept for the brief when every player may see it. Returns the content a tool
+// result for it would have had, for the thinker: its result and rolls, or, when its script failed,
+// nothing it did kept, its reason. An applied run counts as an applied call; a failed one counts as
+// neither applied nor rejected, so that it takes nothing from the thinker's retries.
 std::string run_session_action(CallContext& c, const std::string& id, TurnResult& turn) {
     const auto found = c.game.actions.find(id);
     // Not reached: the game builder sets Game::session only when both actions exist.
@@ -1384,7 +1389,7 @@ TurnResult Session::play(TurnKind kind, const std::string& player, const std::st
         create_offered = create_offered || tool.name == kCreate;
     }
     Whispers whispers;       // this turn's, in the order made
-    AppliedResults results;  // this turn's applied calls to actions, in order, for the brief
+    AppliedResults results;  // this turn's applied actions that every player may see, in order, for the brief
     std::vector<std::string> made;  // the entities made this turn, in order
     CallContext context{*game_, store_, dice_, scripts_, save, set_value_offered, listener, whisper_offered, whispers,
                         create_offered, results, made};
@@ -1574,18 +1579,23 @@ TurnResult Session::play(TurnKind kind, const std::string& player, const std::st
 
     // The narration check (BRIEF-S6-12, choices 3 to 5), with no model call, once the narration is
     // saved: a turn with no narration or no brief is not checked. The players' lines are every line
-    // played in the save, this turn's included. Each flag is saved, then told to the listener, and
-    // the next turn's fresh part tells the Storyteller of them; a turn with none tells it nothing.
+    // played in the save, this turn's included, and the earlier narrations those of every turn that
+    // stands in it, this one's not included (BRIEF-S7-07, choice 5): a replay has already left the
+    // turn it replaces out of the transcript. Each flag is saved, then told to the listener, and the
+    // next turn's fresh part tells the Storyteller of them; a turn with none tells it nothing.
     told_.clear();
     if (!turn.narration.empty() && brief) {
         // Players' lines only: an opening or closing turn's instruction line is the engine's.
         std::vector<std::string> lines;
         lines.reserve(transcript_.size() + 1);
+        std::vector<std::string_view> narrations;  // views into transcript_, which the check leaves alone
+        narrations.reserve(transcript_.size());
         for (const PlayedTurn& played : transcript_) {
             if (!played.player.empty()) lines.push_back(played.line);
+            narrations.push_back(played.narration);
         }
         if (player_turn) lines.push_back(player_input);
-        turn.flags = check_narration(*game_, store_, turn.narration, turn.brief, lines);
+        turn.flags = check_narration(*game_, store_, turn.narration, turn.brief, lines, narrations);
         for (const NarrationFlag& flag : turn.flags) {
             if (save != nullptr) save->append(flag_record(number, flag));
             told_.push_back(told_line(number, flag.kind, flag.words));

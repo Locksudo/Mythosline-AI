@@ -1,7 +1,7 @@
 // A long session over many entities (BRIEF-S6-06, test 6; design section 14): the fixture with 200
 // further people, written by the test into a copy of it, each with an epithet, so that the index is
 // long; 60 turns that move between the two scenes, make an entity every third turn, look one up
-// every fourth, and fold, at a context budget of 8,100 tokens, with a model that reports what it is
+// every fourth, and fold, at a context budget of 8,220 tokens, with a model that reports what it is
 // sent as the engine measures text. Every turn's estimate is within the budget, and the session folds.
 #include <cstddef>
 #include <cstdint>
@@ -18,7 +18,7 @@ using namespace made_test;
 
 namespace {
 
-constexpr std::int64_t kBudget = 8100;
+constexpr std::int64_t kBudget = 8220;
 constexpr int kTurns = 60;
 constexpr int kPeople = 200;
 const std::string kFoldStart = "Fold the turns below into the story so far.";
@@ -87,7 +87,7 @@ std::string number(int n) {
 }
 
 // The fixture copied to `to`, with persons/p001.toml to persons/p200.toml beside it. The epithets are
-// short: the fixture's system text, tools and cards already come to about 5,300 tokens as the engine
+// short: the fixture's system text, tools and cards already come to about 5,900 tokens as the engine
 // measures, and 200 index lines of "- person.p001: petitioner 1" add about 1,900, which leaves room
 // for a window of two turns and the entities made below. An epithet of 30 letters would put the
 // first call past the budget before any turn was played.

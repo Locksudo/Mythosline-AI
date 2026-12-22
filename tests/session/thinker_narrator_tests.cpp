@@ -50,7 +50,8 @@ const std::string kSpoken = "Marcus says: \"Your friend may come out too.\" (He 
 const std::string kSubtext = "Marcus knows he is being watched.";
 const std::string kNever = "Say what Ash perceives.";
 
-// The narrator's instructions of choice 9, then the coterie's style (BRIEF-S6-10, choice 15).
+// The narrator's instructions of choice 9, with the line that asks for plain text (BRIEF-S7-07), then
+// the coterie's style (BRIEF-S6-10, choice 15).
 const std::string kNarratorSystem =
     "You are the narrator of a tabletop role-playing game. Write what the players read for this turn from the brief "
     "below, and from nothing else.\n"
@@ -61,6 +62,8 @@ const std::string kNarratorSystem =
     "knowledge or want.\n"
     "- Never make a player's character speak, act, think or feel: end where their choice begins.\n"
     "- Write no rules brackets, no asides, no dice and no status block.\n"
+    "- Write plain text: no asterisks, underscores or other marks for bold or italic type, and no headings or "
+    "lists.\n"
     "- Do nothing that Never forbids.\n"
     "\n"
     "## The table's style\n"
@@ -68,7 +71,8 @@ const std::string kNarratorSystem =
     "with the scene open for both.\n";
 
 // The check's result, as action.sense returns it for these dice (seeded with kSeed), keys in byte
-// order (design section 10).
+// order (design section 10). Only Ash's player sees it, so the thinker is given it and the brief is
+// not (BRIEF-S7-07, choice 1).
 const std::string kSenseResult =
     R"({"bestial":false,"critical":false,"difficulty":2,"hunger":[8],"messy":false,"normal":[5,7,6,10,7],"passed":true,)"
     R"("successes":5,"total_failure":false})";
@@ -83,10 +87,7 @@ const std::string kBrief =
     "Player: character.ash: " +
     kLine +
     "\n"
-    "Results:\n"
-    "- action.sense: " +
-    kSenseResult +
-    "\n"
+    "Results: none\n"
     "\n"
     "Beat:\n" +
     kBeat +
@@ -200,6 +201,7 @@ void one_turn() {
     CHECK(turn.notices.empty());
     CHECK_EQ(turn.applied_calls, 2);
     CHECK_EQ(turn.call_results.size(), std::size_t{2});
+    if (!turn.call_results.empty()) CHECK_STARTS(turn.call_results[0], R"({"ok":true,"result":)" + kSenseResult);
     std::string streamed;
     for (const std::string& line : heard.lines) {
         if (starts_with(line, "text ")) {
@@ -229,9 +231,11 @@ void one_turn() {
         CHECK(r.tools.empty());
         CHECK_EQ(r.max_tokens, 16000);
         if (g_print) std::cout << render(r);
-        // Nothing of the thinker's own text, and nothing whispered, reaches the narrator.
+        // Nothing of the thinker's own text, nothing whispered, and nothing of a result that only one
+        // player may see reaches the narrator.
         const std::string sent = render(r);
-        for (const std::string& hidden : {kThinkerFirst, kThinkerSecond, kWhisper}) {
+        for (const std::string& hidden :
+             {kThinkerFirst, kThinkerSecond, kWhisper, kSenseResult, std::string("action.sense")}) {
             CHECK(!contains(sent, hidden));
             CHECK(!contains(turn.narration, hidden));
         }

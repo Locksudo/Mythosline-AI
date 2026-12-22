@@ -1,10 +1,10 @@
-# Folding under the test case's own context budget of 1250 tokens, which overrides the
-# experience's 20000. The third reply reports 1250 tokens, so the fourth turn's estimate passes the
+# Folding under the test case's own context budget of 1350 tokens, which overrides the
+# experience's 20000. The third reply reports 1350 tokens, so the fourth turn's estimate passes the
 # budget: the oldest turn is folded into the summary, and every turn's estimate, after folding, is
 # within the budget, with no margin.
 seed = 1
-context_tokens = 1250
-context_at_most = 1250
+context_tokens = 1350
+context_at_most = 1350
 
 [[turn]]
 player = "I step into the hall."
@@ -19,7 +19,7 @@ narrator = "The portraits are old. Their painters were careful with the eyes and
 
 [[turn]]
 player = "I listen at the far door."
-model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1100, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1200, output_tokens = 150 } ]
 narrator = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's."
 folded = 0
 

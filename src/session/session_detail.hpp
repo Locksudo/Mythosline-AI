@@ -191,8 +191,9 @@ ToolDef narrate_tool();
 // fills `out`, or returns the reason the call is rejected.
 std::string read_narrate(const std::string& args_json, BriefFields& out);
 
-// An action applied in the turn, as the brief's Results lists it: its ID and the result exactly as
-// AppliedAction::result_json holds it ("null" when the script returned nothing).
+// An action applied in the turn that every player may see (BRIEF-S7-07, choice 1), as the brief's
+// Results lists it: its ID and the result exactly as AppliedAction::result_json holds it ("null" when
+// the script returned nothing).
 using AppliedResults = std::vector<std::pair<std::string, std::string>>;
 
 // The brief (choice 8): the engine's lines (Scene, Present, Player, Results) from `store` as it is
@@ -269,15 +270,20 @@ std::vector<std::string> check_words(std::string_view text);
 // The words of `narration` that the check looks at (choice 2), each once, in the order of its first
 // place in the narration where it is checked: names (two characters or more, beginning with an ASCII
 // capital, and not the first word of a sentence or of a quotation) and numbers (ASCII digits only).
+// Whether a word is the first of a sentence or a quotation is asked as if the marks * _ ` ~ # > and -
+// were not there (BRIEF-S7-07, choice 4).
 std::vector<std::string> checked_words(std::string_view narration);
 
 // The narration check of one turn (choices 3 and 4): the checked words of `narration` found in a
 // value of `store` that no player may see and in nothing a player may see, as "possible_leak"; then
-// those found in no value of `store`, nowhere in `brief` and in none of `lines` (every player's line
-// played in the save), as "unrecorded". A kind with no word gives no flag. The caller leaves out a
-// turn with no narration or no brief.
+// those found in no value of `store`, nowhere in `brief`, in none of `lines` (every player's line
+// played in the save) and in none of `narrations` (the narration of every earlier turn that stands in
+// the save: BRIEF-S7-07, choice 5), as "unrecorded". The players have seen every word of `lines` and
+// `narrations`. A kind with no word gives no flag. The caller leaves out a turn with no narration or
+// no brief.
 std::vector<NarrationFlag> check_narration(const Game& game, const Store& store, std::string_view narration,
-                                           std::string_view brief, const std::vector<std::string>& lines);
+                                           std::string_view brief, const std::vector<std::string>& lines,
+                                           const std::vector<std::string_view>& narrations);
 
 // A flag as the next turn's fresh part tells it (choice 6), without the leading "- ": "Turn <n>: the
 // narration check found words that may reveal a secret: <words>" for "possible_leak", and "... found

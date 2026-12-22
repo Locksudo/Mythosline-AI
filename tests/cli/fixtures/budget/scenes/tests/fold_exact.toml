@@ -1,8 +1,8 @@
-# fold.toml's first four turns checked against 1216 tokens, the fourth turn's estimate after folding
+# fold.toml's first four turns checked against 1316 tokens, the fourth turn's estimate after folding
 # exactly: an estimate equal to context_at_most is within it.
 seed = 1
-context_tokens = 1250
-context_at_most = 1216
+context_tokens = 1350
+context_at_most = 1316
 
 [[turn]]
 player = "I step into the hall."
@@ -16,7 +16,7 @@ narrator = "The portraits are old. Their painters were careful with the eyes and
 
 [[turn]]
 player = "I listen at the far door."
-model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1100, output_tokens = 150 } ]
+model = [ { call = "engine.narrate", args = { beat = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's." }, input_tokens = 1200, output_tokens = 150 } ]
 narrator = "Behind the far door something heavy is dragged across a floor, stops, and is dragged again. Then there is silence, and in the silence a single knock, as polite as a guest's."
 
 [[turn]]
