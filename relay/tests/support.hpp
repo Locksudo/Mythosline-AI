@@ -54,6 +54,9 @@ void forget_api_key();
 bool wait_for_text(const std::string& path, const std::string& text, std::size_t count, Clock::duration limit);
 // How many times `text` is in `in`.
 std::size_t count_text(const std::string& in, const std::string& text);
+// The lines of the relay's log at `path` that begin with `mark`, "> " for what it sent the engine or
+// "< " for what it read from it, each without the mark.
+std::vector<std::string> log_lines(const std::string& path, const std::string& mark);
 
 // ---------------------------------------------------------------------------------------------
 // Child processes
@@ -105,6 +108,11 @@ int post_line(int port, const std::string& key, const std::string& body);
 // From BRIEF-S6-16: POSTs `body` to /play/<key>/correct, as JSON, and returns the status, or 0 if
 // there was no answer.
 int post_correct(int port, const std::string& key, const std::string& body);
+// From BRIEF-S7-14: POSTs to /play/<key>/retry, with no body unless one is given, and returns the
+// status, or 0 if there was no answer.
+int post_retry(int port, const std::string& key, const std::string& body = {});
+// Requires that a request, named by `what`, was answered `expected`.
+void require_status(int status, int expected, const std::string& what);
 std::string status_of(const httplib::Result& result);
 
 // One message received on a stream: its event's number, its data, and the data parsed.
@@ -172,11 +180,18 @@ std::size_t count_type(const std::vector<Event>& events, const std::string& type
 // parse as a JSON object.
 void require_numbered(const std::vector<Event>& events, std::uint64_t first, const std::string& what);
 
+// Every message the stream has received, once each event is checked as by require_numbered from 1.
+std::vector<nlohmann::json> messages_of(const Stream& stream, const std::string& what);
+
+// A message's type, or an empty string if it has none.
+std::string type_of(const nlohmann::json& message);
+
 // The relay's own message of kind `kind` with `text`, as parsed JSON.
 nlohmann::json relay_message(const std::string& kind, const std::string& text);
 
-// `message` with its digest removed, as parsed JSON.
-nlohmann::json without_digest(nlohmann::json message);
+// The engine's `message` as a seat is sent it, as parsed JSON: without its digest and, from BRIEF-S7-14,
+// a turn_end without its flags.
+nlohmann::json as_a_seat_receives(nlohmann::json message);
 
 // Compares two lists of messages as parsed JSON, in order, and says where they first differ.
 void require_same_messages(const std::vector<nlohmann::json>& actual, const std::vector<nlohmann::json>& expected,

@@ -4,8 +4,9 @@
 //
 //   relay_close_and_flags <mythosline-relay> <stand-in engine> <scripts directory> <scratch directory>
 //
-// 1. close_and_flags.txt: a flag after turn 1 reaches no seat, and appears on the relay's standard
-//    error, as one line, and in its log. Two corrections and a line, posted one after another, wait
+// 1. close_and_flags.txt: a flag after turn 1 reaches no seat, nor does turn_end's `flags`, which
+//    counts it (from BRIEF-S7-14), and it appears on the relay's standard error, as one line, and in its
+//    log. Two corrections and a line, posted one after another, wait
 //    in the queue together; the two runs of `correction` copies each take their own entry off it, so
 //    the engine's refusal of the line that follows reaches Ash, whose line it was, alone. `/close`
 //    typed at the relay's standard input writes `close`; the stand-in refuses the first, and that
@@ -35,27 +36,6 @@ std::string fake;
 std::string scripts;
 std::string work;
 
-std::string type_of(const json& message) {
-    return message.is_object() ? message.value("type", std::string()) : std::string();
-}
-
-std::vector<json> messages_of(const Stream& stream, const std::string& what) {
-    require(stream.problem().empty(), what + ": " + stream.problem());
-    const std::vector<Event> events = stream.events();
-    require_numbered(events, 1, what);
-    std::vector<json> messages;
-    for (const Event& event : events) messages.push_back(event.message);
-    return messages;
-}
-
-std::vector<std::string> log_lines(const std::string& log, const char* mark) {
-    std::vector<std::string> lines;
-    for (const std::string& line : split_lines(read_file(log))) {
-        if (line.rfind(mark, 0) == 0) lines.push_back(line.substr(2));
-    }
-    return lines;
-}
-
 // A relay started on the stand-in playing `script`, on a free port, with its log and its standard
 // error in files, whose two links have been printed, and a stream open for each seat with its ready
 // and state received.
@@ -84,11 +64,6 @@ Session start_session(const std::string& script, const std::string& log, const s
         require(stream->wait_type("state", 1, 10s), what + ": a seat received no state");
     }
     return session;
-}
-
-void require_status(int status, int expected, const std::string& what) {
-    require(status == expected, what + " was answered " + std::to_string(status) + ", expected " +
-                                    std::to_string(expected));
 }
 
 // 1.
@@ -149,7 +124,8 @@ void check_close_and_flags() {
     require(code == 5, what + ": the relay exited with " + std::to_string(code) + ", expected the engine's 5");
     note("check 1: the second close was answered with the closing turn, and the relay exited with the engine's 5");
 
-    // What each seat was sent: every message the stand-in addressed to it, less the digest; Ash the
+    // What each seat was sent: every message the stand-in addressed to it, less the digest and
+    // turn_end's count of flags; Ash the
     // refusal of his line; each the relay's refusal of what it sent while the session closed; and
     // `ended`. No flag, and no refusal of the host's close.
     std::map<std::string, std::vector<json>> wanted;
@@ -164,7 +140,7 @@ void check_close_and_flags() {
         if (line.rfind("< ", 0) != 0) continue;
         const json message = json::parse(line.substr(2));
         if (message.contains("viewer")) {
-            wanted[message["viewer"].get<std::string>()].push_back(without_digest(message));
+            wanted[message["viewer"].get<std::string>()].push_back(as_a_seat_receives(message));
         } else if (type_of(message) == "error" && ++refusals == 1) {
             wanted[kAsh].push_back(message);  // the first refuses Ash's line; the second, the host's close
         }
@@ -177,6 +153,7 @@ void check_close_and_flags() {
     for (const auto* messages : {&wren_messages, &ash_messages}) {
         for (const json& message : *messages) {
             require(type_of(message) != "flag", what + ": a seat received a flag: " + message.dump());
+            require(!message.contains("flags"), what + ": a seat received a count of flags: " + message.dump());
         }
     }
     require_same_messages(wren_messages, wanted[kWren], what + ", Wren");
@@ -231,7 +208,7 @@ void check_budget_spent() {
     for (const std::string& line : split_lines(read_file(scripts + "/" + script))) {
         if (line.rfind("< ", 0) != 0) continue;
         const json message = json::parse(line.substr(2));
-        wanted[message["viewer"].get<std::string>()].push_back(without_digest(message));
+        wanted[message["viewer"].get<std::string>()].push_back(as_a_seat_receives(message));
     }
     const json ended = relay_message("ended", "The session is over.");
     wanted[kWren].push_back(ended);

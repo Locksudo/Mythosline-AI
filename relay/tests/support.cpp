@@ -169,6 +169,14 @@ std::size_t count_text(const std::string& in, const std::string& text) {
     return count;
 }
 
+std::vector<std::string> log_lines(const std::string& path, const std::string& mark) {
+    std::vector<std::string> lines;
+    for (const std::string& line : split_lines(read_file(path))) {
+        if (line.rfind(mark, 0) == 0) lines.push_back(line.substr(mark.size()));
+    }
+    return lines;
+}
+
 bool wait_for_text(const std::string& path, const std::string& text, std::size_t count, Clock::duration limit) {
     const auto until = Clock::now() + limit;
     for (;;) {
@@ -291,6 +299,17 @@ int post_correct(int port, const std::string& key, const std::string& body) {
     auto client = request_client(port);
     const auto result = client->Post("/play/" + key + "/correct", body, "application/json");
     return result ? result->status : 0;
+}
+
+int post_retry(int port, const std::string& key, const std::string& body) {
+    auto client = request_client(port);
+    const auto result = client->Post("/play/" + key + "/retry", body, "text/plain; charset=utf-8");
+    return result ? result->status : 0;
+}
+
+void require_status(int status, int expected, const std::string& what) {
+    require(status == expected, what + " was answered " + std::to_string(status) + ", expected " +
+                                    std::to_string(expected));
 }
 
 std::string status_of(const httplib::Result& result) {
@@ -417,7 +436,7 @@ void Stream::take(const char* data, std::size_t size) {
 std::size_t count_type(const std::vector<Event>& events, const std::string& type) {
     std::size_t count = 0;
     for (const Event& event : events) {
-        if (event.message.is_object() && event.message.value("type", std::string()) == type) ++count;
+        if (type_of(event.message) == type) ++count;
     }
     return count;
 }
@@ -432,12 +451,26 @@ void require_numbered(const std::vector<Event>& events, std::uint64_t first, con
     }
 }
 
+std::vector<nlohmann::json> messages_of(const Stream& stream, const std::string& what) {
+    require(stream.problem().empty(), what + ": " + stream.problem());
+    const std::vector<Event> events = stream.events();
+    require_numbered(events, 1, what);
+    std::vector<nlohmann::json> messages;
+    for (const Event& event : events) messages.push_back(event.message);
+    return messages;
+}
+
+std::string type_of(const nlohmann::json& message) {
+    return message.is_object() ? message.value("type", std::string()) : std::string();
+}
+
 nlohmann::json relay_message(const std::string& kind, const std::string& text) {
     return nlohmann::json{{"type", "relay"}, {"kind", kind}, {"text", text}};
 }
 
-nlohmann::json without_digest(nlohmann::json message) {
+nlohmann::json as_a_seat_receives(nlohmann::json message) {
     message.erase("digest");
+    if (type_of(message) == "turn_end") message.erase("flags");
     return message;
 }
 

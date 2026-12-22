@@ -1,0 +1,7 @@
+# Casting off: experience.toml's [session] runs it with no model call when a session opens.
+description = """
+The ferry casts off: one six-sided die for each player character, and on a 1 or 2 that character's \
+nerve falls by 1, unless it is already 0. Returns shaken, the IDs of the characters whose nerve \
+fell. Every player sees this call."""
+script = "cast_off.lua"
+audience = "everyone"

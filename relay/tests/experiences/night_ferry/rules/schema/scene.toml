@@ -1,0 +1,11 @@
+# A scene, and how many times the ferry has crossed it.
+[values.title]
+kind = "text"
+
+[values.description]
+kind = "text"
+
+[values.crossings]
+kind = "integer"
+min = 0
+default = 0

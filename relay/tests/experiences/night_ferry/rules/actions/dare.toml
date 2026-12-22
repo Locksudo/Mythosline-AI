@@ -1,0 +1,10 @@
+# Daring something frightening.
+description = """
+A character does something frightening: one six-sided die for each point of nerve, each 4 or more \
+a success. It costs 1 nerve, which must be there to spend. Returns successes. Every player sees \
+this call."""
+script = "dare.lua"
+audience = "everyone"
+
+[params.character]
+kind = "reference"

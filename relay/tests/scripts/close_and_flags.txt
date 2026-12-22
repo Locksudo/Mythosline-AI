@@ -18,8 +18,8 @@
 > {"type":"turn","player":"character.wren","text":"One."}
 < {"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.wren","text":"One."}
 < {"type":"turn_start","viewer":"character.ash","turn":1,"player":"character.wren","text":"One."}
-< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The first, in Lisbon in 1890.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111","status":[{"label":"Hunger","text":"2"}]}
-< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The first, in Lisbon in 1890.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The first, in Lisbon in 1890.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111","put_back":false,"usage":[],"flags":1,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The first, in Lisbon in 1890.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"1111111111111111","put_back":false,"usage":[],"flags":1,"status":[{"label":"Hunger","text":"1"}]}
 < {"type":"flag","turn":1,"kind":"unrecorded","words":["Lisbon","1890"]}
 > {"type":"correct","player":"character.ash","turn":1,"note":"It was Porto."}
 > {"type":"correct","player":"character.wren","turn":1,"note":"It was 1891."}
@@ -34,13 +34,13 @@
 > {"type":"turn","player":"character.wren","text":"Three."}
 < {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.wren","text":"Three."}
 < {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.wren","text":"Three."}
-< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"The second.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2222222222222222","status":[{"label":"Hunger","text":"2"}]}
-< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"The second.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2222222222222222","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.wren","turn":2,"narration":"The second.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2222222222222222","put_back":false,"usage":[],"flags":0,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":2,"narration":"The second.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"2222222222222222","put_back":false,"usage":[],"flags":0,"status":[{"label":"Hunger","text":"1"}]}
 > {"type":"close"}
 eof
 < {"type":"closing","viewer":"character.wren","turn":3}
 < {"type":"closing","viewer":"character.ash","turn":3}
-< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"The night ends; Lucien waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333","status":[{"label":"Hunger","text":"2"}]}
-< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"The night ends; Lucien waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333","status":[{"label":"Hunger","text":"1"}]}
+< {"type":"turn_end","viewer":"character.wren","turn":3,"narration":"The night ends; Lucien waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333","put_back":false,"usage":[],"flags":1,"status":[{"label":"Hunger","text":"2"}]}
+< {"type":"turn_end","viewer":"character.ash","turn":3,"narration":"The night ends; Lucien waits.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"3333333333333333","put_back":false,"usage":[],"flags":1,"status":[{"label":"Hunger","text":"1"}]}
 < {"type":"flag","turn":3,"kind":"possible_leak","words":["Lucien"]}
 exit 5

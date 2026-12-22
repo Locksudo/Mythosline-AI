@@ -1,14 +1,15 @@
 // relay_plays_coterie (BRIEF-S5-06, test 2): stage five's "done when" for the relay. The
 // two-player example's scripted test case, scenes/tests/coterie.toml, is played through the relay
 // over HTTP on the local machine, with no other network and no API key, and what each seat receives
-// is compared with what `mythosline serve --scripted` sends that viewer, less the digest.
+// is compared with what `mythosline serve --scripted` sends that viewer, less the digest
+// and, from BRIEF-S7-14, turn_end's count of flags.
 //
 //   relay_plays_coterie <engine> <mythosline-relay> <acceptance_player_lines> <examples/v5_coterie>
 //                       <page.html beside the relay> <scratch directory>
 //
 // 1. The four turn lines that acceptance_player_lines --turns writes for the test case are sent to
 //    `mythosline serve --scripted` directly, and every message it sends is kept, grouped by viewer:
-//    these, less `digest`, are what each seat must receive. `mythosline test` gives the state digest.
+//    these, less `digest` and `flags`, are what each seat must receive. `mythosline test` gives the state digest.
 // 2. The relay is started with --port 0 and --log on the same test case; it prints two links.
 // 3. Wren's seat joins at once; Ash's does not yet.
 // 4. A key the relay did not make gets 404 and an empty body on each of the three paths, as does a
@@ -26,7 +27,7 @@
 // 8. Once the fourth turn_end has reached both seats, the relay's standard input is ended: both
 //    open streams receive `ended` and close, and the relay exits with code 0.
 // 9. Each seat's messages, less `ended` and its own refusals, are exactly what `mythosline serve` sent
-//    that viewer less `digest`; no message holds a digest; the relay's log holds the lines sent,
+//    that viewer less `digest` and `flags`; no message holds a digest; the relay's log holds the lines sent,
 //    each naming its seat's character, and every line the engine sent, and its last turn_end
 //    carries the digest `mythosline test` printed.
 #include <map>
@@ -43,10 +44,6 @@ namespace {
 const std::string kCase = "scenes/tests/coterie.toml";
 const std::string kWren = "character.wren";
 const std::string kAsh = "character.ash";
-
-std::string type_of(const json& message) {
-    return message.is_object() ? message.value("type", std::string()) : std::string();
-}
 
 std::vector<json> messages_of(const std::vector<Event>& events) {
     std::vector<json> messages;
@@ -94,7 +91,7 @@ int main(int argc, char** argv) {
     for (const std::string& line : served) {
         const json message = json::parse(line);
         require(message.contains("viewer"), "mythosline serve sent a message with no viewer: " + line);
-        expected[message["viewer"].get<std::string>()].push_back(without_digest(message));
+        expected[message["viewer"].get<std::string>()].push_back(as_a_seat_receives(message));
     }
     require(expected.size() == 2 && expected.count(kWren) == 1 && expected.count(kAsh) == 1,
             "mythosline serve did not address its messages to Wren and Ash alone");
@@ -263,7 +260,7 @@ int main(int argc, char** argv) {
     require_same_messages(wren_messages, expected[kWren], "step 9, Wren's messages against mythosline serve's");
     require_same_messages(ash_messages, expected[kAsh], "step 9, Ash's messages against mythosline serve's");
     note("step 9: Wren received " + std::to_string(wren_messages.size()) + " and Ash " +
-         std::to_string(ash_messages.size()) + " of mythosline serve's messages, exactly, less the digest");
+         std::to_string(ash_messages.size()) + " of mythosline serve's messages, exactly, less digest and flags");
 
     // The log: the lines sent, and every line the engine sent, digests included.
     std::vector<json> sent;

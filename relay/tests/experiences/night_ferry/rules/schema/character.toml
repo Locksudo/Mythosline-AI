@@ -1,0 +1,12 @@
+# A player character. Every player sees each name and nerve; a secret is its own player's.
+[values.name]
+kind = "text"
+
+[values.secret]
+kind = "text"
+audience = "owner"
+
+[values.nerve]
+kind = "integer"
+min = 0
+max = 6

@@ -1,6 +1,7 @@
 // The relay's session (relay.hpp, design section 19).
 #include "relay.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <limits>
@@ -35,8 +36,10 @@ constexpr auto kQuietInterval = 15s;
 constexpr auto kStopLimit = 2s;
 
 constexpr std::size_t kNoSeat = static_cast<std::size_t>(-1);
-// The host's place in the queue of lines, for its close (BRIEF-S6-16, choice 3).
-constexpr std::size_t kHost = kNoSeat - 1;
+// The host's places in the queue of lines: for its close (BRIEF-S6-16, choice 3), and for its retry
+// (BRIEF-S7-14, choice 3).
+constexpr std::size_t kHostClose = kNoSeat - 1;
+constexpr std::size_t kHostRetry = kNoSeat - 2;
 
 const char* const kEnded = "The session is over.";
 const char* const kEmptyLine = "The line is empty.";
@@ -49,8 +52,9 @@ const char* const kLongCorrection = "The correction is longer than 4,000 bytes."
 const char* const kBudgetSpentCorrection = "The session's model budget is spent, so no more corrections can be made.";
 const char* const kClosingCorrection = "The session is closing, so no more corrections can be made.";
 
-// The host's close, as the relay writes it to the engine.
+// The host's close, and a seat's or the host's retry, as the relay writes them to the engine.
 const char* const kCloseMessage = R"({"type":"close"})";
+const char* const kRetryMessage = R"({"type":"retry"})";
 
 // The relay's own message to a seat: {"type":"relay","kind":<kind>,"text":<text>}.
 std::string relay_message(const char* kind, const char* text) {
@@ -61,8 +65,8 @@ std::string relay_message(const char* kind, const char* text) {
     return message.dump();
 }
 
-// The one kind of message the relay sends the engine, built from the seat's character and the line
-// as received; bytes that are not UTF-8 become U+FFFD.
+// The `turn` message the relay sends the engine, built from the seat's character and the line as
+// received; bytes that are not UTF-8 become U+FFFD.
 std::string turn_message(const std::string& character, const std::string& text) {
     Json turn;
     turn["type"] = "turn";
@@ -112,10 +116,12 @@ bool correct_message(const std::string& character, const std::string& body, std:
 
 // The messages that answer a line, each sent to every player, one copy after another (design
 // section 15): a `turn` is answered with turn_start; from stage six a `correct` with correction or
-// turn_replaced, and a `close` with closing. The first copy of each takes the first entry off the
-// queue. An `opening` answers no line.
+// turn_replaced, and a `close` with closing; and from stage seven a `retry` with the message that begins
+// the turn it plays again: turn_start, closing or opening. The first copy of each takes the first entry
+// off the queue, but for the `opening` that `ready` announces, which answers no line.
 bool answers_a_line(const std::string& type) {
-    return type == "turn_start" || type == "correction" || type == "turn_replaced" || type == "closing";
+    return type == "turn_start" || type == "correction" || type == "turn_replaced" || type == "closing" ||
+           type == "opening";
 }
 
 // A value as the host reads it on standard error: a string as it is, anything else as JSON.
@@ -152,18 +158,24 @@ std::string string_field(const Json& message, const char* name) {
     return it != message.end() && it->is_string() ? it->get<std::string>() : std::string();
 }
 
-// `ready` and `turn_end` as a seat receives them: without the state digest, every other field in
-// its order.
-std::string without_digest(Json message) {
+// `ready` and `turn_end` as a seat receives them: without the state digest and, from stage seven,
+// without `flags`, which would tell the players that something had been flagged (BRIEF-S7-14, choice 6).
+// Every other field is in its order.
+std::string for_a_seat(Json message) {
     message.erase("digest");
+    message.erase("flags");
     return message.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+
+// Whether a message's field is there and is true.
+bool is_true(const Json& message, const char* name) {
+    const auto it = message.find(name);
+    return it != message.end() && it->is_boolean() && it->get<bool>();
 }
 
 bool reports_budget_spent(const Json& message) {
     const auto budget = message.find("budget");
-    if (budget == message.end() || !budget->is_object()) return false;
-    const auto spent = budget->find("spent");
-    return spent != budget->end() && spent->is_boolean() && spent->get<bool>();
+    return budget != message.end() && budget->is_object() && is_true(*budget, "spent");
 }
 
 std::string hexadecimal(const unsigned char* bytes, std::size_t size) {
@@ -228,6 +240,8 @@ Relay::Relay(std::string page) : page_(std::move(page)) {
                  [this](const httplib::Request& req, httplib::Response& res) { serve_line(req, res); });
     server_.Post("/play/:key/correct",
                  [this](const httplib::Request& req, httplib::Response& res) { serve_correct(req, res); });
+    server_.Post("/play/:key/retry",
+                 [this](const httplib::Request& req, httplib::Response& res) { serve_retry(req, res); });
     // Any other request finds no route, and cpp-httplib answers 404 with an empty body.
 }
 
@@ -260,8 +274,9 @@ int Relay::run(client::platform::Engine& engine, std::FILE* log, const std::stri
     base_ = base;
 
     // The host ends the session by ending the relay's standard input, typing /quit there, or
-    // interrupting the relay, and from BRIEF-S6-16 closes it by typing /close there. Neither thread
-    // is joined: the relay exits without waiting for them.
+    // interrupting the relay, from BRIEF-S6-16 closes it by typing /close there, and from BRIEF-S7-14
+    // asks for the turn that was put back by typing /retry. Neither thread is joined: the relay exits
+    // without waiting for them.
     system::watch_interrupts([this] { host_end(); });
     std::thread([this] {
         std::string line;
@@ -269,6 +284,7 @@ int Relay::run(client::platform::Engine& engine, std::FILE* log, const std::stri
         while (client::platform::read_input_line(line, echoed_end)) {
             if (line == "/quit") break;
             if (line == "/close") host_close();
+            if (line == "/retry") host_retry();
         }
         host_end();
     }).detach();
@@ -316,7 +332,7 @@ void Relay::host_close() {
         if (!already) {
             closing_ = true;
             // Queued before it is written, so the engine's answer always finds it.
-            queue_.push_back(kHost);
+            queue_.push_back(kHostClose);
         }
     }
     if (already) {
@@ -326,27 +342,28 @@ void Relay::host_close() {
     write_queued(kCloseMessage);
 }
 
+void Relay::host_retry() {
+    std::lock_guard<std::mutex> writing(write_mutex_);
+    if (engine_ == nullptr || input_closed_) return;  // the session is already ending
+    const char* refusal = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (ended_) return;
+        refusal = budget_spent_ ? kBudgetSpent : closing_ ? kClosing : nullptr;
+        if (refusal == nullptr) queue_.push_back(kHostRetry);  // before it is written, as for the close
+    }
+    if (refusal != nullptr) {
+        client::platform::write_error(std::string("mythosline-relay: the relay refused the host's retry: ") + refusal +
+                                      "\n");
+        return;
+    }
+    write_queued(kRetryMessage);
+}
+
 void Relay::handle(const std::string& line) {
     const Json message = Json::parse(line, nullptr, false);
     const bool is_object = !message.is_discarded() && message.is_object();
     const std::string type = is_object ? string_field(message, "type") : std::string();
-    // The first copy of an answer to a line, sent one copy to each player, one after another. A run
-    // holds one copy for each player, so that two corrections recorded one after the other, with
-    // nothing between them, are two runs.
-    bool first_copy = false;
-    if (answers_a_line(type)) {
-        if (type == run_type_ && run_left_ > 0) {
-            --run_left_;
-        } else {
-            first_copy = true;
-            run_type_ = type;
-            run_left_ = players_ > 0 ? players_ - 1 : 0;
-        }
-    } else {
-        run_type_.clear();
-        run_left_ = 0;
-    }
-
     if (unseated_) return;  // nobody can join; the engine is ending
     if (!seats_known_) {
         if (type == "ready") {
@@ -357,7 +374,9 @@ void Relay::handle(const std::string& line) {
                 host_end();
                 return;
             }
-            readies_.emplace_back(viewer, without_digest(message));
+            // The opening turn that follows was not asked for by any line (BRIEF-S7-14, choice 4).
+            if (is_true(message, "opening")) opening_announced_ = true;
+            readies_.emplace_back(viewer, for_a_seat(message));
             return;
         }
         // The run of ready has ended, here. If the session failed instead, nobody can join it: the
@@ -370,6 +389,25 @@ void Relay::handle(const std::string& line) {
             unseated_ = true;
             return;
         }
+    }
+
+    // Which copy this is of a message sent one copy to each player, one after another: an answer to a
+    // line, or a turn_end. A run holds one copy for each player, so that two corrections recorded one
+    // after the other, with nothing between them, are two runs.
+    bool first_copy = false;
+    bool last_copy = false;
+    if (answers_a_line(type) || type == "turn_end") {
+        if (type == run_type_ && run_left_ > 0) {
+            --run_left_;
+        } else {
+            first_copy = true;
+            run_type_ = type;
+            run_left_ = players_ > 0 ? players_ - 1 : 0;
+        }
+        last_copy = run_left_ == 0;
+    } else {
+        run_type_.clear();
+        run_left_ = 0;
     }
 
     if (!is_object) {
@@ -393,7 +431,11 @@ void Relay::handle(const std::string& line) {
                 warn("the engine refused a line the relay has not sent", line);
                 return;
             }
-            if (seat == kHost) {
+            if (seat == kHostRetry) {
+                warn("the engine refused the host's retry", line);
+                return;
+            }
+            if (seat == kHostClose) {
                 // The host's close is refused: the seats may play on, and the host is told.
                 {
                     std::lock_guard<std::mutex> lock(mutex_);
@@ -416,12 +458,16 @@ void Relay::handle(const std::string& line) {
         client::platform::write_error(flag_line(message));
         return;
     }
-    if (first_copy) {
-        // The engine has answered the oldest line sent and not yet answered: a turn has begun, a
-        // correction is recorded or a rewrite has begun, or the session is closing. Every player
-        // receives the answer, so nothing more is done with the line's seat, or the host's.
+    if (first_copy && type == "opening" && opening_announced_) {
+        opening_announced_ = false;  // it answers no line; any later opening answers a retry
+    } else if (first_copy && type != "turn_end") {
+        // The engine has answered the oldest line sent and not yet answered: a turn has begun, for the
+        // first time or again, a correction is recorded or a rewrite has begun, or the session is
+        // closing. Every player receives the answer, so nothing more is done with the line's seat, or
+        // the host's.
         std::lock_guard<std::mutex> lock(mutex_);
         if (!queue_.empty()) queue_.pop_front();
+        if (type == "closing") closing_ = true;  // whoever asked for it: a retry may be answered by it too
     }
 
     const std::string viewer = string_field(message, "viewer");
@@ -434,11 +480,16 @@ void Relay::handle(const std::string& line) {
         warn("a message for a viewer who has no seat, sent to no seat", line);
         return;
     }
-    if (type == "turn_end" && reports_budget_spent(message)) {
+    if (type == "turn_end") {
         std::lock_guard<std::mutex> lock(mutex_);
-        budget_spent_ = true;
+        if (reports_budget_spent(message)) budget_spent_ = true;
+        if (last_copy && is_true(message, "put_back")) {
+            // If it was the closing turn, the session is still open, and lines are taken again
+            // (BRIEF-S7-14, choice 5), unless the host's close is still waiting for its answer.
+            closing_ = std::find(queue_.begin(), queue_.end(), kHostClose) != queue_.end();
+        }
     }
-    add(seat->second, type == "ready" || type == "turn_end" ? without_digest(message) : line);
+    add(seat->second, type == "ready" || type == "turn_end" ? for_a_seat(message) : line);
 }
 
 bool Relay::seat_players() {
@@ -627,29 +678,57 @@ void Relay::serve_line(const httplib::Request& req, httplib::Response& res) {
         res.status = httplib::StatusCode::NotFound_404;
         return;
     }
+    const char* refusal = req.body.empty() ? kEmptyLine : req.body.size() > kMaxLineBytes ? kLongLine : nullptr;
+    const std::string turn = refusal == nullptr ? turn_message(seats_[seat].character, req.body) : std::string();
+    pass_on(seat, turn, refusal, kBudgetSpent, kClosing, res);
+}
+
+void Relay::serve_correct(const httplib::Request& req, httplib::Response& res) {
+    const std::size_t seat = find(req, "/correct");
+    if (seat == kNoSeat) {
+        res.status = httplib::StatusCode::NotFound_404;
+        return;
+    }
+    std::string correct;
+    const char* refusal = nullptr;
+    if (req.body.size() > kMaxLineBytes) {
+        refusal = kLongCorrection;
+    } else if (!correct_message(seats_[seat].character, req.body, correct)) {
+        refusal = kUnreadableCorrection;
+    }
+    pass_on(seat, correct, refusal, kBudgetSpentCorrection, kClosingCorrection, res);
+}
+
+void Relay::serve_retry(const httplib::Request& req, httplib::Response& res) {
+    const std::size_t seat = find(req, "/retry");
+    if (seat == kNoSeat) {
+        res.status = httplib::StatusCode::NotFound_404;
+        return;
+    }
+    // It needs no body, and any it has is ignored, up to a line's length.
+    pass_on(seat, kRetryMessage, req.body.size() > kMaxLineBytes ? kLongLine : nullptr, kBudgetSpent, kClosing, res);
+}
+
+void Relay::pass_on(std::size_t seat, const std::string& message, const char* refusal, const char* budget_spent,
+                    const char* closing, httplib::Response& res) {
     // One line at a time, so that the order of the queue is the order of writing.
     std::lock_guard<std::mutex> writing(write_mutex_);
-    const char* refusal = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (ended_ || input_closed_) {
             res.status = httplib::StatusCode::Gone_410;
             return;
         }
-        if (req.body.empty()) {
+        if (refusal != nullptr) {
             res.status = httplib::StatusCode::BadRequest_400;
-            refusal = kEmptyLine;
-        } else if (req.body.size() > kMaxLineBytes) {
-            res.status = httplib::StatusCode::BadRequest_400;
-            refusal = kLongLine;
         } else if (budget_spent_) {
             // A turn sent now would record the line and call no model.
             res.status = httplib::StatusCode::Conflict_409;
-            refusal = kBudgetSpent;
+            refusal = budget_spent;
         } else if (closing_) {
-            // The engine reads nothing after the host's close.
+            // The engine reads nothing after a close, unless its closing turn is put back.
             res.status = httplib::StatusCode::Conflict_409;
-            refusal = kClosing;
+            refusal = closing;
         }
         if (refusal != nullptr) {
             seats_[seat].messages.push_back(relay_message("refused", refusal));
@@ -662,59 +741,7 @@ void Relay::serve_line(const httplib::Request& req, httplib::Response& res) {
         changed_.notify_all();
         return;
     }
-    if (!write_queued(turn_message(seats_[seat].character, req.body))) {
-        res.status = httplib::StatusCode::Gone_410;
-        return;
-    }
-    res.status = httplib::StatusCode::Accepted_202;
-}
-
-void Relay::serve_correct(const httplib::Request& req, httplib::Response& res) {
-    const std::size_t seat = find(req, "/correct");
-    if (seat == kNoSeat) {
-        res.status = httplib::StatusCode::NotFound_404;
-        return;
-    }
-    // One line at a time, as for lines, so that the order of the queue is the order of writing.
-    std::lock_guard<std::mutex> writing(write_mutex_);
-    std::string correct;
-    const char* refusal = nullptr;
-    if (req.body.size() > kMaxLineBytes) {
-        refusal = kLongCorrection;
-    } else if (!correct_message(seats_[seat].character, req.body, correct)) {
-        refusal = kUnreadableCorrection;
-    }
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (ended_ || input_closed_) {
-            res.status = httplib::StatusCode::Gone_410;
-            return;
-        }
-        if (refusal != nullptr) {
-            res.status = httplib::StatusCode::BadRequest_400;
-        } else if (budget_spent_) {
-            res.status = httplib::StatusCode::Conflict_409;
-            refusal = kBudgetSpentCorrection;
-        } else if (closing_) {
-            res.status = httplib::StatusCode::Conflict_409;
-            refusal = kClosingCorrection;
-        }
-        if (refusal != nullptr) {
-            seats_[seat].messages.push_back(relay_message("refused", refusal));
-        } else {
-            queue_.push_back(seat);
-        }
-    }
-    if (refusal != nullptr) {
-        changed_.notify_all();
-        return;
-    }
-    if (!write_queued(correct)) {
-        res.status = httplib::StatusCode::Gone_410;
-        return;
-    }
-    // Accepted, as a line is (BRIEF-S6-16, choice 1).
-    res.status = httplib::StatusCode::Accepted_202;
+    res.status = write_queued(message) ? httplib::StatusCode::Accepted_202 : httplib::StatusCode::Gone_410;
 }
 
 bool Relay::write_queued(const std::string& message) {

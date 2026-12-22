@@ -16,14 +16,16 @@ add_test(NAME relay_stream_proof COMMAND relay_stream_proof)
 # Every check has a timeout of its own; this is the limit for the whole run.
 set_tests_properties(relay_stream_proof PROPERTIES LABELS relay TIMEOUT 60)
 
-# The relay itself (BRIEF-S5-06, and two more from BRIEF-S6-16). relay_independent checks that
+# The relay itself (BRIEF-S5-06, two more from BRIEF-S6-16 and two from BRIEF-S7-14). relay_independent checks that
 # relay/ stands alone. The others are C++ programs that start mythosline-relay as a child process through
 # client_platform and speak HTTP to it with cpp-httplib's own client; they share support.cpp. As a
 # front-end's test runs the real engine, as the acceptance tests do, relay_plays_coterie is given the
 # engine, the acceptance helper acceptance_player_lines and the two-player example from the source
-# tree, and relay_plays_corrections the engine and the example; relay_endings, relay_within_budget and
-# relay_close_and_flags the client's stand-in engine, which plays the scripts under scripts/ or one
-# the test writes. Each waits with limits of its own; 120 seconds is the limit for the whole run.
+# tree, relay_plays_corrections the engine and the example, and relay_plays_put_back the engine and the
+# relay's own experience experiences/night_ferry; relay_endings, relay_within_budget,
+# relay_close_and_flags and relay_retry_refusals the client's stand-in engine, which plays the scripts
+# under scripts/ or one the test writes. Each waits with limits of its own; 120 seconds is the limit
+# for the whole run.
 function(relay_test_program name source)
     add_executable(${name} ${source} support.cpp)
     target_link_libraries(${name} PRIVATE client_platform nlohmann_json httplib)
@@ -71,6 +73,21 @@ add_test(NAME relay_close_and_flags
          COMMAND relay_close_and_flags $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/close_and_flags)
 
+# 7. From BRIEF-S7-14: the relay's own test experience, whose opening, a player's turn and closing are
+#    each put back once, and asked for again through a seat's retry path and by the host.
+relay_test_program(relay_plays_put_back plays_put_back.cpp)
+add_test(NAME relay_plays_put_back
+         COMMAND relay_plays_put_back $<TARGET_FILE:mythosline> $<TARGET_FILE:mythosline-relay>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/experiences/night_ferry ${CMAKE_CURRENT_BINARY_DIR}/plays_put_back)
+
+# 8. From BRIEF-S7-14: the place each answer to a retry takes in the queue of lines, and every refusal of a
+#    retry, against the stand-in engine.
+relay_test_program(relay_retry_refusals retry_refusals.cpp)
+add_test(NAME relay_retry_refusals
+         COMMAND relay_retry_refusals $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/retry_refusals)
+
 set_tests_properties(relay_independent relay_plays_coterie relay_endings relay_within_budget
-                     relay_plays_corrections relay_close_and_flags
+                     relay_plays_corrections relay_close_and_flags relay_plays_put_back
+                     relay_retry_refusals
                      PROPERTIES LABELS relay TIMEOUT 120)
