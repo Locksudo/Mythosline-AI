@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-AP1-01: The app's build, its checks, and an empty window
 
@@ -27,7 +27,7 @@ This repository holds Mythosline-AI: a small, headless C++ engine for tabletop r
 - **Qt:** the C++ library the app's window is made with. Its **Core** module has processes, files and JSON and draws nothing; **Widgets** has windows, buttons and text views; **Test** is its test library. A **signal** is a Qt object's way of telling others that something happened.
 - **V5:** Vampire: The Masquerade 5th Edition, the rules system the engine's design is proven against. Neither the engine nor the app contains any of its rules.
 
-The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 4, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
+The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 5, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
 
 > | Requirement | In short | What it means for the app |
 > |---|---|---|
@@ -125,6 +125,8 @@ cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
+Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
@@ -141,7 +143,7 @@ No test may reach the network, need a key, open a real window on a person's scre
 
 > **Platforms.** Windows, through MSYS2's UCRT64 environment (the Windows build tools the project uses), and Linux. They are the engine's own two. As for the engine, Windows means Windows 10 version 1903 or later.
 >
-> **Language and build.** C++20 and CMake, as the engine. A CMake option, `ENGINE_APP`, is off by default. With it off, nothing under `app/` is read and Qt is never looked for. With it on, CMake finds Qt 6.4 or later and QtKeychain, or stops with a message naming the packages to install. The option keeps the engine's prefix, as the engine's own options do. The program is called `mythosline-app`, after its three neighbours, until A-026 settles its name.
+> **Language and build.** C++20 and CMake, as the engine. A CMake option, `ENGINE_APP`, is off by default. With it off, nothing under `app/` is read and Qt is never looked for. With it on, CMake finds Qt 6.4 or later, and from AP2 QtKeychain, or stops with a message naming the packages to install. The option keeps the engine's prefix, as the engine's own options do. The program is called `mythosline-app`, after its three neighbours, until A-026 settles its name.
 >
 > **Dependencies.** Two, both used by the app alone.
 >

@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-AP1-02: A session without a window
 
@@ -27,7 +27,7 @@ This repository holds Mythosline-AI: a small, headless C++ engine for tabletop r
 - **Qt:** the C++ library the app's window is made with. Its **Core** module has processes, files and JSON and draws nothing; **Widgets** has windows, buttons and text views; **Test** is its test library. A **signal** is a Qt object's way of telling others that something happened.
 - **V5:** Vampire: The Masquerade 5th Edition, the rules system the engine's design is proven against. Neither the engine nor the app contains any of its rules.
 
-The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 4, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
+The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 5, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
 
 > | Requirement | In short | What it means for the app |
 > |---|---|---|
@@ -125,6 +125,8 @@ cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
+Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
@@ -184,7 +186,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 
 > **Starting.** The app runs `mythosline serve <experience> --save <folder>` as a child process (a program it starts and owns), with its input and output connected to the app. Each run of the engine is one session of the app's, and the app runs one at a time. For tests it can start the engine with `--scripted <test case>` in place of a save.
 >
-> **One player character.** Solo play is for an experience with one player character, which `ready` shows. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet.
+> **One player character.** Solo play is for an experience with one player character. Before it starts a session the app asks `mythosline describe <experience>`, which names the player characters and makes no save and no model call. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet.
 >
 > **The states of a session.** The screens draw from these, and enable only what each allows:
 >
@@ -431,7 +433,7 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
 4. **A turn's entry.** `opening`, `turn_start` and `closing` add an entry to the story, with one exception: when the last entry was put back, and is of the same kind, from the same player and with the same line, the new one takes its place. Sending anything else instead leaves the put-back entry in the story, marked as not played.
 5. **Narration.** Pieces of `text` gather in one item for each `reply`. `discard` removes that item. `turn_end` removes every narration item of the entry and, if `narration` is not empty, puts one whole item where the first of them stood, or at the end if there was none. A `closing` with no turn of its own is played as soon as it arrives.
 6. **What a put-back turn leaves on screen.** Its dice and whispers stay in its entry, since the player has already read them, and so does the notice that says why. The values come from the fresh `state` that follows.
-7. **A game continued with a turn waiting.** `ready` then says so in `waiting`. If the story's last entry is not already a put-back one, one is added from what `waiting` holds, so that the screen has something to try again. The engine's design does not say what `waiting` holds: read section 15 of `DESIGN.md` on `main`, and `src/cli/`, for what stage seven settled. If it names no more than a number, the entry is a turn with that number and no line.
+7. **A game continued with a turn waiting.** `ready` then says so in `waiting`. If the story's last entry is not already a put-back one, one is added from what `waiting` holds, so that the screen has something to try again. `waiting` is `null`, or `{"kind":"turn","player":"character.ash","text":"I wait by the door."}`, or `{"kind":"closing"}` (BRIEF-S7-10, choice 3). It never names an opening, since the engine plays that straight after `ready`, and it does not say why the turn was put back, so the entry has no notice. The turn goes on waiting after a correction of the turn before it, which this stage never sends.
 8. **One message at a time.** After sending, the state is `Playing` until the turn ends or the line is refused, and `allowed()` permits nothing but leaving. So a `bad_message` always answers the last thing sent: the state goes back to what it was before, and `refused` is sent.
 9. **`allowed()`**: `say` in `WaitingForLine`, and in `TurnWaits` unless the last entry is an opening, and never once the budget is spent; `retry` in `TurnWaits`; `close` where `say` is allowed, and also when the budget is spent; `leave` in every state but `NotRunning`, `Finishing` and `Ended`.
 10. **Leaving while the engine is still starting** ends it at once. Letting it go on would play the session's opening, which calls the model and costs money, for a user who has already turned away.
@@ -967,6 +969,6 @@ Run `ctest --test-dir build-app -R app_session --repeat until-fail:20` once, and
 
 1. The files made, and anything you added to the two headers.
 2. The output of each command above, and which platform you ran it on.
-3. What `waiting` holds on `main`, and what you do with it (choice 7).
+3. Whether `waiting` on `main` is what choice 7 says.
 4. Every place where the engine's messages differ from what is quoted here, and every change you made to the fixture.
 5. Anything in this brief that did not hold, and every choice it left to you, one line each.

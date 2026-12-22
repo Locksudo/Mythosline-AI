@@ -1,6 +1,6 @@
-Revision: 4
+Revision: 5
 
-Status: Approved (A-031)
+Status: Approved (A-032)
 
 # Design: the desktop app for Mythosline-AI
 
@@ -110,7 +110,7 @@ Rests on: A-004, A-006, A-007, A-016 to A-019, D-022, D-117, D-120 to D-122.
 
 **Platforms.** Windows, through MSYS2's UCRT64 environment (the Windows build tools the project uses), and Linux. They are the engine's own two. As for the engine, Windows means Windows 10 version 1903 or later.
 
-**Language and build.** C++20 and CMake, as the engine. A CMake option, `ENGINE_APP`, is off by default. With it off, nothing under `app/` is read and Qt is never looked for. With it on, CMake finds Qt 6.4 or later and QtKeychain, or stops with a message naming the packages to install. The option keeps the engine's prefix, as the engine's own options do. The program is called `mythosline-app`, after its three neighbours, until A-026 settles its name.
+**Language and build.** C++20 and CMake, as the engine. A CMake option, `ENGINE_APP`, is off by default. With it off, nothing under `app/` is read and Qt is never looked for. With it on, CMake finds Qt 6.4 or later, and from AP2 QtKeychain, or stops with a message naming the packages to install. The option keeps the engine's prefix, as the engine's own options do. The program is called `mythosline-app`, after its three neighbours, until A-026 settles its name.
 
 **Dependencies.** Two, both used by the app alone.
 
@@ -182,7 +182,7 @@ Rests on: A-005, A-010, A-021, D-013, D-041, D-042, D-065, D-083, D-084, D-090, 
 
 **Starting.** The app runs `mythosline serve <experience> --save <folder>` as a child process (a program it starts and owns), with its input and output connected to the app. Each run of the engine is one session of the app's, and the app runs one at a time. For tests it can start the engine with `--scripted <test case>` in place of a save.
 
-**One player character.** Solo play is for an experience with one player character, which `ready` shows. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet.
+**One player character.** Solo play is for an experience with one player character. Before it starts a session the app asks `mythosline describe <experience>`, which names the player characters and makes no save and no model call. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet.
 
 **The states of a session.** The screens draw from these, and enable only what each allows:
 
@@ -425,7 +425,7 @@ The app asked nine things of the engine. Eight are in the engine's approved desi
 | | What the app asked for | What the engine gives | First used by |
 |---|---|---|---|
 | N1, N2 | To read a save for one viewer, story included, without playing it | `mythosline chronicle` | AP3 |
-| N3 | A description of the experience's values | `mythosline describe` | AP2 |
+| N3 | A description of the experience's values | `mythosline describe` | AP1 for the player characters, AP2 for the values |
 | N4 | A fixed word for each reason a session cannot start | `reason`, on an `error` in place of `ready` | AP1 |
 | N5 | A check of a key that spends no tokens | `mythosline check-key` | AP2 |
 | N6 | The host's channel in the relay | Not designed yet (D-118) | AP4 |

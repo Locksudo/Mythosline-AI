@@ -1,4 +1,4 @@
-Revision: 9
+Revision: 10
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -313,15 +313,15 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-032: Does the user approve the five briefs for AP1, and the three changes they make to the design?
 
-- **Status:** open
-- **Chosen:**
-- **Why:**
-- **Options rejected:**
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-12-22: the five briefs for AP1, with the seven choices listed in the notes, and the three changes to `app/DESIGN.md`. No change was named.
+- **Why:** Each brief stands alone, so an agent who has seen none of this can build from it, and briefs that run side by side touch no file in common. The first design change lets the app turn away a game for several players before a save is made or the model is called. The other two follow from what AP1 needs.
+- **Options rejected:** none put; the user was asked to approve them or name what to change.
 - **Depends on:** A-010, A-011, A-013, A-016 to A-021, A-031, D-110, D-113, D-124
 - **To verify:** none here. What AP1 has to show is in its "Done when" list and on A-007.
-- **Notes:** Raised on 2026-12-22, once A-031 was settled. The briefs are `Briefs/BRIEF-AP1-01-build-and-empty-window.md`, `-02-session-without-a-window.md`, `-03-window-start-and-settings.md`, `-04-play-screen.md` and `-05-acceptance-and-check.md`. They run in the order 01; then 02 and 03 side by side, which touch no file in common; then 04; then 05. Nothing is built before the engine's stage 7 is (A-010).
+- **Notes:** Settled on 2026-12-22: the user's answer "Approved" in the project chat, to a post that named the briefs and the three design changes. The design is now revision 5, changed in those three places and its status line only. The briefs were reissued at revision 2 with no choice changed: they quote the design's new wording, and they state facts that the engine's approved briefs for stage 7 (D-126) have settled since, namely what `ready` holds for a waiting turn, what `mythosline describe` does with a game that has problems, and which `curl` package Windows may need. Stage 7 is not built yet, so each brief is compared with what was really built before its work starts. The build starts after that, on the user's word. Raised the same day, once A-031 was settled. The briefs are `Briefs/BRIEF-AP1-01-build-and-empty-window.md`, `-02-session-without-a-window.md`, `-03-window-start-and-settings.md`, `-04-play-screen.md` and `-05-acceptance-and-check.md`. They run in the order 01; then 02 and 03 side by side, which touch no file in common; then 04; then 05. Nothing is built before the engine's stage 7 is (A-010).
 
-  **Three changes to `app/DESIGN.md`**, found while writing them, and made in its next revision if this is approved:
+  **Three changes to `app/DESIGN.md`**, found while writing them, and made in its revision 5. As they were put to the user:
   1. Section 5, "One player character", now says that `ready` shows how many there are. By then the save has been made and the opening turn is already calling the model. It would read: "Solo play is for an experience with one player character. Before it starts a session the app asks `mythosline describe <experience>`, which names the player characters and makes no save and no model call. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet."
   2. Section 14's table gives `mythosline describe` as first used by AP2. It would say "AP1 for the player characters, AP2 for the values".
   3. Section 3 says that CMake finds Qt and QtKeychain. It would say that it finds Qt, "and from AP2 QtKeychain", since AP1 stores no key.

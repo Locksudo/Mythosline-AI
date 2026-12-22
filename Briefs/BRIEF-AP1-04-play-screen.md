@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-AP1-04: The Play screen
 
@@ -27,7 +27,7 @@ This repository holds Mythosline-AI: a small, headless C++ engine for tabletop r
 - **Qt:** the C++ library the app's window is made with. Its **Core** module has processes, files and JSON and draws nothing; **Widgets** has windows, buttons and text views; **Test** is its test library. A **signal** is a Qt object's way of telling others that something happened.
 - **V5:** Vampire: The Masquerade 5th Edition, the rules system the engine's design is proven against. Neither the engine nor the app contains any of its rules.
 
-The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 4, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
+The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 5, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
 
 > | Requirement | In short | What it means for the app |
 > |---|---|---|
@@ -124,6 +124,8 @@ cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
 cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
+
+Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
 
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
@@ -293,12 +295,14 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
    | starting | Starting the game. | `stop` ("Cancel") |
    | playing | The Storyteller is thinking. (Empty once narration has begun to arrive.) | |
    | playing, `summarising` | The Storyteller is summing up earlier turns first, so this turn takes longer. | |
-   | a turn waits | (the notice that says why) This turn was not played, and nothing in it counts. Try it again with the same dice, or send a new line, which drops this turn for good. | `retry` |
+   | a turn waits | (the notice that says why, if there is one) This turn was not played, and nothing in it counts. Try it again with the same dice, or send a new line, which drops this turn for good. | `retry` |
    | an opening waits | (the notice) The session's opening was not played. Nothing else can be played before it. | `retry` |
    | a closing waits | (the notice) The session's closing was not played, and the session is still open. Try it again, or send a new line, which drops the closing. | `retry` |
    | the ceiling is reached | This session has reached its limit of (n) tokens. | `carry_on` |
    | finishing | Finishing the turn before leaving, which can take a minute. You can stop at once instead: the save still opens, but keeps whatever this turn has already changed, with no story for it. | `stop` ("Stop at once") |
    | a line was refused | The engine did not take that line: (its sentence) | |
+
+   A turn or a closing that was put back in an earlier run has no notice, since the engine keeps the reason in the save. The message then begins with its second sentence.
 
 7. **The line box** takes several lines of text and wraps. Enter sends, and Shift and Enter begins a new line. The user can type while a turn is played, and sends when it has ended. A line that was sent is cleared from the box; one that is refused comes back, above anything typed since.
 8. **Sending while a turn waits.** *Send* then reads "Send, and drop the waiting turn", and Enter does not send: it moves to that button, so that a second, deliberate press is needed. This is the warning the design asks for, with no window in the way.

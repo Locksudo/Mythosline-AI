@@ -1,4 +1,4 @@
-Revision: 1
+Revision: 2
 
 # BRIEF-AP1-03: The window, the start panel and the settings
 
@@ -27,7 +27,7 @@ This repository holds Mythosline-AI: a small, headless C++ engine for tabletop r
 - **Qt:** the C++ library the app's window is made with. Its **Core** module has processes, files and JSON and draws nothing; **Widgets** has windows, buttons and text views; **Test** is its test library. A **signal** is a Qt object's way of telling others that something happened.
 - **V5:** Vampire: The Masquerade 5th Edition, the rules system the engine's design is proven against. Neither the engine nor the app contains any of its rules.
 
-The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 4, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
+The rules every part of the app must respect (quoted from the approved design, `app/DESIGN.md` revision 5, section 1; R-numbers are the engine's fixed requirements, and A-numbers and D-numbers are entries in the app's and the engine's decision logs):
 
 > | Requirement | In short | What it means for the app |
 > |---|---|---|
@@ -125,6 +125,8 @@ cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
+Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
@@ -200,7 +202,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 >
 > **Starting.** The app runs `mythosline serve <experience> --save <folder>` as a child process (a program it starts and owns), with its input and output connected to the app. Each run of the engine is one session of the app's, and the app runs one at a time. For tests it can start the engine with `--scripted <test case>` in place of a save.
 >
-> **One player character.** Solo play is for an experience with one player character, which `ready` shows. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet.
+> **One player character.** Solo play is for an experience with one player character. Before it starts a session the app asks `mythosline describe <experience>`, which names the player characters and makes no save and no model call. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet.
 >
 > **Leaving during a turn.** The engine cannot cancel a turn; it finishes the one it is playing and saves it. So when the user leaves, or shuts the window, during a turn, the app closes the engine's input, says that it is finishing the turn, and waits; the live test's turns took 24 to 45 seconds. *Stop at once* ends the engine there and then, after a warning: the save still opens, but keeps whatever that turn had already changed, with no narration for it.
 >
@@ -216,7 +218,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 > | `no_key` | To open the settings, where the key goes (section 10). In AP1, the name of the environment variable |
 > | `other`, or a word the app does not know | The engine's sentence alone |
 
-One sentence there changes with these briefs. The app does not wait for `ready` to learn how many player characters there are: by then the save has been made, and the opening turn is already calling the model. It asks `mythosline describe` first (choice 4).
+`ready` also names the player characters, but by then the save has been made, and the opening turn is already calling the model. That is why the app asks `mythosline describe` first (choice 4).
 
 ### What the engine's commands print (the engine's `DESIGN.md` revision 34, sections 13, 15 and 20, quoted)
 
@@ -287,7 +289,7 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
 1. **The bar** has two buttons, Play and Settings. Chronicle and Workbench are not built yet, so they are not shown. When a turn ends while the user is in Settings, the Play button is marked, in its text and in its accessible name, until they go back.
 2. **The Play place** holds the start panel or the Play screen. The start panel shows when the app opens, when the user presses *Back to start*, and when a run ends as `NotStarted`, or as `Stopped` because the user cancelled while the engine was starting, with nothing in the story. Otherwise, once a session has been started, the Play screen shows, also after the run has ended, so that the story can still be read.
 3. **The engine** is the one named with `--engine`, or else what `find_engine` gives for the app's own directory and the path in the settings. When there is none, the start panel says that `mythosline` was not found beside the app, and that its place can be given in Settings.
-4. **Before a start,** `check_start` asks two questions, one after the other. `mythosline --version` must answer with exit code 0 and the form quoted above, and protocol 3; `dev` is as good a version as any. `mythosline describe <experience>` must answer with exit code 0 and an object; when it does not, what it wrote on standard error is shown as the problems. Then `players` is read: with more than one, the session is not started. The sentences:
+4. **Before a start,** `check_start` asks two questions, one after the other. `mythosline --version` must answer with exit code 0 and the form quoted above, and protocol 3; `dev` is as good a version as any. `mythosline describe <experience>` must answer with exit code 0 and an object; for a game with problems it prints nothing on standard output, prints each problem on standard error as `<file>:<line>:<column>: <message>`, and exits with code 1 (BRIEF-S7-12, choice 10), and what it wrote there is shown as the problems. Then `players` is read: with more than one, the session is not started. The sentences:
 
    | What was found | What the user reads |
    |---|---|
