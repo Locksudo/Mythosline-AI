@@ -4,13 +4,14 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "engine/model.hpp"
 
 namespace engine {
 
 struct AnthropicConfig {
     std::string api_key;                                // never printed or logged
-    std::string model = "claude-opus-5-5";
+    std::string model = "claude-opus-5-6";             // the default for every role (D-097)
     std::string base_url = "https://api.anthropic.com";
     long timeout_seconds = 120;
     int max_retries = 2;                                // for HTTP 429, 500-599 and connection failures
@@ -39,6 +40,23 @@ private:
     AnthropicConfig cfg_;
     AnthropicUsage usage_;
 };
+
+// What the provider says of an API key (design section 13, D-113).
+enum class KeyState { Accepted, Refused, Unreachable };
+struct KeyCheck {
+    KeyState state = KeyState::Unreachable;
+    std::string reason;    // empty when accepted
+};
+// Asks the provider about each of `models`, sending no prompt: one GET of <base_url>/v1/models/<model>
+// for each different one, in the order given, with the headers and the tries of a real call, stopping
+// at the first that is not answered with 200.
+//   Accepted     every model was answered with 200
+//   Refused      a status from 400 to 499 but 429; or, with nothing sent, no key, a key with a line
+//                break in it, no model, or a name that cannot be a model's
+//   Unreachable  no connection, or any other status, 429 and 500 to 599 after the last try; and
+//                always in a build without libcurl
+// Never throws for what the provider says, and the key is in no reason.
+KeyCheck anthropic_check_key(const AnthropicConfig& cfg, const std::vector<std::string>& models);
 
 // The translation on its own, so it can be tested without a network.
 // The POST body: model, max_tokens, output_config (cfg.effort), then system, messages and tools. With

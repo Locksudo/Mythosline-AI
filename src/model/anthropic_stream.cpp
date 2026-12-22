@@ -78,6 +78,7 @@ struct AnthropicStreamReader::State {
     std::map<std::uint64_t, Json> closed;  // each closed block as the whole reply would hold it
     std::optional<std::string> stop;
     anthropic_detail::ReplyFigures figures;
+    std::string model;  // as message_start names it
 
     void read_line(std::string_view text);
     void dispatch();
@@ -120,6 +121,7 @@ void AnthropicStreamReader::State::dispatch() {
     if (*type == "message_start") {
         const Json* message = member(event, "message");
         figures = anthropic_detail::reply_figures(message ? member(*message, "usage") : nullptr);
+        model = anthropic_detail::reply_model(message);
     } else if (*type == "content_block_start") {
         block_start(event);
     } else if (*type == "content_block_delta") {
@@ -254,7 +256,8 @@ Response AnthropicStreamReader::finish() {
     std::vector<Block> content;
     content.reserve(s.closed.size());
     for (const auto& entry : s.closed) content.push_back(anthropic_detail::content_block(entry.second));  // by index
-    return anthropic_detail::reply_response(std::move(content), s.stop, s.figures, s.usage);
+    return anthropic_detail::reply_response(std::move(content), s.stop, s.figures, s.usage,
+                                            std::move(s.model));
 }
 
 }  // namespace engine

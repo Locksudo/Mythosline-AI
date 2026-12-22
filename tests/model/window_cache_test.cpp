@@ -28,13 +28,13 @@ const char* const kThinking =
 // The bodies main wrote at ce38fb4, before the second cache point, for one_message() and window(). From
 // BRIEF-S6-11 every body also carries the effort straight after max_tokens (with_effort).
 const std::string kOneMessageOnMain =
-    R"({"model":"claude-opus-5-5","max_tokens":2048,"system":[{"type":"text","text":"You are the Storyteller.",)"
+    R"({"model":"claude-opus-5-6","max_tokens":2048,"system":[{"type":"text","text":"You are the Storyteller.",)"
     R"("cache_control":{"type":"ephemeral"}}],"messages":[{"role":"user","content":[{"type":"text","text":)"
     R"("## Current scene: scene.hall\n\nThe hall is quiet."},{"type":"text","text":"character.wren: I knock."}]}],)"
     R"("tools":[{"name":"action-rest","description":"Rest until the next night.","input_schema":{"type":"object",)"
     R"("properties":{},"required":[],"additionalProperties":false}}]})";
 const std::string kWindowOnMain =
-    R"({"model":"claude-opus-5-5","max_tokens":2048,"system":[{"type":"text","text":"You are the Storyteller.",)"
+    R"({"model":"claude-opus-5-6","max_tokens":2048,"system":[{"type":"text","text":"You are the Storyteller.",)"
     R"("cache_control":{"type":"ephemeral"}}],"messages":[{"role":"user","content":[{"type":"text","text":)"
     R"("character.wren: I knock."}]},{"role":"assistant","content":[{"type":"text","text":"The door opens."}]},)"
     R"({"role":"user","content":[{"type":"text","text":"character.ash: I follow her in."}]},)"

@@ -35,9 +35,9 @@ struct RoleOptions {
     std::vector<std::string> reply_tokens;
 };
 
-// The defaults (BRIEF-S6-11, choice 2): Claude Opus 5.5 for every role; medium effort for the thinker
-// and the summary and low for the narrator; a reply limit of 16000 for the thinker and the narrator,
-// which reason before they answer, and 1024 for the summary.
+// The defaults (BRIEF-S6-11, choice 2; D-097): Claude Opus 5.6 for every role; medium effort for the
+// thinker and the summary and low for the narrator; a reply limit of 16000 for the thinker and the
+// narrator, which reason before they answer, and 1024 for the summary.
 ChosenRoles default_roles();
 
 // Works out each role's settings from the options, the defaults filled in where none is given, into

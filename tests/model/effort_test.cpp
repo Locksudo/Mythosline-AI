@@ -37,7 +37,7 @@ Request with_tools_and_system() {
     return req;
 }
 
-const std::string kStart = R"({"model":"claude-opus-5-5","max_tokens":16000,)";
+const std::string kStart = R"({"model":"claude-opus-5-6","max_tokens":16000,)";
 
 // Whether `body` holds `part` straight after kStart.
 bool after_start(const std::string& body, const std::string& part) {
@@ -120,7 +120,7 @@ void every_request() {
     AnthropicConfig cfg;
     cfg.effort = "low";
     const std::string body = anthropic_request_json(bare, cfg);
-    CHECK_EQ(body, std::string(R"({"model":"claude-opus-5-5","max_tokens":1024,"output_config":{"effort":"low"},)"
+    CHECK_EQ(body, std::string(R"({"model":"claude-opus-5-6","max_tokens":1024,"output_config":{"effort":"low"},)"
                                R"("messages":[{"role":"user","content":[{"type":"text","text":"Fold the turns below."}]}]})"));
     CHECK_EQ(anthropic_request_json(bare, cfg, true), body.substr(0, body.size() - 1) + R"(,"stream":true})");
 }

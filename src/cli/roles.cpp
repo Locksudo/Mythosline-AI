@@ -102,7 +102,7 @@ void apply(ChosenRoles& chosen, const Given& g, T RoleSettings::*field, const T&
 }  // namespace
 
 ChosenRoles default_roles() {
-    const std::string model = AnthropicConfig().model;  // claude-opus-5-5
+    const std::string model = AnthropicConfig().model;  // claude-opus-5-6
     ChosenRoles d;
     d.thinker = RoleSettings{model, "medium", 16000};
     d.narrator = RoleSettings{model, "low", 16000};

@@ -1,9 +1,11 @@
 #include "engine/scripted_backend.hpp"
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace engine {
 namespace {
@@ -27,6 +29,10 @@ void ScriptedBackend::push(Response r) {
     replies_.push_back(std::move(r));
 }
 
+void ScriptedBackend::push_failure(std::string reason) {
+    replies_.push_back(Failure{std::move(reason)});
+}
+
 std::size_t ScriptedBackend::remaining() const {
     return replies_.size();
 }
@@ -35,11 +41,23 @@ const std::vector<Request>& ScriptedBackend::requests() const {
     return requests_;
 }
 
+void ScriptedBackend::keep_requests(bool keep) {
+    keep_requests_ = keep;
+    if (!keep) std::vector<Request>().swap(requests_);  // gives the memory back, which clear() need not
+}
+
+std::size_t ScriptedBackend::calls() const {
+    return calls_;
+}
+
 Response ScriptedBackend::complete(const Request& req, const TextFunction& on_text) {
-    requests_.push_back(req);
+    ++calls_;
+    if (keep_requests_) requests_.push_back(req);
     if (replies_.empty()) throw ModelError("scripted replies exhausted");
-    Response r = std::move(replies_.front());
+    std::variant<Response, Failure> next = std::move(replies_.front());
     replies_.pop_front();  // taken off the queue even if `on_text` throws below
+    if (const auto* failure = std::get_if<Failure>(&next)) throw ModelError(failure->reason);
+    Response r = std::move(std::get<Response>(next));
     if (on_text) {
         for (const Block& block : r.content) {
             if (const auto* t = std::get_if<TextBlock>(&block)) pass_pieces(t->text, on_text);

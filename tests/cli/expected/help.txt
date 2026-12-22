@@ -36,7 +36,7 @@ corrections
 --save <directory>    where the session is saved; a save already there is continued
 --seed <n>            the dice seed of a new session (default: a random one)
 --model [<role>=]<id> the Anthropic model, for every role or for the role named before '='
-                      (default: claude-opus-5-5 for every role)
+                      (default: claude-opus-5-6 for every role)
 --effort [<role>=]<level>
                       how deeply the model reasons: low, medium, high, xhigh or max, for every
                       role or for the role named (default: thinker medium, narrator low,

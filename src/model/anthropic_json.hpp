@@ -46,9 +46,13 @@ Block content_block(const Json& element);
 // "Anthropic API error: <error.message>", or "Anthropic API error" when `body` carries no message.
 std::string api_error(const Json& body);
 
-// The Response for a reply's content, stop reason and figures. Throws ModelError when `stop` is
-// missing or unknown. If `usage` is not null, the figures and one call are added to it, last.
+// The name of the model that wrote a reply: the `model` of its message object, or "" when it names
+// none. `message` may be null.
+std::string reply_model(const Json* message);
+
+// The Response for a reply's content, stop reason, figures and model. Throws ModelError when `stop`
+// is missing or unknown. If `usage` is not null, the figures and one call are added to it, last.
 Response reply_response(std::vector<Block> content, const std::optional<std::string>& stop,
-                        const ReplyFigures& figures, AnthropicUsage* usage);
+                        const ReplyFigures& figures, AnthropicUsage* usage, std::string model);
 
 }  // namespace engine::anthropic_detail

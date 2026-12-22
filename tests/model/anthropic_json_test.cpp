@@ -167,7 +167,7 @@ Request full_request() {
 json expected_full_request() {
     json reference = {{"type", "string"}, {"description", reference_description}};
     json expected = parse(R"({
-      "model": "claude-opus-5-5",
+      "model": "claude-opus-5-6",
       "max_tokens": 2048,
       "output_config": {"effort": "medium"},
       "system": [{"type": "text", "text": "You are the Storyteller.", "cache_control": {"type": "ephemeral"}}],
@@ -435,7 +435,7 @@ void test_request_json_bytes() {
     req.tools.push_back(ToolDef{"action.rest", "Rest until the next night.", {}});
     const AnthropicConfig cfg;
     CHECK_EQ(body_of(req, cfg),
-             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,"output_config":{"effort":"medium"},)"
+             std::string(R"({"model":"claude-opus-5-6","max_tokens":4096,"output_config":{"effort":"medium"},)"
                          R"("system":[{"type":"text","text":"You are the Storyteller.",)"
                          R"("cache_control":{"type":"ephemeral"}}],)"
                          R"("messages":[{"role":"user","content":[{"type":"text","text":"Hello."}]}],)"
@@ -445,7 +445,7 @@ void test_request_json_bytes() {
 
     req.system.clear();
     CHECK_EQ(body_of(req, cfg),
-             std::string(R"({"model":"claude-opus-5-5","max_tokens":4096,"output_config":{"effort":"medium"},)"
+             std::string(R"({"model":"claude-opus-5-6","max_tokens":4096,"output_config":{"effort":"medium"},)"
                          R"("messages":[{"role":"user","content":[{"type":"text","text":"Hello."}]}],)"
                          R"("tools":[{"name":"action-rest","description":"Rest until the next night.",)"
                          R"("input_schema":{"type":"object","properties":{},"required":[],)"

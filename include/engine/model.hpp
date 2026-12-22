@@ -71,8 +71,13 @@ struct Request {
 struct Response {
     std::vector<Block> content;      // TextBlock, ToolCall and OpaqueBlock only, in the order received
     StopReason stop = StopReason::Finished;
-    int input_tokens = 0;
+    int input_tokens = 0;            // the whole prompt, what a cache held or stored of it included
     int output_tokens = 0;
+    // From stage seven (design section 14, D-113). The two counts are parts of input_tokens, and what
+    // is left of it was sent fresh; a backend with no cache reports none.
+    int cached_tokens = 0;           // the part of input_tokens read from a cache
+    int written_tokens = 0;          // the part of input_tokens written to a cache
+    std::string model;               // the model that answered, as the provider names it; may be empty
 };
 
 struct ModelError : std::runtime_error {

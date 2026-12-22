@@ -280,7 +280,8 @@ Response anthropic_parse_response(std::string_view body, AnthropicUsage* usage) 
     std::vector<Block> blocks;
     for (const Json& el : *content) blocks.push_back(anthropic_detail::content_block(el));
     return anthropic_detail::reply_response(std::move(blocks), string_member(j, "stop_reason"),
-                                            anthropic_detail::reply_figures(member(j, "usage")), usage);
+                                            anthropic_detail::reply_figures(member(j, "usage")), usage,
+                                            anthropic_detail::reply_model(&j));
 }
 
 namespace anthropic_detail {
@@ -336,8 +337,12 @@ std::string api_error(const Json& body) {
     return message.empty() ? std::string("Anthropic API error") : "Anthropic API error: " + message;
 }
 
+std::string reply_model(const Json* message) {
+    return message ? string_member(*message, "model").value_or(std::string()) : std::string();
+}
+
 Response reply_response(std::vector<Block> content, const std::optional<std::string>& stop,
-                        const ReplyFigures& figures, AnthropicUsage* usage) {
+                        const ReplyFigures& figures, AnthropicUsage* usage, std::string model) {
     if (!stop) throw ModelError("the Anthropic reply has no stop reason");
     Response r;
     r.content = std::move(content);
@@ -347,6 +352,9 @@ Response reply_response(std::vector<Block> content, const std::optional<std::str
     // the engine measures its context by, is the sum of all three.
     r.input_tokens = clamp_to_int(add_figure(add_figure(figures.input, figures.cache_write), figures.cache_read));
     r.output_tokens = clamp_to_int(figures.output);
+    r.cached_tokens = clamp_to_int(figures.cache_read);
+    r.written_tokens = clamp_to_int(figures.cache_write);
+    r.model = std::move(model);
 
     if (usage) {
         if (usage->calls < INT_MAX) ++usage->calls;

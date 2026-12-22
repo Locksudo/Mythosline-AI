@@ -1,10 +1,12 @@
 // The Anthropic backend without a network: whether it was built, the errors it raises before any
-// connection (which leave its usage tally at zero), and the retry and error-message rules of its HTTP
-// call (src/model/anthropic_detail.hpp).
+// connection (which leave its usage tally at zero), the retry and error-message rules of its HTTP
+// call, and the parts of the key check that send nothing (src/model/anthropic_detail.hpp).
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "anthropic_detail.hpp"
 #include "check.hpp"
@@ -41,6 +43,12 @@ std::string model_error(F f) {
 // A text function that counts its calls in `calls`. No failure here may call it (BRIEF-S3-01).
 TextFunction counting(int& calls) {
     return [&calls](std::string_view) { ++calls; };
+}
+
+void check_key_check(const KeyCheck& got, KeyState state, const std::string& reason) {
+    CHECK(got.state == state);
+    CHECK_EQ(got.reason, reason);
+    CHECK(got.reason.find("sk-ant-secret") == std::string::npos);
 }
 
 // The tally of a backend that has parsed no reply.
@@ -107,6 +115,28 @@ void test_built() {
     CHECK_EQ(text_calls, 0);
 }
 
+// The refusals of the key check that send nothing. The base URL is one libcurl cannot reach, so a check
+// that tried to ask would come back unreachable, as the last one does.
+void test_check_key() {
+    AnthropicConfig cfg;
+    cfg.base_url = "unsupported-scheme://api.example.invalid";
+    const std::vector<std::string> models = {"claude-opus-5-6"};
+    check_key_check(anthropic_check_key(cfg, models), KeyState::Refused, "no Anthropic API key was given");
+    cfg.api_key = "sk-ant-secret\r\nx-injected: 1";
+    check_key_check(anthropic_check_key(cfg, models), KeyState::Refused,
+                    "the Anthropic API key contains a line break");
+    cfg.api_key = "sk-ant-secret-key";
+    // Every name is looked at before the first is asked about.
+    check_key_check(anthropic_check_key(cfg, {"claude-opus-5-6", "../v1/files"}), KeyState::Refused,
+                    "'../v1/files' is not a model's name");
+    check_key_check(anthropic_check_key(cfg, {}), KeyState::Refused, "no model was named");
+
+    const KeyCheck asked = anthropic_check_key(cfg, models);
+    CHECK(asked.state == KeyState::Unreachable);
+    CHECK(asked.reason.rfind("could not reach the Anthropic API: ", 0) == 0);
+    CHECK(asked.reason.find("sk-ant-secret-key") == std::string::npos);
+}
+
 #else
 
 void test_built() {
@@ -125,12 +155,67 @@ void test_built() {
     check_no_usage(backend.usage());  // all zero in this build, always
 }
 
+// Whatever it is given, this build cannot ask.
+void test_check_key() {
+    const std::string reason = "this build has no Anthropic backend";
+    AnthropicConfig cfg;
+    check_key_check(anthropic_check_key(cfg, {"claude-opus-5-6"}), KeyState::Unreachable, reason);
+    cfg.api_key = "sk-ant-secret-key";
+    check_key_check(anthropic_check_key(cfg, {"claude-opus-5-6"}), KeyState::Unreachable, reason);
+    check_key_check(anthropic_check_key(cfg, {"not a name"}), KeyState::Unreachable, reason);
+}
+
 #endif
+
+// What the key check decides without asking, in either build.
+void test_refused_unsent() {
+    using Models = std::vector<std::string>;
+    const auto refused = [](std::string_view key, const Models& models) {
+        const std::optional<KeyCheck> k = detail::refused_unsent(key, models);
+        if (!k) return std::string("<asked>");
+        CHECK(k->state == KeyState::Refused);
+        CHECK(k->reason.find("sk-ant-secret") == std::string::npos);
+        return k->reason;
+    };
+    const std::string key = "sk-ant-secret-key";
+    const Models opus = {"claude-opus-5-6"};
+    CHECK_EQ(refused(key, opus), std::string("<asked>"));
+    CHECK_EQ(refused("", opus), std::string("no Anthropic API key was given"));
+    CHECK_EQ(refused("sk-ant-secret\nx", opus), std::string("the Anthropic API key contains a line break"));
+    CHECK_EQ(refused("sk-ant-secret\r", opus), std::string("the Anthropic API key contains a line break"));
+    CHECK_EQ(refused("", {"a b"}), std::string("no Anthropic API key was given"));  // the key comes first
+
+    CHECK_EQ(refused(key, {"claude-opus-5-6", "Some.Model_7"}), std::string("<asked>"));
+    for (const std::string name : {"a/b", "a b", "a?b", "a%2fb", "a#b", "a\nb", "mod\xC3\xA8le", ""}) {
+        CHECK_EQ(refused(key, {name}), "'" + name + "' is not a model's name");
+        CHECK_EQ(refused(key, {"claude-opus-5-6", name}), "'" + name + "' is not a model's name");
+    }
+    CHECK_EQ(refused(key, {}), std::string("no model was named"));
+
+    CHECK((detail::each_once({"b", "a", "b", "c", "a"}) == Models{"b", "a", "c"}));
+    CHECK(detail::each_once({}).empty());
+}
+
+// What the key check makes of each status, in either build.
+void test_key_check_of() {
+    check_key_check(detail::key_check_of(200, R"({"type":"model","id":"claude-opus-5-6"})"), KeyState::Accepted, "");
+    const std::string body = R"({"type":"error","error":{"type":"some_error","message":"no"}})";
+    for (long status : {400L, 401L, 403L, 404L, 428L, 430L, 499L})
+        check_key_check(detail::key_check_of(status, body), KeyState::Refused,
+                        "Anthropic API error " + std::to_string(status) + ": no");
+    for (long status : {0L, 204L, 302L, 399L, 429L, 500L, 529L, 599L, 600L})
+        check_key_check(detail::key_check_of(status, body), KeyState::Unreachable,
+                        "Anthropic API error " + std::to_string(status) + ": no");
+    check_key_check(detail::key_check_of(403, "<html>"), KeyState::Refused, "Anthropic API error 403");
+}
 
 void test_url() {
     CHECK_EQ(detail::messages_url("https://api.anthropic.com"), std::string("https://api.anthropic.com/v1/messages"));
     CHECK_EQ(detail::messages_url("https://api.anthropic.com/"), std::string("https://api.anthropic.com/v1/messages"));
     CHECK_EQ(detail::messages_url("http://localhost:8080//"), std::string("http://localhost:8080/v1/messages"));
+    CHECK_EQ(detail::model_url("https://api.anthropic.com", "claude-opus-5-6"),
+             std::string("https://api.anthropic.com/v1/models/claude-opus-5-6"));
+    CHECK_EQ(detail::model_url("http://localhost:8080//", "a.b-c_1"), std::string("http://localhost:8080/v1/models/a.b-c_1"));
     CHECK_EQ(std::string(detail::api_version), std::string("2026-10-21"));
 }
 
@@ -180,6 +265,9 @@ void test_error_messages() {
 
 int main() {
     test_built();
+    test_check_key();
+    test_refused_unsent();
+    test_key_check_of();
     test_url();
     test_retry_status();
     test_retry_delay();

@@ -62,7 +62,7 @@ bool same(const RoleSettings& a, const RoleSettings& b) {
         CHECK_EQ((got).reply_tokens, (want_tokens));          \
     } while (false)
 
-const char* const kOpus = "claude-opus-5-5";
+const char* const kOpus = "claude-opus-5-6";
 const char* const kFable = "claude-fable-5-2";
 const char* const kSonnet = "claude-sonnet-5-5";
 
@@ -239,7 +239,7 @@ void command_line_mistakes() {
     refused({"--model"}, "'--model' needs a value");
     refused({"--model", "x", "--effort"}, "'--effort' needs a value");
     refused({"--reply-tokens"}, "'--reply-tokens' needs a value");
-    refused({"--model", "writer=claude-opus-5-5"}, "'--model' names no role 'writer'" + kNoRole);
+    refused({"--model", "writer=claude-opus-5-6"}, "'--model' names no role 'writer'" + kNoRole);
     refused({"--effort", "=low"}, "'--effort' names no role ''" + kNoRole);
     refused({"--reply-tokens", "Summary=10"}, "'--reply-tokens' names no role 'Summary'" + kNoRole);
     // The brief's own case: the narrator's model given twice, refused before the API key is looked for.
@@ -287,7 +287,7 @@ void with_scripted() {
                             kServeUsage + "\n");
         CHECK_EQ(r.out, std::string());
     };
-    scripted({"--model", "claude-opus-5-5"}, "--model");
+    scripted({"--model", "claude-opus-5-6"}, "--model");
     scripted({"--model", "narrator=x", "--model", "narrator=y"}, "--model");
     scripted({"--effort", "low"}, "--effort");
     scripted({"--effort", "bogus"}, "--effort");
@@ -334,7 +334,7 @@ void help() {
         for (const char* part :
              {"[--model <id>] [--effort <level>] [--reply-tokens <n>]",
               "\n--model [<role>=]<id> the Anthropic model, for every role or for the role named before '='\n"
-              "                      (default: claude-opus-5-5 for every role)\n",
+              "                      (default: claude-opus-5-6 for every role)\n",
               "\n--effort [<role>=]<level>\n"
               "                      how deeply the model reasons: low, medium, high, xhigh or max, for every\n"
               "                      role or for the role named (default: thinker medium, narrator low,\n"

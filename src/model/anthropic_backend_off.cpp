@@ -1,5 +1,7 @@
 // Built instead of anthropic_backend.cpp when ENGINE_ANTHROPIC is OFF: no libcurl, no HTTP call.
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "engine/anthropic_backend.hpp"
 
@@ -18,6 +20,10 @@ bool AnthropicBackend::available() {
 // Nothing is ever called, so the tally stays all zero.
 const AnthropicUsage& AnthropicBackend::usage() const {
     return usage_;
+}
+
+KeyCheck anthropic_check_key(const AnthropicConfig&, const std::vector<std::string>&) {
+    return KeyCheck{KeyState::Unreachable, "this build has no Anthropic backend"};
 }
 
 }  // namespace engine

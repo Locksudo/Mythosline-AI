@@ -1,10 +1,11 @@
-// The Anthropic backend's HTTP call. The only file in the repository that includes libcurl, and the
+// The Anthropic backend's HTTP calls. The only file in the repository that includes libcurl, and the
 // one place in the engine allowed to wait on the clock (between retries). The API key is sent in a
 // header and appears in no message, exception or log: libcurl's verbose output is never turned on.
 //
 // Given a text function, a call asks for a streamed reply and feeds the body to an
 // AnthropicStreamReader as libcurl receives it (design section 11); given none, it makes the
-// whole-reply call of stage two.
+// whole-reply call of stage two. The key check (design section 13) asks about each model with a GET
+// that shares the headers, the tries and the words of an error with those calls.
 #include <chrono>
 #include <cstddef>
 #include <exception>
@@ -13,6 +14,7 @@
 #include <string_view>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <curl/curl.h>
 
@@ -64,7 +66,7 @@ struct HeaderList {
     }
 };
 
-// What one POST came back with.
+// What one call came back with.
 struct Reply {
     CURLcode code = CURLE_OK;
     std::string error;       // libcurl's description of the failure when code is not CURLE_OK
@@ -107,7 +109,7 @@ std::size_t write_body(char* data, std::size_t size, std::size_t count, void* us
 }
 
 // An exception from the reader (or from the text function it calls) is kept, and the short count
-// aborts the transfer; post_once rethrows it once curl_easy_perform has returned.
+// aborts the transfer; call_once rethrows it once curl_easy_perform has returned.
 std::size_t write_stream(char* data, std::size_t size, std::size_t count, void* user) {
     auto* sink = static_cast<StreamSink*>(user);
     const std::size_t n = size * count;
@@ -139,8 +141,9 @@ std::size_t read_header(char* data, std::size_t size, std::size_t count, void* u
     }
 }
 
-// One POST. With a `reader`, the reply is streamed: a 200 reply's body is fed to it.
-Reply post_once(const AnthropicConfig& cfg, const std::string& url, const std::string& body,
+// One call: a POST of `body`, or a GET when it is null. With a `reader`, the reply is streamed: a 200
+// reply's body is fed to it.
+Reply call_once(const AnthropicConfig& cfg, const std::string& url, const std::string* body,
                 AnthropicStreamReader* reader) {
     // Everything the handle points at is declared before it, so it outlives curl_easy_cleanup
     // (libcurl may write to the error buffer until then).
@@ -149,9 +152,10 @@ Reply post_once(const AnthropicConfig& cfg, const std::string& url, const std::s
     char error[CURL_ERROR_SIZE] = {};
     HeaderList headers;
     if (!headers.append("x-api-key: " + cfg.api_key) ||
-        !headers.append(std::string("anthropic-version: ") + detail::api_version) ||
-        !headers.append("content-type: application/json") ||
-        !headers.append("Expect:"))  // send the body at once instead of waiting for "100 Continue"
+        !headers.append(std::string("anthropic-version: ") + detail::api_version))
+        throw ModelError("could not build the request headers");
+    if (body && (!headers.append("content-type: application/json") ||
+                 !headers.append("Expect:")))  // send the body at once instead of waiting for "100 Continue"
         throw ModelError("could not build the request headers");
 
     EasyHandle easy;
@@ -159,9 +163,13 @@ Reply post_once(const AnthropicConfig& cfg, const std::string& url, const std::s
     CURL* h = easy.handle;
     curl_easy_setopt(h, CURLOPT_URL, url.c_str());
     curl_easy_setopt(h, CURLOPT_HTTPHEADER, headers.list);
-    curl_easy_setopt(h, CURLOPT_POST, 1L);
-    curl_easy_setopt(h, CURLOPT_POSTFIELDS, body.data());
-    curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body.size()));
+    if (body) {
+        curl_easy_setopt(h, CURLOPT_POST, 1L);
+        curl_easy_setopt(h, CURLOPT_POSTFIELDS, body->data());
+        curl_easy_setopt(h, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body->size()));
+    } else {
+        curl_easy_setopt(h, CURLOPT_HTTPGET, 1L);
+    }
     if (reader) {
         // A stream has no limit on its whole length. It fails after timeout_seconds with nothing
         // arriving (under 1 byte a second for that long), and connecting is limited to the same time.
@@ -222,6 +230,28 @@ bool retryable_failure(const Reply& r) {
     }
 }
 
+// Runs `once`, which makes one call and returns its Reply, up to max_retries more times while the
+// provider is busy or failing or no connection can be made, waiting between tries. Returns the last
+// Reply. Once a byte of a streamed reply has arrived there is no other try: text may already have
+// been passed on, and a second reply would pass different text.
+template <typename Once>
+Reply call_with_tries(const AnthropicConfig& cfg, Once once) {
+    const int max_retries = cfg.max_retries > 0 ? cfg.max_retries : 0;
+    for (int retry = 0;; ++retry) {
+        Reply reply = once();
+        const bool retryable = !reply.streamed && (reply.code == CURLE_OK ? detail::should_retry_status(reply.status)
+                                                                          : retryable_failure(reply));
+        if (!retryable || retry >= max_retries) return reply;
+        const int wait = detail::retry_delay_seconds(retry, reply.retry_after);
+        std::this_thread::sleep_for(std::chrono::seconds(wait));
+    }
+}
+
+// The words for a call that failed before a whole reply arrived.
+std::string not_reached(const Reply& r) {
+    return "could not reach the Anthropic API: " + r.error;
+}
+
 }  // namespace
 
 AnthropicBackend::AnthropicBackend(AnthropicConfig cfg) : cfg_(std::move(cfg)) {}
@@ -235,40 +265,43 @@ const AnthropicUsage& AnthropicBackend::usage() const {
 }
 
 Response AnthropicBackend::complete(const Request& req, const TextFunction& on_text) {
-    if (cfg_.api_key.empty()) throw ModelError("no Anthropic API key was given");
-    if (cfg_.api_key.find_first_of("\r\n") != std::string::npos)
-        throw ModelError("the Anthropic API key contains a line break");
+    if (const std::string problem = detail::key_problem(cfg_.api_key); !problem.empty()) throw ModelError(problem);
     const bool stream = static_cast<bool>(on_text);  // a function given means a stream
     const std::string body = anthropic_request_json(req, cfg_, stream);
     const std::string url = detail::messages_url(cfg_.base_url);
     init_curl();
 
-    const int max_retries = cfg_.max_retries > 0 ? cfg_.max_retries : 0;
-    for (int retry = 0;; ++retry) {
-        // A fresh reader for each try. The tally takes successful replies only: the reader adds to it
-        // when finish() returns, and anthropic_parse_response when it returns.
-        std::optional<AnthropicStreamReader> reader;
+    // A fresh reader for each try. The tally takes successful replies only: the reader adds to it when
+    // finish() returns, and anthropic_parse_response when it returns.
+    std::optional<AnthropicStreamReader> reader;
+    const Reply reply = call_with_tries(cfg_, [&] {
         if (stream) reader.emplace(on_text, &usage_);
-        const Reply reply = post_once(cfg_, url, body, reader ? &*reader : nullptr);
-        if (reply.streamed) {
-            // Text may already have been passed on, and a second try would pass different text, so
-            // nothing is retried from here.
-            if (reply.code != CURLE_OK) throw ModelError("the Anthropic stream broke off: " + reply.error);
-            return reader->finish();
-        }
-        if (reply.code == CURLE_OK && reply.status == 200)
-            return reader ? reader->finish() : anthropic_parse_response(reply.body, &usage_);
-
-        const bool retryable = reply.code == CURLE_OK ? detail::should_retry_status(reply.status)
-                                                      : retryable_failure(reply);
-        if (retryable && retry < max_retries) {
-            const int wait = detail::retry_delay_seconds(retry, reply.retry_after);
-            std::this_thread::sleep_for(std::chrono::seconds(wait));
-            continue;
-        }
-        if (reply.code != CURLE_OK) throw ModelError("could not reach the Anthropic API: " + reply.error);
-        throw ModelError(detail::status_error(reply.status, reply.body));
+        return call_once(cfg_, url, &body, reader ? &*reader : nullptr);
+    });
+    if (reply.streamed) {
+        if (reply.code != CURLE_OK) throw ModelError("the Anthropic stream broke off: " + reply.error);
+        return reader->finish();
     }
+    if (reply.code != CURLE_OK) throw ModelError(not_reached(reply));
+    if (reply.status != 200) throw ModelError(detail::status_error(reply.status, reply.body));
+    return reader ? reader->finish() : anthropic_parse_response(reply.body, &usage_);
+}
+
+KeyCheck anthropic_check_key(const AnthropicConfig& cfg, const std::vector<std::string>& models) {
+    if (const std::optional<KeyCheck> refused = detail::refused_unsent(cfg.api_key, models)) return *refused;
+    try {
+        init_curl();
+        for (const std::string& model : detail::each_once(models)) {
+            const std::string url = detail::model_url(cfg.base_url, model);
+            const Reply reply = call_with_tries(cfg, [&] { return call_once(cfg, url, nullptr, nullptr); });
+            if (reply.code != CURLE_OK) return KeyCheck{KeyState::Unreachable, not_reached(reply)};
+            const KeyCheck check = detail::key_check_of(reply.status, reply.body);
+            if (check.state != KeyState::Accepted) return check;
+        }
+    } catch (const ModelError& e) {  // libcurl could not be started, so nothing was asked
+        return KeyCheck{KeyState::Unreachable, e.what()};
+    }
+    return KeyCheck{KeyState::Accepted, {}};
 }
 
 }  // namespace engine
