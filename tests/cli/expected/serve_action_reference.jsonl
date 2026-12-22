@@ -1,5 +1,5 @@
-{"type":"ready","viewer":"character.wren","protocol":3,"experience":"The Reading Room","scene":"scene.reading_room","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"a47afb6b083ea82e","turn":0,"status":[]}
-{"type":"ready","viewer":"character.ash","protocol":3,"experience":"The Reading Room","scene":"scene.reading_room","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"a47afb6b083ea82e","turn":0,"status":[]}
+{"type":"ready","viewer":"character.wren","protocol":3,"experience":"The Reading Room","scene":"scene.reading_room","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"a47afb6b083ea82e","turn":0,"opening":false,"waiting":null,"status":[]}
+{"type":"ready","viewer":"character.ash","protocol":3,"experience":"The Reading Room","scene":"scene.reading_room","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"a47afb6b083ea82e","turn":0,"opening":false,"waiting":null,"status":[]}
 {"type":"state","viewer":"character.wren","entities":{"character.ash":{"name":"Ash"},"character.wren":{"name":"Wren","notes":[]},"scene.reading_room":{"about":[],"title":"The Reading Room","turns_on":"action.cite"}}}
 {"type":"state","viewer":"character.ash","entities":{"character.ash":{"name":"Ash","notes":[]},"character.wren":{"name":"Wren"},"scene.reading_room":{"about":[],"title":"The Reading Room","turns_on":"action.cite"}}}
 {"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.wren","text":"I look along the shelves."}
@@ -11,8 +11,8 @@
 {"type":"change","viewer":"character.ash","entity":"scene.reading_room","value":"turns_on","to":"action.search"}
 {"type":"text","viewer":"character.wren","reply":6,"text":"Dust."}
 {"type":"text","viewer":"character.ash","reply":6,"text":"Dust."}
-{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Dust.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bed659fe140c3ab1","status":[]}
-{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Dust.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bed659fe140c3ab1","status":[]}
+{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"Dust.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"bed659fe140c3ab1","put_back":false,"usage":[{"role":"thinker","model":"","calls":5,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"Dust.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"bed659fe140c3ab1","put_back":false,"usage":[{"role":"thinker","model":"","calls":5,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
 {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.ash","text":"I light a lamp for her."}
 {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.ash","text":"I light a lamp for her."}
 {"type":"change","viewer":"character.wren","entity":"character.wren","value":"notes","to":["action.search","ruling.lamps"]}
@@ -20,5 +20,5 @@
 {"type":"change","viewer":"character.wren","entity":"ruling.lamps","value":"about","to":["action.search"]}
 {"type":"text","viewer":"character.wren","reply":3,"text":"Light."}
 {"type":"text","viewer":"character.ash","reply":3,"text":"Light."}
-{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Light.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"ecce631b4a246fe1","status":[]}
-{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Light.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"ecce631b4a246fe1","status":[]}
+{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Light.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"ecce631b4a246fe1","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Light.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"ecce631b4a246fe1","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}

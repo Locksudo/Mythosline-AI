@@ -90,7 +90,9 @@ void print_help(Output& out) {
     out.line("test      run the experience's test cases (any .toml under a directory named tests)");
     out.line("          with fixed dice and canned model replies, without a network");
     out.line("play      play an experience with one player character at this console, against the");
-    out.line("          Anthropic backend, with the API key in ANTHROPIC_API_KEY; type /quit to stop");
+    out.line("          Anthropic backend, with the API key in ANTHROPIC_API_KEY. Type /quit to stop,");
+    out.line("          /close to end the session with its closing turn, /correct [turn] <note> to correct");
+    out.line("          a turn, or /retry to play again a turn the model never answered");
     out.line("serve     run one session for a front-end, which sends and receives JSON messages, one");
     out.line("          per line, on standard input and output; against the Anthropic backend, or with");
     out.line("          --scripted on a test case's dice and canned replies, without a network");
@@ -325,16 +327,20 @@ PlayOptions play_options(const Arguments& args) {
 int serve_command(const Arguments& args, Output& out, Output& err) {
     platform::ignore_broken_pipe();  // a front-end that has gone does not stop the turns already sent
     ServeOptions opts;
+    StartReason reason = StartReason::Experience;  // what the path being made is for
     try {
+        opts.play.experience = std::filesystem::path(*args.experience);
+        reason = StartReason::Other;  // the save's
         opts.play = play_options(args);
         if (args.scripted) {
+            reason = StartReason::TestCase;
             opts.scripted = std::filesystem::path(*args.scripted);
             opts.scripted_text = *args.scripted;
         }
     } catch (const std::exception& e) {
-        return serve_not_started(out, err, e.what());
+        return serve_not_started(out, err, reason, e.what());
     } catch (...) {
-        return serve_not_started(out, err, "the session stopped on an unexpected error");
+        return serve_not_started(out, err, reason, "the session stopped on an unexpected error");
     }
     opts.stats = args.stats;
     StdInput in;

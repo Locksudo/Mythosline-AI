@@ -1,10 +1,10 @@
 # Corrections: two at the gate, corrected
 
 A fixture for corrections and the rewrite of the latest turn (BRIEF-S6-14). Everything outside
-`scenes/tests/`, `failures/` and `problems/` is a copy of `tests/game/fixtures/made`, byte for byte except
-`experience.toml`'s first comment and its owner for `problems/`, and this README: the coterie of
-two, Wren and Ash, at the gate of Elysium, with Marcus's secret, `fact.marcus_debt`, whose text a
-player sees once their character's `knows` holds it.
+`scenes/tests/`, `failures/`, `served/` and `problems/` is a copy of `tests/game/fixtures/made`, byte
+for byte except `experience.toml`'s first comment and its owner for `problems/`, and this README: the
+coterie of two, Wren and Ash, at the gate of Elysium, with Marcus's secret, `fact.marcus_debt`, whose
+text a player sees once their character's `knows` holds it.
 
 ## The test cases
 
@@ -19,5 +19,7 @@ player sees once their character's `knows` holds it.
   expects.
 - `failures/tests/listed_dice.toml`, which `mythosline test` plays (BRIEF-S7-09): a turn that rolled, put
   back twice when a call failed and played again, with a list of dice that goes back with it.
+- `served/tests/put_back.toml`, which both commands play (BRIEF-S7-10): a turn whose narrator's call
+  fails, played again with the same dice, and a turn that waits while the one before it is corrected.
 - `problems/tests/correct_keys.toml`: each problem a correction's keys can have in a test case, at
   its key. `mythosline test --only problems` fails it.

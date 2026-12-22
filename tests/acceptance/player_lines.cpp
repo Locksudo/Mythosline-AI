@@ -14,8 +14,10 @@
 // always given, for sending to `mythosline serve` without the client; the player and the line are
 // written as JSON strings, escaped as the client escapes them. From BRIEF-S6-19, a closing turn
 // (`close = true`) is written with --turns as {"type":"close"}, the API's close; `mythosline serve` plays
-// the test case's [opening] itself, before it reads a line. Without --turns a closing turn, and in
-// either form a correction (`correct`), is refused, naming the turn.
+// the test case's [opening] itself, before it reads a line. From BRIEF-S7-10, a turn played again
+// (`retry = true`) is written with --turns as {"type":"retry"}, the API's retry. Without --turns a
+// closing turn and a turn played again, and in either form a correction (`correct`), are refused, naming
+// the turn.
 //
 // The test case is found as `mythosline serve --scripted` finds it, and read as `mythosline test` reads it.
 // Exit codes: 0 the lines are written, each followed by '\n'; 3 the test case has a turn with
@@ -164,6 +166,14 @@ int run(const std::string& experience_text, const std::string& test_text, const 
                                      " is a closing turn, which only --turns writes");
             }
             lines += "{\"type\":\"close\"}\n";
+            continue;
+        }
+        if (turn.retry) {
+            if (!turns) {
+                return fail(err, doc->path + ": turn " + std::to_string(k + 1) +
+                                     " is a turn played again, which only --turns writes");
+            }
+            lines += "{\"type\":\"retry\"}\n";
             continue;
         }
         if (turns) {

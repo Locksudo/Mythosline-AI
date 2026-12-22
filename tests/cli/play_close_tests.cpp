@@ -1,13 +1,13 @@
 // Sessions in play (BRIEF-S6-13, test 6): play_session, with scripted backends for the three roles,
 // on fixtures/sessions_solo, one player character and a [session]. A new session's opening is
-// played and its narration printed, with Wren's status line, before the first prompt; a turn of
+// played and its dice and narration printed, with Wren's status line, before the first prompt; a turn of
 // Wren's; then /close plays the closing turn, whose record the Storyteller makes, prints its
 // narration, and ends play, reading no more lines. Continuing that save needs a new opening, played
 // before the first prompt again. With seed 1, the first opening's rouse die leaves Wren's Hunger at 2
 // and the second's raises it to 3. On fixtures/status_solo, which has no [session], there is no
 // opening and /close prints "[The session is closed.]" and ends. An opening whose call fails is put back,
-// which ends play with exit code 1, and the next run plays it; a closing put back leaves the session open,
-// and /close plays it again (BRIEF-S7-09).
+// and no line is played before it: the next run plays it; a closing put back leaves the session open, and
+// /close plays it again (BRIEF-S7-09). play_retry_tests.cpp plays each with /retry (BRIEF-S7-10).
 #include <cstddef>
 #include <filesystem>
 #include <sstream>
@@ -105,6 +105,7 @@ void opened_and_closed() {
     const std::string expected =
         "New session saved in the save.\n"
         "scene.elysium_gate\n"
+        "[action.wake: rouse 8]\n"
         "Wren wakes as the night begins.\n"
         "[Hunger: 2 | Night: 1]\n"
         "\n"
@@ -132,6 +133,7 @@ void opened_and_closed() {
     }
     CHECK_EQ(continued.text, std::string("Continuing the saved session.\n"
                                          "scene.elysium_gate\n"
+                                         "[action.wake: rouse 1]\n"
                                          "Wren wakes again, a night older.\n"
                                          "[Hunger: 3 | Night: 2]\n"
                                          "\n"
@@ -140,9 +142,10 @@ void opened_and_closed() {
     fs::remove_all(opts.save, ignored);
 }
 
-// Calls that fail (BRIEF-S7-09). The first run's opening is put back, and the run ends before a line is
-// read. The next plays the same opening; its first /close fails at the narrator's call, so the line after
-// it is read and answered, and the second /close ends the session. The night moved on only once.
+// Calls that fail (BRIEF-S7-09). The first run's opening is put back, so its line is not played, and the
+// run ends with its input. The next plays the same opening; its first /close fails at the narrator's call,
+// so the line after it is read and answered, and the second /close ends the session. The night moved on
+// only once.
 void put_back() {
     const CheckedExperience checked = check_experience("fixtures/sessions_solo");
     CHECK(checked.runnable);
@@ -155,16 +158,21 @@ void put_back() {
 
     ScriptedBackend silent;
     silent.push_failure("timed out");
-    std::istringstream unread("I knock at the stage door.\n");
-    StreamInput first(unread);
+    std::istringstream refused("I knock at the stage door.\n");
+    StreamInput first(refused);
     StringOutput out;
-    CHECK_EQ(play_session(checked.game, silent, opts, first, out), 1);
+    const std::string not_open =
+        "[The session has not opened yet. Type /retry to play its opening again, or /quit to stop.]\n";
+    CHECK_EQ(play_session(checked.game, silent, opts, first, out), 0);
     CHECK_EQ(silent.requests().size(), std::size_t{1});
     CHECK_EQ(out.text, std::string("New session saved in the save.\n"
                                    "scene.elysium_gate\n"
-                                   "[The Storyteller could not be reached: timed out]\n"
+                                   "[action.wake: rouse 8]\n"
+                                   "[The Storyteller could not be reached: timed out]\n" +
+                                   not_open +
                                    "[Hunger: 2 | Night: 1]\n"
-                                   "\n"));
+                                   "\n"
+                                   "> " + not_open + "> \n"));
 
     ScriptedBackend backend;  // one for every role
     backend.push(call_reply("engine.narrate", R"({"beat":"Wren wakes."})"));
@@ -182,10 +190,12 @@ void put_back() {
     CHECK_EQ(backend.remaining(), std::size_t{0});
     CHECK_EQ(continued.text, std::string("Continuing the saved session.\n"
                                          "scene.elysium_gate\n"
+                                         "[action.wake: rouse 8]\n"
                                          "Wren wakes as the night begins.\n"
                                          "[Hunger: 2 | Night: 1]\n"
                                          "\n"
                                          "> [The Storyteller could not be reached: timed out]\n"
+                                         "[The session is still open. Type /retry to close it again, or /quit to stop.]\n"
                                          "[Hunger: 2 | Night: 1]\n"
                                          "\n"
                                          "> No one answers the door.\n"

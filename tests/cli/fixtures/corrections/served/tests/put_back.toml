@@ -1,0 +1,57 @@
+# Turns put back and played again, served (BRIEF-S7-10): `mythosline serve --scripted` plays it, given
+# input/serve_put_back_turn.jsonl, and so does mythosline test. The dice are listed, so each time a turn is
+# played again shows that they went back with it.
+#
+# Turn 1 is Wren's: a check, then she learns Marcus's secret, whose text she then sees, and the
+# narrator's call fails. Everything the turn did is undone, and it is played again with the same dice.
+# Turn 2 is Ash's, whose call fails at once. While it waits, Ash corrects turn 1, which is recorded
+# only, and Wren corrects it, which plays it again against a higher difficulty, with the same dice; and
+# Ash's turn still waits, and is played.
+dice = [5, 7, 6, 10, 7]
+
+[[turn]]
+by = "character.wren"
+player = "I tell Marcus the Prince is expecting me."
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
+  { call = "engine.narrate", args = { beat = "Marcus hears Wren out, and lets slip whom he serves." } },
+]
+narrator = { fail = "the connection was lost" }
+notices = ["The Storyteller could not be reached: the connection was lost"]
+
+[[turn]]
+retry = true
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 2 } },
+  { call = "action.learn", args = { character = "character.wren", fact = "fact.marcus_debt" } },
+  { call = "engine.narrate", args = { beat = "Marcus hears Wren out, and lets slip whom he serves." } },
+]
+narrator = "Marcus hears Wren out, and lets slip whom he serves."
+notices = []
+
+[[turn]]
+by = "character.ash"
+player = "I wait by the door."
+model = [{ fail = "timed out" }]
+
+[[turn]]
+by = "character.ash"
+correct = { turn = 1, note = "Wren was polite about it." }
+
+[[turn]]
+by = "character.wren"
+correct = { turn = 1, note = "Marcus is wary tonight, and says nothing." }
+model = [
+  { call = "action.check", args = { character = "character.wren", pool = ["attribute.charisma", "skill.persuasion"], difficulty = 4 } },
+  { call = "engine.narrate", args = { beat = "Marcus hears Wren out, and does not move from the door." } },
+]
+narrator = "Marcus hears Wren out, and does not move from the door."
+
+[[turn]]
+retry = true
+model = [{ call = "engine.narrate", args = { beat = "Ash waits by the door in the rain." } }]
+narrator = "Ash waits by the door in the rain."
+
+[expect]
+"character.wren.knows" = ["fact.prince"]

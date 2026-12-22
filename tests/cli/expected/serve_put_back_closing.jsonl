@@ -1,0 +1,55 @@
+{"type":"ready","viewer":"character.wren","protocol":3,"experience":"Sessions at the Gate","scene":"scene.elysium_gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"7496fd6dbea74bec","turn":0,"opening":true,"waiting":null,"status":[{"label":"Hunger","text":"2"},{"label":"Night","text":"1"}]}
+{"type":"ready","viewer":"character.ash","protocol":3,"experience":"Sessions at the Gate","scene":"scene.elysium_gate","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"7496fd6dbea74bec","turn":0,"opening":true,"waiting":null,"status":[{"label":"Hunger","text":"1"},{"label":"Night","text":"1"}]}
+{"type":"state","viewer":"character.wren","entities":{"character.ash":{"hunger":1,"name":"Ash Mercer"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"clan":"Toreador","hunger":2,"name":"Wren Castell"},"chronicle.main":{"night":1,"scene":"scene.elysium_gate"},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"}}}
+{"type":"state","viewer":"character.ash","entities":{"character.ash":{"clan":"Nosferatu","hunger":1,"name":"Ash Mercer"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"hunger":2,"name":"Wren Castell"},"chronicle.main":{"night":1,"scene":"scene.elysium_gate"},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"}}}
+{"type":"opening","viewer":"character.wren","turn":1}
+{"type":"opening","viewer":"character.ash","turn":1}
+{"type":"action","viewer":"character.wren","name":"action.wake","args":{},"result":{"risen":["character.wren"]},"rolls":[{"sides":10,"tag":"rouse","dice":[4]},{"sides":10,"tag":"rouse","dice":[9]}]}
+{"type":"action","viewer":"character.ash","name":"action.wake","args":{},"result":{"risen":["character.wren"]},"rolls":[{"sides":10,"tag":"rouse","dice":[4]},{"sides":10,"tag":"rouse","dice":[9]}]}
+{"type":"change","viewer":"character.wren","entity":"character.wren","value":"hunger","to":3}
+{"type":"change","viewer":"character.ash","entity":"character.wren","value":"hunger","to":3}
+{"type":"text","viewer":"character.wren","reply":2,"text":"The "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"The "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"two "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"two "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"of "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"of "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"you "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"you "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"wake "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"wake "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"as "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"as "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"the "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"the "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"night "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"night "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"begins."}
+{"type":"text","viewer":"character.ash","reply":2,"text":"begins."}
+{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The two of you wake as the night begins.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"f4cc166b3a29e7e3","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"},{"label":"Night","text":"1"}]}
+{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The two of you wake as the night begins.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"f4cc166b3a29e7e3","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"},{"label":"Night","text":"1"}]}
+{"type":"closing","viewer":"character.wren","turn":2}
+{"type":"closing","viewer":"character.ash","turn":2}
+{"type":"action","viewer":"character.wren","name":"action.dawn","args":{},"result":{"night":2},"rolls":[]}
+{"type":"action","viewer":"character.ash","name":"action.dawn","args":{},"result":{"night":2},"rolls":[]}
+{"type":"change","viewer":"character.wren","entity":"chronicle.main","value":"night","to":2}
+{"type":"change","viewer":"character.ash","entity":"chronicle.main","value":"night","to":2}
+{"type":"notice","viewer":"character.wren","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+{"type":"notice","viewer":"character.ash","kind":"model_unreachable","text":"The Storyteller could not be reached: timed out"}
+{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"f4cc166b3a29e7e3","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"},{"label":"Night","text":"1"}]}
+{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"f4cc166b3a29e7e3","put_back":true,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"},{"label":"Night","text":"1"}]}
+{"type":"state","viewer":"character.wren","entities":{"character.ash":{"hunger":1,"name":"Ash Mercer"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"clan":"Toreador","hunger":3,"name":"Wren Castell"},"chronicle.main":{"night":1,"scene":"scene.elysium_gate"},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"}}}
+{"type":"state","viewer":"character.ash","entities":{"character.ash":{"clan":"Nosferatu","hunger":1,"name":"Ash Mercer"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"hunger":3,"name":"Wren Castell"},"chronicle.main":{"night":1,"scene":"scene.elysium_gate"},"scene.elysium_gate":{"characters":["character.marcus"],"description":"Rain on Harrow Street, near midnight. The front of the old opera house is dark; tonight the only way in is the stage door in the alley, under a single lamp. The two of you come down the alley together. The gatekeeper stands before the door with his hands folded, and he has already seen you both. Music and low voices drift out whenever the door behind him opens.","title":"The Gate of Elysium"}}}
+{"type":"error","kind":"bad_message","text":"unknown message type 'frob'"}
+{"type":"closing","viewer":"character.wren","turn":2}
+{"type":"closing","viewer":"character.ash","turn":2}
+{"type":"action","viewer":"character.wren","name":"action.dawn","args":{},"result":{"night":2},"rolls":[]}
+{"type":"action","viewer":"character.ash","name":"action.dawn","args":{},"result":{"night":2},"rolls":[]}
+{"type":"change","viewer":"character.wren","entity":"chronicle.main","value":"night","to":2}
+{"type":"change","viewer":"character.ash","entity":"chronicle.main","value":"night","to":2}
+{"type":"text","viewer":"character.wren","reply":2,"text":"Dawn "}
+{"type":"text","viewer":"character.ash","reply":2,"text":"Dawn "}
+{"type":"text","viewer":"character.wren","reply":2,"text":"comes."}
+{"type":"text","viewer":"character.ash","reply":2,"text":"comes."}
+{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Dawn comes.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"877d4cbe2e325712","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"3"},{"label":"Night","text":"2"}]}
+{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Dawn comes.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"877d4cbe2e325712","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[{"label":"Hunger","text":"1"},{"label":"Night","text":"2"}]}

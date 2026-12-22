@@ -1,0 +1,10 @@
+{"type":"turn","player":"character.wren","text":"I knock at the stage door."}
+{"type":"correct","player":"character.wren","turn":1,"note":"There is no turn 1 yet."}
+{"type":"close"}
+{"type":"frob"}
+not json
+{"type":"retry"}
+{"type":"retry"}
+{"type":"turn","player":"character.wren","text":"I knock at the stage door."}
+{"type":"turn","player":"character.ash","text":"I wait by the door."}
+{"type":"retry"}

@@ -5,8 +5,11 @@
 // section 16); serve plays any. From BRIEF-S6-13 it plays a new session's opening before the first
 // prompt, and `/close` plays the closing and ends it. From BRIEF-S6-14 `/correct [turn] <note>`
 // corrects a turn, the latest when no number is given, and rewrites it when it is the latest. From
-// BRIEF-S7-09 a turn whose call failed is put back: its notice is printed and the next line read, but for
-// an opening, which ends the run.
+// BRIEF-S7-09 a turn whose call failed is put back, and from BRIEF-S7-10 `/retry` plays it again: play
+// says so when a turn is put back, and when it continues a save in which one waits, and takes no other
+// line while an opening waits. From BRIEF-S7-10 it prints the dice of each action the player may see, as
+// the action is applied.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -78,9 +81,80 @@ std::string flag_line(int turn, const NarrationFlag& flag) {
     return "[For the host: turn " + std::to_string(turn) + what + words + "]";
 }
 
-// The turn's notices, its narration, its flags and then the player's status lines, and a blank line.
+// The dice of an applied action the player may see, in the text client's form (BRIEF-S7-10, choice 9):
+// "[action.check: normal 6 10 9; hunger 3]". An action that rolled nothing prints nothing. Flushed, so
+// that the player sees it while the narrator writes.
+void print_rolls(const Game& game, const AppliedAction& action, Output& out) {
+    if (action.rolls.empty()) return;
+    const auto decl = game.actions.find(action.name);
+    if (decl == game.actions.end()) return;  // not reached: every applied action is declared
+    // play plays one player character, so an action it has any viewer for is that player's to see.
+    if (viewers_of(game, decl->second.audience, action.owner).empty()) return;
+    std::string text = "[" + action.name + ": ";
+    for (std::size_t i = 0; i < action.rolls.size(); ++i) {
+        const RollRecord& roll = action.rolls[i];
+        if (i > 0) text += "; ";
+        text += roll.tag;
+        for (std::size_t d = 0; d < roll.dice.size(); ++d) {
+            if (d > 0 || !roll.tag.empty()) text += ' ';
+            text += std::to_string(roll.dice[d]);
+        }
+    }
+    out.line(text + "]");
+    out.flush();
+}
+
+// What play is told of a turn as it is played: the rolls, and that a rewrite has begun, so that the
+// rolls of the turn played again follow the line that says so.
+TurnListener console_listener(const Game& game, Output& out) {
+    TurnListener listener;
+    listener.on_action = [&game, &out](const AppliedAction& action) { print_rolls(game, action, out); };
+    listener.on_turn_replaced = [&out](int turn, const std::string&, const std::string&, const std::string&,
+                                       const std::string&) {
+        out.line("[Turn " + std::to_string(turn) + " is played again.]");
+        out.flush();
+    };
+    return listener;
+}
+
+bool opening_waits(const Session& session) {
+    return session.waiting() && session.waiting()->kind == WaitingTurn::Kind::Opening;
+}
+
+const char* const kOpeningWaits =
+    "[The session has not opened yet. Type /retry to play its opening again, or /quit to stop.]";
+
+// `text` on one line: a line saved by another front-end may hold line breaks.
+std::string one_line(std::string text) {
+    std::replace_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r'; }, ' ');
+    return text;
+}
+
+// What the player may do about the turn that has just been put back (BRIEF-S7-10, choice 10), or that
+// waited in the save when it was `continued`. Nothing when no turn waits.
+void print_waiting(const Session& session, bool continued, Output& out) {
+    const std::optional<WaitingTurn>& waiting = session.waiting();
+    if (!waiting) return;
+    switch (waiting->kind) {
+        case WaitingTurn::Kind::Opening:
+            out.line(kOpeningWaits);
+            break;
+        case WaitingTurn::Kind::Closing:
+            out.line("[The session is still open. Type /retry to close it again, or /quit to stop.]");
+            break;
+        case WaitingTurn::Kind::Player:
+            out.line(continued ? "[Your last line was never answered: \"" + one_line(waiting->line) +
+                                     "\". Type /retry to play it again, or type another line.]"
+                               : "[That turn was put back. Type /retry to play it again, or type another line.]");
+            break;
+    }
+}
+
+// The turn's notices and, if it was put back, what the player may do about it; its narration, its flags
+// and then the player's status lines; and a blank line. Its rolls were printed as they were made.
 void print_turn(const Game& game, const Session& session, const TurnResult& turn, Output& out) {
     for (const Notice& notice : turn.notices) out.line("[" + notice.text + "]");
+    if (turn.put_back) print_waiting(session, false, out);
     if (!turn.narration.empty()) out.line(turn.narration);
     for (const NarrationFlag& flag : turn.flags) out.line(flag_line(turn.turn, flag));
     print_status(game, session, out);
@@ -107,9 +181,10 @@ bool is_correct_command(std::string_view typed, std::string_view& rest) {
 // `/correct [turn] <note>` (BRIEF-S6-14, choice 9), `rest` being what follows the command: a turn's
 // number if the first word is a whole number, else the latest turn; the rest, trimmed, is the note.
 // A mistake prints one line and sends nothing. A correction recorded only prints that it is; a
-// rewrite prints the replay as any turn, after a line that says so, and one that cannot finish prints
-// its notice and the status line. Returns false when the session cannot go on.
-bool play_correction(const Game& game, Session& session, std::string_view rest, Output& out) {
+// rewrite prints a line that says so as it begins (console_listener), then the replay as any turn, and
+// one that cannot finish its notice and the status line. Returns false when the session cannot go on.
+bool play_correction(const Game& game, Session& session, std::string_view rest, const TurnListener& listener,
+                     Output& out) {
     rest = trimmed(rest);
     std::string number;  // the turn's number, as typed
     const std::size_t space = rest.find_first_of(" \t");
@@ -136,7 +211,7 @@ bool play_correction(const Game& game, Session& session, std::string_view rest, 
 
     CorrectionResult corrected;
     try {
-        corrected = session.correct(game.players.front(), turn, std::string(rest));
+        corrected = session.correct(game.players.front(), turn, std::string(rest), listener);
     } catch (const std::invalid_argument& e) {
         // The note is not valid UTF-8, as a terminal not set to UTF-8 sends it: nothing was sent.
         out.line(std::string("[That correction was not sent: ") + e.what() + ".]");
@@ -148,7 +223,6 @@ bool play_correction(const Game& game, Session& session, std::string_view rest, 
     if (!corrected.rewrite) {
         out.line("[The correction of turn " + std::to_string(turn) + " is recorded.]");
     } else if (corrected.finished) {
-        out.line("[Turn " + std::to_string(turn) + " is played again.]");
         print_turn(game, session, corrected.turn, out);
     } else {
         // The original narration stands, and is on the screen already.
@@ -271,20 +345,20 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
     }
 
     out.line(session->scene());
+    const TurnListener listener = console_listener(game, out);
     if (session->needs_opening()) {
         // A new session's opening (BRIEF-S6-13, choice 9), printed as a turn is, status lines and all.
         TurnResult opening;
         try {
-            opening = session->open();
+            opening = session->open(listener);
         } catch (const std::exception& e) {  // the save could not be written, or a DiceError
             out.line(e.what());
             return 1;
         }
         print_turn(game, *session, opening, out);
-        // Nothing can be played before an opening that was put back: the next run plays it when it starts.
-        if (opening.put_back) return 1;
     } else {
         print_status(game, *session, out);  // once before the first prompt
+        print_waiting(*session, true, out);
     }
     std::string line;
     for (;;) {
@@ -297,32 +371,33 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
         const std::string_view typed = trimmed(line);
         if (typed.empty()) continue;
         if (typed == "/quit") return 0;
-        if (std::string_view rest; is_correct_command(typed, rest)) {
-            if (!play_correction(game, *session, rest, out)) return 1;
+        const bool again = typed == "/retry";
+        if (again && !session->waiting()) {
+            out.line("[No turn is waiting to be played again.]");
             continue;
         }
-        if (typed == "/close") {
-            // The closing turn, printed as a turn is; then play ends as at /quit (choice 9).
-            TurnResult closing;
-            try {
-                closing = session->close();
-            } catch (const std::exception& e) {
-                out.line(e.what());
-                return 1;
-            }
-            if (closing.turn == 0) {
-                out.line("[The session is closed.]");  // no [session]: no closing turn
-            } else {
-                print_turn(game, *session, closing, out);
-                if (closing.put_back) continue;  // the session is still open
-            }
-            return 0;
+        if (!again && opening_waits(*session)) {  // nothing can be played or corrected before it
+            out.line(kOpeningWaits);
+            continue;
+        }
+        if (std::string_view rest; is_correct_command(typed, rest)) {
+            if (!play_correction(game, *session, rest, listener, out)) return 1;
+            continue;
         }
 
+        // A closing turn, printed as a turn is, ends play as /quit does (BRIEF-S6-13, choice 9), whether
+        // /close plays it or /retry plays it again.
+        const bool closing = typed == "/close" || (again && session->waiting()->kind == WaitingTurn::Kind::Closing);
         TurnResult turn;
         try {
-            // play plays only an experience with one player character, which run_play has checked.
-            turn = session->play_turn(game.players.front(), line);
+            if (again) {
+                turn = session->retry(listener);
+            } else if (closing) {
+                turn = session->close(listener);
+            } else {
+                // play plays only an experience with one player character, which run_play has checked.
+                turn = session->play_turn(game.players.front(), line, listener);
+            }
         } catch (const std::invalid_argument& e) {
             // play_turn refuses, before it logs or sends anything, a player who is not a player
             // character and text that is not valid UTF-8. play passes its one player character, so
@@ -335,7 +410,12 @@ int play_session(const Game& game, ModelRoles roles, const PlayOptions& opts, In
             out.line(e.what());
             return 1;
         }
+        if (turn.turn == 0) {
+            out.line("[The session is closed.]");  // no [session]: no closing turn
+            return 0;
+        }
         print_turn(game, *session, turn, out);
+        if (closing && !turn.put_back) return 0;  // one put back leaves the session open
     }
 }
 

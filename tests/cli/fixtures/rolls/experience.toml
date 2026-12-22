@@ -1,0 +1,7 @@
+# The command-line tests' dice for play (BRIEF-S7-10): one player character, Wren, and an action for each
+# kind of roll play may meet: one every player sees, one only the character's own player sees, one no
+# player sees, one whose dice have no tag, and one that rolls nothing.
+name = "Rolls at the Gate"
+start = "scene.gate"
+storyteller = "You are the Storyteller."
+players = ["character.wren"]

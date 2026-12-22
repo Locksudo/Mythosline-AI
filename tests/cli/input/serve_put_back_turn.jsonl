@@ -1,0 +1,10 @@
+{"type":"retry"}
+{"type":"turn","player":"character.wren","text":"I tell Marcus the Prince is expecting me."}
+{"type":"retry"}
+{"type":"retry"}
+{"type":"turn","player":"character.ash","text":"I wait by the door."}
+{"type":"correct","player":"character.ash","turn":2,"note":"A turn that was put back cannot be corrected."}
+{"type":"correct","player":"character.ash","turn":1,"note":"Wren was polite about it."}
+{"type":"correct","player":"character.wren","turn":1,"note":"Marcus is wary tonight, and says nothing."}
+{"type":"retry","player":"character.wren","text":"A field the engine does not know is ignored."}
+{"type":"retry"}

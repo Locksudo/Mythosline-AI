@@ -4,10 +4,11 @@
 set(cli_tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp)
 
 # cli_test(<name> <exit code> ARGS <arguments>... [STDOUT <file>] [STDERR <file>] [STDIN <file>]
-#          [ABSENT <path>] [API_KEY <text>] [COPY <from> <to>] [STATS] [STATS_STDERR] [START_FAILURE])
+#          [ABSENT <path>] [API_KEY <text>] [COPY <from> <to>] [STATS] [STATS_STDERR]
+#          [START_FAILURE <reason>])
 function(cli_test name exit_code)
-    cmake_parse_arguments(PARSE_ARGV 2 arg "STATS;STATS_STDERR;START_FAILURE" "STDOUT;STDERR;STDIN;ABSENT;API_KEY"
-                          "ARGS;COPY")
+    cmake_parse_arguments(PARSE_ARGV 2 arg "STATS;STATS_STDERR"
+                          "STDOUT;STDERR;STDIN;ABSENT;API_KEY;START_FAILURE" "ARGS;COPY")
     string(REPLACE ";" "|" args "${arg_ARGS}")
     set(command ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:mythosline> "-DARGS=${args}" -DEXIT=${exit_code}
                 "-DSCRATCH=${cli_tmp}/output/${name}")
@@ -42,7 +43,7 @@ function(cli_test name exit_code)
         list(APPEND command -DSTATS_STDERR=ON)
     endif()
     if(arg_START_FAILURE)
-        list(APPEND command -DSTART_FAILURE=ON)
+        list(APPEND command -DSTART_FAILURE=${arg_START_FAILURE})
     endif()
     list(APPEND command -P ${CMAKE_CURRENT_SOURCE_DIR}/run_engine.cmake)
     add_test(NAME cli_${name} COMMAND ${command} WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -309,8 +310,10 @@ endif()
 # A path with a non-ASCII letter: on Windows, where the command line arrives in the ANSI code page,
 # it cannot be made a path at all; elsewhere it names no file. Either way serve cannot start, and
 # says why in its one failed error, which START_FAILURE checks by its form.
-cli_test(serve_non_ascii_experience 1 ARGS serve fixtures/café --scripted fixtures/good/x.toml START_FAILURE)
-cli_test(serve_non_ascii_test_case 1 ARGS serve fixtures/good --scripted fixtures/good/café.toml START_FAILURE)
+cli_test(serve_non_ascii_experience 1 ARGS serve fixtures/café --scripted fixtures/good/x.toml
+         START_FAILURE experience)
+cli_test(serve_non_ascii_test_case 1 ARGS serve fixtures/good --scripted fixtures/good/café.toml
+         START_FAILURE test_case)
 
 # serve's usage errors. --scripted "" is not here: run_engine.cmake cannot pass an empty argument.
 set(pieces_case fixtures/serve/scenes/tests/pieces.toml)
@@ -431,3 +434,15 @@ target_include_directories(cli_test_correct PRIVATE ${PROJECT_SOURCE_DIR}/src/cl
 # fixtures/budget; and each of their problems, on fixtures/sessions's failure_problems/tests.
 engine_add_test(cli_test_case_failures cli test_case_failures_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_case_failures PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+
+# The front-end API's additions, and play's dice and /retry (BRIEF-S7-10), with the helpers in turns.hpp.
+# Served: whole sessions in expected/serve_put_back_*.jsonl, given input/'s files of the same names, in
+# which a player's turn, an opening and a closing are put back and played again; what ready says of a save
+# in which a turn waits; the word for each reason a session cannot start; and what each turn used, the
+# session's tokens and the save's, and the flags that follow. In play: the dice of the actions the player
+# may see, on fixtures/rolls, and what it says of a turn that waits.
+foreach(name serve_put_back serve_waiting serve_reasons serve_usage play_rolls play_retry)
+    engine_add_test(cli_${name} cli ${name}_tests.cpp LIBS engine_cli nlohmann_json)
+    target_include_directories(cli_${name} PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+    target_compile_definitions(cli_${name} PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_${name}")
+endforeach()

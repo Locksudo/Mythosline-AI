@@ -1,0 +1,6 @@
+description = "A check no player sees."
+script = "dice.lua"
+audience = "storyteller"
+
+[params.character]
+kind = "reference"

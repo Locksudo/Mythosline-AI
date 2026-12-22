@@ -1,0 +1,6 @@
+description = "A check every player sees."
+script = "dice.lua"
+audience = "everyone"
+
+[params.character]
+kind = "reference"

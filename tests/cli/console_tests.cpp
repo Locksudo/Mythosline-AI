@@ -102,7 +102,8 @@ void new_then_continued() {
     CHECK_EQ(out,
              "New session saved in the save.\n"
              "scene.gate\n"
-             "> > > The blood stirs.\n"
+             "> > > [action.rouse: rouse 5]\n"
+             "The blood stirs.\n"
              "\n"
              "> [That line was not sent: the player's input is not valid UTF-8 (byte 1).]\n"
              "\n"
@@ -152,6 +153,7 @@ void notices() {
              "> [The Storyteller could not continue this turn.]\n"
              "\n"
              "> [The Storyteller could not be reached: scripted replies exhausted]\n"
+             "[That turn was put back. Type /retry to play it again, or type another line.]\n"
              "\n"
              "> \n");
 }

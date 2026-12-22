@@ -1,0 +1,7 @@
+description = "A check only the character's own player sees."
+script = "dice.lua"
+audience = "owner"
+owner = "character"
+
+[params.character]
+kind = "reference"

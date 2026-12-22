@@ -17,8 +17,10 @@
 // a close is answered with closing and the closing turn, and ends the session. From BRIEF-S6-14, a
 // correct is answered with correction when it is recorded only, or with turn_replaced, the replayed
 // turn and a fresh state for each player when it rewrites the latest turn. From BRIEF-S7-09, a turn whose
-// call failed is put back: its notice and turn_end are followed by a fresh state for each player, a
-// closing put back leaves the session going on, and an opening put back ends the run. It starts no
+// call failed is put back: its notice and turn_end are followed by a fresh state for each player. From
+// BRIEF-S7-10, a retry plays the turn that waits again, until which nothing can be played before an
+// opening; ready says whether an opening follows and which turn waits, turn_end what the turn used and
+// how many flags follow, and a session that cannot start gives a fixed word for why. It starts no
 // thread: it handles one message at a time, so a line sent while a turn is played waits in the pipe
 // until the turn ends, and nothing cancels a turn.
 #include <algorithm>
@@ -43,6 +45,7 @@
 #include "engine/anthropic_backend.hpp"
 #include "engine/dice.hpp"
 #include "engine/game.hpp"
+#include "engine/save.hpp"
 #include "engine/schema.hpp"
 #include "engine/scripted_backend.hpp"
 #include "engine/session.hpp"
@@ -169,9 +172,9 @@ ojson parsed(const std::string& text) {
     return j;
 }
 
-// {"used":…,"ceiling":…,"spent":…}: what the ceiling counts (Session::tokens_used), one session's
-// tokens, every call counted and across resumes, or the whole save's in an experience with no
-// [session]; the ceiling in force, or null; and whether the ceiling is reached.
+// {"used":…,"ceiling":…,"spent":…,"total":…}: what the ceiling counts (Session::tokens_used), one
+// session's tokens, every call counted and across resumes, or the whole save's in an experience with no
+// [session]; the ceiling in force, or null; whether the ceiling is reached; and the whole save's tokens.
 ojson budget_json(const Session& session) {
     const std::int64_t used = session.tokens_used();
     const std::optional<std::int64_t> ceiling = session.ceiling();
@@ -179,7 +182,43 @@ ojson budget_json(const Session& session) {
     b["used"] = used;
     b["ceiling"] = ceiling ? ojson(*ceiling) : ojson(nullptr);
     b["spent"] = ceiling.has_value() && used >= *ceiling;
+    b["total"] = session.tokens_total();
     return b;
+}
+
+// What a turn's calls used (design section 15, D-113), as TurnResult::usage lists it: one object for each
+// role and model that answered, and an empty list for a turn that called none.
+ojson usage_json(const std::vector<RoleUsage>& usage) {
+    ojson list = ojson::array();
+    for (const RoleUsage& entry : usage) {
+        ojson u = ojson::object();
+        u["role"] = entry.role;
+        u["model"] = entry.model;
+        u["calls"] = entry.calls;
+        u["fresh"] = entry.fresh;
+        u["cached"] = entry.cached;
+        u["written"] = entry.written;
+        u["output"] = entry.output;
+        list.push_back(std::move(u));
+    }
+    return list;
+}
+
+// The turn that was put back and waits for a retry (BRIEF-S7-10, choice 3), or null. While an opening is
+// due nothing waits here: the engine plays it by itself, whether or not it was put back before, and
+// ready's "opening" says so.
+ojson waiting_json(const Session& session) {
+    const std::optional<WaitingTurn>& waiting = session.waiting();
+    if (!waiting || session.needs_opening()) return nullptr;
+    ojson w = ojson::object();
+    if (waiting->kind == WaitingTurn::Kind::Closing) {
+        w["kind"] = "closing";
+    } else {
+        w["kind"] = "turn";
+        w["player"] = waiting->player;
+        w["text"] = waiting->line;
+    }
+    return w;
 }
 
 // `viewer`'s own status lines (design section 15, D-085): [{"label":…,"text":…}, …] from
@@ -225,6 +264,8 @@ ojson ready_message(const Game& game, const Session& session, bool continued) {
     m["budget"] = budget_json(session);
     m["digest"] = session.store().digest();
     m["turn"] = session.latest_turn();  // from protocol 3: the latest turn's number, 0 if none
+    m["opening"] = session.needs_opening();  // whether the opening turn follows, before any line is read
+    m["waiting"] = waiting_json(session);
     return m;
 }
 
@@ -257,12 +298,16 @@ ojson turn_start_message(int turn, const std::string& player, const std::string&
     return m;
 }
 
-ojson turn_end_message(int turn, const std::string& narration, const Session& session) {
+// `turn` as it ended: played, stopped, played again in a rewrite or put back.
+ojson turn_end_message(const TurnResult& turn, const Session& session) {
     ojson m = addressed("turn_end");
-    m["turn"] = turn;
-    m["narration"] = narration;
+    m["turn"] = turn.turn;
+    m["narration"] = turn.narration;
     m["budget"] = budget_json(session);
     m["digest"] = session.store().digest();
+    m["put_back"] = turn.put_back;
+    m["usage"] = usage_json(turn.usage);
+    m["flags"] = turn.flags.size();  // how many flag messages follow
     return m;
 }
 
@@ -450,9 +495,10 @@ bool is_empty_text(const std::string& text) {
     return true;
 }
 
-// What a front-end's line asks for: a turn, a close (BRIEF-S6-13) or a correction (BRIEF-S6-14).
+// What a front-end's line asks for: a turn, a close (BRIEF-S6-13), a correction (BRIEF-S6-14) or a retry
+// (BRIEF-S7-10).
 struct Asked {
-    enum class Kind { Turn, Close, Correct };
+    enum class Kind { Turn, Close, Correct, Retry };
     Kind kind = Kind::Turn;
     std::string player;  // whose turn or correction
     std::string text;    // a turn's line, exactly as sent; a correction's note
@@ -493,18 +539,29 @@ int played_turn(const ojson& j, int latest) {
     return 0;
 }
 
-// Reads `line` as a message from the front-end, the latest turn played being `latest`: a turn from one
-// of `players`; from BRIEF-S6-13 a close (`{"type":"close"}`, any other field ignored); or from
-// BRIEF-S6-14 a correction of a turn already played. Returns "" with `out` filled in, or the reason the
-// line is refused with a bad_message. A turn's text is checked first, then its player, who may be left
-// out only when the experience has one player character; a correction's player, then its turn, then
-// its note. Fields the engine does not know are ignored.
-std::string read_message(const std::string& line, const std::vector<std::string>& players, int latest, Asked& out) {
+// Reads `line` as a message from the front-end, `session` being as it stands: a turn from one of
+// `players`; from BRIEF-S6-13 a close (`{"type":"close"}`, any other field ignored); from BRIEF-S6-14 a
+// correction of a turn already played; or from BRIEF-S7-10 a retry (`{"type":"retry"}`, the same) of the
+// turn that waits. Returns "" with `out` filled in, or the reason the line is refused with a
+// bad_message. While an opening waits, every message but a retry is refused for that, whatever is in
+// it. A turn's text is checked first, then its player, who may be left out only when the experience has
+// one player character; a correction's player, then its turn, then its note. Fields the engine does not
+// know are ignored.
+std::string read_message(const std::string& line, const std::vector<std::string>& players, const Session& session,
+                         Asked& out) {
     const ojson j = ojson::parse(line, nullptr, false);  // an empty line and ill-formed UTF-8 are not JSON
     if (j.is_discarded() || !j.is_object()) return "the line is not a JSON object";
     const auto type = j.find("type");
     if (type == j.end() || !type->is_string()) return "the message has no type";
     const std::string& name = type->get_ref<const std::string&>();
+    const std::optional<WaitingTurn>& waiting = session.waiting();
+    if (name == "retry") {
+        out.kind = Asked::Kind::Retry;
+        return waiting ? "" : "no turn is waiting to be played again";
+    }
+    if (waiting && waiting->kind == WaitingTurn::Kind::Opening) {
+        return "the session's opening has not been played yet; send retry";
+    }
     if (name == "close") {
         out.kind = Asked::Kind::Close;
         return "";
@@ -512,7 +569,7 @@ std::string read_message(const std::string& line, const std::vector<std::string>
     if (name == "correct") {
         out.kind = Asked::Kind::Correct;
         if (std::string refused = read_player(j, players, out.player); !refused.empty()) return refused;
-        out.turn = played_turn(j, latest);
+        out.turn = played_turn(j, session.latest_turn());
         if (out.turn == 0) return "'turn' must be the number of a turn already played";
         const auto note = j.find("note");
         if (note == j.end() || !note->is_string() || is_empty_text(note->get_ref<const std::string&>())) {
@@ -533,15 +590,20 @@ std::string read_message(const std::string& line, const std::vector<std::string>
 
 // ---- Starting ----
 
-// A session that cannot start: the problems, if any, each as format_problem prints it, then the
-// reason, on `err`; one failed error holding the reason on `out`; and no ready. Returns 1.
-int not_started(Output& out, Output& err, const std::vector<Problem>& problems, const std::string& reason) noexcept {
+// A session that cannot start: the problems, if any, each as format_problem prints it, then `text`, on
+// `err`; one failed error holding `text`, and `reason`'s word, on `out`; and no ready. Returns 1.
+int not_started(Output& out, Output& err, StartReason reason, const std::vector<Problem>& problems,
+                const std::string& text) noexcept {
     quietly([&] {
         for (const Problem& p : problems) err.line(format_problem(p));
-        err.line(reason);
+        err.line(text);
         err.flush();
     });
-    quietly([&] { send(out, error_message("failed", reason)); });
+    quietly([&] {
+        ojson m = error_message("failed", text);
+        m["reason"] = reason_word(reason);
+        send(out, m);
+    });
     return 1;
 }
 
@@ -561,6 +623,48 @@ const Document* find_test_case(const CheckedExperience& checked, const std::file
 
 }  // namespace
 
+const char* reason_word(StartReason reason) {
+    switch (reason) {
+        case StartReason::Experience:
+            return "experience";
+        case StartReason::ExperienceChanged:
+            return "experience_changed";
+        case StartReason::SaveOlder:
+            return "save_older";
+        case StartReason::SaveNewer:
+            return "save_newer";
+        case StartReason::SaveOpen:
+            return "save_open";
+        case StartReason::SaveUnreadable:
+            return "save_unreadable";
+        case StartReason::NoKey:
+            return "no_key";
+        case StartReason::TestCase:
+            return "test_case";
+        case StartReason::Other:
+            return "other";
+    }
+    return "other";  // not reached: every reason is named above, and -Wswitch reports one that is not
+}
+
+StartReason reason_of(SaveProblem problem) {
+    switch (problem) {
+        case SaveProblem::Older:
+            return StartReason::SaveOlder;
+        case SaveProblem::Newer:
+            return StartReason::SaveNewer;
+        case SaveProblem::Open:
+            return StartReason::SaveOpen;
+        case SaveProblem::Unreadable:
+            return StartReason::SaveUnreadable;
+        case SaveProblem::Changed:
+            return StartReason::ExperienceChanged;
+        case SaveProblem::Other:
+            break;
+    }
+    return StartReason::Other;
+}
+
 int serve_session(const Game& game, Session& session, bool continued, Input& in, Output& out,
                   Clock::duration* slowest) {
     ojson ready = ready_message(game, session, continued);
@@ -576,7 +680,7 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
     // A turn's end, once it has been played: every player's turn_end, each with that player's status
     // lines, then any narration flag; and after a turn that was put back (BRIEF-S7-09), a fresh state.
     const auto end_turn = [&](const TurnResult& turn) {
-        ojson turn_end = turn_end_message(turn.turn, turn.narration, session);
+        ojson turn_end = turn_end_message(turn, session);
         send_with_status(out, turn_end, game, session);
         for (const NarrationFlag& flag : turn.flags) send(out, flag_message(turn.turn, flag));
         if (turn.put_back) send_states();
@@ -605,25 +709,37 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
 
     // A new session's opening (BRIEF-S6-13, choice 8): after ready and state, before any line is
     // read, and answering none. Its on_opening sends opening to every player first. One that is put back
-    // ends the run, since nothing can be played before it: the next run plays it when it starts.
-    if (session.needs_opening() && session_turn([&] { return session.open(listener); }) != Came::Played) return 1;
+    // waits for a retry, and read_message refuses every other line until it is played.
+    if (session.needs_opening() && session_turn([&] { return session.open(listener); }) == Came::Failed) return 1;
 
     std::string line;
     while (in.read_line(line)) {  // the end of input ends the session, with nothing more written
         const Clock::time_point start = Clock::now();
         Asked request;
-        const std::string refused = read_message(line, game.players, session.latest_turn(), request);
+        const std::string refused = read_message(line, game.players, session, request);
         if (!refused.empty()) {
             send(out, error_message("bad_message", refused));
             continue;
         }
+        // The turn a retry plays again (BRIEF-S7-10, choice 5), answered by the message that begins it. A
+        // copy: the turn lets the waiting one go.
+        std::optional<WaitingTurn> again;
+        if (request.kind == Asked::Kind::Retry) again = session.waiting();
         // A close (choice 8): closing to every player, through on_closing, then the closing turn, if
         // the experience has one. Then the session ends as when the input closes: no line still
-        // waiting is read or answered. A closing turn that is put back ends nothing (BRIEF-S7-09).
-        if (request.kind == Asked::Kind::Close) {
-            const Came came = session_turn([&] { return session.close(listener); });
-            if (came == Came::PutBack) continue;
-            return came == Came::Failed ? 1 : 0;
+        // waiting is read or answered. A closing turn that is put back ends nothing (BRIEF-S7-09). An
+        // opening or a closing played again is sent as it was the first time.
+        const bool closing = request.kind == Asked::Kind::Close || (again && again->kind == WaitingTurn::Kind::Closing);
+        if (closing || (again && again->kind == WaitingTurn::Kind::Opening)) {
+            const Came came =
+                session_turn([&] { return again ? session.retry(listener) : session.close(listener); });
+            if (came == Came::Failed) return 1;
+            if (closing && came == Came::Played) return 0;
+            continue;
+        }
+        if (again) {
+            request.player = again->player;
+            request.text = again->line;
         }
 
         bool failed = false;
@@ -645,7 +761,8 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
                 // The turn will be numbered one more than the latest (Session::play_turn).
                 ojson turn_start = turn_start_message(session.latest_turn() + 1, request.player, request.text);
                 send_to(out, turn_start, game.players);
-                end_turn(session.play_turn(request.player, request.text, listener));
+                end_turn(again ? session.retry(listener)
+                               : session.play_turn(request.player, request.text, listener));
             }
         } catch (const std::invalid_argument& e) {
             // A guard: play_turn refuses, before it logs or sends anything, a player who is not a
@@ -680,24 +797,31 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
     std::optional<Session> session;
     bool continued = false;
     try {
-        checked.emplace(check_experience(opts.play.experience));
-        if (!checked->runnable) return not_started(out, err, checked->problems, "the experience has problems");
+        try {
+            checked.emplace(check_experience(opts.play.experience));
+        } catch (const std::runtime_error& e) {  // it is not a readable directory
+            return not_started(out, err, StartReason::Experience, {}, e.what());
+        }
+        if (!checked->runnable) {
+            return not_started(out, err, StartReason::Experience, checked->problems, "the experience has problems");
+        }
         const Game& game = checked->game;
 
         if (!opts.scripted.empty()) {
             const Document* doc = find_test_case(*checked, opts.play.experience, opts.scripted);
             if (doc == nullptr) {
-                return not_started(out, err, {}, "'" + opts.scripted_text + "' is not a test case of the experience");
+                return not_started(out, err, StartReason::TestCase, {},
+                                   "'" + opts.scripted_text + "' is not a test case of the experience");
             }
             std::vector<Problem> problems;
             const TestCase test = read_test_case(*doc, *checked, problems);
             if (!problems.empty()) {
                 sort_problems(problems);  // as mythosline test prints them
-                return not_started(out, err, problems, "the test case has problems");
+                return not_started(out, err, StartReason::TestCase, problems, "the test case has problems");
             }
             for (const TestTurn& turn : test.turns) {
                 if (turn.resume) {
-                    return not_started(out, err, {},
+                    return not_started(out, err, StartReason::TestCase, {},
                                        "serve cannot play a test case that continues from its save part way through");
                 }
             }
@@ -721,21 +845,23 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
         } else {
             // As run_play: the one environment variable serve reads.
             const char* key = std::getenv("ANTHROPIC_API_KEY");
-            if (key == nullptr || *key == '\0') return not_started(out, err, {}, "ANTHROPIC_API_KEY is not set");
+            if (key == nullptr || *key == '\0') {
+                return not_started(out, err, StartReason::NoKey, {}, "ANTHROPIC_API_KEY is not set");
+            }
             if (!AnthropicBackend::available()) {
-                return not_started(out, err, {},
+                return not_started(out, err, StartReason::Other, {},
                                    "this build has no Anthropic backend (it was built with ENGINE_ANTHROPIC=OFF)");
             }
             // One backend for each role, each with its role's model and effort (BRIEF-S6-11, choice 4).
             RoleBackends& backends = live.emplace(key, opts.play.roles);
             session.emplace(open_session(game, backends.roles(), opts.play, continued));
         }
+    } catch (const SaveError& e) {  // a save that cannot be read, played on or created
+        return not_started(out, err, reason_of(e.why), {}, e.what());
     } catch (const std::exception& e) {
-        // The experience is not a readable directory, or the session could not be made: a save that
-        // cannot be read or created, above all.
-        return not_started(out, err, {}, e.what());
+        return not_started(out, err, StartReason::Other, {}, e.what());
     } catch (...) {
-        return not_started(out, err, {}, kUnexpected);
+        return not_started(out, err, StartReason::Other, {}, kUnexpected);
     }
 
     Clock::duration slowest = Clock::duration::zero();
@@ -766,8 +892,8 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
     return code;
 }
 
-int serve_not_started(Output& out, Output& err, const std::string& reason) noexcept {
-    return not_started(out, err, {}, reason);
+int serve_not_started(Output& out, Output& err, StartReason reason, const std::string& text) noexcept {
+    return not_started(out, err, reason, {}, text);
 }
 
 }  // namespace engine::cli

@@ -304,6 +304,7 @@ void played() {
     CHECK_EQ(narrator.remaining(), std::size_t{0});
     CHECK_EQ(out.text, std::string("New session saved in the save.\n"
                                    "scene.elysium_gate\n"
+                                   "[action.wake: rouse 8]\n"
                                    "Wren wakes as the night begins.\n"
                                    "[Hunger: 2 | Night: 1]\n"
                                    "\n"
@@ -318,7 +319,8 @@ void played() {
                                    "The doorman opens the door a crack.\n"
                                    "[Hunger: 2 | Night: 1]\n"
                                    "\n"
-                                   "> [" + kRewriteFailed + "]\n"
+                                   "> [Turn 2 is played again.]\n"
+                                   "[" + kRewriteFailed + "]\n"
                                    "[Hunger: 2 | Night: 1]\n"
                                    "\n"
                                    "> \n"));

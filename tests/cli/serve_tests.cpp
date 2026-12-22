@@ -306,9 +306,10 @@ void invalid_utf8_reply() {
 void reason_not_utf8() {
     RecordingOutput out;
     RecordingOutput err;
-    CHECK_EQ(serve_not_started(out, err, "bad \xFF byte"), 1);
+    CHECK_EQ(serve_not_started(out, err, StartReason::Other, "bad \xFF byte"), 1);
     CHECK_EQ(checked_messages(out).size(), 1u);
-    CHECK_EQ(out.text(), "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"bad \xEF\xBF\xBD byte\"}\n");
+    CHECK_EQ(out.text(), "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"bad \xEF\xBF\xBD byte\","
+                         "\"reason\":\"other\"}\n");
     CHECK_EQ(err.text(), "bad \xFF byte\n");
 }
 
@@ -360,8 +361,9 @@ void continued_from_save() {
               starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":3,\"experience\":"
                                    "\"Serve Crypt\",\"scene\":\"scene.crypt\",\"continued\":false,\"players\":"
                                    "[\"character.vesna\"],\"budget\":{\"used\":0,\"ceiling\":500000,"));
-        CHECK(!sent.empty() && contains(sent[0], ",\"turn\":0,\"status\":[]}"));  // no turn played yet; no status lines
-        CHECK(!sent.empty() && contains(sent.back(), "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false}"));
+        CHECK(!sent.empty() && contains(sent[0], ",\"turn\":0,\"opening\":false,\"waiting\":null,\"status\":[]}"));
+        // No turn played yet, none waiting, and no status lines.
+        CHECK(!sent.empty() && contains(sent.back(), "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false,\"total\":120}"));
     }
     CHECK(fs::exists(opts.save / "header.json"));
 
@@ -378,10 +380,10 @@ void continued_from_save() {
     CHECK(!sent.empty() && starts_with(sent[0], "{\"type\":\"ready\",\"viewer\":\"character.vesna\",\"protocol\":3,"
                                                 "\"experience\":\"Serve Crypt\",\"scene\":\"scene.crypt\","
                                                 "\"continued\":true,\"players\":[\"character.vesna\"],"
-                                                "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false},"
+                                                "\"budget\":{\"used\":120,\"ceiling\":500000,\"spent\":false,\"total\":120},"
                                                 "\"digest\":\""));
     // The latest turn, played before the resume; no status lines.
-    CHECK(!sent.empty() && contains(sent[0], ",\"turn\":1,\"status\":[]}"));
+    CHECK(!sent.empty() && contains(sent[0], ",\"turn\":1,\"opening\":false,\"waiting\":null,\"status\":[]}"));
     CHECK(backend.requests().empty());
 }
 
@@ -395,11 +397,11 @@ void ceiling_in_force() {
         const std::vector<std::string> lines = out.lines();
         return lines.empty() ? std::string() : lines[0];
     };
-    CHECK(contains(ready_of(serve_fixture().game), ",\"budget\":{\"used\":0,\"ceiling\":500000,\"spent\":false},"));
+    CHECK(contains(ready_of(serve_fixture().game), ",\"budget\":{\"used\":0,\"ceiling\":500000,\"spent\":false,\"total\":0},"));
     const CheckedExperience good = check_experience("fixtures/good");
     CHECK(good.runnable);
     CHECK(!good.game.budget.session_tokens.has_value());
-    CHECK(contains(ready_of(good.game), ",\"budget\":{\"used\":0,\"ceiling\":null,\"spent\":false},"));
+    CHECK(contains(ready_of(good.game), ",\"budget\":{\"used\":0,\"ceiling\":null,\"spent\":false,\"total\":0},"));
 }
 
 // The viewer a message names straight after its type, or "" if it names none, as an error does.

@@ -1,0 +1,4 @@
+audience = "everyone"
+
+[values.name]
+kind = "text"
