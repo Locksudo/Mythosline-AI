@@ -29,7 +29,8 @@ const char* const kNarrateIntro =
     "'subtext': what lies under the surface, the only place the narrator may take an interpretation from. 'never': "
     "what the narration must never do or say. Nothing a player must not learn belongs in the brief.";
 
-// The narrator's built-in instructions, exactly as choice 9 gives them, every line ending in '\n'.
+// The narrator's built-in instructions, exactly as choice 9 gives them, with the line that asks for
+// plain text (BRIEF-S7-07), every line ending in '\n'.
 const char* const kNarratorInstructions =
     "You are the narrator of a tabletop role-playing game. Write what the players read for this turn from the brief "
     "below, and from nothing else.\n"
@@ -40,6 +41,8 @@ const char* const kNarratorInstructions =
     "knowledge or want.\n"
     "- Never make a player's character speak, act, think or feel: end where their choice begins.\n"
     "- Write no rules brackets, no asides, no dice and no status block.\n"
+    "- Write plain text: no asterisks, underscores or other marks for bold or italic type, and no headings or "
+    "lists.\n"
     "- Do nothing that Never forbids.\n";
 
 const char* const kNotAnObject = "the arguments are not a JSON object";

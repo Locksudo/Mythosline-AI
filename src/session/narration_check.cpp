@@ -1,8 +1,10 @@
 // The narration check (BRIEF-S6-12, design section 17, D-082): after a turn's narration is sent, and
 // with no model call, the words in it that look like names, and its numbers, are looked for in the
-// store, the brief and the players' own lines. A word found only in what no player may see is a
-// possible leak; one found nowhere is unrecorded. The check catches names and figures, not
-// paraphrase, and ordinary capitalised words give false alarms; nothing is held back because of it.
+// store, the brief, the players' own lines and earlier narration. A word found only in what no player
+// may see is a possible leak; one found nowhere is unrecorded. The check catches names and figures,
+// not paraphrase, and ordinary capitalised words give false alarms; nothing is held back because of
+// it. Reading past the marks some models put around words, and earlier narration, are BRIEF-S7-07's
+// (D-111).
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -110,34 +112,43 @@ bool may_open_sentence(std::uint32_t cp) {
     return cp == ' ' || cp == '\t' || cp == '"' || cp == 0x201C || cp == 0x2018 || cp == '(' || cp == '[';
 }
 
+// BRIEF-S7-07, choice 4: a mark some models write for bold or italic type, a heading, a quotation or
+// a list. For whether a word begins a sentence or a quotation, it is passed over as if it were not
+// there; it separates words as any other character does.
+bool is_mark(std::uint32_t cp) {
+    return cp == '*' || cp == '_' || cp == '`' || cp == '~' || cp == '#' || cp == '>' || cp == '-';
+}
+
 bool ends_sentence(std::uint32_t cp) {
     return cp == '.' || cp == '!' || cp == '?' || cp == ':';
 }
 
 // Whether the word starting at character `first` is the first word of a sentence: nothing but
-// spaces, line breaks and opening quotation marks or brackets stands between it and the start of the
-// text, a line break, or one of . ! ? and :.
+// spaces, line breaks, opening quotation marks or brackets, and marks stands between it and the start
+// of the text, a line break, or one of . ! ? and :.
 bool begins_sentence(const std::vector<Char>& chars, std::size_t first) {
     std::size_t i = first;
     while (i > 0) {
         const std::uint32_t cp = chars[i - 1].cp;
         if (is_line_break(cp) || ends_sentence(cp)) return true;
-        if (!may_open_sentence(cp)) return false;
+        if (!may_open_sentence(cp) && !is_mark(cp)) return false;
         --i;
     }
     return true;
 }
 
-// Whether an opening quotation mark stands right before the word starting at character `first`:
-// U+201C, U+2018, or an ASCII '"' that is the first, third, fifth and so on in the text.
-// `quotes_before[i]` is how many ASCII '"' stand before character i.
+// Whether an opening quotation mark stands right before the word starting at character `first`, or
+// before the marks right before it: U+201C, U+2018, or an ASCII '"' that is the first, third, fifth
+// and so on in the text. `quotes_before[i]` is how many ASCII '"' stand before character i.
 bool begins_quotation(const std::vector<Char>& chars, const std::vector<std::size_t>& quotes_before,
                       std::size_t first) {
-    if (first == 0) return false;
-    const std::uint32_t cp = chars[first - 1].cp;
+    std::size_t i = first;
+    while (i > 0 && is_mark(chars[i - 1].cp)) --i;
+    if (i == 0) return false;
+    const std::uint32_t cp = chars[i - 1].cp;
     if (cp == 0x201C || cp == 0x2018) return true;
-    // The mark itself is number quotes_before[first - 1] + 1: an opening one when that is odd.
-    return cp == '"' && quotes_before[first - 1] % 2 == 0;
+    // The quotation mark itself is number quotes_before[i - 1] + 1: an opening one when that is odd.
+    return cp == '"' && quotes_before[i - 1] % 2 == 0;
 }
 
 // A value's texts as the state feed writes it: an integer in digits, a boolean as true or false, a
@@ -177,9 +188,9 @@ void for_each_word(std::string_view text, F f) {
 
 // Where a checked word was found (choice 3).
 struct Found {
-    bool seen = false;          // in a value some player may see, or in a player's line
+    bool seen = false;          // in a value some player may see, a player's line or earlier narration
     bool storyteller = false;   // in a value no player may see
-    bool recorded = false;      // in any value, the brief or a player's line
+    bool recorded = false;      // in any value, the brief, a player's line or earlier narration
 };
 
 // The checked words, each with where it was found; looked up by a view, with no copy.
@@ -225,7 +236,8 @@ std::vector<std::string> checked_words(std::string_view narration) {
 }
 
 std::vector<NarrationFlag> check_narration(const Game& game, const Store& store, std::string_view narration,
-                                           std::string_view brief, const std::vector<std::string>& lines) {
+                                           std::string_view brief, const std::vector<std::string>& lines,
+                                           const std::vector<std::string_view>& narrations) {
     const std::vector<std::string> checked = checked_words(narration);
     std::vector<NarrationFlag> flags;
     if (checked.empty()) return flags;
@@ -257,12 +269,14 @@ std::vector<NarrationFlag> check_narration(const Game& game, const Store& store,
             }
         }
     }
-    // The brief records a word but shows it to no player; a player's own line does both.
+    // The brief records a word but shows it to no player; a player's own line and earlier narration do
+    // both.
     hits.clear();
     hits_in(found, brief, hits);
     for (Found* f : hits) f->recorded = true;
     hits.clear();
     for (const std::string& line : lines) hits_in(found, line, hits);
+    for (const std::string_view earlier : narrations) hits_in(found, earlier, hits);
     for (Found* f : hits) {
         f->recorded = true;
         f->seen = true;
