@@ -1,0 +1,6 @@
+# The describe command's fixture (BRIEF-S7-12): schemas that use every key a value may have, so that its
+# description holds every field there is.
+name = "Every Key"
+start = "scene.hall"
+storyteller = "You are the Storyteller of a small test."
+players = ["character.nell", "character.odo"]

@@ -28,21 +28,6 @@ const std::string kSecondThinkerModel = "thinker-two";
 const std::string kNarratorModel = "narrator-one";
 const std::string kSummaryModel = "summary-one";
 
-// What only the Storyteller may see, in the story and in the store as it ends: no player's view may hold
-// any of it.
-inline Lines storyteller_only() {
-    return {
-        "action.spot",                        // an action no player sees, and one that Marcus's player would
-        "action.learn",
-        "Cassius Rook\"]",                    // the words of a flag
-        "possible_leak", "unrecorded",        // and its kinds
-        "Lucien Grey, the Baron",             // Marcus's allegiance
-        "attitude",                           // what he and person.ilse feel
-        "session_record.night_one",           // the session's record
-        "The first night",
-    };
-}
-
 // What was undone, which no view may hold: the turn that was put back, the first telling of turn 3, and the
 // turn that waits.
 inline Lines undone() {
@@ -215,7 +200,8 @@ inline void play_first_night(const Game& game, const fs::path& dir, Live& live) 
 
     m.thinker.push(used(ask({call("d1", "action.rouse", R"({"character":"character.ash"})"),
                              call("d2", "engine.whisper", whisper_args(kAsh, "You hear a second heartbeat below.")),
-                             call("d3", "action.swear", swear_promise(kAsh, kWren, "roofs", "I will watch from above."))}),
+                             call("d3", "action.swear",
+                                  swear_promise(kAsh, kWren, "roofs", "I will watch from above."))}),
                         kThinkerModel, 530, 200, 0, 35));
     push_end(m, "Rain falls on the roof where Ash waits.", kThinkerModel, 1700);
     const CorrectionResult rewrite = s.correct(kAsh, 3, "I was on the roof.", l);

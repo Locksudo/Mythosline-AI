@@ -151,15 +151,17 @@ void what_the_turns_hold() {
                                                  std::to_string(e.action->rolls.size());
         }
         line += " flags " + std::to_string(turn.flags.size()) + " corrections";
-        for (const ChronicleCorrection& c : turn.corrections) line += " " + std::to_string(c.turn) + (c.rewrote ? "r" : "");
+        for (const ChronicleCorrection& c : turn.corrections) {
+            line += " " + std::to_string(c.turn) + (c.rewrote ? "r" : "");
+        }
         names.push_back(line);
     }
-    CHECK_LINES(names, (Lines{"1: action.wake/2 flags 0 corrections",
-                              "2: action.check/2 action.sense*/2 action.spot/2 whisper action.learn/0 flags 1 corrections",
-                              "3: action.rouse/1 whisper action.swear/0 flags 0 corrections 2 3r 3",
-                              "4: action.dawn/0 flags 0 corrections",
-                              "5: action.wake/2 flags 0 corrections",
-                              "6: action.rouse/1 whisper flags 0 corrections"}));
+    CHECK_LINES(names,
+                (Lines{"1: action.wake/2 flags 0 corrections",
+                       "2: action.check/2 action.sense*/2 action.spot/2 whisper action.learn/0 flags 1 corrections",
+                       "3: action.rouse/1 whisper action.swear/0 flags 0 corrections 2 3r 3",
+                       "4: action.dawn/0 flags 0 corrections", "5: action.wake/2 flags 0 corrections",
+                       "6: action.rouse/1 whisper flags 0 corrections"}));
     CHECK_EQ(turns[1].events[1].action->owner, kAsh);
     CHECK_EQ(turns[2].narration, "Rain falls on the roof where Ash waits.");
     CHECK_EQ(turns[3].line, "");
@@ -252,7 +254,8 @@ void refused_in_the_same_words() {
         {SaveProblem::Changed, damaged("changed", "header.json", game.content_hash, std::string(16, '0'))},
         {SaveProblem::Unreadable, damaged("no_player", "log.jsonl", "\"player\":\"character.ash\"",
                                           "\"player\":\"character.marcus\"")},
-        {SaveProblem::Unreadable, damaged("no_line", "log.jsonl", "{\"t\":\"player\",\"turn\":2", "{\"t\":\"player\",\"turn\":4")},
+        {SaveProblem::Unreadable, damaged("no_line", "log.jsonl", "{\"t\":\"player\",\"turn\":2",
+                                          "{\"t\":\"player\",\"turn\":4")},
         {SaveProblem::Unreadable, damaged("not_json", "log.jsonl", "{\"t\":\"opening\"", "{\"t\":\"opening")},
     };
     for (const auto& [why, save] : cases) {

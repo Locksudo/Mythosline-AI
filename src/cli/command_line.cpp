@@ -12,14 +12,19 @@
 //   mythosline owns <experience> --as <owner> [--since <snapshot>]
 //   mythosline corrections <save>
 //   mythosline carry <experience> --from <save> [--to <new save>]
+//   mythosline chronicle <experience> <save> [--as <player> | --storyteller]
+//   mythosline describe <experience>
+//   mythosline check-key [--model [<role>=]<name>]...
 //   mythosline --help
 //
 // Exit codes: 0 no problems, 1 problems (or a failed test or session, for validate --strict a
-// warning, for owns a path outside the owner's part, or a save that carry cannot carry over), 2 a
-// usage error. A usage error is one line on standard error, and nothing goes to standard output.
-// Otherwise everything goes to standard output, except that serve writes only its messages there and
-// its text for people to standard error (BRIEF-S3-05), and snapshot and owns write why they could not
-// read a file to standard error (BRIEF-S5-03).
+// warning, for owns a path outside the owner's part, a save that carry cannot carry over or chronicle
+// cannot read, or a key that check-key finds is not accepted), 2 a usage error. A usage error is one
+// line on standard error, and nothing goes to standard output. Otherwise everything goes to standard
+// output, except that serve and chronicle write only their messages there and their text for people to
+// standard error (BRIEF-S3-05, BRIEF-S7-12), describe writes only its line of JSON there and any
+// problems to standard error, and snapshot and owns write why they could not read a file to standard
+// error (BRIEF-S5-03).
 //
 // --model, --effort and --reply-tokens may each be given more than once: once for every role and
 // once for each role named before an equals sign (BRIEF-S6-11, roles.hpp).
@@ -55,7 +60,8 @@ const char* const kServeLiveUsage =
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]";
 const char* const kServeScriptedUsage = "mythosline serve <experience> --scripted <test case> [--stats]";
 const char* const kAnyUsage =
-    "mythosline validate|test|play|serve|snapshot|owns|carry <experience> [options], or mythosline --help";
+    "mythosline validate|test|play|serve|snapshot|owns|carry|chronicle|describe <experience> [options], or "
+    "mythosline --help";
 
 // The usage of a subcommand, or "" if there is no such subcommand.
 std::string usage_of(const std::string& command) {
@@ -67,6 +73,9 @@ std::string usage_of(const std::string& command) {
     if (command == "owns") return kOwnsUsage;
     if (command == "corrections") return kCorrectionsUsage;
     if (command == "carry") return kCarryUsage;
+    if (command == "chronicle") return kChronicleUsage;
+    if (command == "describe") return kDescribeUsage;
+    if (command == "check-key") return kCheckKeyUsage;
     return "";
 }
 
@@ -85,6 +94,9 @@ void print_help(Output& out) {
     out.line(std::string("       ") + kOwnsUsage);
     out.line(std::string("       ") + kCorrectionsUsage);
     out.line(std::string("       ") + kCarryUsage);
+    out.line(std::string("       ") + kChronicleUsage);
+    out.line(std::string("       ") + kDescribeUsage);
+    out.line(std::string("       ") + kCheckKeyUsage);
     out.line("       mythosline --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
@@ -112,6 +124,14 @@ void print_help(Output& out) {
     out.line("          files, or the save format, have changed: what play changed is kept, and the rest");
     out.line("          comes from the files as they now stand. It prints what is missing, left out, or kept");
     out.line("          against a changed file. The old save is only read");
+    out.line("chronicle write a saved chronicle, story included, as one player may see it, or the Storyteller,");
+    out.line("          as JSON messages of the shapes serve sends, one per line. The save is only read, and");
+    out.line("          may be one that is being played");
+    out.line("describe  write what values the experience's entities have, with their types and limits, as");
+    out.line("          one line of JSON");
+    out.line("check-key ask the provider whether it accepts the API key in ANTHROPIC_API_KEY, and whether the");
+    out.line("          key may use the roles' models, and print accepted, refused or unreachable, and why.");
+    out.line("          It sends no prompt");
     out.line("");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
@@ -141,6 +161,10 @@ void print_help(Output& out) {
     out.line("                      serve: play the session on this test case's dice and canned replies");
     out.line("--as <owner>          owns: the owner whose part every changed path must be in, as the");
     out.line("                      owners table names it");
+    out.line("--as <player>         chronicle: the player character whose player's view to write, such as");
+    out.line("                      character.player; not needed when there is only one");
+    out.line("--storyteller         chronicle: write the Storyteller's view, which hides nothing and so gives");
+    out.line("                      the story's secrets away");
     out.line("--since <snapshot>    owns: take as changed every file added, removed or changed since this");
     out.line("                      snapshot, instead of reading the paths from standard input");
     out.line("--from <save>         carry: the save to carry over");
@@ -150,11 +174,11 @@ void print_help(Output& out) {
     out.line("The roles, in play and serve: the thinker plays the turn and calls the tools, the narrator writes");
     out.line("what the players read, and the summary folds old turns into the session's summary. --model,");
     out.line("--effort and --reply-tokens may each be given once for every role and once for each role, and a");
-    out.line("role's own value wins.");
+    out.line("role's own value wins. check-key takes --model in the same way.");
     out.line("");
     out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with");
-    out.line("--strict, a path outside the owner's part, or a save that cannot be carried over, 2 a usage");
-    out.line("error.");
+    out.line("--strict, a path outside the owner's part, a save that cannot be carried over or read, or a key");
+    out.line("that is not accepted, 2 a usage error.");
 }
 
 // A whole number from 0 to 2^64 - 1, digits only.
@@ -196,19 +220,20 @@ struct Arguments {
     std::string command;
     std::optional<std::string> experience;
     std::optional<std::string> only;
-    std::optional<std::string> save;
+    std::optional<std::string> save;   // --save, or chronicle's second argument
     std::optional<std::string> seed;
     RoleOptions roles;    // --model, --effort and --reply-tokens, each value in the order given
     ChosenRoles chosen;   // worked out from `roles` once parse has checked them
     std::optional<std::string> context_tokens;
     std::optional<std::string> session_tokens;
     std::optional<std::string> scripted;
-    std::optional<std::string> as;     // owns
+    std::optional<std::string> as;     // owns, chronicle
     std::optional<std::string> since;  // owns
     std::optional<std::string> from;   // carry
     std::optional<std::string> to;     // carry
     bool stats = false;
-    bool strict = false;  // validate
+    bool strict = false;       // validate
+    bool storyteller = false;  // chronicle
 };
 
 // Fills `args` from argv; returns "" or the reason for a usage error.
@@ -218,6 +243,8 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     const bool play = args.command == "play" || serve;  // serve takes play's options
     const bool owns = args.command == "owns";
     const bool carry = args.command == "carry";
+    const bool chronicle = args.command == "chronicle";
+    const bool check_key = args.command == "check-key";
     for (std::size_t i = 1; i < argv.size(); ++i) {
         const std::string& a = argv[i];
         std::optional<std::string>* slot = nullptr;
@@ -228,7 +255,7 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
             slot = &args.save;
         } else if (a == "--seed" && play) {
             slot = &args.seed;
-        } else if (a == "--model" && play) {
+        } else if (a == "--model" && (play || check_key)) {
             list = &args.roles.model;
         } else if (a == "--effort" && play) {
             list = &args.roles.effort;
@@ -240,7 +267,7 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
             slot = &args.session_tokens;
         } else if (a == "--scripted" && serve) {
             slot = &args.scripted;
-        } else if (a == "--as" && owns) {
+        } else if (a == "--as" && (owns || chronicle)) {
             slot = &args.as;
         } else if (a == "--since" && owns) {
             slot = &args.since;
@@ -256,11 +283,16 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
             if (args.strict) return "'--strict' is given twice";
             args.strict = true;
             continue;
+        } else if (a == "--storyteller" && chronicle) {
+            if (args.storyteller) return "'--storyteller' is given twice";
+            args.storyteller = true;
+            continue;
         } else if (!a.empty() && a[0] == '-') {
             return "unknown option '" + a + "'";
         } else {
-            if (args.experience) return "unexpected argument '" + a + "'";
-            args.experience = a;
+            std::optional<std::string>& path = chronicle && args.experience ? args.save : args.experience;
+            if (path || check_key) return "unexpected argument '" + a + "'";
+            path = a;
             continue;
         }
         if (list != nullptr) {
@@ -274,7 +306,13 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
         *slot = argv[++i];
     }
 
+    if (check_key) return choose_roles(args.roles, args.chosen);
     if (!args.experience) return args.command == "corrections" ? "missing <save>" : "missing <experience>";
+    if (chronicle) {
+        if (!args.save) return "missing <save>";
+        if (args.as && args.storyteller) return "'--storyteller' cannot be given with '--as'";
+        return "";
+    }
     if (args.only) {
         while (!args.only->empty() && args.only->back() == '/') args.only->pop_back();  // a trailing '/' is ignored
         if (args.only->empty()) return "'--only' needs a directory of the experience";
@@ -431,11 +469,40 @@ int carry_command(const Arguments& args, Output& out) {
     return run_carry(opts, out);
 }
 
+// chronicle keeps every failure inside its messages, as serve does.
+int chronicle_command(const Arguments& args, Output& out, Output& err) {
+    ChronicleOptions opts;
+    StartReason reason = StartReason::Experience;  // what the path being made is for
+    try {
+        opts.experience = std::filesystem::path(*args.experience);
+        reason = StartReason::SaveUnreadable;
+        opts.save = std::filesystem::path(*args.save);
+    } catch (const std::exception& e) {
+        return serve_not_started(out, err, reason, e.what());
+    }
+    opts.as = args.as;
+    opts.storyteller = args.storyteller;
+    return run_chronicle(opts, out, err);
+}
+
+// describe keeps its standard output for the description, so every failure goes to standard error.
+int describe_command(const Arguments& args, Output& out, Output& err) {
+    try {
+        return run_describe(std::filesystem::path(*args.experience), out, err);
+    } catch (const std::exception& e) {
+        err.line(e.what());
+    }
+    return 1;
+}
+
 int run(const Arguments& args, Output& out, Output& err) {
     if (args.command == "serve") return serve_command(args, out, err);  // before any path is made
     if (args.command == "snapshot") return snapshot_command(args, out, err);
     if (args.command == "owns") return owns_command(args, out, err);
     if (args.command == "carry") return carry_command(args, out);
+    if (args.command == "chronicle") return chronicle_command(args, out, err);
+    if (args.command == "describe") return describe_command(args, out, err);
+    if (args.command == "check-key") return run_check_key(args.chosen, anthropic_check_key, out);
     const std::filesystem::path experience(*args.experience);
     const std::string only = args.only ? *args.only : std::string();
     if (args.command == "validate") return run_validate(experience, only, out, args.strict);

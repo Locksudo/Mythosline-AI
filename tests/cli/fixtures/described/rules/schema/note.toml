@@ -1,0 +1,11 @@
+# A kind whose file gives an audience for all its values.
+audience = "storyteller"
+voice = "tone"
+
+[values.tone]
+kind = "text"
+default = ""
+
+[values.text]
+kind = "text"
+audience = "everyone"

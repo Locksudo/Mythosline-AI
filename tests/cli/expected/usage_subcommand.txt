@@ -1,1 +1,1 @@
-mythosline: unknown subcommand 'frob'; usage: mythosline validate|test|play|serve|snapshot|owns|carry <experience> [options], or mythosline --help
+mythosline: unknown subcommand 'frob'; usage: mythosline validate|test|play|serve|snapshot|owns|carry|chronicle|describe <experience> [options], or mythosline --help

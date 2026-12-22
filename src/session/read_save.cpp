@@ -261,13 +261,14 @@ SavedSession read_saved(const Game& game, const LoadedSave& saved) {
     // Whisper and Action records between them are what happened in it. A turn cut off by a crash has no
     // Narration and keeps an empty one, and keeps what happened. The turns are numbered 1, 2, 3 and so
     // on, in order (format 3). An opening or closing turn is kept with no player (BRIEF-S6-13, choice 5).
-    // The last Summary record is the story so far, and the Usage records add
-    // up to what the save has used, and to what the ceiling counts, so no call is made again; the last
-    // reported figure is the thinker's last call's, not a summary call's or the narrator's. Brief lines
-    // change nothing here (BRIEF-S6-10, choice 11). Undone lines are skipped, but for their usage lines;
-    // for the first line of a turn that was put back, the checks every first line has; and for a
-    // correction, which a player made whatever a later rewrite replaced. A standing correction line is told to the Storyteller as a flag line is (BRIEF-S6-14,
-    // choices 6 and 7). A turn put back leaves the last reported figure as it was before the turn.
+    // The last Summary record is the story so far, and the Usage records add up to what the save has
+    // used, and to what the ceiling counts, so no call is made again; the last reported figure is the
+    // thinker's last call's, not a summary call's or the narrator's. Brief lines change nothing here
+    // (BRIEF-S6-10, choice 11). Undone lines are skipped, but for their usage lines; for the first line of
+    // a turn that was put back, the checks every first line has; and for a correction, which stays part of
+    // the story since a player made it, whatever a later rewrite replaced. A standing correction line is
+    // told to the Storyteller as a flag line is (BRIEF-S6-14, choices 6 and 7). A turn put back leaves the
+    // last reported figure as it was before the turn.
     const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
     std::vector<ChronicleTurn> turns;
     std::vector<RoleUsage> usage;  // the whole save's calls, and those saved before format 4 (BRIEF-S7-12)

@@ -7,6 +7,9 @@ usage: mythosline validate <experience> [--only <directory>] [--strict]
        mythosline owns <experience> --as <owner> [--since <snapshot>]
        mythosline corrections <save>
        mythosline carry <experience> --from <save> [--to <new save>]
+       mythosline chronicle <experience> <save> [--as <player> | --storyteller]
+       mythosline describe <experience>
+       mythosline check-key [--model [<role>=]<name>]...
        mythosline --help
 
 validate  check an experience without running it; each problem is printed as
@@ -34,6 +37,14 @@ carry     make a new save from an old one, so that a chronicle goes on after its
           files, or the save format, have changed: what play changed is kept, and the rest
           comes from the files as they now stand. It prints what is missing, left out, or kept
           against a changed file. The old save is only read
+chronicle write a saved chronicle, story included, as one player may see it, or the Storyteller,
+          as JSON messages of the shapes serve sends, one per line. The save is only read, and
+          may be one that is being played
+describe  write what values the experience's entities have, with their types and limits, as
+          one line of JSON
+check-key ask the provider whether it accepts the API key in ANTHROPIC_API_KEY, and whether the
+          key may use the roles' models, and print accepted, refused or unreachable, and why.
+          It sends no prompt
 
 --only <directory>    validate: report only the problems in files under this directory
                       of the experience; test: run only the test cases under it
@@ -58,6 +69,10 @@ carry     make a new save from an old one, so that a chronicle goes on after its
                       serve: play the session on this test case's dice and canned replies
 --as <owner>          owns: the owner whose part every changed path must be in, as the
                       owners table names it
+--as <player>         chronicle: the player character whose player's view to write, such as
+                      character.player; not needed when there is only one
+--storyteller         chronicle: write the Storyteller's view, which hides nothing and so gives
+                      the story's secrets away
 --since <snapshot>    owns: take as changed every file added, removed or changed since this
                       snapshot, instead of reading the paths from standard input
 --from <save>         carry: the save to carry over
@@ -67,8 +82,8 @@ carry     make a new save from an old one, so that a chronicle goes on after its
 The roles, in play and serve: the thinker plays the turn and calls the tools, the narrator writes
 what the players read, and the summary folds old turns into the session's summary. --model,
 --effort and --reply-tokens may each be given once for every role and once for each role, and a
-role's own value wins.
+role's own value wins. check-key takes --model in the same way.
 
 Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with
---strict, a path outside the owner's part, or a save that cannot be carried over, 2 a usage
-error.
+--strict, a path outside the owner's part, a save that cannot be carried over or read, or a key
+that is not accepted, 2 a usage error.
