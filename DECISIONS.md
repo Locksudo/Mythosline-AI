@@ -1,4 +1,4 @@
-Revision: 62
+Revision: 63
 
 # Decision log: lightweight C++ engine for AI-run tabletop RPGs
 
@@ -1500,3 +1500,8 @@ Statuses: open; settled; deferred until stage N; to reconfirm (D-xxx superseded)
 - **Depends on:** D-067, D-092, D-097, D-108, D-109, D-110, D-113, D-116, D-117, D-120, D-121, D-122, D-123, D-124
 - **To verify:** none here; the facts the briefs rest on are recorded on the entries above.
 - **Notes:** The run order: 01 is built alone; then 02, 04 and 05 run in parallel; 03 follows 02 and waits for two further things from the user, that the Dark Pack agreement covers the V5 examples (D-120) and their word to go public (D-122). The answer was also taken as the word to start the build, as the card's option said: one thread and one pull request per brief, as in stages five and six, starting with BRIEF-S7-01. The other twelve briefs, for the rest of phase 2 and for phases 3 and 4, are planned in every brief's table of files and are written next, for an approval of their own.
+
+## D-126: Does the user approve the other twelve stage-seven briefs, BRIEF-S7-06 to BRIEF-S7-17?
+
+- **Status:** open
+- **Notes:** Raised on 2026-12-22, once the first five were approved (D-125). The twelve are references to actions (06), the narrator's brief and the narration check (07), what a turn saves and the ceiling for one session (08), a turn put back (09), the front-end API's additions (10), `carry` (11), `chronicle`, `describe` and `check-key` (12), the client (13), the relay (14), the starter's full sheet (15), the archives and the release job (16), and the checks by hand (17). Run order: 06, 07, 08, 09 and 10 one after another, once 04 and 05 are merged; then 11, with 13 and 14 beside it; then 12 and 15 once 11 is merged, still beside 13 and 14; then 16, alone; then 17, alone. `notes/stage-seven-briefs-report-part2.md` in the project files lists the choices they make, numbered 15 to 41, with five named for a second look: the words added to the Storyteller's instructions (16), a correction that leaves a waiting turn waiting (24), a list that is carried over whole or not at all (27), the numbers of the V5 sheet (30), and the libcurl of the Windows archive (35). No design text changes with them.
