@@ -5,8 +5,8 @@
 // closing turn, whose record the Storyteller makes, and serve exits with code 0 without answering
 // the line sent after the close. On the coterie, which has no [session], there is no opening, and a
 // close is answered with closing and "turn":null alone. On failures/tests's served.toml, a closing whose
-// call fails is put back, and a second close plays it; on its unopened.toml, an opening put back ends the
-// run (BRIEF-S7-09).
+// call fails is put back, and a second close plays it; on its unopened.toml, an opening put back leaves
+// the session unopened, and a player's line is refused until it is retried (BRIEF-S7-09, BRIEF-S7-10).
 #include <cstddef>
 #include <iostream>
 #include <sstream>
@@ -220,12 +220,13 @@ void a_closing_put_back() {
     CHECK_EQ(states[1]->at("entities").at("chronicle.main").at("night"), json(1));
 }
 
-// An opening put back ends the run, with exit code 1 and no line read: nothing can be played before it.
+// An opening put back leaves nothing that can be played before it: the line that follows is refused, and
+// the run ends with its input. serve_put_back_tests.cpp retries one.
 void an_opening_put_back() {
-    const std::string input = R"({"type":"turn","player":"character.wren","text":"Never read."})" "\n";
+    const std::string input = R"({"type":"turn","player":"character.wren","text":"I knock at the stage door."})" "\n";
     std::vector<json> messages;
     std::string err;
-    CHECK_EQ(served("fixtures/sessions", "fixtures/sessions/failures/tests/unopened.toml", input, messages, err), 1);
+    CHECK_EQ(served("fixtures/sessions", "fixtures/sessions/failures/tests/unopened.toml", input, messages, err), 0);
     CHECK_EQ(err, std::string());
     check_outline(outline(messages), {
         "ready character.wren turn 0", "ready character.ash turn 0",
@@ -236,11 +237,18 @@ void an_opening_put_back() {
         "notice character.wren", "notice character.ash",
         "turn_end character.wren turn 1", "turn_end character.ash turn 1",
         "state character.wren", "state character.ash",
+        // Wren's line.
+        "error",
     });
     const json* notice = find_message(messages, "notice", kWren);
     CHECK(notice != nullptr && notice->at("kind") == "model_unreachable" &&
           notice->at("text") == "The Storyteller could not be reached: timed out");
-    CHECK(!messages.empty() && messages.back().at("entities").at(kWren).at("hunger") == 2);
+    if (messages.size() < 3) return;
+    CHECK_EQ(messages.back(), json::parse(R"({"type":"error","kind":"bad_message",)"
+                                          R"("text":"the session's opening has not been played yet; send retry"})"));
+    const json& state = messages[messages.size() - 3];
+    CHECK_EQ(state.value("viewer", ""), kWren);
+    CHECK_EQ(state.at("entities").at(kWren).at("hunger"), json(2));
 }
 
 }  // namespace

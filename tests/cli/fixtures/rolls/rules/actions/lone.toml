@@ -1,0 +1,3 @@
+description = "One die, with no tag."
+script = "lone.lua"
+audience = "everyone"

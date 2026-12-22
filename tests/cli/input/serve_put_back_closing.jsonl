@@ -1,0 +1,4 @@
+{"type":"close"}
+{"type":"frob"}
+{"type":"retry"}
+{"type":"turn","player":"character.wren","text":"Too late: this line is never read."}

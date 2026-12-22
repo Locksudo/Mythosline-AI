@@ -1,5 +1,5 @@
-{"type":"ready","viewer":"character.wren","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","turn":0,"status":[]}
-{"type":"ready","viewer":"character.ash","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false},"digest":"f9a3875026a2009b","turn":0,"status":[]}
+{"type":"ready","viewer":"character.wren","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"f9a3875026a2009b","turn":0,"opening":false,"waiting":null,"status":[]}
+{"type":"ready","viewer":"character.ash","protocol":3,"experience":"Serve Table","scene":"scene.alley","continued":false,"players":["character.wren","character.ash"],"budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"f9a3875026a2009b","turn":0,"opening":false,"waiting":null,"status":[]}
 {"type":"state","viewer":"character.wren","entities":{"character.ash":{"hunger":2,"name":"Ash"},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"clan":"Toreador","hunger":1,"name":"Wren","sensed":false},"scene.alley":{"mood":"quiet","title":"The Alley"}}}
 {"type":"state","viewer":"character.ash","entities":{"character.ash":{"clan":"Nosferatu","hunger":2,"name":"Ash","sensed":false},"character.marcus":{"hunger":1,"name":"Marcus"},"character.wren":{"hunger":1,"name":"Wren"},"scene.alley":{"mood":"quiet","title":"The Alley"}}}
 {"type":"turn_start","viewer":"character.wren","turn":1,"player":"character.wren","text":"I knock at the stage door."}
@@ -30,8 +30,8 @@
 {"type":"text","viewer":"character.ash","reply":3,"text":"piano "}
 {"type":"text","viewer":"character.wren","reply":3,"text":"stops."}
 {"type":"text","viewer":"character.ash","reply":3,"text":"stops."}
-{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The stage door stays shut, and somewhere inside a piano stops.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bcda91aabb419df0","status":[]}
-{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The stage door stays shut, and somewhere inside a piano stops.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bcda91aabb419df0","status":[]}
+{"type":"turn_end","viewer":"character.wren","turn":1,"narration":"The stage door stays shut, and somewhere inside a piano stops.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"bcda91aabb419df0","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":1,"narration":"The stage door stays shut, and somewhere inside a piano stops.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"bcda91aabb419df0","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
 {"type":"turn_start","viewer":"character.wren","turn":2,"player":"character.ash","text":"I let my senses open and watch the door."}
 {"type":"turn_start","viewer":"character.ash","turn":2,"player":"character.ash","text":"I let my senses open and watch the door."}
 {"type":"action","viewer":"character.ash","name":"action.sense","args":{"character":"character.ash"},"result":{"hunger":3,"successes":1},"rolls":[{"sides":10,"tag":"senses","dice":[7,2]}]}
@@ -63,8 +63,8 @@
 {"type":"text","viewer":"character.ash","reply":4,"text":"its "}
 {"type":"text","viewer":"character.wren","reply":4,"text":"breath."}
 {"type":"text","viewer":"character.ash","reply":4,"text":"breath."}
-{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Ash goes very still, and the alley seems to hold its breath.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bb08f9ca625f3d7a","status":[]}
-{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Ash goes very still, and the alley seems to hold its breath.","budget":{"used":0,"ceiling":null,"spent":false},"digest":"bb08f9ca625f3d7a","status":[]}
+{"type":"turn_end","viewer":"character.wren","turn":2,"narration":"Ash goes very still, and the alley seems to hold its breath.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"bb08f9ca625f3d7a","put_back":false,"usage":[{"role":"thinker","model":"","calls":3,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":2,"narration":"Ash goes very still, and the alley seems to hold its breath.","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"bb08f9ca625f3d7a","put_back":false,"usage":[{"role":"thinker","model":"","calls":3,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
 {"type":"turn_start","viewer":"character.wren","turn":3,"player":"character.wren","text":"I look up at the roof."}
 {"type":"turn_start","viewer":"character.ash","turn":3,"player":"character.wren","text":"I look up at the roof."}
 {"type":"change","viewer":"character.wren","entity":"scene.alley","value":"mood","to":"watched"}
@@ -98,11 +98,11 @@
 {"type":"text","viewer":"character.ash","reply":7,"text":"the"}
 {"type":"notice","viewer":"character.wren","kind":"cut_short","text":"The Storyteller's reply was cut short."}
 {"type":"notice","viewer":"character.ash","kind":"cut_short","text":"The Storyteller's reply was cut short."}
-{"type":"turn_end","viewer":"character.wren","turn":3,"narration":"Rain runs from the gutters, and Wren keeps looking up as the","budget":{"used":0,"ceiling":null,"spent":false},"digest":"a4b2a553d7c1bcba","status":[]}
-{"type":"turn_end","viewer":"character.ash","turn":3,"narration":"Rain runs from the gutters, and Wren keeps looking up as the","budget":{"used":0,"ceiling":null,"spent":false},"digest":"a4b2a553d7c1bcba","status":[]}
+{"type":"turn_end","viewer":"character.wren","turn":3,"narration":"Rain runs from the gutters, and Wren keeps looking up as the","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"a4b2a553d7c1bcba","put_back":false,"usage":[{"role":"thinker","model":"","calls":6,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":3,"narration":"Rain runs from the gutters, and Wren keeps looking up as the","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"a4b2a553d7c1bcba","put_back":false,"usage":[{"role":"thinker","model":"","calls":6,"fresh":0,"cached":0,"written":0,"output":0},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
 {"type":"turn_start","viewer":"character.wren","turn":4,"player":"character.ash","text":"I follow Wren's gaze."}
 {"type":"turn_start","viewer":"character.ash","turn":4,"player":"character.ash","text":"I follow Wren's gaze."}
 {"type":"notice","viewer":"character.wren","kind":"refused","text":"The Storyteller could not continue this turn."}
 {"type":"notice","viewer":"character.ash","kind":"refused","text":"The Storyteller could not continue this turn."}
-{"type":"turn_end","viewer":"character.wren","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"a4b2a553d7c1bcba","status":[]}
-{"type":"turn_end","viewer":"character.ash","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false},"digest":"a4b2a553d7c1bcba","status":[]}
+{"type":"turn_end","viewer":"character.wren","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"a4b2a553d7c1bcba","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
+{"type":"turn_end","viewer":"character.ash","turn":4,"narration":"","budget":{"used":0,"ceiling":null,"spent":false,"total":0},"digest":"a4b2a553d7c1bcba","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}

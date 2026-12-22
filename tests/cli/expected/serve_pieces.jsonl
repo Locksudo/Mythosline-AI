@@ -1,4 +1,4 @@
-{"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527","turn":0,"status":[]}
+{"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":500000,"spent":false,"total":0},"digest":"2ea1fc5317065527","turn":0,"opening":false,"waiting":null,"status":[]}
 {"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
 {"type":"turn_start","viewer":"character.vesna","turn":1,"player":"character.vesna","text":"I wake in the crypt."}
 {"type":"text","viewer":"character.vesna","reply":3,"text":"The "}
@@ -9,4 +9,4 @@
 {"type":"text","viewer":"character.vesna","reply":3,"text":"still.\n\nA "}
 {"type":"text","viewer":"character.vesna","reply":3,"text":"candle "}
 {"type":"text","viewer":"character.vesna","reply":3,"text":"gutters."}
-{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"The crypt is cold and still.\n\nA candle gutters.","budget":{"used":310,"ceiling":500000,"spent":false},"digest":"2ea1fc5317065527","status":[]}
+{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"The crypt is cold and still.\n\nA candle gutters.","budget":{"used":310,"ceiling":500000,"spent":false,"total":310},"digest":"2ea1fc5317065527","put_back":false,"usage":[{"role":"thinker","model":"","calls":2,"fresh":260,"cached":0,"written":0,"output":50},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}

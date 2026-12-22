@@ -1,0 +1,3 @@
+description = "A rest, with no dice."
+script = "rest.lua"
+audience = "everyone"

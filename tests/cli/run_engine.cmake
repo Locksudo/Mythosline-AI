@@ -11,9 +11,11 @@
 #   -DSTATS=ON         standard output must end in the two --stats lines, checked by their form
 #                      and then left out of the comparison, as their numbers vary
 #   -DSTATS_STDERR=ON  the same for standard error, where serve writes them (BRIEF-S3-05)
-#   -DSTART_FAILURE=ON serve could not start, for a reason whose text differs between platforms:
+#   -DSTART_FAILURE=<reason>
+#                      serve could not start, for a reason whose text differs between platforms:
 #                      standard error must be one line, and standard output one error of kind
-#                      failed holding it (BRIEF-S3-05); STDOUT and STDERR are not given with it
+#                      failed holding it (BRIEF-S3-05) and the reason's word (BRIEF-S7-10); STDOUT and
+#                      STDERR are not given with it
 #   -DABSENT=<path>    removed before the run, and must not exist after it
 #   -DAPI_KEY=<text>   ANTHROPIC_API_KEY for the run; only for a build without the Anthropic backend,
 #                      or for a run that stops before it could call the model (BRIEF-S6-05)
@@ -128,10 +130,10 @@ endif()
 if(NOT DEFINED STDERR)
     set(STDERR "")
 endif()
-if(START_FAILURE)
+if(DEFINED START_FAILURE)
     # The reason holds no quote and no backslash, so the JSON string is the line itself.
     if(err MATCHES "^([^\n\"\\]+)\n$")
-        set(wanted "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"${CMAKE_MATCH_1}\"}\n")
+        set(wanted "{\"type\":\"error\",\"kind\":\"failed\",\"text\":\"${CMAKE_MATCH_1}\",\"reason\":\"${START_FAILURE}\"}\n")
         if(NOT out STREQUAL wanted)
             string(APPEND failed "standard output is not one error of kind failed holding standard error's line\n"
                    "--- actual ---\n${out}--- end ---\n")

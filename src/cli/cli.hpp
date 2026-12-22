@@ -20,6 +20,7 @@
 #include "engine/game.hpp"
 #include "engine/model.hpp"
 #include "engine/problem.hpp"
+#include "engine/save.hpp"
 #include "engine/session.hpp"
 #include "roles.hpp"
 
@@ -231,16 +232,35 @@ struct ServeOptions {
 // Never throws. Returns the exit code.
 int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err);
 
+// Why a session cannot start (design section 15, D-113; BRIEF-S7-10, choice 8), for a front-end to act
+// on: each has one fixed word, the `reason` of the failed error sent in place of ready, whose text is
+// for people.
+enum class StartReason {
+    Experience,         // the experience is not there, or has problems
+    ExperienceChanged,  // its files are not the ones the save was made with
+    SaveOlder,          // the save is in a format older than this engine plays
+    SaveNewer,          // the save is in a format newer than this engine knows
+    SaveOpen,           // another program has the save open
+    SaveUnreadable,     // the save is damaged, or is not a save
+    NoKey,              // ANTHROPIC_API_KEY is not set
+    TestCase,           // --scripted names no test case, one with problems, or one that cannot be served
+    Other,              // anything else, a build with no Anthropic backend included
+};
+const char* reason_word(StartReason reason);  // such as "experience_changed"
+// The reason a save that cannot be used gives, from SaveError::why.
+StartReason reason_of(SaveProblem problem);
+
 // A serve session that cannot start for `reason`, found before run_serve is called (main.cpp's
-// paths from the command line): the reason on `err` and one error of kind failed on `out`, as
-// run_serve answers a start failure of its own. Never throws. Returns 1.
-int serve_not_started(Output& out, Output& err, const std::string& reason) noexcept;
+// paths from the command line): `text` on `err` and one error of kind failed on `out`, as run_serve
+// answers a start failure of its own. Never throws. Returns 1.
+int serve_not_started(Output& out, Output& err, StartReason reason, const std::string& text) noexcept;
 
 // The message loop once the session is made, at protocol 3: sends ready and state; plays a new
 // session's opening, when Session::needs_opening (BRIEF-S6-13); then plays a turn for each turn
-// message and records or rewrites a turn for each correct message (BRIEF-S6-14), until the input
-// ends or a close message has been answered with the closing (returns 0), or the session fails
-// (returns 1).
+// message, records or rewrites a turn for each correct message (BRIEF-S6-14) and plays the turn that
+// waits again for each retry message (BRIEF-S7-10), until the input ends or a closing has been played
+// (returns 0), or the session fails (returns 1). A turn that is put back, an opening or a closing
+// included, ends nothing.
 // Every message but an error is sent once to each player who may see it (design section 17), in the
 // order of game.players, naming that player as its viewer. If `slowest` is not null, raises it to
 // the longest turn. Tests run it with the scripted backend.

@@ -1,1 +1,1 @@
-{"type":"error","kind":"failed","text":"this build has no Anthropic backend (it was built with ENGINE_ANTHROPIC=OFF)"}
+{"type":"error","kind":"failed","text":"this build has no Anthropic backend (it was built with ENGINE_ANTHROPIC=OFF)","reason":"other"}

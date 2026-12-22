@@ -1,1 +1,1 @@
-{"type":"error","kind":"failed","text":"'fixtures/budget/scenes/tests/fold.toml' is not a test case of the experience"}
+{"type":"error","kind":"failed","text":"'fixtures/budget/scenes/tests/fold.toml' is not a test case of the experience","reason":"test_case"}

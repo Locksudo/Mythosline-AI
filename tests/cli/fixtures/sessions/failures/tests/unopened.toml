@@ -1,5 +1,5 @@
 # An opening that fails and is not played again (BRIEF-S7-09): nothing can follow it but its retry, whose
-# call fails too. mythosline serve --scripted ends its run at the first of the two.
+# call fails too. mythosline serve --scripted leaves the opening waiting after the first of the two.
 seed = 7
 
 [opening]

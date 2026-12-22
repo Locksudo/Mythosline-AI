@@ -1,13 +1,13 @@
-{"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":1000,"spent":false},"digest":"2ea1fc5317065527","turn":0,"status":[]}
+{"type":"ready","viewer":"character.vesna","protocol":3,"experience":"Serve Crypt","scene":"scene.crypt","continued":false,"players":["character.vesna"],"budget":{"used":0,"ceiling":1000,"spent":false,"total":0},"digest":"2ea1fc5317065527","turn":0,"opening":false,"waiting":null,"status":[]}
 {"type":"state","viewer":"character.vesna","entities":{"character.vesna":{"disciplines":["Auspex","Fortitude"],"fed":false,"haven":"scene.crypt","hunger":3,"name":"Vesna","victims":[]},"scene.crypt":{"cast":["character.vesna"],"mood":"still","title":"The Crypt"}}}
 {"type":"turn_start","viewer":"character.vesna","turn":1,"player":"character.vesna","text":"I wait."}
 {"type":"text","viewer":"character.vesna","reply":2,"text":"Time "}
 {"type":"text","viewer":"character.vesna","reply":2,"text":"passes."}
-{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"Time passes.","budget":{"used":700,"ceiling":1000,"spent":false},"digest":"2ea1fc5317065527","status":[]}
+{"type":"turn_end","viewer":"character.vesna","turn":1,"narration":"Time passes.","budget":{"used":700,"ceiling":1000,"spent":false,"total":700},"digest":"2ea1fc5317065527","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":600,"cached":0,"written":0,"output":100},{"role":"narrator","model":"","calls":1,"fresh":0,"cached":0,"written":0,"output":0}],"flags":0,"status":[]}
 {"type":"turn_start","viewer":"character.vesna","turn":2,"player":"character.vesna","text":"I ring the bell."}
 {"type":"change","viewer":"character.vesna","entity":"scene.crypt","value":"mood","to":"tense"}
 {"type":"notice","viewer":"character.vesna","kind":"budget_spent","text":"The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."}
-{"type":"turn_end","viewer":"character.vesna","turn":2,"narration":"","budget":{"used":1000,"ceiling":1000,"spent":true},"digest":"139b12181d0be822","status":[]}
+{"type":"turn_end","viewer":"character.vesna","turn":2,"narration":"","budget":{"used":1000,"ceiling":1000,"spent":true,"total":1000},"digest":"139b12181d0be822","put_back":false,"usage":[{"role":"thinker","model":"","calls":1,"fresh":200,"cached":0,"written":0,"output":100}],"flags":0,"status":[]}
 {"type":"turn_start","viewer":"character.vesna","turn":3,"player":"character.vesna","text":"I ring it again."}
 {"type":"notice","viewer":"character.vesna","kind":"budget_spent","text":"The session's model budget is spent: the Storyteller cannot be called again until the budget is raised."}
-{"type":"turn_end","viewer":"character.vesna","turn":3,"narration":"","budget":{"used":1000,"ceiling":1000,"spent":true},"digest":"139b12181d0be822","status":[]}
+{"type":"turn_end","viewer":"character.vesna","turn":3,"narration":"","budget":{"used":1000,"ceiling":1000,"spent":true,"total":1000},"digest":"139b12181d0be822","put_back":false,"usage":[],"flags":0,"status":[]}
