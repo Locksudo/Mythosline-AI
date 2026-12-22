@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -152,8 +152,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-012: How does the app reach a session it hosts?
 
-- **Status:** open
-- **Notes:** When hosting, the relay starts the engine and holds its input and output (D-049). Today it prints join links and flags as text for a person to read, takes `/close` as a typed line, does not say who has joined, and offers the host's own seat only over HTTP. For the decision turn: A, the relay gains a host's channel: started in that mode, it speaks JSON lines to the app, carrying the links, who joins and leaves, flags, and the messages of the host's own seat, so that the app uses one protocol for solo play and hosting (an engine-side change, N6); B, the app joins its own table over HTTP as a browser does, and picks the links and flags out of the relay's printed text (no engine-side change, but two ways of talking, and text that breaks when reworded); C, the app takes the relay's place and serves the guests itself (a second relay to build and test, and Qt's own HTTP server module is GPL only). Recommended: A. This entry chooses the way in. Whether the engine's side is built in stage 7 or with AP4, the first app stage to use it, is part of D-113.
+- **Status:** settled
+- **Chosen:** A: through a host's channel in the relay. The app starts the relay in a mode of its own, and the two exchange JSON lines over the relay's standard input and output, as the app and the engine do in solo play. The channel carries to the app the join links, who joins and leaves, narration flags, errors, and the messages addressed to the host's own player character; it takes from the app that character's lines and corrections, and the closing of the session.
+- **Why:** The app then uses nearly the same code for solo play and for hosting, and learns things it cannot learn today, above all who has joined. Guests notice no difference.
+- **Options rejected:** B, the app joins its own table over HTTP as a browser does, and picks the links and flags out of the relay's printed text (no change to the relay, but a second way of talking, no sight of who has joined, and text that breaks when reworded); C, the app takes the relay's place and serves the guests itself (a second relay to build, secure and test, and Qt's own HTTP server module is GPL only). Cost accepted: a change to the relay, with its own tests. Closes off hosting from the app without the relay beside it.
+- **Depends on:** A-002, A-005, D-049, D-063, D-065, D-082
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. When hosting, the relay starts the engine and holds its input and output (D-049). Before this change it prints join links and flags as text for a person to read, takes `/close` as a typed line, does not say who has joined, and offers the host's own seat only over HTTP. The relay's side is N6. The relay belongs to the engine's design (`DESIGN.md` section 19), so its change takes an engine decision: whether it is built in stage 7 or with AP4, the first app stage to use it, is part of D-113. For the brief: the channel must leave guests' seats, keys and links as they are, and a host who names no seat of their own must still be able to host.
 
 ## A-013: Where does the app get a chronicle's story, records and cards?
 
