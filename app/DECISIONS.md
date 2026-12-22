@@ -162,8 +162,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-013: Where does the app get a chronicle's story, records and cards?
 
-- **Status:** open
-- **Notes:** A save is plain text, but its log holds the Storyteller's private briefs and each player's whispers beside the story. For the decision turn: A, the app asks the engine, through a new command that reads a save and sends only what a given viewer may see, with no key and no model call (an engine-side change, N1 and N2); B, the app reads the save's files itself (works today, but copies the engine's visibility rules into a second program and breaks when the save format changes); C, the app shows only what a running session sends (no engine-side change, but no story so far after a restart, and no looking without playing, since starting the engine on a closed session plays the next opening turn). Recommended: A.
+- **Status:** settled
+- **Chosen:** A: from the engine. A new engine command reads a save and hands over only what a given viewer may see: the story so far, session records, cards, corrections, and whether a session is open. It needs no key, rolls no dice, calls no model and changes nothing in the save.
+- **Why:** The engine stays the one place that decides who may see what, and the one program that knows the save format. The text client and the relay's page could use the same command.
+- **Options rejected:** B, the app reads the save's files itself (needs nothing from the engine, but copies its visibility rules into a second program, where a mistake shows a secret, and breaks when the save format changes); C, the app shows only what a running session sends (nothing new in the engine, but no story so far after a restart, and no looking back without playing, since starting the engine on a closed session plays the next opening turn). Cost accepted: a new engine command to design and test. Closes off looking at a chronicle in the app without the engine beside it.
+- **Depends on:** A-003, A-005, D-013, D-014, D-078
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. A save is plain text, but its log holds the Storyteller's private briefs and each player's whispers beside the story. The engine's side is N1 and N2, and whether stage 7 builds it is part of D-113. AP3 needs it. Which views the command offers follows from A-014.
 
 ## A-014: May a player see the Storyteller's material?
 
