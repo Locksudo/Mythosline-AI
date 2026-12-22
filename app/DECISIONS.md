@@ -222,8 +222,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-019: How is the app divided, and how is it tested without a person at the screen?
 
-- **Status:** open
-- **Notes:** Proposed: a part with no windows (starting programs, the protocol, the state of a session, the list of saves) and a thin part that draws it. The first is tested by CTest, the test runner the project already uses, against `engine serve --scripted`, comparing state digests. The second is tested lightly with Qt's own test module on its "offscreen" display, which needs no screen, and by a short check played by hand. For the decision turn: whether the automated checks build the app on every push, which means installing Qt each time, or only when `app/` or the protocol changes. Recommended: the second.
+- **Status:** settled
+- **Chosen:** A: two parts, checked when it matters. One part has no windows: it starts the engine or the relay, handles the messages, and keeps the state of the session and the list of saves. A thin second part draws the screens. The first is tested by CTest, the test runner the project already uses, against `engine serve --scripted`, comparing state digests, with no key and no cost. The screens get light automatic tests with Qt's own test module on its "offscreen" display, which needs no screen, and a short check played by hand. The automated checks on GitHub build the app only when the app, the engine's messages or the relay change.
+- **Why:** Coding agents will build most of the app, and an agent cannot judge a window by eye, so the more of the app that runs without one, the more an agent can prove by itself. Building the app only when needed keeps Qt away from most engine changes.
+- **Options rejected:** B, the same two parts, built on every push (every engine change waits for Qt to install and the app to build, on both platforms); C, one part, with the screens checked by hand (less structure at first, but most mistakes would show only in use). Cost accepted: a list of which files count, and an engine change outside that list could break the app unnoticed until the app is next built. Closes off nothing; moving to B later is a small change.
+- **Depends on:** A-005, A-006, A-012, A-016, A-017, D-042
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. The first AP1 brief names the files that count.
 
 ## A-020: How are the app's screens arranged?
 
