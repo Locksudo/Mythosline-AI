@@ -4,14 +4,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "engine/dice.hpp"
 #include "engine/game.hpp"
 #include "engine/model.hpp"
+#include "engine/save.hpp"
 #include "engine/schema.hpp"
 #include "engine/script_host.hpp"
 #include "engine/session.hpp"
@@ -335,5 +338,63 @@ std::string set_value_json();                            // {"ok":true}
 std::string whisper_json();                              // {"ok":true}
 std::string create_json(const std::string& id);          // {"ok":true,"id":...}
 std::string look_json(const std::string& text);          // {"ok":true,"text":...}
+
+// ---- Reading a save (read_save.cpp; BRIEF-S7-12) ----
+
+// The game's entities as the files start them.
+Store initial_store(const Game& game);
+
+// Whether `id` names a scene in `store`.
+bool is_scene(const Store& store, const std::string& id);
+
+// The scene to play in after `before` (BRIEF-S6-04, choice 7): the scene the store names, where the
+// game names a scene value and it names a scene; else `before`, unchanged.
+std::string scene_after(const Game& game, const Store& store, const std::string& before);
+
+// a + b, held at the largest 64-bit count instead of overflowing: a save may hold any count up to it.
+std::int64_t plus(std::int64_t a, std::int64_t b);
+
+// What the call of a usage line used in all: its whole prompt and its reply.
+std::int64_t tokens_of(const LogRecord& usage);
+
+// The latest turn's replay point (BRIEF-S6-14, choice 4), as a save holds it: just after the turn's first
+// line and its fold, where a correction plays it again from.
+struct SavedPoint {
+    std::size_t position = 0;         // the log position
+    Store store;                      // and the dice, as they were there
+    Dice dice{};
+    WaitingTurn::Kind kind = WaitingTurn::Kind::Player;
+    std::string scene{};              // the scene the turn was played in
+    std::vector<std::string> told{};  // what the turn's thinker was told under "Told since the last turn"
+    std::string last_record{};        // the last entity made of the record kind before the turn
+};
+
+// A session as it stood when the last line of its save was written: all that Session::resume and
+// read_chronicle need of the log and the snapshots.
+struct SavedSession {
+    Store store;
+    Dice dice{};
+    std::string scene{};
+    std::vector<PlayedTurn> transcript{};
+    std::string summary{};
+    std::size_t folded = 0;             // turns of `transcript` the summary covers, from the first
+    int latest_turn = 0;
+    std::optional<WaitingTurn> waiting{};
+    bool session_open = false;
+    bool closing_made_record = false;   // the latest turn is a closing that made an entity of the record kind
+    std::string last_record{};          // the last entity made of the record kind; empty if none
+    std::set<std::string> began_with{};     // the entities there were when the latest session began
+    std::optional<std::string> system{};    // the system text built then; none before the first opening
+    std::vector<std::string> told{};        // what the next turn tells the Storyteller
+    std::optional<std::int64_t> last_reported{};  // input + output of the thinker's last call
+    std::size_t last_fresh_bytes = 0;       // size of the last turn's fresh part
+    std::int64_t tokens_total = 0;          // the whole save's
+    std::int64_t tokens_used = 0;           // what the ceiling counts (BRIEF-S7-08, choice 4)
+    std::optional<SavedPoint> point{};      // when the session can restore it
+};
+
+// Reads the session `saved` holds. Throws SaveError, as Session::resume says it does, when the save was
+// made from other experience files or does not replay exactly.
+SavedSession read_saved(const Game& game, const LoadedSave& saved);
 
 }  // namespace engine::session_detail
