@@ -1,4 +1,4 @@
-Revision: 6
+Revision: 7
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -8,7 +8,9 @@ This log records every design decision for the app, in the order the decisions w
 
 - **A-numbers** (A-001 onwards) are the app's decisions. **D-numbers** and **R-numbers** are the engine's decisions and fixed requirements, in `DECISIONS.md` and `DESIGN.md` at the top of the repository.
 - **AP1 to AP7** are the app's build stages, set out in A-011. "Stage 7" and the like, without "AP", are the engine's stages (D-069, D-109).
-- **N-numbers** (N1 to N9) are things the app needs from the engine that the engine does not have today. They are listed in `notes/app-protocol-needs.md` in the project files, and described here wherever they matter.
+- **N-numbers** (N1 to N9) are things the app asked of the engine. Eight are in the engine's approved design for its stage 7 (D-113, D-124), and N6 is deferred (D-118); section 14 of `app/DESIGN.md` lists them.
+
+**Names.** On 2026-12-22 the project was named Mythosline-AI, and the engine's programs `mythosline`, `mythosline-client` and `mythosline-relay` (D-117). Entries settled before that call them `engine`, `engine-client` and `engine-relay`.
 
 Statuses: open; settled; deferred until AP N; to reconfirm (A-xxx superseded); superseded by A-xxx.
 
@@ -158,7 +160,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 - **Options rejected:** B, the app joins its own table over HTTP as a browser does, and picks the links and flags out of the relay's printed text (no change to the relay, but a second way of talking, no sight of who has joined, and text that breaks when reworded); C, the app takes the relay's place and serves the guests itself (a second relay to build, secure and test, and Qt's own HTTP server module is GPL only). Cost accepted: a change to the relay, with its own tests. Closes off hosting from the app without the relay beside it.
 - **Depends on:** A-002, A-005, D-049, D-063, D-065, D-082
 - **To verify:** none
-- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. When hosting, the relay starts the engine and holds its input and output (D-049). Before this change it prints join links and flags as text for a person to read, takes `/close` as a typed line, does not say who has joined, and offers the host's own seat only over HTTP. The relay's side is N6. The relay belongs to the engine's design (`DESIGN.md` section 19), so its change takes an engine decision: whether it is built in stage 7 or with AP4, the first app stage to use it, is part of D-113. For the brief: the channel must leave guests' seats, keys and links as they are, and a host who names no seat of their own must still be able to host.
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. When hosting, the relay starts the engine and holds its input and output (D-049). Before this change it prints join links and flags as text for a person to read, takes `/close` as a typed line, does not say who has joined, and offers the host's own seat only over HTTP. The relay's side is N6. The relay belongs to the engine's design (`DESIGN.md` section 19), so its change takes an engine decision: whether it is built in stage 7 or with AP4, the first app stage to use it, is part of D-113. For the brief: the channel must leave guests' seats, keys and links as they are, and a host who names no seat of their own must still be able to host. Added later on 2026-12-22: the engine defers the relay's side to its stage 8, to be settled and built with AP4 (D-118).
 
 ## A-013: Where does the app get a chronicle's story, records and cards?
 
@@ -168,7 +170,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 - **Options rejected:** B, the app reads the save's files itself (needs nothing from the engine, but copies its visibility rules into a second program, where a mistake shows a secret, and breaks when the save format changes); C, the app shows only what a running session sends (nothing new in the engine, but no story so far after a restart, and no looking back without playing, since starting the engine on a closed session plays the next opening turn). Cost accepted: a new engine command to design and test. Closes off looking at a chronicle in the app without the engine beside it.
 - **Depends on:** A-003, A-005, D-013, D-014, D-078
 - **To verify:** none
-- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. A save is plain text, but its log holds the Storyteller's private briefs and each player's whispers beside the story. The engine's side is N1 and N2, and whether stage 7 builds it is part of D-113. AP3 needs it. Which views the command offers follows from A-014.
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. A save is plain text, but its log holds the Storyteller's private briefs and each player's whispers beside the story. The engine's side is N1 and N2, and whether stage 7 builds it is part of D-113. AP3 needs it. Which views the command offers follows from A-014. Added later on 2026-12-22: the command is `mythosline chronicle`, built in the engine's stage 7 (D-113). It refuses a save whose experience's files have changed, or that is in an older format, so such a save is carried over before it can be read (D-092).
 
 ## A-014: May a player see the Storyteller's material?
 
@@ -178,7 +180,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 - **Options rejected:** A, the player's view only (no spoilers, but the V5 starter's session records could never be shown, and a flag could say only that there is one); C, everything shown to whoever runs the app (the simplest to build, but it spoils the user's own game). Cost accepted: two views to build and test, and both offered by the engine's new command (A-013). Closes off nothing.
 - **Depends on:** A-002, A-003, A-012, A-013, D-014, D-082
 - **To verify:** none
-- **Notes:** Settled on 2026-12-22: the user's answer "B", the option recommended, with its limit to the chronicle screen and to flags as put to them. What A-002 and A-003 put on screen could otherwise spoil a game for the person playing it: session records in the V5 starter are seen by the Storyteller only, cards hold values only the Storyteller sees, and a flag names the very words that may be a secret. The live messages of a session need no change, since they are already filtered for each viewer and flags already reach the front-end. The engine today sends no viewer the whole state (D-014, `DESIGN.md` section 17), so offering a Storyteller's view from the command of N1 needs an engine decision, with D-113. Guests at a hosted session are unaffected.
+- **Notes:** Settled on 2026-12-22: the user's answer "B", the option recommended, with its limit to the chronicle screen and to flags as put to them. What A-002 and A-003 put on screen could otherwise spoil a game for the person playing it: session records in the V5 starter are seen by the Storyteller only, cards hold values only the Storyteller sees, and a flag names the very words that may be a secret. The live messages of a session need no change, since they are already filtered for each viewer and flags already reach the front-end. The engine today sends no viewer the whole state (D-014, `DESIGN.md` section 17), so offering a Storyteller's view from the command of N1 needs an engine decision, with D-113. Guests at a hosted session are unaffected. Added later on 2026-12-22: the engine's stage 7 gives the Storyteller's view as `mythosline chronicle --storyteller` (D-113), and only on the machine that holds the save.
 
 ## A-015: How does the app draw a character sheet for a ruleset it does not know?
 
@@ -188,7 +190,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 - **Options rejected:** C, a plain list of names and numbers, as the relay's page shows (nothing new in the engine, but hard to read as a sheet). Cost accepted: an addition to the engine, and related numbers stay on separate lines. Closes off nothing.
 - **Depends on:** A-003, A-005, R-4, D-006, D-014
 - **To verify:** none
-- **Notes:** Settled on 2026-12-22: asked to choose between A, B and C, with A including the deferral of B, the user answered '"A" includes deferring B.', read as A with B deferred. The engine is system-agnostic (R-4), so a sheet for V5 cannot be built into the app, and today's `state` message gives names and values without their limits or order. A V5 Health track is three numbers (size, superficial damage, aggravated damage), which this shows as three lines; a d20 character's current and maximum hit points show as two. The engine's side is N3, and whether stage 7 builds it is part of D-113. The forms of AP7 (A-027) use the same description.
+- **Notes:** Settled on 2026-12-22: asked to choose between A, B and C, with A including the deferral of B, the user answered '"A" includes deferring B.', read as A with B deferred. The engine is system-agnostic (R-4), so a sheet for V5 cannot be built into the app, and today's `state` message gives names and values without their limits or order. A V5 Health track is three numbers (size, superficial damage, aggravated damage), which this shows as three lines; a d20 character's current and maximum hit points show as two. The engine's side is N3, and whether stage 7 builds it is part of D-113. The forms of AP7 (A-027) use the same description. Added later on 2026-12-22: the description is printed by `mythosline describe`, built in the engine's stage 7 (D-113).
 
 ## A-016: Which of Qt's two interface kits does the app use?
 
@@ -290,6 +292,20 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
   The next step is the briefs for AP1, which can be written after the engine's stage 7 has settled its messages and names, and built after stage 7 is built (A-010).
 
+## A-031: Does the user approve `app/DESIGN.md` revision 3, which follows the engine's stage 7?
+
+- **Status:** open
+- **Notes:** Raised on 2026-12-22, when the engine's design for stage 7 was approved (D-124) and settled the names, messages and commands that the app builds on. Revision 2 of the app's design stands until this is settled. No decision is reopened. Revision 3 uses the new names, and rewrites sections 5, 7 and 14 around what the engine now gives. It makes seven choices that no entry covers, for approval with it:
+  1. *Try again*, for a turn the model never answered (A-021, item 7), moves from AP2 to AP1, because nothing else can be played while a session's opening waits (section 5).
+  2. While a turn waits, the user can try it again or type a new line, and is told that a new line drops the old one for good. Correcting an earlier turn is not offered until then (section 5).
+  3. At the token ceiling the app offers to close the session as well as to carry on with a higher one, since the ceiling now counts one session and the closing turn may pass it (D-112; section 5).
+  4. When an experience's files have changed, its old chronicle must be carried over before it can be played or read, which is the engine's rule. The app shows the engine's report first, asks, writes the new save beside the old one, and points the list at the new one (section 7).
+  5. The app checks the engine with `mythosline --version` before it starts anything (section 5).
+  6. Until A-026 the program is called `mythosline-app`, in place of `engine-app` (A-029, item 3); the build option stays `ENGINE_APP` (section 3).
+  7. The app's own files are under the MIT licence, as the rest of the repository is (D-120, which left this to this log; section 3).
+
+  Once approved, the next step is the briefs for AP1.
+
 ## A-028: May an experience supply a layout for the character sheet?
 
 - **Status:** deferred until AP3
@@ -313,7 +329,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 ## A-024: How does the workbench behave when files change under it, and when an edit would strand a save?
 
 - **Status:** deferred until AP5
-- **Notes:** Several AI agents may be writing the same experience on disk while it is open in the app (R-6), and each part has an owner (D-019). The app must not overwrite their work or hide it. An edit also stops every save of that experience from loading (D-007), until the engine decides otherwise (D-092, stage 7).
+- **Notes:** Several AI agents may be writing the same experience on disk while it is open in the app (R-6), and each part has an owner (D-019). The app must not overwrite their work or hide it. An edit also stops every save of that experience from loading (D-007), until the engine decides otherwise (D-092, stage 7). D-092 was settled on 2026-12-22: `mythosline carry` writes a new save that fits the changed files and leaves the old one.
 
 ## A-025: How is the app packaged?
 
@@ -323,7 +339,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 ## A-026: What is the app called?
 
 - **Status:** deferred until AP6
-- **Notes:** It should follow the engine's own name, which is open as D-067 in stage 7. Until then it is "the app".
+- **Notes:** It should follow the engine's own name, which is open as D-067 in stage 7. Until then it is "the app". The engine's name was settled on 2026-12-22: Mythosline-AI, with programs called `mythosline`, `mythosline-client` and `mythosline-relay` (D-117).
 
 ## A-027: How do the forms work?
 
