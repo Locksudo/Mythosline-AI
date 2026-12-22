@@ -1,6 +1,6 @@
-Revision: 3
+Revision: 4
 
-Status: Draft
+Status: Approved (A-031)
 
 # Design: the desktop app for Mythosline-AI
 

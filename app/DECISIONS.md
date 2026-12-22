@@ -1,4 +1,4 @@
-Revision: 7
+Revision: 8
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -294,8 +294,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-031: Does the user approve `app/DESIGN.md` revision 3, which follows the engine's stage 7?
 
-- **Status:** open
-- **Notes:** Raised on 2026-12-22, when the engine's design for stage 7 was approved (D-124) and settled the names, messages and commands that the app builds on. Revision 2 of the app's design stands until this is settled. No decision is reopened. Revision 3 uses the new names, and rewrites sections 5, 7 and 14 around what the engine now gives. It makes seven choices that no entry covers, for approval with it:
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-12-22, at `app/DESIGN.md` revision 3, with the seven choices listed in the notes.
+- **Why:** The design now uses the engine's own names, messages and commands, so AP1's briefs can quote it. No decision was reopened.
+- **Options rejected:** none put; the user was asked to approve it or name what to change.
+- **Depends on:** A-012 to A-015, A-021, A-029, D-092, D-110, D-112, D-113, D-117, D-118, D-120, D-124
+- **To verify:** none here. What the build still has to show is on A-007 and A-018.
+- **Notes:** Settled on 2026-12-22: the user's answer "LGTM" in the project chat, to a post that gave the seven choices. Raised the same day, when the engine's design for stage 7 was approved (D-124) and settled the names, messages and commands that the app builds on. It replaces A-029's approval of revision 1 for the parts it changes: the names, and sections 5, 7 and 14. Revision 4 changes the status line only. The seven choices that no entry covers, approved with it:
   1. *Try again*, for a turn the model never answered (A-021, item 7), moves from AP2 to AP1, because nothing else can be played while a session's opening waits (section 5).
   2. While a turn waits, the user can try it again or type a new line, and is told that a new line drops the old one for good. Correcting an earlier turn is not offered until then (section 5).
   3. At the token ceiling the app offers to close the session as well as to carry on with a higher one, since the ceiling now counts one session and the closing turn may pass it (D-112; section 5).
@@ -304,7 +309,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   6. Until A-026 the program is called `mythosline-app`, in place of `engine-app` (A-029, item 3); the build option stays `ENGINE_APP` (section 3).
   7. The app's own files are under the MIT licence, as the rest of the repository is (D-120, which left this to this log; section 3).
 
-  Once approved, the next step is the briefs for AP1.
+  The next step is the briefs for AP1. They are written now, and built after the engine's stage 7 is built (A-010).
 
 ## A-028: May an experience supply a layout for the character sheet?
 
