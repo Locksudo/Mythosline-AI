@@ -1,13 +1,28 @@
-![Dark Pack](dark-pack-logo.png)
+<p align="center">
+  <img src="dark-pack-logo.png" alt="Dark Pack" width="200">
+</p>
 
-Portions of the materials are the copyrights and trademarks of Paradox Interactive AB, and are used with permission. All rights reserved. For more information please visit worldofdarkness.com.
+# World of Darkness material
 
-This is not official World of Darkness material.
+> Portions of the materials are the copyrights and trademarks of Paradox Interactive AB, and are used with permission. All rights reserved. For more information please visit worldofdarkness.com.
 
-The three examples, [v5_sample](v5_sample/), [v5_coterie](v5_coterie/) and
-[v5_starter](v5_starter/), may not be used commercially, nor may the copies of their material in
-[tests/](../tests/). This notice covers those copies too.
+**This is not official World of Darkness material.**
 
-Their rules are written in this project's own words.
+## What this notice covers
 
-The agreement: <https://www.paradoxinteractive.com/games/world-of-darkness/community/dark-pack-agreement>
+| Where | What it is |
+|---|---|
+| [v5_sample](v5_sample/) | One scene for one player, at the gate of Elysium |
+| [v5_coterie](v5_coterie/) | The same scene for two players |
+| [v5_starter](v5_starter/) | A blank chronicle for one player |
+| [tests/](../tests/) | Copies of their material that the engine's tests use |
+
+The engine and its own files are under the [MIT licence](../LICENSE), which does not cover this
+material.
+
+## Using it
+
+- None of it may be used commercially.
+- The rules in it are written in this project's own words.
+- It is used under Paradox Interactive's
+  [Dark Pack agreement](https://www.paradoxinteractive.com/games/world-of-darkness/community/dark-pack-agreement).
