@@ -1,0 +1,2 @@
+description = "The travellers set out: a twenty-sided die for the weather, foul on 5 or less. Returns weather."
+script = "set_out.lua"

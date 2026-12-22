@@ -1,0 +1,11 @@
+# A place on the road.
+creatable = true
+index = "title"
+
+[values.title]
+kind = "text"
+
+[values.present]
+kind = "list"
+items = "reference"
+default = []

@@ -1,0 +1,123 @@
+{
+  "log_position": 83,
+  "rng": {"state":"825274bd53bc1e97","inc":"000000000000006d"},
+  "entities": {
+    "camp_log.first": {
+      "kind": "camp_log",
+      "values": {
+        "title": "The ford and the mill"
+      }
+    },
+    "character.mira": {
+      "kind": "character",
+      "values": {
+        "bound_for": "scene.ford",
+        "hit_points": 7,
+        "knacks": ["action.roll","action.count"],
+        "luck": 1,
+        "might": 2,
+        "mood": "",
+        "name": "Mira",
+        "oath": "To see the sea before winter.",
+        "pack": [{"ref":"item.rope"},{"ref":"item.map"},{"ref":"item.lantern"}],
+        "purse": 310,
+        "scars": 1,
+        "tale": "She crossed the ford in flood with the lantern in her teeth, crying \"Allée!\" all the way."
+      }
+    },
+    "character.tam": {
+      "kind": "character",
+      "values": {
+        "bound_for": "the old mill",
+        "hit_points": 10,
+        "knacks": ["action.juggle"],
+        "luck": 0,
+        "might": 2,
+        "mood": "cheerful against all reason",
+        "name": "Tam",
+        "oath": "",
+        "pack": [{"ref":"item.lantern"}],
+        "purse": 25,
+        "scars": 0,
+        "tale": ""
+      }
+    },
+    "item.lantern": {
+      "kind": "item",
+      "values": {
+        "label": "a horn lantern"
+      }
+    },
+    "item.map": {
+      "kind": "item",
+      "values": {
+        "label": "a map of the salt road"
+      }
+    },
+    "item.rope": {
+      "kind": "item",
+      "values": {
+        "label": "a coil of rope"
+      }
+    },
+    "journey.main": {
+      "kind": "journey",
+      "values": {
+        "day": 2,
+        "scene": {"ref":"scene.mill"},
+        "weather": "clear"
+      }
+    },
+    "pledge.salt": {
+      "kind": "pledge",
+      "values": {
+        "made_by": {"ref":"character.tam"},
+        "sealed_with": "wax",
+        "words": "A sack of salt by spring.",
+        "worth": 80
+      }
+    },
+    "ruling.tolls": {
+      "kind": "ruling",
+      "values": {
+        "applies_to": ["action.roll"],
+        "words": "A toll is haggled over once, not twice."
+      }
+    },
+    "rumour.salt": {
+      "kind": "rumour",
+      "values": {
+        "heard": false,
+        "words": "There is no salt left in the hills."
+      }
+    },
+    "rumour.toll": {
+      "kind": "rumour",
+      "values": {
+        "heard": true,
+        "words": "The toll at the ford has doubled."
+      }
+    },
+    "scene.ford": {
+      "kind": "scene",
+      "values": {
+        "present": [{"ref":"character.mira"},{"ref":"character.tam"}],
+        "title": "The ford"
+      }
+    },
+    "scene.inn": {
+      "kind": "scene",
+      "values": {
+        "present": [{"ref":"character.mira"},{"ref":"character.tam"}],
+        "title": "The inn at the last well"
+      }
+    },
+    "scene.mill": {
+      "kind": "scene",
+      "values": {
+        "present": [{"ref":"character.tam"}],
+        "title": "The old mill"
+      }
+    }
+  }
+}

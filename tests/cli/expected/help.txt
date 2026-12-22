@@ -6,6 +6,7 @@ usage: mythosline validate <experience> [--only <directory>] [--strict]
        mythosline snapshot <experience>
        mythosline owns <experience> --as <owner> [--since <snapshot>]
        mythosline corrections <save>
+       mythosline carry <experience> --from <save> [--to <new save>]
        mythosline --help
 
 validate  check an experience without running it; each problem is printed as
@@ -29,6 +30,10 @@ corrections
           list every correction recorded in a save, by turn: who made it, its note and
           whether it played the turn again; and every narration flag, as a candidate
           correction. It reads the save alone and changes nothing
+carry     make a new save from an old one, so that a chronicle goes on after its experience's
+          files, or the save format, have changed: what play changed is kept, and the rest
+          comes from the files as they now stand. It prints what is missing, left out, or kept
+          against a changed file. The old save is only read
 
 --only <directory>    validate: report only the problems in files under this directory
                       of the experience; test: run only the test cases under it
@@ -55,6 +60,9 @@ corrections
                       owners table names it
 --since <snapshot>    owns: take as changed every file added, removed or changed since this
                       snapshot, instead of reading the paths from standard input
+--from <save>         carry: the save to carry over
+--to <new save>       carry: where the new save is written, a directory that does not exist or is
+                      empty; without it, carry only prints its report
 
 The roles, in play and serve: the thinker plays the turn and calls the tools, the narrator writes
 what the players read, and the summary folds old turns into the session's summary. --model,
@@ -62,4 +70,5 @@ what the players read, and the summary folds old turns into the session's summar
 role's own value wins.
 
 Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with
---strict, or a path outside the owner's part, 2 a usage error.
+--strict, a path outside the owner's part, or a save that cannot be carried over, 2 a usage
+error.

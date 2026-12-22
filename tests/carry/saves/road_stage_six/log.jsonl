@@ -1,0 +1,84 @@
+{"t":"opening","turn":1}
+{"t":"roll","count":1,"sides":20,"tag":"weather","dice":[1]}
+{"t":"op","op":"set","entity":"journey.main","value":"weather","arg":"foul"}
+{"t":"usage","call":"turn","input":800,"output":30}
+{"t":"brief","text":"Scene: scene.inn: The inn at the last well\nPresent: none\nPlayer: none (the session opens)\nResults:\n- action.set_out: {\"weather\":\"foul\"}\n\nBeat:\nThe two of you set out from the inn.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"The two of you set out from the inn."}
+{"t":"player","turn":2,"player":"character.mira","text":"I wade into the ford before the rain comes."}
+{"t":"usage","call":"turn","input":900,"output":90}
+{"t":"op","op":"adjust","entity":"character.mira","value":"hit_points","arg":-5}
+{"t":"op","op":"adjust","entity":"character.mira","value":"purse","arg":300}
+{"t":"op","op":"set","entity":"character.mira","value":"oath","arg":"To see the sea before winter."}
+{"t":"op","op":"add","entity":"character.mira","value":"pack","arg":{"ref":"item.map"}}
+{"t":"op","op":"add","entity":"character.mira","value":"pack","arg":{"ref":"item.lantern"}}
+{"t":"op","op":"set","entity":"character.mira","value":"bound_for","arg":"scene.ford"}
+{"t":"op","op":"add","entity":"character.mira","value":"knacks","arg":"action.count"}
+{"t":"op","op":"adjust","entity":"character.mira","value":"scars","arg":1}
+{"t":"op","op":"set","entity":"character.mira","value":"tale","arg":"She crossed the ford in flood with the lantern in her teeth, crying \"Allée!\" all the way."}
+{"t":"op","op":"adjust","entity":"character.mira","value":"luck","arg":1}
+{"t":"usage","call":"turn","input":1000,"output":40}
+{"t":"brief","text":"Scene: scene.inn: The inn at the last well\nPresent: none\nPlayer: character.mira: I wade into the ford before the rain comes.\nResults:\n- action.count: null\n- action.count: null\n- action.write: null\n- action.gain: null\n- action.gain: null\n- action.write: null\n- action.gain: null\n- action.count: null\n- action.write: null\n- action.count: null\n\nBeat:\nMira wades in.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Mira wades in."}
+{"t":"player","turn":3,"player":"character.tam","text":"I look for somewhere dry."}
+{"t":"usage","call":"turn","input":900,"output":90}
+{"t":"op","op":"adjust","entity":"character.tam","value":"luck","arg":1}
+{"t":"op","op":"adjust","entity":"character.tam","value":"luck","arg":-1}
+{"t":"op","op":"adjust","entity":"character.tam","value":"might","arg":1}
+{"t":"op","op":"set","entity":"character.tam","value":"mood","arg":"cheerful against all reason"}
+{"t":"op","op":"set","entity":"character.tam","value":"bound_for","arg":"the old mill"}
+{"t":"op","op":"add","entity":"character.tam","value":"knacks","arg":"action.juggle"}
+{"t":"op","op":"remove","entity":"character.tam","value":"pack","arg":{"ref":"item.rope"}}
+{"t":"op","op":"add","entity":"character.tam","value":"pack","arg":{"ref":"item.lantern"}}
+{"t":"op","op":"set","entity":"rumour.toll","value":"heard","arg":true}
+{"t":"op","op":"create","entity":"pledge.salt","kind":"pledge","values":{"made_by":{"ref":"character.tam"},"sealed_with":"wax","words":"A sack of salt by spring.","worth":80}}
+{"t":"op","op":"create","entity":"ruling.tolls","kind":"ruling","values":{"applies_to":["action.roll"],"words":"A toll is haggled over once, not twice."}}
+{"t":"op","op":"create","entity":"scene.mill","kind":"scene","values":{"present":[{"ref":"character.tam"}],"title":"The old mill"}}
+{"t":"op","op":"set","entity":"journey.main","value":"scene","arg":{"ref":"scene.mill"}}
+{"t":"whisper","player":"character.tam","text":"The miller knows your face."}
+{"t":"usage","call":"turn","input":1000,"output":40}
+{"t":"brief","text":"Scene: scene.inn: The inn at the last well\nPresent: none\nPlayer: character.tam: I look for somewhere dry.\nResults:\n- action.count: null\n- action.count: null\n- action.count: null\n- action.write: null\n- action.write: null\n- action.gain: null\n- action.lose: null\n- action.gain: null\n- action.write: null\n\nBeat:\nTam finds the mill.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Tam finds the mill."}
+{"t":"closing","turn":4}
+{"t":"op","op":"adjust","entity":"journey.main","value":"day","arg":1}
+{"t":"usage","call":"turn","input":900,"output":90}
+{"t":"op","op":"create","entity":"camp_log.first","kind":"camp_log","values":{"title":"The ford and the mill"}}
+{"t":"usage","call":"turn","input":1000,"output":40}
+{"t":"brief","text":"Scene: scene.mill: The old mill\nPresent: none\nPlayer: none (the session closes)\nResults:\n- action.make_camp: {\"day\":2}\n\nBeat:\nYou make camp in the mill.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"You make camp in the mill."}
+{"t":"opening","turn":5}
+{"t":"summary","folded":4,"text":""}
+{"t":"roll","count":1,"sides":20,"tag":"weather","dice":[10]}
+{"t":"op","op":"set","entity":"journey.main","value":"weather","arg":"clear"}
+{"t":"usage","call":"turn","input":850,"output":30}
+{"t":"brief","text":"Scene: scene.mill: The old mill\nPresent: none\nPlayer: none (the session opens)\nResults:\n- action.set_out: {\"weather\":\"clear\"}\n\nBeat:\nMorning, and the wheel turns.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Morning, and the wheel turns."}
+{"t":"player","turn":6,"player":"character.mira","text":"I lift the wheel off its pin."}
+{"t":"usage","call":"turn","input":900,"output":90}
+{"t":"roll","count":1,"sides":20,"tag":"roll","dice":[4]}
+{"t":"op","op":"adjust","entity":"character.mira","value":"might","arg":1}
+{"t":"usage","call":"turn","input":1000,"output":40}
+{"t":"brief","text":"Scene: scene.mill: The old mill\nPresent: none\nPlayer: character.mira: I lift the wheel off its pin.\nResults:\n- action.roll: {\"die\":4,\"passed\":false,\"total\":6}\n- action.count: null\n\nBeat:\nMira lifts the wheel.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Mira lifts the wheel."}
+{"t":"replaced","turn":6,"from":60}
+{"t":"correction","turn":6,"by":"character.mira","note":"That wheel is stone: it should be much harder.","rewrite":true}
+{"t":"usage","call":"turn","input":900,"output":90}
+{"t":"roll","count":1,"sides":20,"tag":"roll","dice":[4]}
+{"t":"usage","call":"turn","input":1000,"output":40}
+{"t":"brief","text":"Scene: scene.mill: The old mill\nPresent: none\nPlayer: character.mira: I lift the wheel off its pin.\nResults:\n- action.roll: {\"die\":4,\"passed\":false,\"total\":6}\n\nBeat:\nThe wheel does not move.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"The wheel does not move."}
+{"t":"player","turn":7,"player":"character.tam","text":"I look for the way out."}
+{"t":"usage","call":"turn","input":900,"output":90}
+{"t":"roll","count":1,"sides":20,"tag":"roll","dice":[19]}
+{"t":"whisper","player":"character.mira","text":"Tam is hiding something."}
+{"t":"usage","call":"turn","input":1000,"output":40}
+{"t":"brief","text":"Scene: scene.mill: The old mill\nPresent: none\nPlayer: character.tam: I look for the way out.\nResults:\n- action.roll: {\"die\":19,\"passed\":true,\"total\":21}\n\nBeat:\nTam finds the way out.\n","thinker":""}
+{"t":"usage","call":"narrator","input":0,"output":0}
+{"t":"narration","text":"Tam finds the way out."}
+{"t":"correction","turn":5,"by":"character.tam","note":"It was evening, not morning.","rewrite":false}

@@ -1,0 +1,6 @@
+# The record of one session.
+creatable = true
+index = "title"
+
+[values.title]
+kind = "text"

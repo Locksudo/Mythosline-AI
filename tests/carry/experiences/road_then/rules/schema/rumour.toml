@@ -1,0 +1,8 @@
+# Something said along the road.
+[values.words]
+kind = "text"
+
+[values.heard]
+kind = "boolean"
+default = false
+storyteller = true

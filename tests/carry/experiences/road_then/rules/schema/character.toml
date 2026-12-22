@@ -1,0 +1,55 @@
+# A traveller. The first five are numbers a d20 game keeps; the rest are here to be changed in play and
+# then changed in the files.
+[values.name]
+kind = "text"
+
+[values.hit_points]
+kind = "integer"
+min = 0
+max = 20
+
+[values.might]
+kind = "integer"
+min = -5
+max = 10
+
+[values.purse]
+kind = "integer"
+min = 0
+max = 500
+
+[values.luck]
+kind = "integer"
+default = 0
+
+[values.scars]
+kind = "integer"
+default = 0
+
+[values.mood]
+kind = "text"
+default = ""
+
+[values.oath]
+kind = "text"
+default = ""
+
+[values.tale]
+kind = "text"
+default = ""
+
+# Where the traveller is bound, as a scene's ID written as a text.
+[values.bound_for]
+kind = "text"
+default = "scene.inn"
+
+[values.pack]
+kind = "list"
+items = "reference"
+default = []
+
+# The actions the traveller has a knack for, their IDs written as texts.
+[values.knacks]
+kind = "list"
+items = "text"
+default = []

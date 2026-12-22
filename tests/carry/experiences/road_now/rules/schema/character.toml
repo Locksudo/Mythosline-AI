@@ -1,0 +1,56 @@
+# A traveller.
+[values.name]
+kind = "text"
+
+[values.hit_points]
+kind = "integer"
+min = 0
+max = 20
+
+[values.might]
+kind = "integer"
+min = -5
+max = 10
+
+[values.purse]
+kind = "integer"
+min = 0
+max = 200
+
+[values.luck]
+kind = "integer"
+default = 1
+
+# How well the traveller shrugs off poison, cold and fear.
+[values.saves]
+kind = "integer"
+default = 3
+
+[values.scars]
+kind = "text"
+default = "none to speak of"
+
+[values.mood]
+kind = "text"
+default = ""
+max_length = 20
+
+[values.tale]
+kind = "text"
+default = "Nobody has told it yet."
+
+# Where the traveller is bound.
+[values.bound_for]
+kind = "reference"
+default = "scene.inn"
+
+[values.pack]
+kind = "list"
+items = "reference"
+default = []
+
+# The actions the traveller has a knack for.
+[values.knacks]
+kind = "list"
+items = "reference"
+default = []

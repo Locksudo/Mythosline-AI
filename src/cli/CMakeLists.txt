@@ -4,6 +4,7 @@
 # nlohmann/json is private: only .cpp files include it. Only stats.cpp includes <windows.h>, so
 # psapi is linked on Windows.
 add_library(engine_cli STATIC
+    carry.cpp
     command_line.cpp
     console.cpp
     corrections.cpp
@@ -16,7 +17,7 @@ add_library(engine_cli STATIC
     validate.cpp
 )
 target_link_libraries(engine_cli
-    PUBLIC engine_session engine_loader engine_game engine_script engine_save engine_model
+    PUBLIC engine_carry engine_session engine_loader engine_game engine_script engine_save engine_model
            engine_store engine_dice engine_common
     PRIVATE engine_warnings nlohmann_json
 )

@@ -1,0 +1,12 @@
+description = """
+Try something uncertain: a twenty-sided die plus the traveller's might, against a target number. \
+Returns die, total and passed."""
+script = "roll.lua"
+
+[params.character]
+kind = "reference"
+
+[params.target]
+kind = "integer"
+min = 1
+max = 30

@@ -11,14 +11,15 @@
 //   mythosline snapshot <experience>
 //   mythosline owns <experience> --as <owner> [--since <snapshot>]
 //   mythosline corrections <save>
+//   mythosline carry <experience> --from <save> [--to <new save>]
 //   mythosline --help
 //
 // Exit codes: 0 no problems, 1 problems (or a failed test or session, for validate --strict a
-// warning, or for owns a path outside the owner's part), 2 a usage error. A usage error is one
-// line on standard error, and nothing goes to standard output. Otherwise everything goes to
-// standard output, except that serve writes only its messages there and its text for people to
-// standard error (BRIEF-S3-05), and snapshot and owns write why they could not read a file to
-// standard error (BRIEF-S5-03).
+// warning, for owns a path outside the owner's part, or a save that carry cannot carry over), 2 a
+// usage error. A usage error is one line on standard error, and nothing goes to standard output.
+// Otherwise everything goes to standard output, except that serve writes only its messages there and
+// its text for people to standard error (BRIEF-S3-05), and snapshot and owns write why they could not
+// read a file to standard error (BRIEF-S5-03).
 //
 // --model, --effort and --reply-tokens may each be given more than once: once for every role and
 // once for each role named before an equals sign (BRIEF-S6-11, roles.hpp).
@@ -54,7 +55,7 @@ const char* const kServeLiveUsage =
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]";
 const char* const kServeScriptedUsage = "mythosline serve <experience> --scripted <test case> [--stats]";
 const char* const kAnyUsage =
-    "mythosline validate|test|play|serve|snapshot|owns <experience> [options], or mythosline --help";
+    "mythosline validate|test|play|serve|snapshot|owns|carry <experience> [options], or mythosline --help";
 
 // The usage of a subcommand, or "" if there is no such subcommand.
 std::string usage_of(const std::string& command) {
@@ -65,6 +66,7 @@ std::string usage_of(const std::string& command) {
     if (command == "snapshot") return kSnapshotUsage;
     if (command == "owns") return kOwnsUsage;
     if (command == "corrections") return kCorrectionsUsage;
+    if (command == "carry") return kCarryUsage;
     return "";
 }
 
@@ -82,6 +84,7 @@ void print_help(Output& out) {
     out.line(std::string("       ") + kSnapshotUsage);
     out.line(std::string("       ") + kOwnsUsage);
     out.line(std::string("       ") + kCorrectionsUsage);
+    out.line(std::string("       ") + kCarryUsage);
     out.line("       mythosline --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
@@ -105,6 +108,10 @@ void print_help(Output& out) {
     out.line("          list every correction recorded in a save, by turn: who made it, its note and");
     out.line("          whether it played the turn again; and every narration flag, as a candidate");
     out.line("          correction. It reads the save alone and changes nothing");
+    out.line("carry     make a new save from an old one, so that a chronicle goes on after its experience's");
+    out.line("          files, or the save format, have changed: what play changed is kept, and the rest");
+    out.line("          comes from the files as they now stand. It prints what is missing, left out, or kept");
+    out.line("          against a changed file. The old save is only read");
     out.line("");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
@@ -136,6 +143,9 @@ void print_help(Output& out) {
     out.line("                      owners table names it");
     out.line("--since <snapshot>    owns: take as changed every file added, removed or changed since this");
     out.line("                      snapshot, instead of reading the paths from standard input");
+    out.line("--from <save>         carry: the save to carry over");
+    out.line("--to <new save>       carry: where the new save is written, a directory that does not exist or is");
+    out.line("                      empty; without it, carry only prints its report");
     out.line("");
     out.line("The roles, in play and serve: the thinker plays the turn and calls the tools, the narrator writes");
     out.line("what the players read, and the summary folds old turns into the session's summary. --model,");
@@ -143,7 +153,8 @@ void print_help(Output& out) {
     out.line("role's own value wins.");
     out.line("");
     out.line("Exit codes: 0 no problems, 1 problems, a failed test or a failed session, a warning with");
-    out.line("--strict, or a path outside the owner's part, 2 a usage error.");
+    out.line("--strict, a path outside the owner's part, or a save that cannot be carried over, 2 a usage");
+    out.line("error.");
 }
 
 // A whole number from 0 to 2^64 - 1, digits only.
@@ -194,6 +205,8 @@ struct Arguments {
     std::optional<std::string> scripted;
     std::optional<std::string> as;     // owns
     std::optional<std::string> since;  // owns
+    std::optional<std::string> from;   // carry
+    std::optional<std::string> to;     // carry
     bool stats = false;
     bool strict = false;  // validate
 };
@@ -204,6 +217,7 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     const bool serve = args.command == "serve";
     const bool play = args.command == "play" || serve;  // serve takes play's options
     const bool owns = args.command == "owns";
+    const bool carry = args.command == "carry";
     for (std::size_t i = 1; i < argv.size(); ++i) {
         const std::string& a = argv[i];
         std::optional<std::string>* slot = nullptr;
@@ -230,6 +244,10 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
             slot = &args.as;
         } else if (a == "--since" && owns) {
             slot = &args.since;
+        } else if (a == "--from" && carry) {
+            slot = &args.from;
+        } else if (a == "--to" && carry) {
+            slot = &args.to;
         } else if (a == "--stats" && (args.command == "test" || serve)) {
             if (args.stats) return "'--stats' is given twice";
             args.stats = true;
@@ -264,6 +282,12 @@ std::string parse(const std::vector<std::string>& argv, Arguments& args) {
     if (owns) {
         if (!args.as) return "owns needs '--as <owner>'";
         if (args.since && args.since->empty()) return "'--since' needs a snapshot";
+        return "";
+    }
+    if (carry) {
+        if (!args.from) return "carry needs '--from <save>'";
+        if (args.from->empty()) return "'--from' needs a save";
+        if (args.to && args.to->empty()) return "'--to' needs a directory";
         return "";
     }
     if (serve) {
@@ -396,10 +420,22 @@ int owns_command(const Arguments& args, Output& out, Output& err) {
     return 1;
 }
 
+int carry_command(const Arguments& args, Output& out) {
+    CarryOptions opts;
+    opts.experience = std::filesystem::path(*args.experience);
+    opts.from = std::filesystem::path(*args.from);
+    if (args.to) {
+        opts.to = std::filesystem::path(*args.to);
+        opts.to_text = *args.to;
+    }
+    return run_carry(opts, out);
+}
+
 int run(const Arguments& args, Output& out, Output& err) {
     if (args.command == "serve") return serve_command(args, out, err);  // before any path is made
     if (args.command == "snapshot") return snapshot_command(args, out, err);
     if (args.command == "owns") return owns_command(args, out, err);
+    if (args.command == "carry") return carry_command(args, out);
     const std::filesystem::path experience(*args.experience);
     const std::string only = args.only ? *args.only : std::string();
     if (args.command == "validate") return run_validate(experience, only, out, args.strict);

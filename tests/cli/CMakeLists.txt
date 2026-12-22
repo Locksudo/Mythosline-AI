@@ -426,6 +426,10 @@ target_compile_definitions(cli_serve_corrections PRIVATE CLI_TEST_TMP="${cli_tmp
 engine_add_test(cli_corrections_command cli corrections_command_tests.cpp LIBS engine_cli)
 target_include_directories(cli_corrections_command PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 target_compile_definitions(cli_corrections_command PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_corrections_command")
+# A save of format 3, which only corrections and carry still read (BRIEF-S7-11): the V5 starter's
+# chronicle that the engine of stage six made, with a turn played again, a flag and a correction.
+cli_test(corrections_format_three 0 ARGS corrections ../carry/saves/starter_stage_six
+         STDOUT corrections_format_three.txt)
 engine_add_test(cli_test_correct cli test_correct_tests.cpp LIBS engine_cli)
 target_include_directories(cli_test_correct PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 

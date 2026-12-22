@@ -1,0 +1,5 @@
+name = "Tam"
+hit_points = 10
+might = 1
+purse = 25
+pack = ["item.rope"]

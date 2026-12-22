@@ -1,0 +1,11 @@
+description = "Write a text or a reference: of's value becomes to."
+script = "write.lua"
+
+[params.of]
+kind = "reference"
+
+[params.value]
+kind = "text"
+
+[params.to]
+kind = "text"

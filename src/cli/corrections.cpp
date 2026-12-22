@@ -1,6 +1,7 @@
 // `mythosline corrections <save>` (BRIEF-S6-14, choice 10; design section 13): lists every correction a
 // save records and every narration flag, as a candidate correction, in log order, and changes
-// nothing. It reads the save alone, with no experience, so it can be run on any save.
+// nothing. It reads the save alone, with no experience, so it can be run on any save, one of format 3
+// included (BRIEF-S7-11, choice 13).
 #include <cstddef>
 #include <filesystem>
 #include <string>
@@ -32,7 +33,7 @@ std::string joined(const std::vector<std::string>& words) {
 int run_corrections(const std::filesystem::path& save, Output& out) {
     LoadedSave saved;
     try {
-        saved = load_save(save);
+        saved = load_save(save, true);
     } catch (const SaveError& e) {  // as play reports a save it cannot read
         out.line(e.what());
         return 1;
