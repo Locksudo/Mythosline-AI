@@ -232,8 +232,23 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-020: How are the app's screens arranged?
 
-- **Status:** open
-- **Notes:** For the decision turn, with a sketch of each: A, one window with three places, Play, Chronicle and Workbench, and one way to move between them; B, a window for each; C, one window of panels that the user docks and rearranges. Recommended: A, the least to learn and to test.
+- **Status:** settled
+- **Chosen:** A: one window with three places, Play, Chronicle and Workbench, and a bar on the left to switch between them. A session keeps running while the user looks at another place.
+- **Why:** It is the easiest arrangement to learn and to test, and it keeps the play screen calm.
+- **Options rejected:** B, a window for each (play on one monitor and edit on another, but more windows to manage, each to be kept in step with the others); C, one window of panels that the user drags, docks and rearranges (the most to build and test, and a busier screen for someone who only wants to play). Cost accepted: the user sees one place at a time. Closes off nothing: a place could later open in a window of its own.
+- **Depends on:** A-002, A-003, A-008, A-014, A-016
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. A rough sketch of the Play screen, as shown to the user (illustrative only):
+
+  ```
+  ┌────────────┬──────────────────────────────┬────────────────────┐
+  │ Play       │ The story, as it arrives     │ Sheet              │
+  │ Chronicle  │                              │   Hunger   ●●○○○   │
+  │ Workbench  │ [check: 7 2 9, hunger 6 4]   │   Resolve  ●●○○○   │
+  │            │                              │ Night 3, 01:30     │
+  │ Settings   │ What do you do?      [Send]  │ [Correct] [Close]  │
+  └────────────┴──────────────────────────────┴────────────────────┘
+  ```
 
 ## A-021: What are the app's smaller choices?
 
