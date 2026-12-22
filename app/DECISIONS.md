@@ -172,8 +172,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-014: May a player see the Storyteller's material?
 
-- **Status:** open
-- **Notes:** Three things that A-002 and A-003 put on screen can spoil a game for the person playing it. Session records in the V5 starter are seen by the Storyteller only. Cards hold values only the Storyteller sees, such as what a person secretly wants. A narration flag names the very words that may be a secret. For the decision turn: A, the player's view only (no spoilers, but the starter's session records could not be shown, and a flag would say only that there is one); B, the player's view by default, with a separate Storyteller's view that the user opens on purpose, behind a warning; C, everything shown to whoever runs the app. Recommended: B, since it keeps play clean and still gives a host or an author what they need. It decides which views N1 must offer. The engine today sends no viewer the whole state (D-014, `DESIGN.md` section 17), so B and C need an engine decision as well.
+- **Status:** settled
+- **Chosen:** B: only on purpose. The app shows the player's view by default: what the player of the user's own character may see. A separate Storyteller's view, opened behind a spoiler warning, shows session records, hidden values and the words a narration flag names. It is limited to the chronicle screen and to opening a flag; the play screen never shows a hidden value.
+- **Why:** It keeps play clean, and still gives everything to someone checking a flag, looking back at a finished chronicle, or testing a game they wrote.
+- **Options rejected:** A, the player's view only (no spoilers, but the V5 starter's session records could never be shown, and a flag could say only that there is one); C, everything shown to whoever runs the app (the simplest to build, but it spoils the user's own game). Cost accepted: two views to build and test, and both offered by the engine's new command (A-013). Closes off nothing.
+- **Depends on:** A-002, A-003, A-012, A-013, D-014, D-082
+- **To verify:** none
+- **Notes:** Settled on 2026-12-22: the user's answer "B", the option recommended, with its limit to the chronicle screen and to flags as put to them. What A-002 and A-003 put on screen could otherwise spoil a game for the person playing it: session records in the V5 starter are seen by the Storyteller only, cards hold values only the Storyteller sees, and a flag names the very words that may be a secret. The live messages of a session need no change, since they are already filtered for each viewer and flags already reach the front-end. The engine today sends no viewer the whole state (D-014, `DESIGN.md` section 17), so offering a Storyteller's view from the command of N1 needs an engine decision, with D-113. Guests at a hosted session are unaffected.
 
 ## A-015: How does the app draw a character sheet for a ruleset it does not know?
 
