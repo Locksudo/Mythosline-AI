@@ -212,8 +212,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-018: Which library, if any, keeps the key in the system's credential store?
 
-- **Status:** open
-- **Notes:** For the decision turn: A, QtKeychain, one interface over both platforms' stores (BSD 3-clause; facts on A-009); B, code of the app's own for each store (no Qt add-on, but two platforms' code to write and test, and Linux needs a library for its keyring in any case). Recommended: A. Known cost: [version 0.17](https://raw.githubusercontent.com/frankosterfeld/qtkeychain/main/ChangeLog) changed how keys are stored on Windows, so a key saved by an older version may have to be typed again; the app should treat a missing key as "ask for it", never as a failure.
+- **Status:** settled
+- **Chosen:** A: QtKeychain, a small Qt add-on that covers Credential Manager on Windows and the keyring on Linux through one interface.
+- **Why:** It is an established library that does one job, and code that handles keys is a poor place to write our own.
+- **Options rejected:** B, the app's own code for each system (no Qt add-on, but two pieces of security code to write and test, and Linux would probably still need a library to reach its keyring). Cost accepted: one more dependency to ship and keep current. Closes off nothing, since the app uses it in one place only.
+- **Depends on:** A-004, A-007, A-009, A-017
+- **To verify:** checked on the web on 2026-12-22; the user clears it. (1) Licence and upkeep: as on A-009, BSD 3-clause. (2) Packaged versions: 0.18.0 in MSYS2 and [0.14.2 in Ubuntu 24.04](https://answers.launchpad.net/ubuntu/+source/qtkeychain/0.14.2-1build5), both for Qt 6; not yet installed or built with here.
+- **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. This is the dependency entry for QtKeychain. Where a computer has no credential store, the app says so and uses the environment variable (A-009); it never writes the key to a file, so the library's option to fall back to unencrypted storage stays off. [Version 0.17](https://raw.githubusercontent.com/frankosterfeld/qtkeychain/main/ChangeLog) changed how keys are stored on Windows, so a key saved by an older version could not always be read; the app therefore treats a missing key as "ask for it", never as a failure.
 
 ## A-019: How is the app divided, and how is it tested without a person at the screen?
 
