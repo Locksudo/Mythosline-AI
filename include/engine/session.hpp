@@ -116,6 +116,19 @@ struct TurnListener {
         on_turn_replaced;
 };
 
+// What the calls of one role, answered by one model, used in a turn (design section 14, D-113): the
+// four kinds of token the provider charges differently for, which add up to all the calls used.
+struct RoleUsage {
+    std::string role;            // "thinker", "narrator" or "summary"
+    std::string model;           // as the provider names it; may be empty
+    int calls = 0;               // the calls that were answered
+    std::int64_t fresh = 0;      // sent, and not read from a cache or written to one
+    std::int64_t cached = 0;     // sent, and read from a cache
+    std::int64_t written = 0;    // sent, and stored in a cache for next time
+    std::int64_t output = 0;     // the replies, their reasoning included
+    friend bool operator==(const RoleUsage&, const RoleUsage&) = default;
+};
+
 // What the narration check flagged in a turn's narration (design section 17, D-082).
 struct NarrationFlag {
     std::string kind;                 // "possible_leak" or "unrecorded"
@@ -139,6 +152,9 @@ struct TurnResult {
     std::string brief{};                    // the brief the engine wrote for the narrator; empty if none was handed over
     std::string thinker_text{};             // the thinker's own text: its replies' texts, those not empty, joined by a blank line
     std::vector<NarrationFlag> flags{};     // what the narration check flagged, possible_leak first (stage six)
+    // What the turn's calls used, one entry for each role and model that answered, in the order of
+    // their first calls (stage seven, D-113): it adds up to `tokens_used`. A rewrite's are the replay's.
+    std::vector<RoleUsage> usage{};
 };
 
 // What came of a correction (design section 16; BRIEF-S6-14).
@@ -187,9 +203,11 @@ public:
     Session(const Game& game, ModelRoles roles, Dice dice, SessionOptions opts = {},
             const std::filesystem::path& save_dir = {});
 
-    // Continues the session saved in `save_dir`. Throws SaveError if the save cannot be read,
-    // was made from different experience files, or does not replay exactly. `model` plays all
-    // three roles.
+    // Continues the session saved in `save_dir`, whose lock it holds while it lives (design section
+    // 9, D-123). Throws SaveError, whose `why` says what kind of reason it is, if the save is open
+    // already, cannot be read, was made from different experience files (SaveProblem::Changed), or
+    // does not replay exactly. A directory it refuses is left with no new file in it. `model` plays
+    // all three roles.
     static Session resume(const Game& game, ModelBackend& model,
                           const std::filesystem::path& save_dir, SessionOptions opts = {});
 
@@ -236,7 +254,9 @@ public:
     CorrectionResult correct(const std::string& player, int turn, const std::string& note,
                              const TurnListener& listener = {});
 
-    // The ceiling on tokens per session in force: the option, else the experience's, else none.
+    // The ceiling on tokens per session in force: the option, else the experience's, else none. Once
+    // tokens_used() reaches it the model is not called again, except in a closing turn, which is
+    // always played in full, so that a session's record is made (design section 14, D-112).
     std::optional<std::int64_t> ceiling() const;
 
     const Store& store() const;
@@ -247,14 +267,22 @@ public:
     const std::string& scene() const;
     int latest_turn() const;               // the latest turn's number, from 1 across the save; 0 before the first
     const std::string& summary() const;    // the running summary; empty until the first fold
-    std::int64_t tokens_used() const;      // input plus output of every call in the session, across resumes
+    // What the ceiling counts: one session's tokens, input plus output of every call from its opening
+    // turn to the end of its closing turn, across resumes; 0 before the opening, and for a save
+    // continued with no session open. For an experience with no [session], the whole save's.
+    std::int64_t tokens_used() const;
+    std::int64_t tokens_total() const;     // the whole save's tokens, across every session
 
     Session(Session&&) noexcept;
     Session& operator=(Session&&) noexcept;
 
 private:
-    // Used by resume(): a session over an already rebuilt store and dice, with no save opened yet.
+    // Used by from_save(): a session over an already rebuilt store and dice, with no save opened yet.
     Session(const Game& game, ModelRoles roles, SessionOptions opts, Store store, Dice dice);
+
+    // Used by resume(): the session `saved` holds, as it stood when its last line was written, with no
+    // save opened for writing yet. Throws SaveError as resume() does.
+    static Session from_save(const Game& game, ModelRoles roles, const LoadedSave& saved, SessionOptions opts);
 
     // What a turn plays (BRIEF-S6-13): a player's line, or a session's opening or closing.
     enum class TurnKind { Player, Opening, Closing };
@@ -305,7 +333,8 @@ private:
     std::string system_;                    // the unchanging system text, built once per session
     std::string summary_;
     std::size_t folded_ = 0;                // turns of transcript_ the summary covers, from the first
-    std::int64_t tokens_total_ = 0;
+    std::int64_t tokens_total_ = 0;         // the whole save's
+    std::int64_t tokens_counted_ = 0;       // what the ceiling counts (BRIEF-S7-08, choice 4)
     std::optional<std::int64_t> last_reported_;  // input + output of the thinker's last call
     std::size_t last_fresh_bytes_ = 0;      // size of the last turn's fresh part (BRIEF-S6-06)
     int latest_turn_ = 0;                   // the latest turn's number; 0 before the first

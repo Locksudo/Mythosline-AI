@@ -298,6 +298,26 @@ inline std::string display_of(const Store& store, const std::string& id, const s
     return v != nullptr ? to_display(*v) : "";
 }
 
+// ---- Lines of a save's log ----
+
+// The line of a call, "turn" for one of the thinker's, "summary" or "narrator", with the tokens and
+// the model its canned reply reports (BRIEF-S7-08, choice 2).
+inline std::string usage_line(const std::string& call, int input, int output, int cached = 0, int written = 0,
+                              const std::string& model = "") {
+    return R"({"t":"usage","call":")" + call + R"(","model":")" + model + R"(","input":)" + std::to_string(input) +
+           R"(,"cached":)" + std::to_string(cached) + R"(,"written":)" + std::to_string(written) + R"(,"output":)" +
+           std::to_string(output) + "}";
+}
+
+// The line of a run of an action (BRIEF-S7-08, choice 1): its arguments and its result as JSON, or, for
+// a script that failed, the reason in place of the result.
+inline std::string action_line(const std::string& name, const std::string& args, const std::string& result) {
+    return R"({"t":"action","name":")" + name + R"(","args":)" + args + R"(,"result":)" + result + "}";
+}
+inline std::string failed_action_line(const std::string& name, const std::string& args, const std::string& error) {
+    return R"({"t":"action","name":")" + name + R"(","args":)" + args + R"(,"error":)" + json_text(error) + "}";
+}
+
 // ---- Files ----
 
 // A fresh directory under the build tree for one test, removed when the test ends. Declare it

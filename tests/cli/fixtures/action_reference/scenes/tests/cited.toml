@@ -1,0 +1,35 @@
+# References to actions as `mythosline serve --scripted` sends them (BRIEF-S7-08, test 5; D-105). In the
+# first turn the Storyteller adds action.search to four things: Wren's notes, which her player alone
+# sees; what bears on the scene, which both see; and the Storyteller's plans, which neither does; and
+# makes it the action the scene turns on, which both see. Each change goes to the players who may see its
+# value, with the action's ID, and nothing follows it: an action is no entity, so Wren's notes show her
+# nothing more of it. In the second turn her notes name a ruling, which is one: there her player is also
+# sent its two values, the action it is about among them. No die is rolled, and no player sees the calls.
+dice = []
+
+[[turn]]
+by = "character.wren"
+player = "I look along the shelves."
+model = [
+  { call = "action.cite", args = { entity = "character.wren", list = "notes", what = "action.search" } },
+  { call = "action.cite", args = { entity = "scene.reading_room", list = "about", what = "action.search" } },
+  { call = "action.cite", args = { entity = "scene.reading_room", list = "plans", what = "action.search" } },
+  { call = "engine.set_value", args = { entity = "scene.reading_room", value = "turns_on", to = "action.search" } },
+  { call = "engine.narrate", args = { beat = "Dust." } },
+]
+narrator = "Dust."
+
+[[turn]]
+by = "character.ash"
+player = "I light a lamp for her."
+model = [
+  { call = "action.cite", args = { entity = "character.wren", list = "notes", what = "ruling.lamps" } },
+  { call = "engine.narrate", args = { beat = "Light." } },
+]
+narrator = "Light."
+
+[expect]
+"character.wren.notes" = ["action.search", "ruling.lamps"]
+"scene.reading_room.about" = ["action.search"]
+"scene.reading_room.plans" = ["action.search"]
+"scene.reading_room.turns_on" = "action.search"

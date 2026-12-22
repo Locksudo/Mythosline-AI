@@ -1,9 +1,10 @@
 // What an opening keeps and when one is needed (BRIEF-S6-13, test 2), over
 // tests/game/fixtures/sessions with seed 7. A closing that makes no record leaves the next opening's
 // summary and window as they were: no summary line, and the turns of the last session still sent. A
-// run ended without close() is continued with no opening, its turns numbered on. With the ceiling
-// reached before an opening, action.wake still runs and the turn is saved with no narration and a
-// budget_spent notice, the thinker never called. An opening action whose script fails keeps nothing
+// run ended without close() is continued with no opening, its turns numbered on. The ceiling counts
+// one session (BRIEF-S7-08), so an opening has the whole of it to spend, whatever the session before
+// used; one that spends it in its thinker's call is saved with no narration and a budget_spent notice,
+// the narrator never called, and what action.wake did stands. An opening action whose script fails keeps nothing
 // it did, and its reason is given to the thinker in place of a result.
 #include <stdexcept>
 #include <string>
@@ -53,9 +54,11 @@ void no_record_keeps_the_story() {
     CHECK_EQ(opened.turn, 5);
     CHECK_EQ(opened.folded_turns, 0);
     CHECK_EQ(session.summary(), kSummary);
-    // No summary line: the opening line, then action.wake's dice and Hunger.
+    // No summary line: the opening line, then action.wake's, its dice and Hunger.
     const Lines tail = log_lines_from(dir.path(), logged);
-    CHECK(tail.size() > 2 && tail[0] == opening_line(5) && starts_with(tail[1], R"({"t":"roll",)"));
+    CHECK(tail.size() > 2 && tail[0] == opening_line(5) &&
+          starts_with(tail[1], R"({"t":"action","name":"action.wake","args":{},"result":)") &&
+          starts_with(tail[2], R"({"t":"roll",)"));
     CHECK_EQ(again.requests().size(), std::size_t{1});
     if (again.requests().size() != 1) return;
     const Request& r = again.requests()[0];
@@ -97,7 +100,7 @@ void continued_with_no_opening() {
     CHECK(contains(render_turns(again.requests().back()), "user text: " + kOpeningLine + "\n"));
 }
 
-// The ceiling reached before an opening: action.wake runs, and the turn is saved with no narration.
+// The ceiling reached within an opening: action.wake runs, and the turn is saved with no narration.
 void ceiling_at_an_opening() {
     TempDir dir("ceiling");
     const Game game = sessions_game();
@@ -116,23 +119,28 @@ void ceiling_at_an_opening() {
     Scripted again;
     Session session = Session::resume(game, again.roles(), dir.path(), opts);
     CHECK(session.needs_opening());
+    // The first session's 60 are not counted: the thinker is called, and its own 60 are the ceiling.
+    CHECK_EQ(session.tokens_used(), 0);
+    push_narration(again, "The second night begins.", 50, 10);
     SessionRecorder told;
     const TurnResult opened = session.open(told.listener());
     CHECK_EQ(opened.turn, 3);
     CHECK(opened.budget_spent);
     CHECK_EQ(opened.narration, std::string());
     CHECK(opened.notices == (std::vector<Notice>{Notice{NoticeKind::BudgetSpent, kBudgetSpent}}));
-    CHECK(again.requests().empty());
+    CHECK_EQ(again.requests().size(), std::size_t{1});
     CHECK(again.narrator.requests().empty());
     // action.wake's second pair of dice, 4 and 1, raise both.
     CHECK_LINES(told.lines, (Lines{"opening 3", "action action.wake", "op adjust character.wren.hunger = 4",
                                    "op adjust character.ash.hunger = 2", "notice " + kBudgetSpent}));
-    CHECK_LINES(log_lines_from(dir.path(), logged),
-                (Lines{opening_line(3), R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[4]})",
+    CHECK_LINES(briefs_marked(log_lines_from(dir.path(), logged)),
+                (Lines{opening_line(3),
+                       action_line("action.wake", "{}", R"({"risen":["character.wren","character.ash"]})"),
+                       R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[4]})",
                        R"({"t":"roll","count":1,"sides":10,"tag":"rouse","dice":[1]})",
                        R"({"t":"op","op":"adjust","entity":"character.wren","value":"hunger","arg":1})",
                        R"({"t":"op","op":"adjust","entity":"character.ash","value":"hunger","arg":1})",
-                       narration_line("")}));
+                       usage_line("turn", 50, 10), kBriefMark, narration_line("")}));
     CHECK(!session.needs_opening());
     // The turn was saved: the save continues from it, with the session open and the Hunger risen.
     { const Session ended = std::move(session); }  // a save is open in one session at a time

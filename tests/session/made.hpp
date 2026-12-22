@@ -156,7 +156,7 @@ inline bool starts_with(std::string_view text, std::string_view prefix) {
 }
 
 // The usage line of a call of the scripted model, which reports no tokens.
-const std::string kUsage = R"({"t":"usage","call":"turn","input":0,"output":0})";
+const std::string kUsage = usage_line("turn", 0, 0);
 
 inline std::string player_line(int turn, const std::string& player, const std::string& text) {
     return R"({"t":"player","turn":)" + std::to_string(turn) + R"(,"player":")" + player + R"(","text":")" + text +
@@ -168,7 +168,7 @@ inline std::string narration_line(const std::string& text) {
 }
 
 // The usage line of a narrator's call of the scripted model, which reports no tokens (BRIEF-S6-10).
-const std::string kNarratorUsage = R"({"t":"usage","call":"narrator","input":0,"output":0})";
+const std::string kNarratorUsage = usage_line("narrator", 0, 0);
 
 // The brief line of a turn whose thinker was called (BRIEF-S6-10, choice 11): the brief, empty when
 // none was handed over, and the thinker's text, both as JSON strings without their quotes.

@@ -1,0 +1,2 @@
+description = "Search the shelves."
+script = "search.lua"

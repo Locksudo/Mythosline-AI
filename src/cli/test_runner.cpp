@@ -116,7 +116,7 @@ private:
 // fails is reported, since each scripted backend answers in order and a call made or missed shifts
 // every reply after it in its queue. The session turns a scripted backend's "replies exhausted" into
 // a notice and ends the turn (a summary call's into summary_failed), so running out shows as a
-// request with no reply left to answer it.
+// call with no reply left to answer it.
 bool check_turn(const TestTurn& turn, const TestCase& test, const TurnResult& result, const std::string& prefix,
                 const ScriptedRoles& backends, std::size_t pushed, std::size_t narrator_pushed,
                 std::vector<Problem>& failures) {
@@ -131,14 +131,14 @@ bool check_turn(const TestTurn& turn, const TestCase& test, const TurnResult& re
         failures.push_back(Problem{turn.budget_spent_pos, prefix + "the session's model budget was spent"});
     } else if (!result.budget_spent && turn.budget_spent) {
         failures.push_back(Problem{turn.budget_spent_pos, prefix + "expected the session's model budget to be spent"});
-    } else if (backends.thinker.requests().size() > pushed) {
+    } else if (backends.thinker.calls() > pushed) {
         failures.push_back(
             Problem{turn.model_pos, prefix + "the engine asked the model for more replies than the test gives"});
     } else if (backends.thinker.remaining() > 0) {
         // The brief's wording for every count, one included: the output is a contract.
         failures.push_back(Problem{turn.model_pos, prefix + std::to_string(backends.thinker.remaining()) +
                                                        " canned replies were not used"});
-    } else if (backends.narrator.requests().size() > narrator_pushed) {
+    } else if (backends.narrator.calls() > narrator_pushed) {
         failures.push_back(Problem{turn.narrator_pos,
                                    prefix + "the engine asked the narrator for more replies than the test gives"});
     } else if (backends.narrator.remaining() > 0) {
@@ -249,7 +249,7 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
         // The session ended and continued from its save, which must give back what went in.
         if (turn.resume) {
             const std::string summary = session->summary();
-            const std::int64_t total = session->tokens_used();
+            const std::int64_t total = session->tokens_total();
             session.reset();
             try {
                 session.emplace(
@@ -263,9 +263,9 @@ void run_test_case(const Game& game, const TestCase& test, const std::string& pa
                     Problem{turn.pos, turn_prefix(k) + "the summary read back from the save differs from the one written"});
                 return;
             }
-            if (session->tokens_used() != total) {
+            if (session->tokens_total() != total) {
                 failures.push_back(Problem{turn.pos, turn_prefix(k) + "the token total read back from the save is " +
-                                                         std::to_string(session->tokens_used()) + ", not " +
+                                                         std::to_string(session->tokens_total()) + ", not " +
                                                          std::to_string(total)});
                 return;
             }
@@ -318,6 +318,7 @@ int run_tests(const std::filesystem::path& experience, const std::string& only, 
         std::string digest;
         if (problems.empty()) {
             ScriptedRoles backends;
+            backends.keep_no_requests();
             run_test_case(checked.game, test, doc.path, backends, failures, digest, slowest);
         } else {
             sort_problems(problems);

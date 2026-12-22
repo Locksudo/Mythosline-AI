@@ -1,0 +1,11 @@
+# How the table reads a rule. A player sees one once their character's `notes` names it.
+audience = "storyteller"
+seen_through = "notes"
+
+[values.words]
+kind = "text"
+
+[values.about]
+kind = "list"
+items = "reference"
+default = []

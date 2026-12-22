@@ -250,6 +250,13 @@ foreach(case made_by_tool made_by_script made_refused scene_move learn_reveals)
     cli_test(serve_made_${case} 0 ARGS serve fixtures/made --scripted fixtures/made/scenes/tests/${case}.toml
              STDIN serve_${case}.jsonl STDOUT serve_${case}.jsonl)
 endforeach()
+# A change whose value refers to an action (BRIEF-S7-08; D-105), on fixtures/action_reference: it
+# reaches the players who may see the value, and nothing follows it, since an action is no entity;
+# where the same list names a ruling, which is one, its values follow. The last turn_end's digest is
+# mythosline test's for cited.toml.
+cli_test(serve_action_reference 0
+         ARGS serve fixtures/action_reference --scripted fixtures/action_reference/scenes/tests/cited.toml
+         STDIN serve_action_reference.jsonl STDOUT serve_action_reference.jsonl)
 # Protocol 2 (BRIEF-S4-05). A turn naming its player in a solo session: the one player character
 # plays, named or not, and a turn naming anything else is refused.
 cli_test(serve_named 0 ARGS serve fixtures/serve --scripted fixtures/serve/scenes/tests/bad_lines.toml

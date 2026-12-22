@@ -1,5 +1,5 @@
 # Problems in the start scene and in [expect], found before the test runs: each value is converted
-# by its declaration, as the game builder converts an entity's values.
+# by its declaration, as the game builder converts an entity's values (so no reference names a schema).
 start = "scene.nowhere"
 seed = 1
 
@@ -17,4 +17,4 @@ hunger = 2
 character.guard.name = "Gate Guard"
 "character.marcus.name" = 3
 "character.marcus.attitude" = 1.5
-"scene.gate.cast" = ["character.marcus", 3, "spirit.ghost"]
+"scene.gate.cast" = ["character.marcus", 3, "spirit.ghost", "schema.character"]

@@ -1,0 +1,7 @@
+# A fixture for a reference to an action in the state feed (BRIEF-S7-08, test 5; D-105): two players, a
+# list of references each of them sees of their own character, one the whole table sees and one that
+# only the Storyteller sees, and an action that adds to any of them what it is given.
+name = "The Reading Room"
+start = "scene.reading_room"
+storyteller = "You are the Storyteller of a quiet evening among old books."
+players = ["character.wren", "character.ash"]

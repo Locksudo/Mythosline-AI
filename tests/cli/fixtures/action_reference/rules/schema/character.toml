@@ -1,0 +1,10 @@
+[values.name]
+kind = "text"
+
+# What the character's player has noted: actions, and the rulings they have been shown (ruling.toml's
+# seen_through).
+[values.notes]
+kind = "list"
+items = "reference"
+default = []
+audience = "owner"

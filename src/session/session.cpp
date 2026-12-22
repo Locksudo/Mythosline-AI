@@ -11,7 +11,9 @@
 // Storyteller in the next turn's fresh part, are BRIEF-S6-12's. Sessions (a session's opening and
 // closing turns, its own summary and index, and the record each closing makes) are BRIEF-S6-13's.
 // Corrections, and the rewrite of the latest turn from its replay point, are BRIEF-S6-14's. Which
-// results the brief is given, and earlier narration in the narration check, are BRIEF-S7-07's.
+// results the brief is given, and earlier narration in the narration check, are BRIEF-S7-07's. The
+// line each action leaves in the save, each call's tokens by kind, the ceiling that counts one
+// session, and the lock and the reasons of a resume are BRIEF-S7-08's.
 #include "engine/session.hpp"
 
 #include <algorithm>
@@ -50,6 +52,8 @@ const char* const kNotSummarised =
 const char* const kBudgetSpent =
     "The session's model budget is spent: the Storyteller cannot be called again until the budget is raised.";
 const char* const kNoBrief = "The Storyteller could not finish this turn.";
+// Why an action failed, in the save, when its script raised an error with no text.
+const char* const kNoReason = "the script gave no reason";
 const char* const kRewriteFailed =
     "The turn could not be replayed; it stands as it was, and the correction is recorded.";
 
@@ -151,18 +155,6 @@ std::int64_t plus(std::int64_t a, std::int64_t b) {
     return a + b;
 }
 
-// What a call used: its whole prompt and its reply. A count below 0 means nothing and a save cannot
-// hold it, so it counts as 0.
-std::int64_t input_of(const Response& reply) {
-    return std::max(0, reply.input_tokens);
-}
-std::int64_t output_of(const Response& reply) {
-    return std::max(0, reply.output_tokens);
-}
-std::int64_t tokens_of(const Response& reply) {
-    return input_of(reply) + output_of(reply);
-}
-
 // Three quarters of `budget`, rounded down, without overflowing.
 std::int64_t three_quarters(std::int64_t budget) {
     return budget / 4 * 3 + budget % 4 * 3 / 4;
@@ -230,17 +222,78 @@ LogRecord roll_record(const RollRecord& roll) {
     return r;
 }
 
+// What an applied call's script returned, as AppliedAction::result_json holds it: "null" if nothing.
+std::string result_of(const ActionOutcome& outcome) {
+    return outcome.result_json.empty() ? std::string("null") : outcome.result_json;
+}
+
+// The line of a run of an action (BRIEF-S7-08, choice 1), which comes before the lines of the dice it
+// rolled and of the operations it applied: what the model called it with, and what came of it. A save
+// refuses text that is not valid UTF-8, and takes an empty `error` for a run that succeeded; a script
+// can raise either.
+LogRecord action_record(const ToolCall& call, const ActionOutcome& outcome) {
+    LogRecord r;
+    r.type = RecordType::Action;
+    r.name = call.name;
+    r.args_json = call.args_json;
+    if (outcome.ok) {
+        r.result_json = result_of(outcome);
+    } else {
+        r.error = outcome.error.empty() ? std::string(kNoReason) : to_valid_utf8(outcome.error);
+    }
+    return r;
+}
+
 // Which call a usage line is for: one of the thinker's, a summary call or the narrator's.
 enum class CallOf { Thinker, Summary, Narrator };
 
+const char* role_of(CallOf call) {
+    switch (call) {
+        case CallOf::Thinker:
+            return "thinker";
+        case CallOf::Summary:
+            return "summary";
+        case CallOf::Narrator:
+            return "narrator";
+    }
+    return "";  // not reached
+}
+
+// What a call used, by kind (BRIEF-S7-08, choice 2). A count below 0 means nothing, and the cached and
+// the written tokens are parts of the input: a save cannot hold any others, so a count that does not
+// fit is brought to the nearest that does.
 LogRecord usage_record(const Response& reply, CallOf call) {
     LogRecord r;
     r.type = RecordType::Usage;
     r.summary_call = call == CallOf::Summary;
     r.narrator_call = call == CallOf::Narrator;
-    r.input_tokens = input_of(reply);
-    r.output_tokens = output_of(reply);
+    r.input_tokens = std::max(0, reply.input_tokens);
+    r.output_tokens = std::max(0, reply.output_tokens);
+    r.by_kind = true;
+    r.model = to_valid_utf8(reply.model);
+    r.cached_tokens = std::clamp<std::int64_t>(reply.cached_tokens, 0, r.input_tokens);
+    r.written_tokens = std::clamp<std::int64_t>(reply.written_tokens, 0, r.input_tokens - r.cached_tokens);
     return r;
+}
+
+// What the call of a usage line used in all: its whole prompt and its reply.
+std::int64_t tokens_of(const LogRecord& usage) {
+    return plus(usage.input_tokens, usage.output_tokens);
+}
+
+// Adds the call of a usage line to `entries`: to the entry of its role and model, or as a new entry,
+// last, when it is the first of them (BRIEF-S7-08, choice 3).
+void add_usage(std::vector<RoleUsage>& entries, CallOf call, const LogRecord& usage) {
+    const std::string role = role_of(call);
+    auto entry = std::find_if(entries.begin(), entries.end(), [&](const RoleUsage& e) {
+        return e.role == role && e.model == usage.model;
+    });
+    if (entry == entries.end()) entry = entries.insert(entries.end(), RoleUsage{role, usage.model});
+    ++entry->calls;
+    entry->fresh = plus(entry->fresh, usage.input_tokens - usage.cached_tokens - usage.written_tokens);
+    entry->cached = plus(entry->cached, usage.cached_tokens);
+    entry->written = plus(entry->written, usage.written_tokens);
+    entry->output = plus(entry->output, usage.output_tokens);
 }
 
 // The turn's brief line (BRIEF-S6-10, choice 11): the brief, empty when none was handed over, and the
@@ -347,13 +400,6 @@ void add_notice(TurnResult& turn, const TurnListener& listener, NoticeKind kind,
     if (listener.on_notice) listener.on_notice(turn.notices.back());
 }
 
-// Adds what a call used to the session's total and the turn's, and logs it at once.
-void count_tokens(const Response& reply, CallOf call, std::int64_t& total, TurnResult& turn, SaveWriter* save) {
-    total = plus(total, tokens_of(reply));
-    turn.tokens_used = plus(turn.tokens_used, tokens_of(reply));
-    if (save != nullptr) save->append(usage_record(reply, call));
-}
-
 // The reply's text blocks, in order, with nothing between them.
 std::string text_of(const Response& reply) {
     std::string out;
@@ -370,18 +416,20 @@ bool has_tool_call(const Response& reply) {
     return false;
 }
 
+// Counts what an answered call used, and logs it at once. Returns what it used in all.
+using CountFunction = std::function<std::int64_t(const Response& reply, CallOf call)>;
+
 // Makes a summary call and counts what it used. Returns the new story so far: the reply's text,
 // valid UTF-8 as narration is, with any tool calls ignored. Returns nothing if the call threw, was
 // refused or gave no text.
-std::optional<std::string> summarise(ModelBackend& model, const Request& request, std::int64_t& total,
-                                     TurnResult& turn, SaveWriter* save) {
+std::optional<std::string> summarise(ModelBackend& model, const Request& request, const CountFunction& count) {
     Response reply;
     try {
         reply = model.complete(request, TextFunction{});
     } catch (const ModelError&) {
         return std::nullopt;
     }
-    count_tokens(reply, CallOf::Summary, total, turn, save);
+    count(reply, CallOf::Summary);
     if (reply.stop == StopReason::Refused) return std::nullopt;
     std::string text = to_valid_utf8(text_of(reply));
     if (text.empty()) return std::nullopt;
@@ -446,11 +494,6 @@ std::string owner_of(const ActionDecl& action, const std::map<std::string, Value
     return ref != nullptr ? ref->id : std::string();
 }
 
-// What an applied call's script returned, as AppliedAction::result_json holds it: "null" if nothing.
-std::string result_of(const ActionOutcome& outcome) {
-    return outcome.result_json.empty() ? std::string("null") : outcome.result_json;
-}
-
 // Tells the listener of an applied call to an action, then of each operation it applied, in order:
 // an entity it made through on_create, anything else through on_operation. `before` is the store as
 // it was before the script ran: each operation is applied to it again, so that two operations on
@@ -475,8 +518,9 @@ void tell_applied(const TurnListener& listener, const ToolCall& call, const Acti
     }
 }
 
-// Runs `action`'s script for `call` with the converted `args`, and logs what it did: every roll, and,
-// when it succeeded, every operation. An applied run's result goes to the brief's results when every
+// Runs `action`'s script for `call` with the converted `args`, and logs what it did: the action, with
+// its result or the reason it failed (BRIEF-S7-08, choice 1), every roll, and, when it succeeded,
+// every operation. An applied run's result goes to the brief's results when every
 // player may see the action (BRIEF-S7-07, choice 1; D-111): the whole table hears the narration, so
 // the narrator is not shown a result hidden from any of them. Each entity it made goes to the turn's
 // made entities, and the listener is told of the run after it is logged, so that the save holds what
@@ -501,6 +545,7 @@ ActionOutcome run_action(CallContext& c, const ToolCall& call, const ActionDecl&
     }
 
     if (c.save != nullptr) {
+        c.save->append(action_record(call, outcome));
         // Every die drawn is logged, even for a failed run, so a resume draws the same dice after it.
         for (const RollRecord& roll : outcome.rolls) c.save->append(roll_record(roll));
         if (outcome.ok) {
@@ -625,11 +670,12 @@ std::string run_session_action(CallContext& c, const std::string& id, TurnResult
 }
 
 [[noreturn]] void does_not_replay(std::size_t line, const std::string& reason) {
-    throw SaveError("the save does not replay: log line " + std::to_string(line) + ": " + reason);
+    throw SaveError("the save does not replay: log line " + std::to_string(line) + ": " + reason,
+                    SaveProblem::Unreadable);
 }
 
 [[noreturn]] void snapshot_unusable(const std::string& reason) {
-    throw SaveError("the save's snapshot cannot be used: " + reason);
+    throw SaveError("the save's snapshot cannot be used: " + reason, SaveProblem::Unreadable);
 }
 
 }  // namespace
@@ -749,10 +795,26 @@ Session Session::resume(const Game& game, ModelBackend& model, const fs::path& s
 
 Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save_dir, SessionOptions opts) {
     checked_roles(roles);  // before the save is read
-    LoadedSave saved = load_save(save_dir);
+    // The lock comes first, so that no other program writes to the save after it is read (BRIEF-S7-08,
+    // choice 8). A save that somebody copied without its lock file gets one only once it has been read
+    // and found fit to play on, so that a directory that is refused is left as it was; and it is then
+    // read again, since another program may have written to it in between.
+    SaveLock lock = SaveLock::take_if_there(save_dir);
+    Session session = from_save(game, roles, load_save(save_dir), opts);
+    if (!lock.held()) {
+        lock = SaveLock::take(save_dir);
+        session = from_save(game, roles, load_save(save_dir), opts);
+    }
+    session.save_.emplace(SaveWriter::open(save_dir, std::move(lock)));
+    return session;
+}
+
+Session Session::from_save(const Game& game, ModelRoles roles, const LoadedSave& saved, SessionOptions opts) {
     if (saved.header.content_hash != game.content_hash) {
         throw SaveError("the experience has changed since this save was made (save " + saved.header.content_hash +
-                        ", experience " + game.content_hash + ")");
+                            ", experience " + game.content_hash +
+                            "); 'mythosline carry' makes a new save from it",
+                        SaveProblem::Changed);
     }
 
     const std::vector<LogRecord>& records = saved.records;
@@ -799,7 +861,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     try {
         rebuilt.emplace(Dice::from_state(base->rng));
     } catch (const DiceError& e) {
-        throw SaveError(std::string("the save's dice state cannot be used: ") + e.what());
+        throw SaveError(std::string("the save's dice state cannot be used: ") + e.what(), SaveProblem::Unreadable);
     }
     Dice& dice = *rebuilt;
 
@@ -828,10 +890,11 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     // keeps an empty one, and keeps its whispers. The turns are numbered 1, 2, 3 and so on, in order
     // (format 3). An opening or closing turn is kept with no player and its instruction line
     // (BRIEF-S6-13, choice 5). The last Summary record is the story so far, and the Usage records add
-    // up to what the session has used, so no call is made again; the last reported figure is the
-    // thinker's last call's, not a summary call's or the narrator's. Brief lines change nothing here
-    // (BRIEF-S6-10, choice 11). Lines a rewrite replaced are skipped, but for their usage lines; a
-    // correction line is told to the Storyteller as a flag line is (BRIEF-S6-14, choices 6 and 7).
+    // up to what the save has used, and to what the ceiling counts, so no call is made again; the last
+    // reported figure is the thinker's last call's, not a summary call's or the narrator's. Brief and
+    // action lines change nothing here (BRIEF-S6-10, choice 11; BRIEF-S7-08, choice 1). Lines a rewrite
+    // replaced are skipped, but for their usage lines; a correction line is told to the Storyteller as a
+    // flag line is (BRIEF-S6-14, choices 6 and 7).
     const auto not_a_player = [](const std::string& id) { return in_quotes(id) + " is not a player character"; };
     Transcript transcript;
     int latest_turn = 0;
@@ -848,6 +911,10 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     std::string summary;
     std::size_t folded = 0;
     std::int64_t total = 0;
+    // What the ceiling counts (BRIEF-S7-08, choice 4): the usage lines since the open session's first
+    // opening line, whether or not that line still stands.
+    std::int64_t in_session = 0;
+    bool counting = false;  // a session has had its first opening line, and no closing line that stands
     std::optional<std::int64_t> last_reported;
     // The flag and correction lines written since the latest narration line (BRIEF-S6-12, choice 6;
     // BRIEF-S6-14, choice 7): what the next turn tells the Storyteller, and, as they stood when the
@@ -857,10 +924,15 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     for (std::size_t i = 0; i < records.size(); ++i) {
         const LogRecord& r = records[i];
         if (r.type == RecordType::Usage) {
-            const std::int64_t used = plus(r.input_tokens, r.output_tokens);
+            const std::int64_t used = tokens_of(r);
             total = plus(total, used);
+            in_session = plus(in_session, used);
             if (!r.summary_call && !r.narrator_call) last_reported = used;
             continue;
+        }
+        if (r.type == RecordType::Opening && !counting) {
+            in_session = 0;
+            counting = true;
         }
         if (skipped[i]) continue;
         const bool starts_turn =
@@ -905,6 +977,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
             open_turn = true;
             last_start = i;
             in_closing = r.type == RecordType::Closing;
+            if (in_closing) counting = false;
             closing_made = false;
         } else if (r.type == RecordType::Op) {
             if (record_kind != nullptr && r.op.type == OpType::Create && r.op.kind == *record_kind) {
@@ -933,7 +1006,8 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
 
     if (!is_scene(store, saved.header.start_scene)) {
         throw SaveError("the save's start scene " + in_quotes(saved.header.start_scene) +
-                        " is not a scene in this experience");
+                            " is not a scene in this experience",
+                        SaveProblem::Unreadable);
     }
 
     // The size of the last turn's fresh part, which the next turn's estimate grows from, as that turn
@@ -1038,6 +1112,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     session.summary_ = std::move(summary);
     session.folded_ = folded;
     session.tokens_total_ = total;
+    session.tokens_counted_ = !game.session ? total : counting ? in_session : 0;
     session.last_reported_ = last_reported;
     session.last_fresh_bytes_ = last_fresh_bytes;
     session.told_ = std::move(told);
@@ -1047,7 +1122,6 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     session.began_with_ = std::move(began);
     if (system) session.system_ = std::move(*system);
     session.replay_point_ = std::move(point);
-    session.save_.emplace(SaveWriter::open(save_dir));
     return session;
 }
 
@@ -1146,8 +1220,6 @@ CorrectionResult Session::correct(const std::string& player, int turn, const std
     const PlayedTurn original = transcript_.back();
     const std::vector<std::string> told_after = told_;
     const std::string record_after = last_record_;
-    const std::int64_t tokens_before = tokens_total_;
-    const std::optional<std::int64_t> reported_before = last_reported_;
     const auto put_back = [&] {
         store_ = std::move(store_after);
         dice_ = std::move(dice_after);
@@ -1185,11 +1257,13 @@ CorrectionResult Session::correct(const std::string& player, int turn, const std
         last_record_ = point.last_record;
         result = play(point.kind, point.player, point.line, listener, &replay);
     } catch (...) {
-        // A dice list run out, above all: nothing of the replay is kept, and the original turn stands.
-        if (save != nullptr && save->holding()) save->drop();
+        // A dice list run out, above all: nothing of the replay is kept but what its calls used, and
+        // the original turn stands.
         put_back();
-        tokens_total_ = tokens_before;
-        last_reported_ = reported_before;
+        if (save != nullptr && save->holding()) {
+            save->drop();
+            for (const LogRecord& usage : replay.usage) save->append(usage);
+        }
         throw;
     }
 
@@ -1204,7 +1278,7 @@ CorrectionResult Session::correct(const std::string& player, int turn, const std
     }
 
     // It could not finish: the original turn is put back, and the correction is recorded only, with a
-    // usage line for each call the replay made, so the session's total still counts them. Any
+    // usage line for each call the replay made, so both counts of tokens still hold them. Any
     // narration it streamed was discarded as the replay ended.
     if (save != nullptr) save->drop();
     put_back();
@@ -1269,7 +1343,9 @@ TurnResult Session::play(TurnKind kind, const std::string& player, const std::st
 
     const std::int64_t budget = context_budget(opts_, *game_);
     const std::optional<std::int64_t> ceiling = session_ceiling(opts_, *game_);
-    const auto spent = [&] { return ceiling && tokens_total_ >= *ceiling; };
+    // A closing turn is never stopped by the ceiling, so that a session's record is always made
+    // (BRIEF-S7-08, choice 6; D-112).
+    const auto spent = [&] { return kind != TurnKind::Closing && ceiling && tokens_counted_ >= *ceiling; };
 
     // The context, assembled once for the turn and the same for every call within it (design
     // section 14): the system text and the tools never change in a session; the window and the
@@ -1282,11 +1358,23 @@ TurnResult Session::play(TurnKind kind, const std::string& player, const std::st
     const auto end_with = [&](NoticeKind kind, const char* text, const std::string& more = std::string()) {
         if (replay == nullptr) add_notice(turn, listener, kind, text + more);
     };
-    // What a call used, counted and logged at once; a replay keeps its own usage lines too, which a
-    // replay that cannot finish writes again once its held lines are dropped.
-    const auto count = [&](const Response& reply, CallOf call) {
-        count_tokens(reply, call, tokens_total_, turn, save);
-        if (replay != nullptr) replay->usage.push_back(usage_record(reply, call));
+    // What a call used, counted and logged at once: in the save's total; in the ceiling's count, while
+    // a session is open or closing, or in an experience with no [session]; and in the turn's figures. A
+    // replay keeps its own usage lines too, which a replay that cannot finish writes again once its
+    // held lines are dropped.
+    // No count has to be started at an opening: a run plays one session, nothing is counted before its
+    // opening, and an opening played twice goes on with the count it has (choice 5).
+    const bool counted = !game_->session || session_open_ || kind == TurnKind::Closing;
+    const CountFunction count = [&](const Response& reply, CallOf call) {
+        const LogRecord usage = usage_record(reply, call);
+        const std::int64_t tokens = tokens_of(usage);
+        tokens_total_ = plus(tokens_total_, tokens);
+        if (counted) tokens_counted_ = plus(tokens_counted_, tokens);
+        turn.tokens_used = plus(turn.tokens_used, tokens);
+        add_usage(turn.usage, call, usage);
+        if (save != nullptr) save->append(usage);
+        if (replay != nullptr) replay->usage.push_back(usage);
+        return tokens;
     };
 
     const std::string line = sent_line(*game_, player, player_input);
@@ -1354,7 +1442,7 @@ TurnResult Session::play(TurnKind kind, const std::string& player, const std::st
                 text_message(Role::User, fold_prompt(*game_, summary_, transcript_, folded_, chosen)));
             fold.max_tokens = opts_.summary_max_tokens;
             if (listener.on_summarising) listener.on_summarising(static_cast<int>(chosen));
-            std::optional<std::string> story = summarise(*roles_.summary, fold, tokens_total_, turn, save);
+            std::optional<std::string> story = summarise(*roles_.summary, fold, count);
             if (story) {
                 // `without` has taken off the folded turns, their whispers included.
                 estimated = plus(without, estimate(*story) - estimate(summary_));
@@ -1430,8 +1518,7 @@ TurnResult Session::play(TurnKind kind, const std::string& player, const std::st
             break;
         }
         // Logged before the Roll and Op records of the reply's tool calls.
-        count(reply, CallOf::Thinker);
-        last_reported_ = tokens_of(reply);
+        last_reported_ = count(reply, CallOf::Thinker);
         if (reply.stop == StopReason::Refused) {
             // Nothing of it was streamed, so there is nothing to discard.
             end_with(NoticeKind::Refused, kRefused);
@@ -1641,6 +1728,10 @@ const std::string& Session::summary() const {
 }
 
 std::int64_t Session::tokens_used() const {
+    return tokens_counted_;
+}
+
+std::int64_t Session::tokens_total() const {
     return tokens_total_;
 }
 

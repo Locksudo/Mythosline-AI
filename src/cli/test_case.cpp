@@ -39,6 +39,7 @@ using ojson = nlohmann::ordered_json;  // keys in the order they are written
 using IdSet = std::set<std::string, std::less<>>;
 
 const char* const kSceneKind = "scene";
+const char* const kSchemaKind = "schema";
 
 // The built-in tool whose call a turn's `narrator` reply follows (BRIEF-S6-10).
 const char* const kNarrate = "engine.narrate";
@@ -271,7 +272,7 @@ public:
     Reader(const Document& doc, const CheckedExperience& checked, std::vector<Problem>& problems)
         : doc_(doc), checked_(checked), problems_(problems) {
         for (const Document& d : checked.exp.documents) {
-            if (d.role == FileRole::Entity) ids_.insert(d.id);
+            if (d.role == FileRole::Entity && d.kind != kSchemaKind) ids_.insert(d.id);
         }
         for (const Entity& e : checked.game.entities) entities_.emplace(e.id, &e);
     }
@@ -939,7 +940,7 @@ private:
     const Document& doc_;
     const CheckedExperience& checked_;
     std::vector<Problem>& problems_;
-    IdSet ids_;                                      // every entity ID: what a reference may name
+    IdSet ids_;                                      // what a reference may name: every ID but a schema's
     std::map<std::string, const Entity*> entities_;  // the game's entities, by ID
     std::vector<SourcePos> resumes_;                 // the key of every `resume` read
     SourcePos turn_pos_;                             // the `turn` key

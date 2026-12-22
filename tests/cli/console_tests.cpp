@@ -168,7 +168,7 @@ void changed_experience() {
     changed.content_hash = "0123456789abcdef";
     CHECK_EQ(play(changed, backend, options(save, 1), "Hello.\n", out), 1);
     CHECK_EQ(out, "the experience has changed since this save was made (save " + c.game.content_hash +
-                      ", experience 0123456789abcdef)\n");
+                      ", experience 0123456789abcdef); 'mythosline carry' makes a new save from it\n");
     CHECK_EQ(backend.requests().size(), 0u);
 }
 

@@ -1,0 +1,12 @@
+description = "Add an action, a ruling or anything else with an ID to a list of references."
+script = "cite.lua"
+audience = "storyteller"
+
+[params.entity]
+kind = "reference"
+
+[params.list]
+kind = "text"
+
+[params.what]
+kind = "reference"

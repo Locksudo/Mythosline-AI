@@ -158,7 +158,7 @@ const std::string kTooManyRejected = "Too many of the Storyteller's requests wer
 const std::string kRefused = "The Storyteller could not continue this turn.";
 
 // The narrator's Usage line when its reply reports nothing (BRIEF-S6-10, choice 11).
-const std::string kNarratorUsage = R"({"t":"usage","call":"narrator","input":0,"output":0})";
+const std::string kNarratorUsage = usage_line("narrator", 0, 0);
 // What briefs_marked() puts in place of a brief line.
 const std::string kBriefMark = "(brief)";
 
@@ -576,15 +576,16 @@ void a_whisper() {
     // The Whisper record comes after the action's records and before the brief and the Narration.
     CHECK_LINES(briefs_marked(log_lines(dir)),
                 (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I study Marcus."})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})",
+                       usage_line("turn", 0, 0),
+                       action_line("action.sense", on(kAsh), R"({"best":)" + best + "}"),
                        R"({"t":"roll","count":2,"sides":10,"tag":"sense","dice":[)" + std::to_string(dice.at(0)) +
                            "," + std::to_string(dice.at(1)) + "]}",
                        R"({"t":"op","op":"adjust","entity":"character.ash","value":"hunger","arg":1})",
                        R"({"t":"whisper","player":"character.ash","text":")" + secret + R"("})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark, kNarratorUsage,
+                       usage_line("turn", 0, 0), kBriefMark, kNarratorUsage,
                        R"({"t":"narration","text":"The alley is quiet."})",
                        R"({"t":"player","turn":2,"player":"character.wren","text":"I wait."})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark, kNarratorUsage,
+                       usage_line("turn", 0, 0), kBriefMark, kNarratorUsage,
                        R"({"t":"narration","text":"Rain falls."})"}));
 
     // The next turn lists the whisper after the story so far, and never as the model's own narration;
@@ -626,8 +627,8 @@ void expect_whisper_rejected(const Game& game, const std::string& args, const st
     }
     CHECK_LINES(briefs_marked(log_lines(dir)),
                 (Lines{R"({"t":"player","turn":1,"player":"character.wren","text":"I wait."})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})",
-                       R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark, kNarratorUsage,
+                       usage_line("turn", 0, 0),
+                       usage_line("turn", 0, 0), kBriefMark, kNarratorUsage,
                        R"({"t":"narration","text":"Nothing is said."})"}));
 }
 
@@ -939,9 +940,9 @@ void saves_that_do_not_replay() {
     }
     const Lines lines = log_lines(dir);
     CHECK_LINES(briefs_marked(lines), (Lines{R"({"t":"player","turn":1,"player":"character.ash","text":"I wait."})",
-                                             R"({"t":"usage","call":"turn","input":0,"output":0})",
+                                             usage_line("turn", 0, 0),
                                              R"({"t":"whisper","player":"character.ash","text":"Psst."})",
-                                             R"({"t":"usage","call":"turn","input":0,"output":0})", kBriefMark,
+                                             usage_line("turn", 0, 0), kBriefMark,
                                              kNarratorUsage, R"({"t":"narration","text":"Rain falls."})"}));
     if (lines.size() != 7) return;
     const auto refused = [&](const Lines& edited) {

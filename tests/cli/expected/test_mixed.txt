@@ -10,6 +10,7 @@ characters/tests/bad_expect.toml:18:27: expected text, got integer
 characters/tests/bad_expect.toml:19:31: expected a whole number
 characters/tests/bad_expect.toml:20:42: expected reference, got integer
 characters/tests/bad_expect.toml:20:45: unknown reference 'spirit.ghost'
+characters/tests/bad_expect.toml:20:61: unknown reference 'schema.character'
 FAIL characters/tests/structure.toml
 characters/tests/structure.toml:2:9: 'character.marcus' is not a scene
 characters/tests/structure.toml:3:8: seed: -1 is below the minimum 0
