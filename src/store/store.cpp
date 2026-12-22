@@ -29,7 +29,7 @@ std::string unknown_reference(const std::string& id) {
 }
 
 // Checks one element of a list declared by `list_decl`: its kind is `items`, it is not itself a
-// list, and a reference names an existing entity.
+// list, and a reference names something `exists` knows.
 std::string check_element(const ValueDecl& list_decl, const Value& e, const Exists& exists) {
     if (list_decl.items && e.kind() != *list_decl.items) return expected(*list_decl.items, e.kind());
     if (e.kind() == ValueKind::List) return "a list cannot contain a list";
@@ -263,6 +263,10 @@ std::vector<std::string> Store::ids() const {
     return out;
 }
 
+bool Store::may_refer_to(std::string_view id) const {
+    return entities_.contains(id) || schema_.actions.contains(id);
+}
+
 std::string Store::make_create(std::string_view kind, std::string_view name,
                                const std::map<std::string, Value>& given, Op& out) const {
     Op op;
@@ -279,7 +283,7 @@ std::string Store::make_create(std::string_view kind, std::string_view name,
             }
         }
     }
-    const Exists exists = [this](std::string_view id) { return find(id) != nullptr; };
+    const Exists exists = [this](std::string_view id) { return may_refer_to(id); };
     std::string reason = create_problem(schema_, entities_, exists, op);
     if (!reason.empty()) return reason;
     out = std::move(op);
@@ -287,8 +291,8 @@ std::string Store::make_create(std::string_view kind, std::string_view name,
 }
 
 std::string Store::apply(const Op& op) {
+    const Exists exists = [this](std::string_view id) { return may_refer_to(id); };
     if (op.type == OpType::Create) {
-        const Exists exists = [this](std::string_view id) { return find(id) != nullptr; };
         std::string reason = create_problem(schema_, entities_, exists, op);
         if (!reason.empty()) return reason;
         entities_.emplace(op.entity, Entity{op.entity, op.kind, op.values});
@@ -304,7 +308,6 @@ std::string Store::apply(const Op& op) {
         return where + "'" + op.value + "' is not a value of '" + op.entity + "'";
     }
     Value& current = slot->second;
-    const Exists exists = [this](std::string_view id) { return find(id) != nullptr; };
 
     // Every check comes before the one change, so a refused operation changes nothing.
     switch (op.type) {

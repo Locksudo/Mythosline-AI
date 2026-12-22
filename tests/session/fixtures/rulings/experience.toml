@@ -1,0 +1,8 @@
+# A fixture for references to actions (BRIEF-S7-06): rulings that name by reference the actions and
+# entities they are about, one of them authored and the rest made in play; a chronicle that holds the
+# current scene; and an action that takes what it cites as a reference.
+name = "The Reading Room"
+start = "scene.reading_room"
+scene = { of = "chronicle.main", value = "scene" }
+storyteller = "You are the Storyteller of a quiet evening among old books."
+players = ["character.wren"]

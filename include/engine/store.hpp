@@ -33,7 +33,8 @@ struct Op {
 };
 
 // Checks `v` against `decl`. Returns "" if it fits, otherwise a reason such as "0 is below the minimum 1".
-// `exists` says whether an entity ID exists; it is used for references and lists of references.
+// `exists` says whether a reference may name an ID; it is used for references and lists of references.
+// Where there is a store, that is Store::may_refer_to.
 // After those checks come the size limits (from stage six, D-091 item 5): a text longer than its
 // `max_length`, counted in Unicode code points, and a list with more items than its `max_items`.
 std::string check_value(const ValueDecl& decl, const Value& v,
@@ -52,6 +53,12 @@ public:
     const Entity* find(std::string_view id) const;                       // nullptr if absent
     const Value* get(std::string_view id, std::string_view value) const; // nullptr if absent
     std::vector<std::string> ids() const;                                // sorted
+
+    // Whether a reference may name `id`: an entity in the store, or one of schema().actions (from
+    // stage seven, D-105). Every check of a reference in play asks this: apply, make_create, a
+    // loaded snapshot's and an action's arguments'. An action holds no values and is not an entity:
+    // find() and get() do not know it.
+    bool may_refer_to(std::string_view id) const;
 
     // Checks `op` against the schema and current state. If it fits, applies it and returns "".
     // Otherwise returns the reason and changes nothing. A Create is checked in full, as make_create

@@ -294,7 +294,7 @@ public:
         }
         top_entries_ = game_detail::top_level_entries(exp_);
         for (const auto& [id, doc] : entities) {
-            ids_.insert(id);
+            if (doc->kind != schema_kind) ids_.insert(id);
             kind_of_.emplace(id, doc->kind);
         }
 
@@ -985,7 +985,7 @@ private:
         }
     }
 
-    // A plain name, or an entity ID naming an existing entity (a value per trait).
+    // A plain name, or an ID that a reference may name, such as a trait's (a value per trait).
     void check_value_name(const std::string& name, const Node& decl) {
         if (name.find('.') != std::string::npos) {
             if (ids_.find(name) == ids_.end()) add(decl.key_pos, "unknown reference " + in_quotes(name));
@@ -1023,6 +1023,7 @@ private:
         }
         require(doc, {"description", "script"});
         read_visibility(doc, audience, owner, params, action);  // after `params`, wherever it stands
+        game_.schema.actions.insert(action.id);
         game_.actions.emplace(action.id, std::move(action));
     }
 
@@ -1301,8 +1302,8 @@ private:
     std::set<std::pair<std::string, std::string>> noted_;  // (file, file it needed) with a note
     std::set<std::string> with_problems_;  // files with problems, once schemas and actions are read
     Game game_;
-    IdSet ids_;
-    std::map<std::string, std::string> kind_of_;  // entity ID -> kind
+    IdSet ids_;                                   // what a reference may name: every ID but a schema's
+    std::map<std::string, std::string> kind_of_;  // every file's ID, a schema's included -> kind
     std::set<std::string> lossy_;                 // files the loader may have left keys out of
     std::set<PosKey> not_flat_;                   // where the loader reported a value as not flat
     std::set<std::string, std::less<>> top_entries_;  // names at the top level of the experience

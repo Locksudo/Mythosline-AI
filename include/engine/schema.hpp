@@ -1,8 +1,10 @@
 // include/engine/schema.hpp
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +58,10 @@ struct KindSchema {
 struct Schema {
     std::map<std::string, KindSchema> kinds;  // by kind
     const ValueDecl* find(std::string_view kind, std::string_view value) const;  // nullptr if undeclared
+    // From stage seven (design section 8, D-105): the IDs of the experience's actions, such as
+    // "action.check", which a reference may name though no action is in the store. build_game fills it
+    // in; a Schema made by hand has none unless it is given some.
+    std::set<std::string, std::less<>> actions{};
 };
 
 // An action the model can invoke with a tool call (design section 10).

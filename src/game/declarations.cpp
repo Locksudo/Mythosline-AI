@@ -59,7 +59,7 @@ std::optional<Value> read_scalar(const Node& node, ValueKind kind, std::vector<P
     return std::nullopt;
 }
 
-// Check 5 for one converted value that is not a list: a reference names an existing entity.
+// Check 5 for one converted value that is not a list: a reference names an entity or an action.
 bool reference_exists(const Node& node, const Value& v, const IdSet& ids, std::vector<Problem>& problems) {
     const auto* ref = std::get_if<Ref>(&v.data);
     if (ref == nullptr || ids.find(ref->id) != ids.end()) return true;

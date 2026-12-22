@@ -1,0 +1,4 @@
+# The chronicle: the current scene (experience.toml's scene).
+[values.scene]
+kind = "reference"
+storyteller = true

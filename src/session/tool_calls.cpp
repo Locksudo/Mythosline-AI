@@ -181,7 +181,7 @@ std::string read_action_args(const ActionDecl& action, const std::string& args_j
     if (!reason.empty()) return reason;
 
     const std::function<bool(std::string_view)> exists = [&store](std::string_view id) {
-        return store.find(id) != nullptr;
+        return store.may_refer_to(id);
     };
     for (const auto& [name, decl] : action.params) {
         Value v;

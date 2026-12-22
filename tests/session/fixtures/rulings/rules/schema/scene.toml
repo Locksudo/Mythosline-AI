@@ -1,0 +1,8 @@
+[values.title]
+kind = "text"
+
+# What the scene names: rulings that bear on it, and who is there.
+[values.about]
+kind = "list"
+items = "reference"
+default = []

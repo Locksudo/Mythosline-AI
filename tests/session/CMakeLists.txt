@@ -95,3 +95,10 @@ foreach(test session_corrections session_rewrite session_rewrite_failed)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage seven (BRIEF-S7-06): references to actions, made, saved and continued, over
+# tests/session/fixtures/rulings.
+engine_add_test(session_action_references session action_references_tests.cpp LIBS engine_session engine_loader
+                nlohmann_json)
+target_compile_definitions(session_action_references PRIVATE
+    SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/session_action_references")

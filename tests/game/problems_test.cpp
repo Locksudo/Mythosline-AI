@@ -4,8 +4,10 @@
 // parse_toml; columns count Unicode code points.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1161,12 +1163,55 @@ void test_not_flat_unreported() {
            {"characters/marcus.toml:3:10: expected integer, got table"}, "not_flat_unreported");
 }
 
-// Schemas and actions are entities too, so a value may refer to them.
+// A value may refer to an action, though it is no entity, but not to a schema, which no save could
+// hold a reference to (stage seven, D-105): a schema's ID is unknown like any other, in an entity's
+// value, a default and the name of a value per trait.
 void test_reference_to_schema_and_action() {
     expect(with(base(), "scenes/gate.toml",
                 "title = \"The gate\"\n"
                 "cast = [\"schema.character\", \"action.check\", \"rules.check\"]\n"),
-           {"scenes/gate.toml:2:45: unknown reference 'rules.check'"}, "reference_to_schema_and_action");
+           {"scenes/gate.toml:2:9: unknown reference 'schema.character'",
+            "scenes/gate.toml:2:45: unknown reference 'rules.check'"},
+           "reference_to_schema_and_action");
+
+    Files files = base();
+    files["rules/schema/fact.toml"] +=
+        "\n"
+        "[values.about]\n"
+        "kind = \"reference\"\n"
+        "default = \"schema.scene\"\n"
+        "\n"
+        "[values.\"schema.scene\"]\n"
+        "kind = \"integer\"\n"
+        "default = 0\n";
+    expect(files,
+           {"rules/schema/fact.toml:6:11: unknown reference 'schema.scene'",
+            "rules/schema/fact.toml:8:9: unknown reference 'schema.scene'"},
+           "default_and_value_name_naming_a_schema");
+}
+
+// The schema a Game carries knows the experience's actions, and nothing else, so that the store
+// lets a reference name one: every action file's ID, one whose file has a problem included, as
+// that still resolves in the files beside it.
+void test_schema_knows_the_actions() {
+    using Ids = std::set<std::string, std::less<>>;
+    Files files = base();
+    files["rules/actions/rest.toml"] = "description = \"Rest.\"\nscript = \"check.lua\"\n";
+    files["scenes/gate.toml"] = "title = \"The gate\"\ncast = [\"action.check\", \"character.marcus\"]\n";
+    const Game game = expect(files, {}, "schema_knows_the_actions");
+    CHECK(game.schema.actions == (Ids{"action.check", "action.rest"}));
+    Store store(game.schema);
+    for (const Entity& e : game.entities) CHECK_EQ(store.insert(e), "");
+    CHECK(store.may_refer_to("action.check"));
+    CHECK(store.may_refer_to("character.marcus"));
+    CHECK(!store.may_refer_to("schema.character"));
+    CHECK(!store.may_refer_to("action.nope"));
+
+    files["rules/actions/rest.toml"] = "description = \"Rest.\"\nscript = \"nap.lua\"\n";
+    files["scenes/gate.toml"] = "title = \"The gate\"\ncast = [\"action.rest\"]\n";
+    const Game partial = expect(files, {"rules/actions/rest.toml:2:10: no such script 'nap.lua'"},
+                                "schema_knows_an_action_with_a_problem");
+    CHECK(partial.schema.actions == (Ids{"action.check", "action.rest"}));
 }
 
 // "caf\xC3\xA9" (cafe with an e-acute) is four code points and five bytes: the second reference is
@@ -1307,6 +1352,7 @@ int main() {
     test_unknown_reference_beside_wrong_type();
     test_not_flat_unreported();
     test_reference_to_schema_and_action();
+    test_schema_knows_the_actions();
     test_reference_columns_count_code_points();
     test_out_of_range();
 

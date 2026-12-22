@@ -1,0 +1,8 @@
+[values.name]
+kind = "text"
+
+# The rulings the character's player has been shown (ruling.toml's seen_through).
+[values.about]
+kind = "list"
+items = "reference"
+default = []

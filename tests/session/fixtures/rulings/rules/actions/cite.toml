@@ -1,0 +1,8 @@
+description = "Write down that something is about an action, a ruling or anything else with an ID."
+script = "cite.lua"
+
+[params.entity]
+kind = "reference"
+
+[params.what]
+kind = "reference"

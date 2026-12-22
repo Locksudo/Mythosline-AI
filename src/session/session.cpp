@@ -779,7 +779,7 @@ Session Session::resume(const Game& game, ModelRoles roles, const fs::path& save
     }
     // Store::insert does not check references, as entities arrive one at a time.
     const std::function<bool(std::string_view)> exists = [&store](std::string_view id) {
-        return store.find(id) != nullptr;
+        return store.may_refer_to(id);
     };
     for (const std::string& id : store.ids()) {
         const Entity& e = *store.find(id);

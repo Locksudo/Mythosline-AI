@@ -16,7 +16,8 @@
 
 namespace engine::game_detail {
 
-// Every entity ID in the experience, schemas and actions included: what a reference may name.
+// Every ID a reference may name: each entity's and, though it is no entity, each action's, whether or
+// not its file has problems. A schema file's ID is not among them, since no save could hold it (D-105).
 using IdSet = std::set<std::string, std::less<>>;
 
 // The TOML type of a node as problems name it: integer, float, boolean, string, array or table.

@@ -1,0 +1,3 @@
+# An authored ruling: about an action and an entity.
+words = "A lit lamp is one die more."
+about = ["action.search", "scene.reading_room"]
