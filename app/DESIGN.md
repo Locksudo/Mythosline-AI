@@ -1,6 +1,6 @@
-Revision: 1
+Revision: 2
 
-Status: Draft
+Status: Approved (A-029)
 
 # Design: the desktop app for the tabletop RPG engine
 

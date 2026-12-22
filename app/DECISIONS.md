@@ -1,4 +1,4 @@
-Revision: 5
+Revision: 6
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -64,7 +64,7 @@ Words used below:
 - **Why:** The app is mostly long prose, lists, a file tree and a text editor, and Qt has mature parts for each. It also keeps the project to the language and build system it already uses.
 - **Options rejected:** B, Dear ImGui (a small C++ interface library, weak at long prose and at text editing); C, a window around the system's web view, with the interface written in HTML (a second language, and a different web view on each platform). Cost: a large dependency, with licence terms to meet. The engine never carries it (A-006).
 - **Depends on:** A-001, A-003, D-022
-- **To verify:** checked on the web on 2026-12-22; the user clears them. (1) Licence: Qt's [licensing page](https://doc.qt.io/qt-6/licensing.html) offers open-source Qt under version 3 of the LGPL, except for a list of modules offered under the GPL only. The list includes Qt Graphs and Qt HTTP Server; the core, window and network modules are not on it. The LGPL lets an app under any licence use Qt if, among other things, Qt stays in separate library files that a user can replace, the LGPL's text and a notice go with the app, and Qt's source is supplied or offered ([Qt's summary](https://www.qt.io/development/open-source-lgpl-obligations)). This is not legal advice. (2) Version: 6.12, released on 2026-09-30, is the current long-term release, and 6.12.1 the latest. Users of the open-source edition get only a long-term release's [first patch releases](https://doc.qt.io/qt-6.12/qt-releases.html); later ones go to paying customers.
+- **To verify:** none. Checked on the web and confirmed by the user on 2026-12-22. (1) Licence: Qt's [licensing page](https://doc.qt.io/qt-6/licensing.html) offers open-source Qt under version 3 of the LGPL, except for a list of modules offered under the GPL only. The list includes Qt Graphs and Qt HTTP Server; the core, window and network modules are not on it. The LGPL lets an app under any licence use Qt if, among other things, Qt stays in separate library files that a user can replace, the LGPL's text and a notice go with the app, and Qt's source is supplied or offered ([Qt's summary](https://www.qt.io/development/open-source-lgpl-obligations)). This is not legal advice. (2) Version: 6.12, released on 2026-09-30, is the current long-term release, and 6.12.1 the latest. Users of the open-source edition get only a long-term release's [first patch releases](https://doc.qt.io/qt-6.12/qt-releases.html); later ones go to paying customers.
 - **Notes:** Settled on 2026-12-22. Qt is the app's first third-party dependency. Which of its two interface kits, which modules and which oldest version are A-016 and A-017.
 
 ## A-005: How does the app reach the engine?
@@ -94,7 +94,7 @@ Words used below:
 - **Why:** They are the engine's own two platforms (D-022), and the app starts the engine on the player's machine.
 - **Options rejected:** A, Windows only; C, adding macOS, which the engine does not promise. Closes off nothing: Qt also runs on macOS, should the engine ever be promised there.
 - **Depends on:** A-004, A-005, D-022
-- **To verify:** checked on the web on 2026-12-22, not by installing it; the user clears it. That Qt works from the packages of MSYS2 (the Windows build tools the project uses) in its UCRT64 environment. MSYS2 lists [`qt6-base`](https://packages.msys2.org/base/mingw-w64-qt6-base) 6.12.1-3 for UCRT64. Qt itself [tests on Windows](https://doc.qt.io/qt-6/supported-platforms.html) with Mingw-w64 15.1, while MSYS2's compiler was already GCC 16.2 on 2026-12-14 (D-066), so this pairing rests on MSYS2's work rather than Qt's. AP1's first brief should prove it by building and running a window.
+- **To verify:** one thing, which AP1's first brief proves by building and running a window: that Qt works from the packages of MSYS2 (the Windows build tools the project uses) in its UCRT64 environment. That the packages exist was checked on the web and confirmed by the user on 2026-12-22: MSYS2 lists [`qt6-base`](https://packages.msys2.org/base/mingw-w64-qt6-base) 6.12.1-3 for UCRT64. Qt itself [tests on Windows](https://doc.qt.io/qt-6/supported-platforms.html) with Mingw-w64 15.1, while MSYS2's compiler was already GCC 16.2 on 2026-12-14 (D-066), so this pairing rests on MSYS2's work rather than Qt's.
 - **Notes:** Settled on 2026-12-22.
 
 ## A-008: What does authoring in the app mean?
@@ -114,7 +114,7 @@ Words used below:
 - **Why:** A player should not have to set an environment variable to play, and a key should not sit in a readable file.
 - **Options rejected:** A, the environment variable only; C, a settings file in plain text.
 - **Depends on:** A-005, A-007, D-009, D-018
-- **To verify:** checked on the web on 2026-12-22; the user clears it. Which Qt add-on for credential stores is current: [QtKeychain](https://github.com/frankosterfeld/qtkeychain) is maintained. MSYS2 packages [version 0.18.0](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-qtkeychain), built on 2026-11-11, under the BSD 3-clause licence. It uses Credential Manager on Windows, and GNOME Keyring or KWallet on Linux. By default it reports an error, rather than storing a key unencrypted, where there is no store.
+- **To verify:** none. Checked on the web and confirmed by the user on 2026-12-22. Which Qt add-on for credential stores is current: [QtKeychain](https://github.com/frankosterfeld/qtkeychain) is maintained. MSYS2 packages [version 0.18.0](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-qtkeychain), built on 2026-11-11, under the BSD 3-clause licence. It uses Credential Manager on Windows, and GNOME Keyring or KWallet on Linux. By default it reports an error, rather than storing a key unencrypted, where there is no store.
 - **Notes:** Settled on 2026-12-22. Any library for this is a dependency with its own entry (A-018). The engine reads the key only from its environment, so the app sets the variable for the program it starts and for nothing else; that needs no engine change. A wrong key shows only in the first turn, and uses that turn up (N5).
 
 ## A-010: When is the app designed and built?
@@ -207,7 +207,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 - **Why:** Ubuntu 24.04's own packages then build the app, and MSYS2 gives Windows the current version. Nothing planned is known to need a newer Qt. A module from the GPL-only list, such as Qt Graphs or Qt HTTP Server, would put the whole app under the GPL.
 - **Options rejected:** B, Qt 6.2, so that Ubuntu 22.04's packages build the app too (the widest gap to test across, and the oldest feature set); C, Qt 6.12 everywhere (one version to test, but Linux builders on Ubuntu 22.04 or 24.04 would need Qt's own installer, whose [guide](https://doc.qt.io/qt-6.5/qt-online-installation.html) starts with creating a Qt account). Cost accepted: the code is tested on 6.4 and on the current version, and uses nothing newer than 6.4. Closes off building the app from packages on Ubuntu 22.04. Raising the minimum later is easy.
 - **Depends on:** A-004, A-006, A-007, A-016, D-022
-- **To verify:** checked on the web on 2026-12-22; the user clears it. Packaged versions of Qt: [Ubuntu 24.04](https://answers.launchpad.net/ubuntu/noble/+source/qt6-base) has 6.4.2, [Ubuntu 22.04](https://launchpad.net/ubuntu/+source/qt6-base/6.2.4+dfsg-2ubuntu1) has 6.2.4, and [MSYS2](https://packages.msys2.org/base/mingw-w64-qt6-base) has 6.12.1. The licence facts are on A-004. Tried on 2026-12-22 on Ubuntu 24.04: its packaged Qt is 6.4.2, and a throwaway program built with it started the engine, played the sample's scripted scene and ended on the right state digest, both with no window and with one on Qt's offscreen display.
+- **To verify:** none. Checked on the web and confirmed by the user on 2026-12-22. Packaged versions of Qt: [Ubuntu 24.04](https://answers.launchpad.net/ubuntu/noble/+source/qt6-base) has 6.4.2, [Ubuntu 22.04](https://launchpad.net/ubuntu/+source/qt6-base/6.2.4+dfsg-2ubuntu1) has 6.2.4, and [MSYS2](https://packages.msys2.org/base/mingw-w64-qt6-base) has 6.12.1. The licence facts are on A-004. Tried on 2026-12-22 on Ubuntu 24.04: its packaged Qt is 6.4.2, and a throwaway program built with it started the engine, played the sample's scripted scene and ended on the right state digest, both with no window and with one on Qt's offscreen display.
 - **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. It arrived one second after the question was posted, so the user was told how it was read and that it carries the licence terms, and can reopen it. This is the dependency entry for Qt. Without Qt the app would need another toolkit (A-004). The decisions so far need only Qt's core, window and Widgets modules, and its test module for tests; the network module is not needed, since the app talks to the engine and the relay through pipes (A-005, A-012). This entry is about building the app: what a finished Linux download runs on is settled with packaging (A-025). The engine's own licence is still open (D-068); the LGPL does not decide it.
 
 ## A-018: Which library, if any, keeps the key in the system's credential store?
@@ -217,7 +217,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 - **Why:** It is an established library that does one job, and code that handles keys is a poor place to write our own.
 - **Options rejected:** B, the app's own code for each system (no Qt add-on, but two pieces of security code to write and test, and Linux would probably still need a library to reach its keyring). Cost accepted: one more dependency to ship and keep current. Closes off nothing, since the app uses it in one place only.
 - **Depends on:** A-004, A-007, A-009, A-017
-- **To verify:** checked on the web on 2026-12-22; the user clears it. (1) Licence and upkeep: as on A-009, BSD 3-clause. (2) Packaged versions: 0.18.0 in MSYS2 and [0.14.2 in Ubuntu 24.04](https://answers.launchpad.net/ubuntu/+source/qtkeychain/0.14.2-1build5), both for Qt 6. Tried on 2026-12-22 on Ubuntu 24.04: a throwaway program built with 0.14.2, on a machine with no credential store, got an error and stored nothing. Not tried with a real store, nor on Windows.
+- **To verify:** one thing, which AP2 proves: that a key is kept and read back in a real credential store on each platform. The rest was checked on the web and confirmed by the user on 2026-12-22. (1) Licence and upkeep: as on A-009, BSD 3-clause. (2) Packaged versions: 0.18.0 in MSYS2 and [0.14.2 in Ubuntu 24.04](https://answers.launchpad.net/ubuntu/+source/qtkeychain/0.14.2-1build5), both for Qt 6. Tried on 2026-12-22 on Ubuntu 24.04: a throwaway program built with 0.14.2, on a machine with no credential store, got an error and stored nothing. Not tried with a real store, nor on Windows.
 - **Notes:** Settled on 2026-12-22: the user's answer "A", the option recommended. This is the dependency entry for QtKeychain. Where a computer has no credential store, the app says so and uses the environment variable (A-009); it never writes the key to a file, so the library's option to fall back to unencrypted storage stays off. [Version 0.17](https://raw.githubusercontent.com/frankosterfeld/qtkeychain/main/ChangeLog) changed how keys are stored on Windows, so a key saved by an older version could not always be read; the app therefore treats a missing key as "ask for it", never as a failure.
 
 ## A-019: How is the app divided, and how is it tested without a person at the screen?
@@ -272,8 +272,13 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-029: Does the user approve `app/DESIGN.md` revision 1?
 
-- **Status:** open
-- **Notes:** The document was written on 2026-12-22 from A-001 to A-021. It makes eight choices that no entry covers, for approval with it:
+- **Status:** settled
+- **Chosen:** Approved by the user on 2026-12-22, at `app/DESIGN.md` revision 1, with the eight choices listed in the notes and with A-030 deferred until AP3.
+- **Why:** The design rests on A-001 to A-021, all of them the user's own answers, and covers AP1 and AP2 in full.
+- **Options rejected:** none put; the user was asked to approve it or name what to change.
+- **Depends on:** A-001 to A-021
+- **To verify:** none here. The facts it relies on are on A-004, A-007, A-009, A-017 and A-018.
+- **Notes:** Settled on 2026-12-22: the user's answer "LGTM" in the project chat, which also confirmed the facts about Qt's licence and the packaged versions of Qt and QtKeychain. Revision 2 of the design changes its status line only. The document was written the same day from A-001 to A-021. It makes eight choices that no entry covers, approved with it:
   1. Qt's "Fusion" style on both platforms, coloured from the system's palette, because the older Windows style that Qt otherwise uses never goes dark (section 12).
   2. JSON, child processes and settings files all come from Qt's Core module, so the app has no third dependency (section 3).
   3. Until the app is named (A-026), its program is `engine-app` and the build option that turns it on is `ENGINE_APP` (section 3).
@@ -283,7 +288,7 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   7. Text from the engine is always shown as plain text, so that markup in it does nothing (section 8).
   8. The app keeps no log of its messages unless started with `--log`, since they hold the words of narration flags (section 13).
 
-  It also raises A-030, proposed as deferred until AP3. Once approved, the next step is the briefs for AP1, which can be written after the engine's stage 7 has settled its messages and names, and built after stage 7 is built (A-010).
+  The next step is the briefs for AP1, which can be written after the engine's stage 7 has settled its messages and names, and built after stage 7 is built (A-010).
 
 ## A-028: May an experience supply a layout for the character sheet?
 
@@ -292,8 +297,8 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
 
 ## A-030: Does a new chronicle get its own copy of the experience's files?
 
-- **Status:** deferred until AP3 (proposed, for approval with A-029)
-- **Notes:** Raised on 2026-12-22 while writing `app/DESIGN.md` section 7. The engine refuses a save once any file of its experience changes (D-007). An experience that comes with a download changes when the user updates it, and one that the user is writing changes all the time. To be weighed then: a copy kept beside each save (the chronicle never stops, but a fix to the game does not reach it by itself), or one shared folder and the engine's command that carries a save over (D-092).
+- **Status:** deferred until AP3
+- **Notes:** Raised on 2026-12-22 while writing `app/DESIGN.md` section 7, and deferred with its approval (A-029). The engine refuses a save once any file of its experience changes (D-007). An experience that comes with a download changes when the user updates it, and one that the user is writing changes all the time. To be weighed then: a copy kept beside each save (the chronicle never stops, but a fix to the game does not reach it by itself), or one shared folder and the engine's command that carries a save over (D-092).
 
 ## A-022: How do guests outside the host's own network reach a hosted session?
 
