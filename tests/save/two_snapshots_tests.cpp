@@ -1,4 +1,4 @@
-// Two snapshots (BRIEF-S6-09, design section 9): a format-3 save keeps the snapshot from before the
+// Two snapshots (BRIEF-S6-09, design section 9): from format 3 a save keeps the snapshot from before the
 // latest one in snapshot_before.json, so that the latest turn can be rewritten. write_snapshot moves
 // snapshot.json there before putting the new one in place; replace_snapshot leaves it as it is;
 // load_save gives it as LoadedSave::before, refuses one past the snapshot, and reads it as the
@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support.hpp"
@@ -56,7 +57,8 @@ void none_after_create() {
     TempDir t("after_create");
     const fs::path dir = t / "save";
     SaveWriter w = three_lines(dir, kStart);
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json"}));
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                     "snapshot_start.json"}));
     const LoadedSave loaded = load_save(dir);
     CHECK(loaded.snapshot == kStart);
     CHECK(!loaded.before.has_value());
@@ -83,10 +85,11 @@ void kept_by_write_snapshot() {
     CHECK(loaded.before.has_value() && *loaded.before == kFirst);
 
     // No .tmp file is left behind.
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json",
-                                                     "snapshot_before.json"}));
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                     "snapshot_before.json", "snapshot_start.json"}));
 
-    // A writer opened on the save goes on in the same way.
+    // A writer opened on the save, once the first has ended, goes on in the same way.
+    { SaveWriter ended = std::move(w); }
     SaveWriter again = SaveWriter::open(dir);
     again.write_snapshot(kThird);
     loaded = load_save(dir);
@@ -105,7 +108,8 @@ void replace_snapshot_leaves_before() {
     LoadedSave loaded = load_save(dir);
     CHECK(loaded.snapshot == kFirst);
     CHECK(!loaded.before.has_value());
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json"}));
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                     "snapshot_start.json"}));
 
     w.write_snapshot(kSecond);
     const std::string before_bytes = read_bytes(dir / kBeforeFile);
@@ -114,8 +118,8 @@ void replace_snapshot_leaves_before() {
     loaded = load_save(dir);
     CHECK(loaded.snapshot == kThird);
     CHECK(loaded.before.has_value() && *loaded.before == kFirst);
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json",
-                                                     "snapshot_before.json"}));
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                     "snapshot_before.json", "snapshot_start.json"}));
 
     // It checks its snapshot as write_snapshot does, and changes nothing when it refuses one.
     CHECK_EQ(SAVE_ERROR(w.replace_snapshot(marcus_at(4, 4, {1, 3}))),

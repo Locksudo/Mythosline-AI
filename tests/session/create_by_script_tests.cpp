@@ -4,6 +4,7 @@
 // on_operation, never of the create through on_operation.
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "made.hpp"
@@ -91,6 +92,7 @@ void operations_in_the_order_run() {
 
     // A resume replays the lines to the same store.
     const std::string digest = session.store().digest();
+    { const Session ended = std::move(session); }  // a save is open in one session at a time
     ScriptedBackend again;
     const Session resumed = Session::resume(game, again, dir);
     CHECK_EQ(resumed.store().digest(), digest);

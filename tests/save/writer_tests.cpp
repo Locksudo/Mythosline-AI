@@ -97,8 +97,8 @@ void test_snapshot_twice() {
 
     // No .tmp file is left behind. From stage six the snapshot before the latest is kept beside it
     // (BRIEF-S6-09), so the second replacement replaced snapshot_before.json too.
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json",
-                                                     "snapshot_before.json"}));
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                     "snapshot_before.json", "snapshot_start.json"}));
 }
 
 void test_open_after_crash() {
@@ -191,7 +191,8 @@ void test_create_refuses_non_empty() {
     CHECK(load_save(t / "empty").header == h);
     { SaveWriter w = SaveWriter::create(t / "a" / "b" / "save", h, Snapshot{}); }
     CHECK(load_save(t / "a" / "b" / "save").header == h);
-    CHECK(names_in(t / "empty") == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json"}));
+    CHECK(names_in(t / "empty") == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                             "snapshot_start.json"}));
     CHECK_EQ(read_bytes(t / "empty" / kLogFile), std::string());
 }
 
@@ -259,7 +260,8 @@ void test_refused_writes_change_nothing() {
              std::string("snapshot.json: cannot write: log_position 2 is past the end of log.jsonl, "
                          "which has 1 complete lines"));
     CHECK_EQ(read_bytes(dir / kSnapshotFile), snapshot);
-    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "log.jsonl", "snapshot.json"}));
+    CHECK(names_in(dir) == (std::vector<std::string>{"header.json", "lock", "log.jsonl", "snapshot.json",
+                                                     "snapshot_start.json"}));
 
     // The writer is still usable.
     w.append(narration("Nobody answers."));

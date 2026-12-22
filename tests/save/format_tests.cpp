@@ -76,12 +76,12 @@ void test_header_bytes() {
     TempDir t("header_bytes");
     make_empty_save(t / "save");
     CHECK_EQ(read_bytes(t / "save" / kHeaderFile),
-             std::string(R"({"format":3,"experience":"V5 Sample","content_hash":"0123456789abcdef",)"
+             std::string(R"({"format":4,"experience":"V5 Sample","content_hash":"0123456789abcdef",)"
                          R"("start_scene":"scene.elysium_gate"})"
                          "\n"));
     const LoadedSave loaded = load_save(t / "save");
     CHECK(loaded.header == sample_header());
-    CHECK_EQ(loaded.header.format, 3);
+    CHECK_EQ(loaded.header.format, 4);
 }
 
 // A player's line and a whisper, each with the player character it belongs to, byte for byte.
@@ -258,7 +258,7 @@ void test_crlf_accepted() {
     const fs::path dir = t / "save";
     make_empty_save(dir);
     write_bytes(dir / kHeaderFile,
-                "{\r\n  \"format\": 3,\r\n  \"experience\": \"V5 Sample\",\r\n"
+                "{\r\n  \"format\": 4,\r\n  \"experience\": \"V5 Sample\",\r\n"
                 "  \"content_hash\": \"0123456789abcdef\",\r\n"
                 "  \"start_scene\": \"scene.elysium_gate\"\r\n}\r\n");
     write_bytes(dir / kSnapshotFile,
@@ -283,7 +283,7 @@ void test_format_one() {
         w.append(narration("Nobody answers."));
     }
     const std::string refused =
-        "header.json: save format 1 was made before stage four; this engine reads only format 3";
+        "header.json: save format 1 was made before stage four; this engine reads only format 4";
     write_bytes(dir / kHeaderFile,
                 R"({"format":1,"experience":"V5 Sample","content_hash":"0123456789abcdef",)"
                 R"("start_scene":"scene.elysium_gate"})"
@@ -300,15 +300,16 @@ void test_wrong_format() {
     TempDir t("wrong_format");
     const fs::path dir = t / "save";
     make_empty_save(dir);
-    write_bytes(dir / kHeaderFile, R"({"format":4,"experience":"V5 Sample","layout":"new"})" "\n");
-    CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: unsupported save format 4"));
+    write_bytes(dir / kHeaderFile, R"({"format":5,"experience":"V5 Sample","layout":"new"})" "\n");
+    CHECK_EQ(SAVE_ERROR(load_save(dir)),
+             std::string("header.json: save format 5 was made by a newer version; this one reads format 4"));
     write_bytes(dir / kHeaderFile, R"({"format":-1})" "\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: unsupported save format -1"));
-    write_bytes(dir / kHeaderFile, R"({"format":"3"})" "\n");
+    write_bytes(dir / kHeaderFile, R"({"format":"4"})" "\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: field 'format' must be an integer"));
 
     // Nor is another format written, the one before this engine's included.
-    for (const int format : {1, 2, 4}) {
+    for (const int format : {1, 2, 3, 5}) {
         SaveHeader h = sample_header();
         h.format = format;
         const std::string message = SAVE_ERROR(SaveWriter::create(t / "other", h, Snapshot{}));
@@ -324,7 +325,7 @@ void test_malformed_json() {
     const std::string header = read_bytes(dir / kHeaderFile);
     const std::string snapshot = read_bytes(dir / kSnapshotFile);
 
-    write_bytes(dir / kHeaderFile, "{\"format\":3,\n");
+    write_bytes(dir / kHeaderFile, "{\"format\":4,\n");
     CHECK_STARTS(SAVE_ERROR(load_save(dir)), "header.json: malformed JSON: ");
     write_bytes(dir / kHeaderFile, "[1]\n");
     CHECK_EQ(SAVE_ERROR(load_save(dir)), std::string("header.json: expected a JSON object"));
@@ -402,11 +403,11 @@ void test_wrongly_typed_fields() {
     };
     const Case cases[] = {
         // header.json
-        {"header.json", R"({"format":3,"experience":3,"content_hash":"h","start_scene":"s"})",
+        {"header.json", R"({"format":4,"experience":3,"content_hash":"h","start_scene":"s"})",
          "header.json: field 'experience' must be a string"},
-        {"header.json", R"({"format":3,"experience":"e","content_hash":"h"})",
+        {"header.json", R"({"format":4,"experience":"e","content_hash":"h"})",
          "header.json: field 'start_scene' is missing"},
-        {"header.json", R"({"format":3,"experience":"e","content_hash":"h","start_scene":"s","x":0})",
+        {"header.json", R"({"format":4,"experience":"e","content_hash":"h","start_scene":"s","x":0})",
          "header.json: unknown field 'x'"},
         // snapshot.json
         {"snapshot.json", R"({"log_position":-1,"rng":{"state":"0000000000000000","inc":"0000000000000000"},"entities":{}})",
@@ -629,7 +630,7 @@ void test_summary_usage_refusals() {
         // An unknown field in each, including one that belongs to another record type.
         {R"({"t":"summary","folded":3,"text":"Wren waits.","turns":4})", "unknown field 'turns'"},
         {R"({"t":"summary","folded":3,"text":"Wren waits.","call":"summary"})", "unknown field 'call'"},
-        {R"({"t":"usage","call":"turn","input":5120,"output":312,"cached":4096})", "unknown field 'cached'"},
+        {R"({"t":"usage","call":"turn","input":5120,"output":312,"total":4096})", "unknown field 'total'"},
         {R"({"t":"usage","call":"turn","input":5120,"output":312,"text":""})", "unknown field 'text'"},
         // Every field is required.
         {R"({"t":"summary","text":"Wren waits."})", "field 'folded' is missing"},

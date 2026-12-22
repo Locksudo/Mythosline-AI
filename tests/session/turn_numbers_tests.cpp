@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "made.hpp"
@@ -56,15 +57,17 @@ void numbered_across_the_save() {
     CHECK_EQ(fourth.turn, 4);
     CHECK_EQ(resumed.latest_turn(), 4);
     CHECK_EQ(player_lines(dir).back(), player_line(4, kAsh, "I go in."));
+    { const Session ended = std::move(resumed); }  // a save is open in one session at a time
     ScriptedBackend again;
-    CHECK_EQ(Session::resume(game, again, dir).latest_turn(), 4);
+    Session later = Session::resume(game, again, dir);
+    CHECK_EQ(later.latest_turn(), 4);
 
     // A line no player character speaks is refused before anything is logged, and takes no number.
-    CHECK_EQ(ERROR_FROM(std::invalid_argument, resumed.play_turn("character.marcus", "I wait.")),
+    CHECK_EQ(ERROR_FROM(std::invalid_argument, later.play_turn("character.marcus", "I wait.")),
              std::string("'character.marcus' is not a player character of this experience"));
-    CHECK_EQ(resumed.latest_turn(), 4);
-    push_narration(model, "Rain falls.");
-    CHECK_EQ(resumed.play_turn(kWren, "I wait.").turn, 5);
+    CHECK_EQ(later.latest_turn(), 4);
+    push_narration(again, "Rain falls.");
+    CHECK_EQ(later.play_turn(kWren, "I wait.").turn, 5);
 }
 
 // A turn ended by a refusal, a failed call, too many rejected calls or a spent budget still takes
@@ -102,6 +105,7 @@ void every_turn_takes_its_number() {
     CHECK_LINES(player_lines(dir), (Lines{player_line(1, kWren, "Turn one."), player_line(2, kWren, "Turn two."),
                                           player_line(3, kWren, "Turn three."),
                                           player_line(4, kWren, "Turn four.")}));
+    { const Session ended = std::move(session); }  // a save is open in one session at a time
     ScriptedBackend again;
     CHECK_EQ(Session::resume(game, again, dir, opts).latest_turn(), 4);
 

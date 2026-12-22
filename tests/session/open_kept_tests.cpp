@@ -7,6 +7,7 @@
 // it did, and its reason is given to the thinker in place of a result.
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sessions.hpp"
@@ -134,6 +135,7 @@ void ceiling_at_an_opening() {
                        narration_line("")}));
     CHECK(!session.needs_opening());
     // The turn was saved: the save continues from it, with the session open and the Hunger risen.
+    { const Session ended = std::move(session); }  // a save is open in one session at a time
     Scripted third;
     Session continued = Session::resume(game, third.roles(), dir.path(), opts);
     CHECK(!continued.needs_opening());

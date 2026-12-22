@@ -1,6 +1,7 @@
 add_library(engine_save STATIC
     files.cpp
     format.cpp
+    lock.cpp
     replace_file.cpp
     save.cpp
 )

@@ -72,7 +72,8 @@ void held_then_released() {
     w.write_snapshot(at(5));
     CHECK_EQ(load_save(dir).snapshot.log_position, std::size_t{5});
 
-    // A writer opened on the save counts the released lines.
+    // A writer opened on the save, once the first has ended, counts the released lines.
+    { SaveWriter ended = std::move(w); }
     SaveWriter again = SaveWriter::open(dir);
     CHECK_EQ(again.log_lines(), std::size_t{5});
 }
@@ -191,7 +192,7 @@ void destroyed_while_holding() {
     CHECK_EQ(read_bytes(dir / kLogFile), kKnockLine + kHeldLines);
     CHECK_EQ(moved.log_lines(), std::size_t{4});
 
-    SaveWriter assigned = SaveWriter::open(dir);
+    SaveWriter assigned = knocked(t / "other");
     moved.hold();
     moved.append(narration("Rain."));
     assigned = std::move(moved);

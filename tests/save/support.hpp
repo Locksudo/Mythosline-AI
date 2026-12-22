@@ -1,5 +1,6 @@
 // Helpers shared by the save tests.
 #pragma once
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -25,11 +26,16 @@ namespace save_test {
 
 namespace fs = std::filesystem;
 
+// Where TempDir puts the directory `name`; a child process finds its parent's directory by it.
+inline fs::path temp_path(const std::string& name) {
+    return fs::path(u8"" SAVE_TEST_TMP) / name;
+}
+
 // A fresh directory under the build tree for one test, removed when the test ends.
 // Declare it before any SaveWriter, so the writer closes its log before the directory goes.
 class TempDir {
 public:
-    explicit TempDir(const std::string& name) : path_(fs::path(u8"" SAVE_TEST_TMP) / name) {
+    explicit TempDir(const std::string& name) : path_(temp_path(name)) {
         std::error_code ignored;
         fs::remove_all(path_, ignored);
         fs::create_directories(path_);
@@ -88,6 +94,19 @@ std::string save_error(F&& f, const char* expr, const char* file, int line) {
     engine_test::fail(expr, file, line);
     std::cerr << "    did not throw SaveError\n";
     return "";
+}
+
+// Runs `f`, which must throw SaveError, and returns why (Other if it did not throw).
+template <typename F>
+engine::SaveProblem save_problem(F&& f, const char* expr, const char* file, int line) {
+    try {
+        f();
+    } catch (const engine::SaveError& e) {
+        return e.why;
+    }
+    engine_test::fail(expr, file, line);
+    std::cerr << "    did not throw SaveError\n";
+    return engine::SaveProblem::Other;
 }
 
 inline void check_contains(const std::string& text, std::string_view part, const char* expr,
@@ -270,6 +289,52 @@ inline engine::LogRecord replaced(int turn, std::size_t from) {
     return r;
 }
 
+// ---- Stage seven's records (BRIEF-S7-04) ----
+
+// An action that ran; `args` and `result` are JSON.
+inline engine::LogRecord action(std::string name, std::string args, std::string result) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Action;
+    r.name = std::move(name);
+    r.args_json = std::move(args);
+    r.result_json = std::move(result);
+    return r;
+}
+
+// An action whose script failed.
+inline engine::LogRecord failed_action(std::string name, std::string args, std::string error) {
+    engine::LogRecord r = action(std::move(name), std::move(args), "");
+    r.error = std::move(error);
+    return r;
+}
+
+// `r`, a usage record, with its tokens by kind.
+inline engine::LogRecord by_kind(engine::LogRecord r, std::string model, std::int64_t cached,
+                                 std::int64_t written) {
+    r.by_kind = true;
+    r.model = std::move(model);
+    r.cached_tokens = cached;
+    r.written_tokens = written;
+    return r;
+}
+
+inline engine::LogRecord put_back(int turn, std::size_t from, std::string reason) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::PutBack;
+    r.turn = turn;
+    r.from = from;
+    r.reason = std::move(reason);
+    return r;
+}
+
+inline engine::LogRecord carried(int format, std::string content_hash) {
+    engine::LogRecord r;
+    r.type = engine::RecordType::Carried;
+    r.from_format = format;
+    r.from_hash = std::move(content_hash);
+    return r;
+}
+
 // ---- Saves ----
 
 inline engine::SaveHeader sample_header() {
@@ -278,6 +343,27 @@ inline engine::SaveHeader sample_header() {
     h.content_hash = "0123456789abcdef";
     h.start_scene = "scene.elysium_gate";
     return h;
+}
+
+// Turns the save in `dir`, whose log must hold only lines of format 3, into a save of that format:
+// its header says so, and it has neither starting values nor a lock file.
+inline void make_format_three(const fs::path& dir) {
+    std::string header = read_bytes(dir / "header.json");
+    const std::string now = "{\"format\":4,";
+    if (header.compare(0, now.size(), now) != 0) engine_test::fail("a header of format 4", __FILE__, __LINE__);
+    write_bytes(dir / "header.json", "{\"format\":3," + header.substr(now.size()));
+    fs::remove(dir / "snapshot_start.json");
+    fs::remove(dir / "lock");
+}
+
+// The names in a directory, in order.
+inline std::vector<std::string> files_in(const fs::path& dir) {
+    std::vector<std::string> names;
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        names.push_back(entry.path().filename().generic_string());
+    }
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 inline engine::Entity entity(std::string id, std::string kind,
@@ -300,6 +386,8 @@ inline engine::Snapshot snapshot_of(std::size_t log_position, engine::Pcg32::Sta
 }  // namespace save_test
 
 #define SAVE_ERROR(expr) ::save_test::save_error([&] { expr; }, "SaveError from " #expr, __FILE__, __LINE__)
+#define SAVE_PROBLEM(expr) \
+    ::save_test::save_problem([&] { expr; }, "SaveError from " #expr, __FILE__, __LINE__)
 #define CHECK_CONTAINS(text, part) \
     ::save_test::check_contains((text), (part), #text " contains " #part, __FILE__, __LINE__)
 #define CHECK_STARTS(text, prefix) \

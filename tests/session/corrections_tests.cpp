@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sessions.hpp"
@@ -99,9 +100,11 @@ void recorded_only() {
 
     // A resumed session tells nothing again: the corrections were told before its latest narration.
     const Lines saved = log_lines(dir.path());
+    const std::string last_digest = session.store().digest();
+    { const Session ended = std::move(session); }  // a save is open in one session at a time
     Scripted again;
     Session resumed = Session::resume(game, again.roles(), dir.path());
-    CHECK_EQ(resumed.store().digest(), session.store().digest());
+    CHECK_EQ(resumed.store().digest(), last_digest);
     push_narration(again, "Somewhere a clock strikes.");
     resumed.play_turn(kAsh, "I listen.");
     CHECK(!contains(fresh_of(again.requests().back()), "## Told since the last turn"));
@@ -239,10 +242,12 @@ void opening_rewritten() {
     CHECK_EQ(log_lines(dir.path())[all.size()], std::string(R"({"t":"replaced","turn":1,"from":1})"));
     CHECK_EQ(integer_of(session.store(), kWren, "hunger"), 3);
 
-    // The session continued from its save is where this one is.
+    // The session continued from its save is where this one was.
+    const std::string last_digest = session.store().digest();
+    { const Session ended = std::move(session); }  // a save is open in one session at a time
     Scripted again2;
     Session resumed = Session::resume(game, again2.roles(), dir.path());
-    CHECK_EQ(resumed.store().digest(), session.store().digest());
+    CHECK_EQ(resumed.store().digest(), last_digest);
     CHECK_EQ(resumed.latest_turn(), 1);
     CHECK(!resumed.needs_opening());
 }

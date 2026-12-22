@@ -5,8 +5,6 @@
 #include <system_error>
 #include <vector>
 
-#include "engine/save.hpp"
-
 namespace engine::save_detail {
 
 namespace fs = std::filesystem;
@@ -15,8 +13,20 @@ namespace {
 
 constexpr std::size_t kChunk = 64 * 1024;
 
-[[noreturn]] void fail_io(const std::string& label, const char* verb, const fs::path& p, int e) {
-    throw SaveError(label + ": cannot " + verb + " " + path_text(p) + ": " + errno_text(e));
+std::string io_text(const std::string& label, const char* verb, const fs::path& p, int e) {
+    return label + ": cannot " + verb + " " + path_text(p) + ": " + errno_text(e);
+}
+
+[[noreturn]] void fail_open(const std::string& label, const fs::path& p, int e) {
+    throw MayPass(io_text(label, "read", p, e), e == ENOENT);
+}
+
+[[noreturn]] void fail_read(const std::string& label, const fs::path& p, int e) {
+    throw SaveError(io_text(label, "read", p, e), SaveProblem::Unreadable);
+}
+
+[[noreturn]] void fail_write(const std::string& label, const fs::path& p, int e) {
+    throw SaveError(io_text(label, "write", p, e));
 }
 
 }  // namespace
@@ -40,8 +50,8 @@ std::FILE* open_file(const fs::path& p, const char* mode) {
 }
 
 std::string read_file(const fs::path& p, const std::string& label) {
-    std::FILE* f = open_file(p, "rb");
-    if (!f) fail_io(label, "read", p, errno);
+    std::FILE* f = open_to_read(p);
+    if (!f) fail_open(label, p, errno);
     std::string out;
     std::vector<char> buf(kChunk);
     for (;;) {
@@ -52,13 +62,13 @@ std::string read_file(const fs::path& p, const std::string& label) {
     const bool failed = std::ferror(f) != 0;
     const int e = errno;
     std::fclose(f);
-    if (failed) fail_io(label, "read", p, e);
+    if (failed) fail_read(label, p, e);
     return out;
 }
 
 void write_file(const fs::path& p, std::string_view bytes, const std::string& label) {
     std::FILE* f = open_file(p, "wb");
-    if (!f) fail_io(label, "write", p, errno);
+    if (!f) fail_write(label, p, errno);
     int e = 0;
     if (std::fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size()) e = errno;
     if (std::fflush(f) != 0 && e == 0) e = errno;
@@ -66,13 +76,13 @@ void write_file(const fs::path& p, std::string_view bytes, const std::string& la
     if (e != 0) {
         std::error_code ignored;
         fs::remove(p, ignored);
-        fail_io(label, "write", p, e);
+        fail_write(label, p, e);
     }
 }
 
 LineCount count_lines(const fs::path& p, const std::string& label) {
-    std::FILE* f = open_file(p, "rb");
-    if (!f) fail_io(label, "read", p, errno);
+    std::FILE* f = open_to_read(p);
+    if (!f) fail_open(label, p, errno);
     LineCount count;
     std::vector<char> buf(kChunk);
     for (;;) {
@@ -89,7 +99,7 @@ LineCount count_lines(const fs::path& p, const std::string& label) {
     const bool failed = std::ferror(f) != 0;
     const int e = errno;
     std::fclose(f);
-    if (failed) fail_io(label, "read", p, e);
+    if (failed) fail_read(label, p, e);
     return count;
 }
 

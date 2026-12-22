@@ -350,9 +350,9 @@ void save_of_format_1() {
         play(first, model, 1, 1);
     }
     const std::string header = read_bytes(dir / "header.json");
-    const std::string old = replaced(header, "\"format\":3", "\"format\":1");
+    const std::string old = replaced(header, "\"format\":4", "\"format\":1");
     const std::string expected =
-        "header.json: save format 1 was made before stage four; this engine reads only format 3";
+        "header.json: save format 1 was made before stage four; this engine reads only format 4";
     Scripted model;
     write_bytes(dir / "header.json", old);
     CHECK_EQ(ERROR_FROM(SaveError, Session::resume(game, model.roles(), dir)), expected);

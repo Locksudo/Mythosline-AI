@@ -80,6 +80,17 @@ FormatError negative_tokens(const char* name) {
     return FormatError("'" + std::string(name) + "' must not be negative");
 }
 
+FormatError empty_text(const char* name) {
+    return FormatError("'" + std::string(name) + "' must not be empty");
+}
+
+// The cached and the written tokens are parts of the input. None of the three is negative.
+void check_token_kinds(std::int64_t input, std::int64_t cached, std::int64_t written) {
+    if (cached > input || written > input - cached) {
+        throw FormatError("'cached' and 'written' together must not be more than 'input'");
+    }
+}
+
 // nlohmann's messages start with "[json.exception.<kind>.<id>] "; the rest is kept.
 std::string json_message(const nlohmann::json::exception& e) {
     std::string m = e.what();
@@ -135,6 +146,39 @@ ojson encode_values(const std::map<std::string, Value>& values) {
 
 std::string quote(const std::string& s) {
     return ojson(s).dump();
+}
+
+// One entity of a snapshot, as SnapshotEncoder::encode shows it, without the comma or the line end
+// after it.
+std::string encode_entity(const std::string& id, const Entity& e) {
+    std::string out = "    " + quote(id) + ": {\n";
+    out += "      \"kind\": " + quote(e.kind) + ",\n";
+    out += "      \"values\": {";
+    bool first_value = true;
+    for (const auto& [name, v] : e.values) {
+        out += first_value ? "\n" : ",\n";
+        first_value = false;
+        ojson value;
+        try {
+            value = encode_value(v, false);
+        } catch (const FormatError& x) {
+            throw FormatError("entity '" + id + "': value '" + name + "': " + x.what());
+        }
+        out += "        " + quote(name) + ": " + value.dump();
+    }
+    out += first_value ? "}\n" : "\n      }\n";
+    out += "    }";
+    return out;
+}
+
+// JSON that a record holds as text, an action's arguments or its result, with its keys in the order
+// the text gives them.
+ojson embedded_json(const std::string& text, const char* name) {
+    try {
+        return ojson::parse(text);
+    } catch (const nlohmann::json::exception& e) {
+        throw FormatError("'" + std::string(name) + "' is not JSON: " + json_message(e));
+    }
 }
 
 // ---- Reading ----
@@ -359,40 +403,45 @@ std::string encode_header(const SaveHeader& h) {
 //       }
 //     }
 //   }
-std::string encode_snapshot(const Snapshot& s) {
+std::string SnapshotEncoder::encode(const Snapshot& s) {
     return guarded([&] {
-        ojson rng = ojson::object();
-        rng["state"] = to_hex16(s.rng.state);
-        rng["inc"] = to_hex16(s.rng.inc);
-
-        std::string out = "{\n";
-        out += "  \"log_position\": " + std::to_string(s.log_position) + ",\n";
-        out += "  \"rng\": " + rng.dump() + ",\n";
-        out += "  \"entities\": {";
-        bool first_entity = true;
+        // First the kept texts are brought up to date. Both maps are in the order of the IDs, so one
+        // pass over the two finds each entity's text, and drops that of an entity no longer there.
+        std::size_t size = 0;
+        auto kept = kept_.begin();
         for (const auto& [id, e] : s.entities) {
             if (e.id != id) {
                 throw FormatError("the entity stored under '" + id + "' has the ID '" + e.id + "'");
             }
+            while (kept != kept_.end() && kept->first < id) kept = kept_.erase(kept);
+            if (kept == kept_.end() || kept->first != id) kept = kept_.emplace_hint(kept, id, Kept{});
+            Kept& k = kept->second;
+            if (k.text.empty() || k.entity != e) {
+                std::string text = encode_entity(id, e);
+                text.shrink_to_fit();
+                k.entity = e;
+                k.text = std::move(text);
+            }
+            size += k.text.size() + 2;  // and the comma and the line end before the next
+            ++kept;
+        }
+        kept_.erase(kept, kept_.end());
+
+        // Then they are joined, in a string of the right size, which matters in a large store.
+        ojson rng = ojson::object();
+        rng["state"] = to_hex16(s.rng.state);
+        rng["inc"] = to_hex16(s.rng.inc);
+        std::string out;
+        out.reserve(size + 256);  // 256 for the lines before and after the entities
+        out += "{\n";
+        out += "  \"log_position\": " + std::to_string(s.log_position) + ",\n";
+        out += "  \"rng\": " + rng.dump() + ",\n";
+        out += "  \"entities\": {";
+        bool first_entity = true;
+        for (const auto& [id, k] : kept_) {
             out += first_entity ? "\n" : ",\n";
             first_entity = false;
-            out += "    " + quote(id) + ": {\n";
-            out += "      \"kind\": " + quote(e.kind) + ",\n";
-            out += "      \"values\": {";
-            bool first_value = true;
-            for (const auto& [name, v] : e.values) {
-                out += first_value ? "\n" : ",\n";
-                first_value = false;
-                ojson value;
-                try {
-                    value = encode_value(v, false);
-                } catch (const FormatError& x) {
-                    throw FormatError("entity '" + id + "': value '" + name + "': " + x.what());
-                }
-                out += "        " + quote(name) + ": " + value.dump();
-            }
-            out += first_value ? "}\n" : "\n      }\n";
-            out += "    }";
+            out += k.text;
         }
         out += first_entity ? "}\n" : "\n  }\n";
         out += "}\n";
@@ -453,9 +502,19 @@ std::string encode_record(const LogRecord& r) {
             }
             if (r.input_tokens < 0) throw negative_tokens("input");
             if (r.output_tokens < 0) throw negative_tokens("output");
+            if (r.by_kind) {
+                if (r.cached_tokens < 0) throw negative_tokens("cached");
+                if (r.written_tokens < 0) throw negative_tokens("written");
+                check_token_kinds(r.input_tokens, r.cached_tokens, r.written_tokens);
+            }
             j["t"] = "usage";
             j["call"] = r.summary_call ? kSummaryCall : r.narrator_call ? kNarratorCall : kTurnCall;
+            if (r.by_kind) j["model"] = r.model;
             j["input"] = r.input_tokens;
+            if (r.by_kind) {
+                j["cached"] = r.cached_tokens;
+                j["written"] = r.written_tokens;
+            }
             j["output"] = r.output_tokens;
             break;
         // ---- Stage six (design section 9, BRIEF-S6-09) ----
@@ -498,6 +557,35 @@ std::string encode_record(const LogRecord& r) {
             j["turn"] = r.turn;
             j["from"] = static_cast<std::uint64_t>(r.from);
             break;
+        // ---- Stage seven (design section 9, format 4) ----
+        case RecordType::Action: {
+            if (r.name.empty()) throw empty_text("name");
+            ojson args = embedded_json(r.args_json, "args");
+            if (!args.is_object()) throw FormatError("'args' must be an object");
+            j["t"] = "action";
+            j["name"] = r.name;
+            j["args"] = std::move(args);
+            if (r.error.empty()) {
+                j["result"] = embedded_json(r.result_json, "result");
+            } else {
+                j["error"] = r.error;
+            }
+            break;
+        }
+        case RecordType::PutBack:
+            if (r.turn < 1) throw below_one("turn");
+            if (r.reason.empty()) throw empty_text("reason");
+            j["t"] = "put_back";
+            j["turn"] = r.turn;
+            j["from"] = static_cast<std::uint64_t>(r.from);
+            j["reason"] = r.reason;
+            break;
+        case RecordType::Carried:
+            if (r.from_format < 1) throw below_one("format");
+            j["t"] = "carried";
+            j["format"] = r.from_format;
+            j["content_hash"] = r.from_hash;
+            break;
         default:
             throw FormatError("unknown record type " + std::to_string(static_cast<int>(r.type)));
         }
@@ -505,23 +593,33 @@ std::string encode_record(const LogRecord& r) {
     });
 }
 
-SaveHeader decode_header(std::string_view text) {
+SaveHeader decode_header(std::string_view text, bool older_too) {
     const json j = parse_object(text);
     // The format comes first: another format may lay out the other fields differently, so nothing
-    // after it is read unless it is this engine's.
+    // after it is read unless it is one read here. Format 3 has the same fields.
     const json& format = field(j, "format");
     if (!format.is_number_integer()) throw FormatError(field_name("format") + " must be an integer");
     const auto is_format = [&](int n) {
         return format.is_number_unsigned() ? format.get<std::uint64_t>() == static_cast<std::uint64_t>(n)
                                            : format.get<std::int64_t>() == n;
     };
-    const std::string only = "; this engine reads only format " + std::to_string(kSaveFormat);
-    if (is_format(1)) throw FormatError("save format 1 was made before stage four" + only);
-    if (is_format(2)) throw FormatError("save format 2 was made before stage six" + only);
-    if (!is_format(kSaveFormat)) throw FormatError("unsupported save format " + format.dump());
+    const std::string known = std::to_string(kSaveFormat);
+    const std::string only = "; this engine reads only format " + known;
+    if (is_format(1)) throw FormatError("save format 1 was made before stage four" + only, SaveProblem::Older);
+    if (is_format(2)) throw FormatError("save format 2 was made before stage six" + only, SaveProblem::Older);
+    if (is_format(3) && !older_too) {
+        throw FormatError("save format 3 was made before stage seven; 'mythosline carry' makes a new save from it",
+                          SaveProblem::Older);
+    }
+    // A number of 0 or more is read as unsigned, whatever its size.
+    if (format.is_number_unsigned() && format.get<std::uint64_t>() > static_cast<std::uint64_t>(kSaveFormat)) {
+        throw FormatError("save format " + format.dump() + " was made by a newer version; this one reads format " + known,
+                          SaveProblem::Newer);
+    }
+    if (!is_format(3) && !is_format(kSaveFormat)) throw FormatError("unsupported save format " + format.dump());
 
     SaveHeader h;
-    h.format = kSaveFormat;
+    h.format = format.get<int>();
     h.experience = string_field(j, "experience");
     h.content_hash = string_field(j, "content_hash");
     h.start_scene = string_field(j, "start_scene");
@@ -645,7 +743,15 @@ LogRecord decode_record(std::string_view line) {
         }
         r.input_tokens = token_field(j, "input");
         r.output_tokens = token_field(j, "output");
-        only_fields(j, {"t", "call", "input", "output"});
+        // The kinds are known together or not at all, as in every line of format 3.
+        if (j.contains("model") || j.contains("cached") || j.contains("written")) {
+            r.by_kind = true;
+            r.model = string_field(j, "model");
+            r.cached_tokens = token_field(j, "cached");
+            r.written_tokens = token_field(j, "written");
+            check_token_kinds(r.input_tokens, r.cached_tokens, r.written_tokens);
+        }
+        only_fields(j, {"t", "call", "model", "input", "cached", "written", "output"});
     } else if (t == "brief") {
         r.type = RecordType::Brief;
         r.text = string_field(j, "text");
@@ -677,6 +783,37 @@ LogRecord decode_record(std::string_view line) {
         r.turn = at_least_one_field(j, "turn");
         r.from = position_field(j, "from");
         only_fields(j, {"t", "turn", "from"});
+    } else if (t == "action") {
+        // Whether the experience has an action of this name is the session's to say.
+        r.type = RecordType::Action;
+        r.name = string_field(j, "name");
+        if (r.name.empty()) throw empty_text("name");
+        if (!field(j, "args").is_object()) throw FormatError(field_name("args") + " must be an object");
+        // Read again with the keys in the line's own order, which `j` does not keep.
+        const ojson ordered = ojson::parse(line);
+        r.args_json = ordered.at("args").dump();
+        if (j.contains("error")) {
+            if (j.contains("result")) throw FormatError("an action has 'result' or 'error', not both");
+            r.error = string_field(j, "error");
+            if (r.error.empty()) throw empty_text("error");
+        } else {
+            field(j, "result");
+            r.result_json = ordered.at("result").dump();
+        }
+        only_fields(j, {"t", "name", "args", "result", "error"});
+    } else if (t == "put_back") {
+        // Whether `from` is before this line is load_save's to check, as for a replaced line.
+        r.type = RecordType::PutBack;
+        r.turn = at_least_one_field(j, "turn");
+        r.from = position_field(j, "from");
+        r.reason = string_field(j, "reason");
+        if (r.reason.empty()) throw empty_text("reason");
+        only_fields(j, {"t", "turn", "from", "reason"});
+    } else if (t == "carried") {
+        r.type = RecordType::Carried;
+        r.from_format = at_least_one_field(j, "format");
+        r.from_hash = string_field(j, "content_hash");
+        only_fields(j, {"t", "format", "content_hash"});
     } else {
         throw FormatError("unknown record type '" + t + "'");
     }
