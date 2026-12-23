@@ -1,44 +1,68 @@
 # Relay check (by hand)
 
-This check plays the two-player example, `examples/v5_coterie`, through the relay, `mythosline-relay`,
-in two browsers, one for each player, with no API key. It proves the stage-five condition "the page
-is played by hand in two browsers against the relay running the same scripted test case, with no
-API key". The relay runs `mythosline serve` with `--scripted` on the example's test case,
-`examples/v5_coterie/scenes/tests/coterie.toml`, so the Storyteller's replies and the dice come from
-the test case and no model is called: each page must show exactly what the list below says.
-Nothing reaches the network beyond the local machine. From stage six (BRIEF-S6-16) it also plays the
-example's test case of corrections, `examples/v5_coterie/scenes/tests/corrections.toml`: a
-correction recorded only, a turn played again, and the host closing the session at the relay's
-terminal (steps 9 to 12), and shows the status box with a small fixture that has status lines
-(step 13). From stage seven (BRIEF-S7-14) it also plays the relay's own small two-player experience,
-`relay/tests/experiences/night_ferry`, in which the Storyteller cannot be reached three times: the
-opening, a player's turn and the closing are each put back, and each played again (steps 14 to 18).
-It takes about thirty-five minutes on each platform.
+This check plays the two-player example, `v5_coterie`, through the relay, `mythosline-relay`, in two browsers,
+one for each player, **with no API key and at no cost**. The relay runs `mythosline serve` with `--scripted` on
+the example's test case, `scenes/tests/coterie.toml`, so the Storyteller's replies and the dice come from the
+test case and no model is called: each page must show exactly what the list below says. Nothing reaches the
+network beyond the local machine.
 
-The page is `relay/page.html`. The build copies it beside the relay, as `build/page.html`, and the
-relay serves it at each player's link. No automated test looks at what the page shows; this check
-is how it is checked. `LIVE_CHECK.md` part 5 plays the same example through the relay against the
-Anthropic API.
+It has four parts: the example's test case (steps 1 to 8); its test case of corrections,
+`scenes/tests/corrections.toml`, with a correction recorded only, a turn played again, and the host closing the
+session at the relay's terminal (steps 9 to 12); the status box, shown with a small fixture that has status
+lines (step 13); and a small two-player experience, `night_ferry`, in which the Storyteller cannot be reached
+three times: the opening, a player's turn and the closing are each put back, and each played again (steps 14 to
+18). It takes about 40 minutes.
+
+It is made on a **release's own archive**, unpacked, and not on a build. `RELEASE_CHECK.md`, beside this file, says
+when a release needs it: once, on Windows. The same commands work on Linux. No automated test looks at what the
+page shows; this check is how it is checked. `LIVE_CHECK.md` part 5 plays the same example through the relay
+with a real model.
 
 ## Before you start
 
-- Build as the top-level `README.md` says, and check `ctest --test-dir build -L relay` passes. A
-  build without libcurl (`-DENGINE_ANTHROPIC=OFF`) will do, since nothing here calls a model. The
-  build makes `build/mythosline-relay` and `build/page.html`.
-- Run every command from the repository root. You need two terminals there: the relay runs in the
-  first and reads `/quit` from it; the other commands go in the second.
-- You need two browsers that keep nothing in common, one for Wren and one for Ash: two different
-  browsers, such as Firefox and Chrome, or one browser and a private window of it. Note each
-  browser's name and version (in its About page).
-- The check makes `/tmp/relay_check.log`, `/tmp/relay_check_2.log`, `/tmp/relay_check_4.log`,
-  `/tmp/relay_check_5.log` and `/tmp/long_line.txt` on Linux, and the same files under `C:/Temp` on
-  Windows, where `C:/Temp` must exist (`mkdir -p C:/Temp` in the UCRT64 shell). Delete them first if
-  they are left from an earlier run.
+- **The archive.** Unpack the release's archive for your system, as the top-level `README.md` says under
+  "Installing a release". The relay finds its page, `page.html`, in the archive by itself.
+- **Two terminals.** The relay runs in the first and reads `/quit` from it; the other commands go in the second. On
+  Windows, use the "MSYS2 UCRT64" shell, whose `grep` and `curl` the steps need; the programs are the archive's own.
+- **Three variables**, in both terminals: `BIN` is the archive's `bin`, `EXAMPLES` its examples, and `WORK` a
+  directory for the logs. On Windows, with the version you unpacked, where `README.md` puts it (`cygpath` writes
+  your Windows directory with `/`):
+
+  ```
+  ARCHIVE=$(cygpath -m "$USERPROFILE")/Mythosline/mythosline-0.7.0-rc1-windows-x86_64
+  BIN=$ARCHIVE/bin
+  EXAMPLES=$ARCHIVE/share/mythosline/examples
+  WORK=C:/Temp
+  mkdir -p "$WORK"
+  ```
+
+  On Linux:
+
+  ```
+  ARCHIVE=$HOME/mythosline-0.7.0-rc1-linux-x86_64
+  BIN=$ARCHIVE/bin
+  EXAMPLES=$ARCHIVE/share/mythosline/examples
+  WORK=/tmp
+  ```
+
+  Then `"$BIN/mythosline-relay" --version` prints the version in the archive's name. Note it for the report.
+- **No key.** Nothing here needs one, so take it out of the first terminal if it is there:
+  `unset ANTHROPIC_API_KEY`.
+- **The repository, for steps 13 to 18 alone.** They play two small experiences that the archive does not hold.
+  In a clone of the repository, check out the candidate's tag, `git checkout v0.7.0-rc1`, and run the relay's
+  commands of those steps from the clone's top directory. Nothing is built.
+- **Two browsers** that keep nothing in common, one for Wren and one for Ash. On Windows, Wren's is Edge, and
+  Ash's another, such as Firefox or Chrome. On Linux, any two, or one browser and a private window of it. Note
+  each browser's name and version (in its About page).
+- The check makes `relay_check.log`, `relay_check_2.log`, `relay_check_3.log`, `relay_check_4.log`,
+  `relay_check_5.log` and `long_line.txt` in `$WORK`. Delete them first if they are left from an earlier run.
+
+If the relay says that it cannot start the engine, write `"$BIN/mythosline.exe"` for the engine in its command, and
+report that you had to.
 
 ## What each page shows
 
-Written from what `mythosline serve --scripted` sends each player for this test case: every message is
-in `tests/acceptance/expected_coterie_served.jsonl`, once for each `viewer`. "Wren's page" is the
+Written from what `mythosline serve --scripted` sends each player for this test case. "Wren's page" is the
 page opened from the link printed for `character.wren`, and "Ash's page" the one for
 `character.ash`.
 
@@ -152,8 +176,7 @@ order:
 
 ### Corrections and closing (`corrections.toml`, steps 9 to 12)
 
-Written from what `mythosline serve --scripted` sends each player for
-`examples/v5_coterie/scenes/tests/corrections.toml`. The pages start as "At the start" says above,
+Written from what `mythosline serve --scripted` sends each player for `scenes/tests/corrections.toml`. The pages start as "At the start" says above,
 with the same sheets, no status box, and **Correct a turn** greyed.
 
 **Turn 1**, typed on Wren's page:
@@ -259,18 +282,13 @@ page" is the page opened from the link printed for `character.ada`, and "Finn's 
   `Crossings: 1`. Then `[The session is over.]`; the status line under the header says
   `The session is over.`, and the line box, **Send** and **Correct a turn** are greyed.
 
-## Steps (Linux, and Windows in the MSYS2 UCRT64 shell)
-
-On Windows, use the "MSYS2 UCRT64" shell, the paths under `C:/Temp` wherever `/tmp/relay_check.log`,
-`/tmp/relay_check_2.log`, `/tmp/relay_check_4.log`, `/tmp/relay_check_5.log` and `/tmp/long_line.txt`
-appear, and `./build/mythosline.exe` wherever the relay's command line has `./build/mythosline`. Open
-Wren's page in Edge and Ash's in another browser, such as Firefox or Chrome.
+## Steps
 
 1. **Start the relay and join both seats.** In the first terminal:
 
    ```
-   rm -f /tmp/relay_check.log
-   ./build/mythosline-relay --port 0 --log /tmp/relay_check.log ./build/mythosline examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
+   rm -f "$WORK/relay_check.log"
+   "$BIN/mythosline-relay" --port 0 --log "$WORK/relay_check.log" "$BIN/mythosline" "$EXAMPLES/v5_coterie" --scripted "$EXAMPLES/v5_coterie/scenes/tests/coterie.toml"
    ```
 
    `--port 0` lets the system choose a free port. The relay prints two lines and waits:
@@ -296,12 +314,12 @@ Wren's page in Edge and Ash's in another browser, such as Firefox or Chrome.
    - Make a line of 4,001 bytes in the second terminal:
 
      ```
-     head -c 4001 /dev/zero | tr '\0' x > /tmp/long_line.txt
+     head -c 4001 /dev/zero | tr '\0' x > "$WORK/long_line.txt"
      ```
 
-     Open it in Ash's browser (its address is `file:///tmp/long_line.txt`, or
-     `file:///C:/Temp/long_line.txt` on Windows), select all of it, copy it, paste it into Ash's
-     box and press Enter. Ash's page shows
+     Open it in Ash's browser (its address is `file:///C:/Temp/long_line.txt` on Windows, and
+     `file:///tmp/long_line.txt` on Linux), select all of it, copy it, paste it into Ash's box and
+     press Enter. Ash's page shows
      `[The relay refused your line: The line is longer than 4,000 bytes.]` and the line stays in
      the box; Wren's page shows nothing new. Clear Ash's box.
    - The page never sends an empty or blank line, so send two from the second terminal, with
@@ -332,16 +350,16 @@ Wren's page in Edge and Ash's in another browser, such as Firefox or Chrome.
    Then, in the second terminal, the relay's log:
 
    ```
-   grep -c '^> ' /tmp/relay_check.log
-   grep -c '^< {"type":"turn_end"' /tmp/relay_check.log
-   grep -c '"kind":"bad_message"' /tmp/relay_check.log
-   grep -o '"digest":"[0-9a-f]*"' /tmp/relay_check.log | tail -1
+   grep -c '^> ' "$WORK/relay_check.log"
+   grep -c '^< {"type":"turn_end"' "$WORK/relay_check.log"
+   grep -c '"kind":"bad_message"' "$WORK/relay_check.log"
+   grep -o '"digest":"[0-9a-f]*"' "$WORK/relay_check.log" | tail -1
    ```
 
    They print `5` (the four turns and the line of spaces; the lines the relay refused itself never
    reached the engine), `8` (each turn's end, once for each player), `1`, and
-   `"digest":"b9a48922b76b1a43"`, the state digest `./build/mythosline test examples/v5_coterie` prints
-   for `scenes/tests/coterie.toml`.
+   `"digest":"b9a48922b76b1a43"`, the state digest that
+   `"$BIN/mythosline" test "$EXAMPLES/v5_coterie"` prints for `scenes/tests/coterie.toml`.
 
 5. **A key the relay did not make.** Copy Wren's link and change the last character of its key,
    such as a `0` to a `1`, and open it. The browser shows the relay's 404 Not Found, which has no
@@ -357,8 +375,8 @@ Wren's page in Edge and Ash's in another browser, such as Firefox or Chrome.
    pages from step 6 belong to the session that ended):
 
    ```
-   rm -f /tmp/relay_check_2.log
-   ./build/mythosline-relay --port 0 --log /tmp/relay_check_2.log ./build/mythosline examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
+   rm -f "$WORK/relay_check_2.log"
+   "$BIN/mythosline-relay" --port 0 --log "$WORK/relay_check_2.log" "$BIN/mythosline" "$EXAMPLES/v5_coterie" --scripted "$EXAMPLES/v5_coterie/scenes/tests/coterie.toml"
    ```
 
    Play turns 1 and 2 as in step 2, then press **Ctrl+C** in the first terminal. The same as in
@@ -366,8 +384,8 @@ Wren's page in Edge and Ash's in another browser, such as Firefox or Chrome.
    Then
 
    ```
-   grep -c '^> ' /tmp/relay_check_2.log
-   grep -c '^< {"type":"turn_end"' /tmp/relay_check_2.log
+   grep -c '^> ' "$WORK/relay_check_2.log"
+   grep -c '^< {"type":"turn_end"' "$WORK/relay_check_2.log"
    ```
 
    print `2` and `4`: the engine played every line already sent, each to its end.
@@ -378,20 +396,21 @@ The UCRT64 shell's own window may not be a Windows console, and Ctrl+C reaches a
 differently in one, so on Windows also end a session from `cmd.exe` (or a Command Prompt tab in
 Windows Terminal).
 
-8. In `cmd.exe`, from the repository root:
+8. In `cmd.exe`, with the version you unpacked:
 
    ```
-   set PATH=C:\msys64\ucrt64\bin;%PATH%
-   build\mythosline-relay.exe --port 0 --log C:/Temp/relay_check_3.log build/mythosline.exe examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/coterie.toml
+   set ARCHIVE=%USERPROFILE%\Mythosline\mythosline-0.7.0-rc1-windows-x86_64
+   set BIN=%ARCHIVE%\bin
+   set EXAMPLES=%ARCHIVE%\share\mythosline\examples
+   "%BIN%\mythosline-relay.exe" --port 0 --log C:\Temp\relay_check_3.log "%BIN%\mythosline.exe" "%EXAMPLES%\v5_coterie" --scripted "%EXAMPLES%\v5_coterie\scenes\tests\coterie.toml"
    ```
 
-   (The first line lets Windows find the UCRT64 libraries the programs need.) Open the two links,
-   play turns 1 and 2, and press **Ctrl+C**. The same as in step 7: both pages show that the
-   session is over, and `echo %ERRORLEVEL%` prints `0`. Then, in the UCRT64 shell,
+   Open the two links, play turns 1 and 2, and press **Ctrl+C**. The same as in step 7: both pages show
+   that the session is over, and `echo %ERRORLEVEL%` prints `0`. Then, in the UCRT64 shell,
 
    ```
-   grep -c '^> ' C:/Temp/relay_check_3.log
-   grep -c '^< {"type":"turn_end"' C:/Temp/relay_check_3.log
+   grep -c '^> ' "$WORK/relay_check_3.log"
+   grep -c '^< {"type":"turn_end"' "$WORK/relay_check_3.log"
    ```
 
    print `2` and `4`.
@@ -402,13 +421,13 @@ Windows Terminal).
    still show that the session is over, but `echo %ERRORLEVEL%` prints a large negative number,
    such as `-1073741510`, in place of `0`. Report which you see.
 
-### Corrections and closing, from stage six (Linux, and Windows in the UCRT64 shell)
+### Corrections and closing
 
 9. **Start the relay on the test case of corrections.** In the first terminal:
 
    ```
-   rm -f /tmp/relay_check_4.log
-   ./build/mythosline-relay --port 0 --log /tmp/relay_check_4.log ./build/mythosline examples/v5_coterie --scripted examples/v5_coterie/scenes/tests/corrections.toml
+   rm -f "$WORK/relay_check_4.log"
+   "$BIN/mythosline-relay" --port 0 --log "$WORK/relay_check_4.log" "$BIN/mythosline" "$EXAMPLES/v5_coterie" --scripted "$EXAMPLES/v5_coterie/scenes/tests/corrections.toml"
    ```
 
    Open the two new links, Wren's in one browser and Ash's in the other. Each page shows what "At
@@ -449,21 +468,22 @@ Windows Terminal).
     more and ends by itself, without `/quit`; `echo $?` prints `0`. Then
 
     ```
-    grep -c '^> ' /tmp/relay_check_4.log
-    grep -c '^> {"type":"correct"' /tmp/relay_check_4.log
-    grep -c '^< {"type":"flag"' /tmp/relay_check_4.log
-    grep -o '"digest":"[0-9a-f]*"' /tmp/relay_check_4.log | tail -1
+    grep -c '^> ' "$WORK/relay_check_4.log"
+    grep -c '^> {"type":"correct"' "$WORK/relay_check_4.log"
+    grep -c '^< {"type":"flag"' "$WORK/relay_check_4.log"
+    grep -o '"digest":"[0-9a-f]*"' "$WORK/relay_check_4.log" | tail -1
     ```
 
     print `6` (the three turns, the two corrections and the close; the correction the relay refused
     never reached the engine), `2`, `1`, and `"digest":"c00a476466d1cbfc"`, the state digest
-    `./build/mythosline test examples/v5_coterie` prints for `scenes/tests/corrections.toml`.
+    `"$BIN/mythosline" test "$EXAMPLES/v5_coterie"` prints for `scenes/tests/corrections.toml`.
 
-13. **The status box.** The example lists no status lines, so this step uses the command-line tests'
-    small fixture that does, `tests/cli/fixtures/status`, with no log:
+13. **The status box.** The example lists no status lines, so this step uses a small fixture of the
+    automated tests that does, `tests/cli/fixtures/status`, with no log. From here on, run the relay's
+    commands from the top directory of the repository, at the candidate's tag:
 
     ```
-    ./build/mythosline-relay --port 0 ./build/mythosline tests/cli/fixtures/status --scripted tests/cli/fixtures/status/scenes/tests/flagged.toml
+    "$BIN/mythosline-relay" --port 0 "$BIN/mythosline" tests/cli/fixtures/status --scripted tests/cli/fixtures/status/scenes/tests/flagged.toml
     ```
 
     Open the two links. Above the line box, Wren's page shows a box holding `Hunger: 1`,
@@ -474,15 +494,15 @@ Windows Terminal).
     change. The relay's terminal prints `flag: turn 1: unrecorded: Lisbon`. Type `/quit` in the
     first terminal to end it.
 
-### Turns put back, from stage seven (Linux, and Windows in the UCRT64 shell)
+### Turns put back
 
 Compare each step with the list for `night_ferry` above.
 
 14. **Start the relay on a session whose opening is put back.** In the first terminal:
 
     ```
-    rm -f /tmp/relay_check_5.log
-    ./build/mythosline-relay --port 0 --log /tmp/relay_check_5.log ./build/mythosline relay/tests/experiences/night_ferry --scripted relay/tests/experiences/night_ferry/scenes/tests/put_back.toml
+    rm -f "$WORK/relay_check_5.log"
+    "$BIN/mythosline-relay" --port 0 --log "$WORK/relay_check_5.log" "$BIN/mythosline" relay/tests/experiences/night_ferry --scripted relay/tests/experiences/night_ferry/scenes/tests/put_back.toml
     ```
 
     Open the two links, Ada's in the browser Wren had and Finn's in the other. Each page shows what "At
@@ -513,10 +533,10 @@ Compare each step with the list for `night_ferry` above.
 18. **The log.**
 
     ```
-    grep '^> ' /tmp/relay_check_5.log
-    grep -c '^< {"type":"turn_end".*"put_back":true' /tmp/relay_check_5.log
-    grep -c '^< {"type":"turn_end".*"put_back":false' /tmp/relay_check_5.log
-    grep -o '"digest":"[0-9a-f]*"' /tmp/relay_check_5.log | tail -1
+    grep '^> ' "$WORK/relay_check_5.log"
+    grep -c '^< {"type":"turn_end".*"put_back":true' "$WORK/relay_check_5.log"
+    grep -c '^< {"type":"turn_end".*"put_back":false' "$WORK/relay_check_5.log"
+    grep -o '"digest":"[0-9a-f]*"' "$WORK/relay_check_5.log" | tail -1
     ```
 
     The first prints the seven lines the relay sent the engine, in order:
@@ -533,17 +553,15 @@ Compare each step with the list for `night_ferry` above.
 
     The next two print `6` and `6`: three turns put back and three played, each once for each player. The
     last prints `"digest":"74332ae65fa30270"`, the state digest
-    `./build/mythosline test relay/tests/experiences/night_ferry` prints for
+    `"$BIN/mythosline" test relay/tests/experiences/night_ferry` prints for
     `scenes/tests/put_back.toml`.
 
-Afterwards stop any relay still running and delete the logs and `/tmp/long_line.txt` (the files
-under `C:/Temp` on Windows, `relay_check_3.log` among them).
+Afterwards stop any relay still running, and delete the logs and the long line:
+`rm -f "$WORK"/relay_check*.log "$WORK"/long_line.txt`. No key was used, so there is none to take out.
 
 ## What to report
 
-For each platform, and say which:
-
-- the browsers used for each page, with their versions (on Windows, Edge and the other one);
+- the version, the system, and the browser used for each page, with its version;
 - each step's result, and any difference from the list in "What each page shows": a line, action,
   whisper, notice or sheet value missing from a page, shown on the wrong page, or in a different
   order;
