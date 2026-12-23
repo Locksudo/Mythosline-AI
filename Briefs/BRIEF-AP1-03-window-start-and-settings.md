@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-AP1-03: The window, the start panel and the settings
 
@@ -12,7 +12,7 @@ Phase 2 of app stage 1. It starts once AP1-01 is merged, and runs in parallel wi
 
 ## Background you need
 
-This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`; do not start until they are. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
+This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
 
 - **Engine:** the C++ program `mythosline`. It holds everything that must be exact: game state, rules and dice, saving and loading, and the calls to the AI model. It draws nothing on screen ("headless").
 - **Storyteller:** the AI model acting as game master. It narrates, and asks the engine to run the ruleset's **actions** (small scripts that roll dice and change values).
@@ -90,7 +90,7 @@ Each file belongs to one brief at a time, and you may create or change only the 
 
 Each brief is one branch and one pull request; the project's owner merges it.
 
-**If `main` differs from this brief.** These briefs were written on 22 December 2026, from the engine's approved design for stage seven, before that stage was built. What `main` does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
+**If `main` differs from this brief.** This brief was written on 22 December 2026, from the engine's approved design for stage seven, and compared on 23 December with the engine as that stage built it. If `main` has changed since, what it does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
 
 ### Rules for all code
 
@@ -119,19 +119,21 @@ ctest --test-dir build-app --output-on-failure -L app
 On **Windows**, in the "MSYS2 UCRT64" shell (not the plain MSYS shell):
 
 ```
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-qt6-base
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl mingw-w64-ucrt-x86_64-qt6-base
 cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
 cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
-Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+`curl-winssl` takes the place of MSYS2's `curl` package, and the two cannot be installed together: say yes when `pacman` asks whether to remove the other.
 
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
 
-If GitHub's checks run on your pull request, both of the app's jobs must pass. If they do not run (GitHub has refused to run this repository's checks since 15 December 2026), run everything on Linux, say in the pull request that Windows was not run, and list anything in your change that may behave differently there.
+GitHub runs the checks on your pull request, on Linux and on Windows. The app's two jobs and the engine's own must all pass. Say in the pull request what you ran yourself, and on which platform.
+
+The repository is public. Put nothing private in a commit, a pull request or a picture: no one's email address or full name, no path from a person's own computer, and nothing from a person's own save.
 
 Make slow work finish sooner by building with as many jobs as the machine has cores and running tests with `ctest -j`, but run every check this brief names.
 
@@ -220,7 +222,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 
 `ready` also names the player characters, but by then the save has been made, and the opening turn is already calling the model. That is why the app asks `mythosline describe` first (choice 4).
 
-### What the engine's commands print (the engine's `DESIGN.md` revision 34, sections 13, 15 and 20, quoted)
+### What the engine's commands print (the engine's `DESIGN.md` revision 35, sections 13, 15 and 20, quoted)
 
 > - **`describe <experience>`** (from stage seven, D-113) writes a description of the experience's values as one JSON object: for each kind, its values in the order its schema file declares them, each with its type, limits, default and audience, and whether the Storyteller may set it (section 15).
 > - **`check-key`** (from stage seven, D-113) asks the provider whether it accepts the key in `ANTHROPIC_API_KEY`, and whether that key may use the models that `--model` names, or the default ones. It asks for each model's description, which should cost no tokens (D-113's fact to verify). It prints one line that begins with `accepted`, `refused` or `unreachable`, with the provider's reason after it, and exits with code 0 only for the first. It cannot tell whether the account keeps requests for as long as a model asks (section 11).
@@ -234,7 +236,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 >     {"name":"hunger","type":"integer","min":0,"max":5,"audience":"everyone","storyteller":false}]}]}
 > ```
 >
-> **Why a session cannot start, from stage seven** (D-113). An `error` of kind `failed` sent in place of `ready` carries a `reason`, one fixed word for a front-end to act on, beside its `text` for people. `chronicle` gives the same reasons in the same way.
+> **Why a session cannot start, from stage seven** (D-113). An `error` of kind `failed` sent in place of `ready` carries a `reason`, one fixed word for a front-end to act on, beside its `text` for people. `chronicle` gives the same reasons in the same way, but for `save_open`, `no_key` and `test_case`, which it can never meet.
 >
 > | Reason | Given when | What helps |
 > |---|---|---|
@@ -299,7 +301,7 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
    | the game has problems | This game's files have problems, so it cannot be played. |
    | more than one player character | This game is for (n) players. This version of the app can only play games for one. |
 
-5. **What a refused start says.** When a run ends as `NotStarted`, the start panel shows the engine's sentence, then `advice()`, then the problems. The advice:
+5. **What a refused start says.** When a run ends as `NotStarted`, the start panel shows the engine's sentence, then `advice()`, then the problems. The engine writes that sentence on standard error too, as its last line there, so a last line of the problems that is the same as the sentence is left out, and when nothing else is left no problems are shown. The advice:
 
    | Reason | Advice |
    |---|---|
@@ -653,7 +655,7 @@ All carry the label `app`.
 | `app_start` | `check_start` with the stand-in: each row of choice 4's table, and a good one. With `mythosline` itself: `examples/v5_sample` is good, `examples/v5_coterie` is for two players, and a copy of the sample with a mistake in it gives the problem's file and line. `advice` for every reason. `usual_save` and `holds_a_game` |
 | `app_settings` | a file that is not there gives the defaults; what is written is read back, with a path in Greek and one with spaces; a key the app does not know survives; a folder that cannot be written gives false |
 | `app_launch` | every option, the mistakes in choice 12, `--help` and `--version` |
-| `app_window` | on the offscreen display: the panel begins with the last game and save; choosing a game fills in the save, and leaves alone one that was typed; the note's two sentences; Start with a good stand-in calls `Session::start` with the right options, seen through `session().options()`, and writes the last game and save; each refusal shows its sentence and problems, and starts nothing; an `ended` sent by the test as `NotStarted` brings the panel back with the sentence, the advice and the problems; the text size reaches the controls; the bar switches, and marks Play when a turn ends elsewhere; every control in the table can be reached with Tab and has its accessible name |
+| `app_window` | on the offscreen display: the panel begins with the last game and save; choosing a game fills in the save, and leaves alone one that was typed; the note's two sentences; Start with a good stand-in calls `Session::start` with the right options, seen through `session().options()`, and writes the last game and save; each refusal shows its sentence and problems, and starts nothing; an `ended` sent by the test as `NotStarted` brings the panel back with the sentence, the advice and the problems, and shows a sentence that is also the last line of the problems once; the text size reaches the controls; the bar switches, and marks Play when a turn ends elsewhere; every control in the table can be reached with Tab and has its accessible name |
 
 A test never uses the real settings file: `--settings` or `Launch::settings` names one in `APP_TEST_WORK`. It never opens the system's folder picker, which would wait for a person: give the panel's choosing of a folder a function that the test can replace.
 

@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-AP1-02: A session without a window
 
@@ -12,7 +12,7 @@ Phase 2 of app stage 1. It starts once AP1-01 is merged, and runs in parallel wi
 
 ## Background you need
 
-This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`; do not start until they are. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
+This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
 
 - **Engine:** the C++ program `mythosline`. It holds everything that must be exact: game state, rules and dice, saving and loading, and the calls to the AI model. It draws nothing on screen ("headless").
 - **Storyteller:** the AI model acting as game master. It narrates, and asks the engine to run the ruleset's **actions** (small scripts that roll dice and change values).
@@ -90,7 +90,7 @@ Each file belongs to one brief at a time, and you may create or change only the 
 
 Each brief is one branch and one pull request; the project's owner merges it.
 
-**If `main` differs from this brief.** These briefs were written on 22 December 2026, from the engine's approved design for stage seven, before that stage was built. What `main` does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
+**If `main` differs from this brief.** This brief was written on 22 December 2026, from the engine's approved design for stage seven, and compared on 23 December with the engine as that stage built it. If `main` has changed since, what it does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
 
 ### Rules for all code
 
@@ -119,19 +119,21 @@ ctest --test-dir build-app --output-on-failure -L app
 On **Windows**, in the "MSYS2 UCRT64" shell (not the plain MSYS shell):
 
 ```
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-qt6-base
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl mingw-w64-ucrt-x86_64-qt6-base
 cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
 cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
-Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+`curl-winssl` takes the place of MSYS2's `curl` package, and the two cannot be installed together: say yes when `pacman` asks whether to remove the other.
 
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
 
-If GitHub's checks run on your pull request, both of the app's jobs must pass. If they do not run (GitHub has refused to run this repository's checks since 15 December 2026), run everything on Linux, say in the pull request that Windows was not run, and list anything in your change that may behave differently there.
+GitHub runs the checks on your pull request, on Linux and on Windows. The app's two jobs and the engine's own must all pass. Say in the pull request what you ran yourself, and on which platform.
+
+The repository is public. Put nothing private in a commit, a pull request or a picture: no one's email address or full name, no path from a person's own computer, and nothing from a person's own save.
 
 Make slow work finish sooner by building with as many jobs as the machine has cores and running tests with `ctest -j`, but run every check this brief names.
 
@@ -249,7 +251,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 >
 > If the engine stops unexpectedly during play, the app says so, keeps the story on screen, and offers to open the save again.
 
-### What the engine sends and accepts (the engine's `DESIGN.md` revision 34, section 15, quoted)
+### What the engine sends and accepts (the engine's `DESIGN.md` revision 35, section 15, quoted)
 
 > **Transport.** The front-end starts the engine as a **child process** (a program started and owned by another program) and talks to it through the engine's **standard input and standard output**, the two streams of bytes every process has for reading and writing, here connected to the front-end by pipes. Each message is one line of **JSON** (a plain-text format for structured data, the one the saves use): one JSON object, then a line feed. This arrangement is often called **JSON lines** (D-013).
 >
@@ -279,8 +281,8 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 >
 > | Type | When | Fields |
 > |---|---|---|
-> | `ready` | once, when the session is ready to play | `protocol` (the version of this message set, 2 from stage four, 3 from stage six), `experience` (its name), `scene` (the current scene's ID), `continued` (true when a save was continued), `players` (the IDs of the player characters, in the experience's order), `budget`, `digest`; from stage six also `turn` (the number of the latest turn played, 0 if none) and `status`; from stage seven also `opening` (true when the session's opening turn follows, before any line is read) and `waiting` (the turn that was put back and not yet played again, or `null`) |
-> | `state` | once, straight after `ready`; from stage six also after every rewrite | `entities`: every value the viewer may see, by entity ID and value name |
+> | `ready` | once, when the session is ready to play | `protocol` (the version of this message set, 2 from stage four, 3 from stage six), `experience` (its name), `scene` (the current scene's ID), `continued` (true when a save was continued), `players` (the IDs of the player characters, in the experience's order), `budget`, `digest`; from stage six also `turn` (the number of the latest turn played, 0 if none) and `status`; from stage seven also `opening` (true when the session's opening turn follows, before any line is read) and `waiting` (the turn that was put back and not yet played again, or `null`; it is `null` when that turn is the opening, since `opening` says so) |
+> | `state` | once, straight after `ready`; from stage six also after every rewrite, and from stage seven after a turn that is put back | `entities`: every value the viewer may see, by entity ID and value name |
 > | `opening` | from stage six, when a session's opening turn begins: once, unless it is put back and played again | `turn` |
 > | `turn_start` | once, when a turn begins | `player` (the player whose line it is), `text` (the line, as played); from stage six `turn` |
 > | `correction` | from stage six, when a correction is recorded without a rewrite | `turn`, `by` (the player who made it), `note` |
@@ -333,7 +335,7 @@ The names in that quotation were illustrative. The ones to use are under "Interf
 >
 > **Errors.** An `error` of kind `bad_message` refuses one line, and the session carries on. An `error` of kind `failed` means the session cannot go on, because the save could not be written or a test case's dice list ran out; the engine then exits with code 1. If the session cannot start at all (the experience has problems, the save cannot be read, the API key is missing, or the test case given to `--scripted` has problems), the engine writes the problems to standard error, sends one `error` of kind `failed`, and exits with code 1 without sending `ready`. A mistake on the command line is reported on standard error with exit code 2, as for the other subcommands, and no message is sent.
 >
-> **Why a session cannot start, from stage seven** (D-113). An `error` of kind `failed` sent in place of `ready` carries a `reason`, one fixed word for a front-end to act on, beside its `text` for people. `chronicle` gives the same reasons in the same way.
+> **Why a session cannot start, from stage seven** (D-113). An `error` of kind `failed` sent in place of `ready` carries a `reason`, one fixed word for a front-end to act on, beside its `text` for people. `chronicle` gives the same reasons in the same way, but for `save_open`, `no_key` and `test_case`, which it can never meet.
 >
 > | Reason | Given when | What helps |
 > |---|---|---|
@@ -435,10 +437,10 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
 6. **What a put-back turn leaves on screen.** Its dice and whispers stay in its entry, since the player has already read them, and so does the notice that says why. The values come from the fresh `state` that follows.
 7. **A game continued with a turn waiting.** `ready` then says so in `waiting`. If the story's last entry is not already a put-back one, one is added from what `waiting` holds, so that the screen has something to try again. `waiting` is `null`, or `{"kind":"turn","player":"character.ash","text":"I wait by the door."}`, or `{"kind":"closing"}` (BRIEF-S7-10, choice 3). It never names an opening, since the engine plays that straight after `ready`, and it does not say why the turn was put back, so the entry has no notice. The turn goes on waiting after a correction of the turn before it, which this stage never sends.
 8. **One message at a time.** After sending, the state is `Playing` until the turn ends or the line is refused, and `allowed()` permits nothing but leaving. So a `bad_message` always answers the last thing sent: the state goes back to what it was before, and `refused` is sent.
-9. **`allowed()`**: `say` in `WaitingForLine`, and in `TurnWaits` unless the last entry is an opening, and never once the budget is spent; `retry` in `TurnWaits`; `close` where `say` is allowed, and also when the budget is spent; `leave` in every state but `NotRunning`, `Finishing` and `Ended`.
+9. **`allowed()`**: `say` in `WaitingForLine`, and in `TurnWaits` unless the last entry is an opening, and never once the budget is spent; `retry` in `TurnWaits`; `close` where `say` is allowed, and also when the budget is spent, but never while an opening waits, when the engine refuses it; `leave` in every state but `NotRunning`, `Finishing` and `Ended`.
 10. **Leaving while the engine is still starting** ends it at once. Letting it go on would play the session's opening, which calls the model and costs money, for a user who has already turned away.
 11. **`reopen`** keeps the story and empties the rest of the table. A save is needed, so it does nothing for a scripted session.
-12. **How a run ended.** Told in this order: `Stopped` if `stop` ended it; `NotStarted` or `Failed` if an `error` of kind `failed` came before or after `ready`; `NotStarted`, with the system's reason, if the program could not be run; `Closed` if it exited with code 0 after a closing that was played, one with no turn of its own included; `Left` if it exited with code 0 after `leave`; and otherwise `Died`. An entry still `Playing` becomes `CutOff`.
+12. **How a run ended.** Told in this order: `Stopped` if `stop` ended it; `NotStarted` or `Failed` if an `error` of kind `failed` came before or after `ready`; `NotStarted`, with the system's reason, if the program could not be run; `Closed` if it exited with code 0 after a closing that was played, one with no turn of its own included; `Left` if it exited with code 0 after `leave`; and otherwise `Died`. An entry still `Playing` becomes `CutOff`. `problems` is all that the engine wrote on standard error, unchanged. When a session cannot start, its last line there is the same sentence as `text`.
 13. **Fields the app has no use for yet** (`usage`, `flags`, `scene`, `viewer`) and the messages `correction`, `turn_replaced` and `flag` are ignored. Later stages use them.
 
 ## What is there now
@@ -447,7 +449,7 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
 - `app_add_test` (`app/cmake/app_test.cmake`) makes a test program, links Qt's test module, and sets `APP_ENGINE`, `APP_EXAMPLES`, `APP_TEST_DATA` and `APP_TEST_WORK` in its environment. Read it first.
 - `client/protocol.cpp` and `client/main.cpp` do a like job for the text client. Read them for how the messages behave, and copy nothing: they use another JSON library, and block while they wait.
 - `client/tests/fake_engine.cpp` is a stand-in engine that plays its part from a script. Yours is a file of the app's own.
-- On 22 December 2026 a throwaway version of this part, with nearly these interfaces, played `gate_guard.toml` on Ubuntu 24.04 with Qt 6.4.2 and ended on the digest `65e3fe4724867e24`, the one the engine's test printed that day. A stand-in engine showed it a put-back opening, a refusal, a line that arrived in two pieces, a program that was not there and a stop at once. It was not kept.
+- On 22 December 2026 a throwaway version of this part, with nearly these interfaces, played `gate_guard.toml` on Ubuntu 24.04 with Qt 6.4.2 and ended on the digest `65e3fe4724867e24`, the one the engine's test printed that day. A stand-in engine showed it a put-back opening, a refusal, a line that arrived in two pieces, a program that was not there and a stop at once. On 23 December it played the fixture's four cases on the engine as stage seven built it, and ended on their digests, below. It was not kept.
 
 ## Interfaces you must honour
 
@@ -648,7 +650,7 @@ private:
 4. **`app/tests/data/lamplighter/`**: a small experience of the app's own, below. It is a made-up system with six- and twenty-sided dice, so that nothing the app does can lean on one ruleset, and its opening rolls a die, which no example's first opening does.
 5. **The tests.**
 
-**The fixture.** Copy these files as they are. Every file but the three `put_back_*.toml` was run on the engine of 22 December 2026, before stage seven. Those three use stage seven's two new keys, `fail` and `retry`, and have not been run. If `main` wants them written differently, change them to say the same thing.
+**The fixture.** Copy these files as they are. On 23 December 2026 `mythosline test` passed the four cases on `main`, with the digests `13e7f68639123d14` (`night.toml`), `26e2ad215bc1efaa` (`put_back_turn.toml`), `e04a014477677a2b` (`put_back_opening.toml`) and `89eb2a2e24ec6a18` (`put_back_closing.toml`). `serve --scripted` takes the path of a test case as the app's own working directory sees it, not as the experience does, so give it a full path.
 
 `experience.toml`:
 
@@ -933,13 +935,13 @@ Three test programs, each with one function for each row. All carry the label `a
 - The log holds what was sent and received. A second run with `reopen` adds to it.
 - With `ANTHROPIC_API_KEY` set to a known false key, the key is in nothing the app wrote or reported, the log and `Ending` included.
 
-**`app_session_engine`**: `Session` against `mythosline` itself, with no key set. For each test case below, the test sends what the case's turns say, reads the digest that `mythosline test <experience>` prints for that file (the line `PASS <file> (state <digest>)`), and compares it with the table's digest at the end.
+**`app_session_engine`**: `Session` against `mythosline` itself, with no key set but where the last test says so. For each test case below, the test sends what the case's turns say, reads the digest that `mythosline test <experience>` prints for that file (the line `PASS <file> (state <digest>)`), and compares it with the table's digest at the end.
 
 - `examples/v5_sample`, `scenes/tests/gate_guard.toml`: the design's proof for this part.
 - `examples/v5_starter`, `scenes/tests/served.toml`: an opening, players' turns, entities made in play, and a closing.
 - The fixture's four cases. In the three `put_back_*.toml`, each put-back entry shows the same dice as the one that takes its place, and the values on the table between the two are those from before the turn.
 - An experience with a mistake in it ends with the reason `experience` and the problem's file and line in `problems`. (Copy the fixture into `APP_TEST_WORK` and break the copy.)
-- A save already open in another program ends with the reason `save_open`, if that can be tried with no key. If it cannot, say so in your report.
+- A save already open in another program ends with the reason `save_open`. Set `ANTHROPIC_API_KEY` to a known false key for this test alone, start `examples/v5_sample` on a new save, and once it waits for a line start a second session on the same save. It reaches no network: that game has no opening, so nothing calls the model. Skip the test (`QSKIP`) when the engine was built without its Anthropic backend: the reason is then `other`, and the text says so.
 
 ## Files you may create or change
 
@@ -969,6 +971,5 @@ Run `ctest --test-dir build-app -R app_session --repeat until-fail:20` once, and
 
 1. The files made, and anything you added to the two headers.
 2. The output of each command above, and which platform you ran it on.
-3. Whether `waiting` on `main` is what choice 7 says.
-4. Every place where the engine's messages differ from what is quoted here, and every change you made to the fixture.
-5. Anything in this brief that did not hold, and every choice it left to you, one line each.
+3. Every place where the engine's messages differ from what is quoted here, and every change you made to the fixture.
+4. Anything in this brief that did not hold, and every choice it left to you, one line each.
