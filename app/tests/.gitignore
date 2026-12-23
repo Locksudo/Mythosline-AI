@@ -1,0 +1,3 @@
+# The repository leaves out every directory called build, where programs are built. This one holds
+# the tests of the app's build.
+!/build/

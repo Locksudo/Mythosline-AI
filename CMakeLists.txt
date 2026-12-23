@@ -70,6 +70,13 @@ if(WIN32)
     add_subdirectory(tests/windows)
 endif()
 
+# The desktop app (BRIEF-AP1-01, app/DESIGN.md): off unless asked for, and then nothing under app/ is
+# read and Qt is never looked for.
+option(ENGINE_APP "Build the desktop app, which needs Qt 6.4 or later" OFF)
+if(ENGINE_APP)
+    add_subdirectory(app)
+endif()
+
 # Once every program has its target: the tests of --version and of the release's archive
 # (BRIEF-S7-16), then what is installed.
 add_subdirectory(tests/packaging)

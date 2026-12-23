@@ -1,0 +1,73 @@
+name: app
+
+# The desktop app's own checks (BRIEF-AP1-01, app/DESIGN.md section 3): it is built and its tests are run on
+# both platforms. build.yml, the engine's, never installs Qt.
+#
+# They run only when something the app rests on has changed: the app, the build, the engine's command line
+# and its messages (src/cli/), the relay, and the two examples that the app's tests play or its users start
+# from. workflow_dispatch lets a person start a run by hand, whatever has changed.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'app/**'
+      - '.github/workflows/app.yml'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'src/cli/**'
+      - 'relay/**'
+      - 'examples/v5_sample/**'
+      - 'examples/v5_starter/**'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+# A newer commit on a pull request cancels the run for its older one. Every other run is in a group
+# of its own, so none is cancelled.
+concurrency:
+  group: app-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Ubuntu 24.04 by name, not ubuntu-latest: its Qt is 6.4.2, the oldest the app supports, so a feature
+  # that came later fails here.
+  app-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools and Qt
+        run: sudo apt-get update && sudo apt-get install -y g++ cmake ninja-build libcurl4-openssl-dev qt6-base-dev
+      - name: Configure
+        run: cmake --version && cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
+      - name: Build
+        run: cmake --build build-app
+      # -V, so that the log also says what each test that passes found.
+      - name: Test
+        run: ctest --test-dir build-app -V -L app
+
+  app-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-qt6-base
+      - name: Configure
+        run: cmake --version && cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
+      - name: Build
+        run: cmake --build build-app
+      - name: Test
+        run: ctest --test-dir build-app -V -L app
