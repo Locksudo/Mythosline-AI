@@ -37,9 +37,21 @@ If a step does not go as described, go on with the next one unless it says other
 
 ## Part 1: before you begin
 
-**1. The source.** This check is of the latest `main`, and not of a release: no release's archive holds the app. On
-Windows, use the "MSYS2 UCRT64" shell for every command here, unless a step says otherwise. In a new directory of
-your choice:
+**On Windows, choose a shell first.** Either will do, for the whole check:
+
+- **PowerShell.** It does not find MSYS2's programs by itself, so in every window you open, start with this line
+  (written for MSYS2 in its usual place, `C:\msys64`):
+
+  ```
+  $env:Path = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;" + $env:Path
+  ```
+
+- **The "MSYS2 UCRT64" shell**, from the Start menu. It needs no such line.
+
+Every command works in both, but for those of steps 3, 27 and 34, which are given for each.
+
+**1. The source.** This check is of the latest `main`, and not of a release: no release's archive holds the app. In a
+new directory of your choice:
 
 ```
 git clone https://github.com/Locksudo/Mythosline-AI.git app-check
@@ -79,7 +91,17 @@ starts `100% tests passed`. No window opens while the tests run.
 
 **Seen:**
 
-**3. No key, a place for your notes, and a shorter name.** In the same shell, on Windows:
+**3. No key, a place for your notes, and a shorter name.** In the same window. In PowerShell:
+
+```
+Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+$WORK = "C:\Temp"
+New-Item -ItemType Directory -Force $WORK | Out-Null
+Copy-Item app\APP_CHECK.md $WORK
+$LAMP = "app\tests\data\lamplighter"
+```
+
+In the UCRT64 shell:
 
 ```
 unset ANTHROPIC_API_KEY
@@ -89,8 +111,9 @@ cp app/APP_CHECK.md "$WORK/"
 LAMP=app/tests/data/lamplighter
 ```
 
-On Linux the same, with `WORK=/tmp/app-check-notes`. Open the copy in `$WORK` and fill that one in. If you open
-another shell later, do this step again there, without the `cp`.
+On Linux the same as in the UCRT64 shell, with `WORK=/tmp/app-check-notes`. This takes the key out of this one window,
+and out of nothing else. Open the copy in `$WORK` and fill that one in. If you open another window later, do this step
+again there, without the line that copies `APP_CHECK.md`, which would write over your notes.
 
 `$LAMP` is the Lamplighter, a tiny game that the app's own tests play.
 
@@ -106,7 +129,7 @@ another shell later, do this step again there, without the `cp`.
 
 You should see one window, named *Mythosline*, with *Play* and *Settings* at its left and "Start or continue a game"
 beside them, and both boxes empty. On Windows, no other window opens beside it, and no black console window flashes
-up. The shell waits until the window is closed.
+up. PowerShell takes the next command at once; the other shells wait until the window is closed.
 
 **Seen:** &nbsp;&nbsp;&nbsp; **Seconds:**
 
@@ -369,14 +392,21 @@ the cost, so this is an estimate and not a promise.
 
 The app keeps no key. It hands on the one in the shell that starts it.
 
-**27. The key.** In the shell, which then waits for you to paste the key, shows nothing, and keeps it out of its
-history:
+**27. The key.** The first line waits for you to paste the key and press Enter, and keeps it out of the shell's history.
+In PowerShell, where the second line then clears it from the window:
+
+```
+$env:ANTHROPIC_API_KEY = Read-Host "Your key"
+Clear-Host
+```
+
+In the UCRT64 shell or on Linux, which show nothing as you paste:
 
 ```
 read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
 ```
 
-Paste the key and press Enter. Then ask whether it is accepted, which costs nothing:
+Then ask whether it is accepted, which costs nothing:
 
 ```
 ./build-app/mythosline check-key
@@ -433,11 +463,8 @@ changed.) Press *Leave*, and close the window.
 
 **Seen:**
 
-**34. Clean up.** Take the key out of the shell again:
-
-```
-unset ANTHROPIC_API_KEY
-```
+**34. Clean up.** Take the key out of the window again: `Remove-Item Env:ANTHROPIC_API_KEY` in PowerShell, and
+`unset ANTHROPIC_API_KEY` in the other shells.
 
 Look at the usage page of Anthropic's console, and write down what this part cost. Keep `$WORK/app-check-v5` until your
 report has been read, then delete it.
