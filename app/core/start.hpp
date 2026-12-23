@@ -32,4 +32,9 @@ QString usual_save(const QString& experience);
 // Whether `save` is a directory with something in it, so that starting there continues a game.
 bool holds_a_game(const QString& save);
 
+// The first half of check_start alone, for the settings: whether the program at `engine` is an
+// engine that fits this app, and one sentence that says what was found there.
+void check_engine(const QString& engine, QObject* context,
+                  std::function<void(bool fits, const QString& found)> checked);
+
 }  // namespace app
