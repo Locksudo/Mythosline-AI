@@ -33,6 +33,9 @@ $expected = Join-Path $repository 'tests\acceptance\expected_client_gate_guard.t
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 $env:ANTHROPIC_API_KEY = $null
 $utf8 = New-Object Text.UTF8Encoding $false
+# In a console set to UTF-8, .NET would begin what it writes to a program with a byte order mark. The same
+# encoding without the mark takes its place.
+if ([Console]::InputEncoding.CodePage -eq 65001) { [Console]::InputEncoding = $utf8 }
 
 # Starts a program with pipes for its three streams, read as UTF-8. No argument here holds a quote or ends in
 # a backslash, so quotes around each are enough.
@@ -74,10 +77,10 @@ function Stop-Relay([string]$what) {
 }
 
 $relay = $null
-$failed = $null
+$proven = $false
 $work = Join-Path ([IO.Path]::GetTempPath()) ('mythosline proof ' + [IO.Path]::GetRandomFileName().Substring(0, 6))
 try {
-    Expand-Archive -LiteralPath $Archive -DestinationPath $work
+    try { Expand-Archive -LiteralPath $Archive -DestinationPath $work } catch { Stop-Proof "the archive cannot be unpacked. $_" }
     $unpacked = @(Get-ChildItem -LiteralPath $work -Force)
     if ($unpacked.Count -ne 1 -or $unpacked[0].Name -ne $name) { Stop-Proof "the archive holds something but the directory $name" }
     $bin = Join-Path $work "$name\bin"
@@ -143,14 +146,13 @@ try {
         Write-Output "check-key with a wrong key: $($ran.Out.TrimEnd())"
     }
     Write-Output "$name is proven on this machine"
+    $proven = $true
 } catch {
-    $failed = $_.Exception.Message
+    # An error's message can be empty, so what decides the exit code is $proven alone.
+    [Console]::Error.WriteLine("$_")
 } finally {
     if ($relay -and -not $relay.HasExited) { $relay.Kill(); $relay.WaitForExit() }
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Continue }
 }
-if ($failed) {
-    [Console]::Error.WriteLine($failed)
-    exit 1
-}
+if (-not $proven) { exit 1 }
 exit 0

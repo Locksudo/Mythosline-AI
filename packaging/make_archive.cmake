@@ -9,7 +9,8 @@
 #
 #   bin/*.dll                                 every library file the programs load that Windows does not
 #                                             provide, found by following their imports
-#   share/mythosline/licences/<package>/      the licence files of each one's MSYS2 package
+#   share/mythosline/licences/<package>/      the licence files of each one's MSYS2 package, or, for a package
+#                                             that has none, those in packaging/licences/<package>/
 #   share/mythosline/licences/PACKAGES.txt    each library file, its package, the package's version and
 #                                             licence, and the package's source
 #
@@ -90,6 +91,10 @@ if(WIN32)
         endif()
     endforeach()
 
+    if(POLICY CMP0207)
+        cmake_policy(SET CMP0207 NEW)  # paths with '/' only, which newer versions of CMake ask for
+    endif()
+
     # What Windows provides is left out: its own directory, and the api-ms-* and ext-ms-* names, which have
     # no file of their own. A file that is not found stops the script, as does one found in two places.
     set(CMAKE_GET_RUNTIME_DEPENDENCIES_PLATFORM windows+pe)
@@ -136,19 +141,25 @@ if(WIN32)
         run(files "${pacman}" -Qlq "${package}")
         string(REPLACE "\n" ";" files "${files}")
         list(FILTER files INCLUDE REGEX "/share/licenses/.*[^/]$")
-        if(files STREQUAL "")
-            message(FATAL_ERROR "the package ${package}, which holds ${file}, has no licence file")
-        endif()
         foreach(licence IN LISTS files)
             string(REGEX REPLACE "^.*/share/licenses/[^/]+/" "" within "${licence}")
             get_filename_component(within "${within}" DIRECTORY)
             run(licence "${cygpath}" -m "${licence}")
             file(COPY "${licence}" DESTINATION "${licences}/${package}/${within}")
         endforeach()
+        if(files STREQUAL "")
+            set(ours "${CMAKE_CURRENT_LIST_DIR}/licences/${package}")
+            if(NOT EXISTS "${ours}")
+                message(FATAL_ERROR "the package ${package}, which holds ${file}, has no licence file: put those of "
+                                    "the library's source in ${ours}")
+            endif()
+            file(COPY "${ours}" DESTINATION "${licences}")
+        endif()
     endforeach()
     file(WRITE "${licences}/PACKAGES.txt"
          "The library files in bin/, and the MSYS2 package each is from (https://packages.msys2.org).\n"
-         "Each package's licence files are beside this file, in a directory of the package's name.\n\n"
+         "Each package's licence files are beside this file, in a directory of the package's name. Where MSYS2's\n"
+         "package has none, they are from the source of the library itself.\n\n"
          "${listing}")
 endif()
 
