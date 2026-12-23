@@ -12,7 +12,9 @@ class WindowOpensTest : public QObject {
 private Q_SLOTS:
     void opens_with_its_title_and_closes() {
         QCOMPARE(QGuiApplication::platformName(), u"offscreen"_s);
-        app::MainWindow window{app::Launch{}};
+        app::Launch launch;
+        launch.settings = qEnvironmentVariable("APP_TEST_WORK") + u"/app.ini"_s;
+        app::MainWindow window{launch};
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         QCOMPARE(window.windowTitle(), u"Mythosline"_s);

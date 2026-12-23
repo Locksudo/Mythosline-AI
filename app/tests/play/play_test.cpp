@@ -571,6 +571,26 @@ private Q_SLOTS:
         QCOMPARE(line()->toPlainText(), u"I be"_s);  // what was typed is still there
     }
 
+    // The line box went off under the keyboard while the opening waited. It has it again once a line
+    // can be sent, also when the button that tried again was pressed by its letter, from the story.
+    void the_keyboard_comes_back_after_an_opening() {
+        start({kOpens, kOpening, kNotice, kPutBack, kRetry, kOpening, kNotice, kPutBack, kRetry,
+               kOpening, turn_end(u"Dusk."_s), "wait"});
+        for (int i = 0; i < 2; ++i) {
+            QCOMPARE(watch_->reach(State::TurnWaits), QString());
+            QVERIFY(has_keyboard("story"));
+            seen_.clear();
+            QTest::keyClick(screen_.get(), Qt::Key_T, Qt::AltModifier);
+            QTRY_VERIFY(!seen_.isEmpty());  // a button takes a moment to go down and up again
+        }
+        QCOMPARE(watch_->reach(State::WaitingForLine), QString());
+        QVERIFY(has_keyboard("line"));
+        // Someone who went to the story by themselves stays there.
+        story()->setFocus();
+        line()->setPlainText(kLine);
+        QVERIFY(has_keyboard("story"));
+    }
+
     void a_refused_line_comes_back() {
         const QString longer = u"I wait.\nAnd wait."_s;
         start({ready(), reads(longer), kRefusal, reads(kLine), kRefusal, reads(kLine), turn_start(),

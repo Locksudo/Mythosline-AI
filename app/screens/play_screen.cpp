@@ -440,11 +440,12 @@ void PlayScreen::show_state() {
     leave_->setEnabled(allow.leave);
     arrange();
 
-    // The keyboard. The line box has it again when its turn has ended. And what was pressed may be
-    // gone or off now: then the line box has it too, or the story, where a key that was meant for
-    // the line presses nothing.
+    // The keyboard. The line box has it again when its turn has ended, or the opening that it was
+    // off for. And what was pressed may be gone or off now: then the line box has it too, or the
+    // story, where a key that was meant for the line presses nothing.
     const bool turn_ended = table.state == State::WaitingForLine || turn_waits;
-    const bool back_again = turn_ended && std::exchange(line_had_keyboard_, false);
+    const bool back_again =
+        turn_ended && line_->isEnabled() && std::exchange(line_had_keyboard_, false);
     const bool lost = focused != nullptr && isAncestorOf(focused)
                       && (!focused->isVisibleTo(this) || !focused->isEnabled());
     const bool waits_for_line = focused == this && line_->isEnabled();  // focusInEvent
@@ -452,6 +453,7 @@ void PlayScreen::show_state() {
     if (line_->isEnabled()) {
         line_->setFocus();
     } else {
+        if (focused == line_) line_had_keyboard_ = true;
         story_->setFocus();
     }
 }
