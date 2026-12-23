@@ -56,7 +56,8 @@ private:
     QString refusal_;               // why the engine did not take what was sent last
     bool began_empty_ = true;       // there was no story on screen when it began
     bool ready_ = false;            // its status lines and tokens are known
-    bool line_had_keyboard_ = false;  // when the line that is being played was sent
+    // When the line that is being played was sent, or when the line box went off for an opening.
+    bool line_had_keyboard_ = false;
 
     QScrollArea* page_;  // all of the screen, which scrolls when the letters are too large for it
     QBoxLayout* columns_;
