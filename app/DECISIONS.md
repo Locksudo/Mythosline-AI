@@ -1,4 +1,4 @@
-Revision: 12
+Revision: 13
 
 # Decision log: the desktop app for the tabletop RPG engine
 
@@ -335,6 +335,8 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   4. Every control on the Play screen stays in reach in the window's smallest size, and with the largest text.
   5. Neither stand-in for the engine can play a turn behind the real window, so AP1-05 makes a small one of its own to test the window being shut during a turn. It also mends one test that read the settings of whoever ran it.
   6. The section in `README.md` says that no release holds the app, and the list of checks by hand asks how long the first start takes.
+
+  **AP1-04 was merged on 2026-12-23** (pull request 19), with its 14 small choices as built. It departs from its brief in one place: the screen hands the keyboard to the line box itself and not through Qt's focus proxy, with which Tab would never reach the story (choice 13). AP1-05 was then compared with it, by playing its scenes through the real window in a throwaway test, and reissued at revision 4 with no choice changed. It now says what the Play screen's controls are and how the keyboard moves between them, how a Windows test measures memory without a library that the app may not link, and that the check with a screen reader notes whether anything is said by itself when a turn ends or is put back. To carry into AP2's briefs: a few lines that leave out a repeated sentence (`problems_beside`) stand in both `main_window.cpp` and `play_screen.cpp`, and want one home.
 
   `app/DESIGN.md` still says that it follows the engine's design at revision 34, not yet built; its next revision puts that right. The briefs are `Briefs/BRIEF-AP1-01-build-and-empty-window.md`, `-02-session-without-a-window.md`, `-03-window-start-and-settings.md`, `-04-play-screen.md` and `-05-acceptance-and-check.md`. They run in the order 01; then 02 and 03 side by side, which touch no file in common; then 04; then 05. Nothing is built before the engine's stage 7 is (A-010).
 

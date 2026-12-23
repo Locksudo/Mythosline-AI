@@ -1,4 +1,4 @@
-Revision: 3
+Revision: 4
 
 # BRIEF-AP1-05: Playing whole scenes, and the check by hand
 
@@ -8,7 +8,7 @@ Prove that app stage 1 does what it promised: play whole scripted scenes through
 
 ## Where this brief sits
 
-Phase 4 of app stage 1, alone and last. It starts once AP1-04 is merged. When it is merged and the owner has gone through the check by hand, the stage is done.
+Phase 4 of app stage 1, alone and last. AP1-01 to AP1-04, which it rests on, are merged. When it is merged and the owner has gone through the check by hand, the stage is done.
 
 ## Background you need
 
@@ -90,7 +90,7 @@ Each file belongs to one brief at a time, and you may create or change only the 
 
 Each brief is one branch and one pull request; the project's owner merges it.
 
-**If `main` differs from this brief.** This brief was written on 22 December 2026, from the engine's approved design for stage seven, and compared on 23 December with the engine as that stage built it and with what AP1-01, AP1-02 and AP1-03 left on `main`. If `main` has changed since, what it does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
+**If `main` differs from this brief.** This brief was written on 22 December 2026, from the engine's approved design for stage seven, and compared on 23 December with the engine as that stage built it and with what AP1-01 to AP1-04 left on `main`. If `main` has changed since, what it does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
 
 ### Rules for all code
 
@@ -185,11 +185,19 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
 ## What is there now
 
 - The whole app of this stage is built: the session without a window (`app_table`, `app_session`, `app_session_engine`), the window (`app_window` and four others) and the Play screen (`app_story`, `app_play`).
+- What the Play screen's controls are, for a test that reads them: `story` is a `QTextBrowser`; `line` a `QPlainTextEdit`; `message` a `QLabel`; `status` and `tokens` read-only `QTextEdit`s, read with `toPlainText()`; the rest are `QPushButton`s. There is one more, `continued_note`, the label above the story of a game that is continued.
+- What the Play screen does that a test or a step of the check meets:
+  - The line box has the keyboard once a session can take a line. Tab goes from the story, where it stops at each dice line, to `line`, `send`, the message's buttons, `status`, `tokens` and `leave`. A button that is off or not shown is passed over. While an opening waits the line box is off, and the story has the keyboard. Once the run is over Tab stops at `message` too.
+  - Enter in `line` sends. While a turn waits it moves to `send`, and Enter there sends. Alt and a letter presses each button: T, C, A, O, B, D and L.
+  - A turn that is tried again takes the place of the one that was put back, in the story and in the table. So a test that compares their dice has to keep the first ones before it presses `retry`.
+  - A turn is `Playing` from the moment its line is sent, and its entry comes with the engine's `turn_start`, an instant later. Only then does a window that is shut say that it is finishing the turn, and offer `stop`. A test of that waits for the entry first.
+  - With large text or in a small window everything stands in one column, which scrolls, so a control can be outside the part that shows. There, give it the keyboard or call `click()` before looking for it with the mouse. The offscreen display is 800 by 800, and the window opens on it at 720 by 720.
+- `app_independent` allows no library but Qt's and the app's own, so `app_memory` cannot link `psapi`. Call `K32GetProcessMemoryInfo`, which is in Windows's own `kernel32`, as `relay/system_windows.cpp` does.
 - Two stand-ins for the engine: `app_fake_engine` (`app/tests/session/`) plays a session from a script but does not answer `--version` or `describe`, which the window asks before every start; `app_fake_program` (`app/tests/window/`) answers those two but plays no turn. The comment at the top of each says how it is used. A turn of a scripted scene on the engine itself is over in milliseconds, too soon to shut the window in the middle of it.
 - `app/tests/window/window_test.cpp` shows how a test finds controls, types and presses, and how it writes in the session's own table and sends its signals (`table_of`), which is a simple way to give the Play screen a long story for `app_memory`.
 - `app/cmake/app_test.cmake` says how a test is added, and `app/cmake/independent.cmake` what the test `app_independent` refuses.
 - `app_window_opens` (`app/tests/build/window_opens_test.cpp`) gives the window no settings file, so it reads the one of whoever runs it.
-- On GitHub's Windows machine the window took about 5 seconds to open for the first time, probably while Qt read the machine's fonts. Nobody has seen the app on a real screen yet, on either system.
+- On GitHub's Windows machine the window took about 5 seconds to open for the first time, probably while Qt read the machine's fonts. Nobody has played in the app on a real screen yet, on either system: what has been looked at are pictures from the offscreen display.
 - `app/tests/data/lamplighter/` is the app's own small experience, with the cases `night.toml`, `put_back_turn.toml`, `put_back_opening.toml` and `put_back_closing.toml`.
 - `tests/acceptance/LIVE_CHECK.md` and `RELAY_CHECK.md` are the engine's checks by hand. Follow their form.
 - On 22 December 2026, before any of this was built, Qt 6.4.2 on a virtual screen took dark colours from a dark GTK theme, through the package `qt6-gtk-platformtheme`, which Ubuntu installs beside Qt by default. A real desktop has not been tried.
@@ -272,9 +280,9 @@ public:
    |---|---|
    | 1. Before you begin | What to install, how to build, and that parts 1 to 5 use no key and cost nothing |
    | 2. It starts | The app is started from the UCRT64 shell on Windows, and from a terminal on Linux. One window opens. On Windows no console window opens, neither then nor when a session starts. How long the first start took, and the second. The system's folder picker works, which no test opens |
-   | 3. A scripted scene | The commands that start `gate_guard.toml` and the fixture's `put_back_turn.toml` and `put_back_opening.toml`, with the lines to type, and what the story shows. A dice line opened and closed. *Leave*, and back to the start panel |
+   | 3. A scripted scene | The commands that start `gate_guard.toml` and the fixture's `put_back_turn.toml` and `put_back_opening.toml`, with the lines to type, and what the story shows. A dice line opened and closed. A new line sent while a turn waits, with the two presses that takes. *Leave*, and back to the start panel |
    | 4. How it looks | Light and dark, switched while the app runs; text at 8, 16 and 24 points; the window made small; a screen at 150% on Windows. On Ubuntu 24.04, with Qt 6.4: whether the app follows the desktop's dark setting, which has to be known before the next stage. If it does not, it goes back to the owner as a decision. The look is plain for now, and a visual design is a later decision, so this part asks whether everything can be read and reached, and leaves room for remarks about the look |
-   | 5. Without a mouse, and by ear | Every control reached with Tab, and a scene played from the keyboard. Then with a screen reader, Narrator on Windows or Orca on Linux: each control says its name, and the story can be read |
+   | 5. Without a mouse, and by ear | Every control reached with Tab, the dice lines in the story among them, and a scene played from the keyboard. Then with a screen reader, Narrator on Windows or Orca on Linux: each control says its name, and the story can be read. Whether anything is said by itself when a turn has ended, or was put back, or whether it has to be looked for: nothing in the app announces it, and the owner decides later whether something should |
    | 6. A real session, which costs money | For the owner alone, with their own key: a new game of `examples/v5_starter` in a new folder, two or three turns, *Leave* in the middle of a turn, *Stop at once* in another, and the same save continued. Say that a turn cost about 8 US cents in the live test of December 2026, that the end of `tests/acceptance/LIVE_CHECK.md` works out what one should cost on the engine's present default model, and that the price of the model in use is on Anthropic's page. The save of that live test is never used |
 
    Each step has a place to write down what was seen, and the date and version.
