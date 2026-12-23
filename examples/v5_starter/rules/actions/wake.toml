@@ -1,13 +1,14 @@
 # Waking at dusk: experience.toml's [session] runs it, with no model call, as each session opens, and
 # the Storyteller calls it after action.dawn when the player plays on. The chronicle's clock is set to
-# dusk, and the player's character, once made, makes the Rouse Check every vampire makes on waking.
-# Every player sees it.
+# dusk, and the player's character, once made, makes the Rouse Check every vampire makes on waking and
+# recovers superficial Willpower damage. Every player sees it.
 description = """
 Wake for the night: the chronicle's time becomes its dusk, and the player's character, once made at \
 session zero, makes a Rouse Check, one die, and on a 5 or less their Hunger rises by 1, unless it \
-is already 5. The engine runs this itself as each session opens; call it only after action.dawn, when \
+is already 5. Superficial Willpower damage also comes back, up to the higher of their Composure and \
+Resolve. The engine runs this itself as each session opens; call it only after action.dawn, when \
 the player plays on into the next night. Returns time, the time now; rolled, whether the Rouse Check \
-was made; and, when it was, die, hunger (the Hunger after it) and rose (whether Hunger rose). Every \
-player sees this call."""
+was made; and, when it was, die, hunger (the Hunger after it), rose (whether Hunger rose) and \
+willpower_healed (the boxes that came back). Every player sees this call."""
 script = "wake.lua"
 audience = "everyone"

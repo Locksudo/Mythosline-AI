@@ -92,7 +92,8 @@ max = 5
 # Two trackers, Health and Willpower. Each has `max` boxes, and every box is empty, holds
 # superficial damage or holds aggravated damage, so superficial + aggravated is at most max. The
 # schema cannot check that sum: the character file keeps to it, and action.damage, which marks the
-# damage, never takes it past max. action.create_character sets both trackers from the ratings.
+# damage, never takes it past max. action.heal empties one box at a time, and action.wake gives back
+# superficial Willpower. action.create_character sets both trackers from the ratings.
 [values.health_max]
 kind = "integer"
 min = 0
@@ -122,6 +123,18 @@ max = 10
 kind = "integer"
 min = 0
 max = 10
+
+# The night, by chronicle.main's count, on which each tracker last healed aggravated damage; 0 before it
+# ever has. action.heal writes them, and heals no second aggravated box of a tracker on the same night.
+[values.health_healed_on]
+kind = "integer"
+min = 0
+default = 0
+
+[values.willpower_healed_on]
+kind = "integer"
+min = 0
+default = 0
 
 # The nine attributes: physical, social, then mental.
 [values."attribute.strength"]
