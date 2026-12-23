@@ -465,6 +465,63 @@ machine and `--url` does not begin with `https://`.
 ./build/mythosline-relay --listen 0.0.0.0 --url https://play.example.org ./build/mythosline examples/v5_coterie --save /tmp/v5_relay
 ```
 
+## The desktop app
+
+`mythosline-app` is a window in which one person plays a game, on Windows or Linux: the story, a box to type
+in, the dice, and buttons for what can be done next. It is a separate program, in [app/](app/), made with Qt.
+It includes no engine header and links no engine library: it starts `mythosline serve` and talks to it as any
+other front-end does. It has a design and a log of its own, [app/DESIGN.md](app/DESIGN.md) and
+[app/DECISIONS.md](app/DECISIONS.md).
+
+**It is in its first stage.** It starts a new game or goes on with a saved one, plays its turns, plays again a
+turn that was put back, and stops when you leave. It cannot yet close a session, correct a turn, show the
+character's sheet, keep your API key, read back the story of an earlier session, or host a group. Its look is
+plain, and will be designed later. No release's archive holds it, so for now you build it yourself.
+
+On **Linux** it needs Qt 6.4 or later, which Ubuntu 24.04 and Debian 12 have (Ubuntu 22.04's is too old):
+
+```
+sudo apt install g++ cmake ninja-build libcurl4-openssl-dev qt6-base-dev
+cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
+cmake --build build-app
+ctest --test-dir build-app --output-on-failure
+```
+
+On **Windows**, in the "MSYS2 UCRT64" shell:
+
+```
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl mingw-w64-ucrt-x86_64-qt6-base
+cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
+cmake --build build-app
+ctest --test-dir build-app --output-on-failure
+```
+
+`-DENGINE_APP=ON` builds the app and its tests, which carry the label `app`, beside the engine. Without it,
+nothing here needs Qt.
+
+Start it from the same shell, and choose the game's folder and a folder for its save in the window:
+
+```
+./build-app/mythosline-app
+```
+
+Or name both, and it starts at once. With a test case in place of a save, it plays that scene with its own dice
+and replies, with no key and at no cost:
+
+```
+./build-app/mythosline-app --experience examples/v5_starter --save /tmp/v5_starter
+./build-app/mythosline-app --experience examples/v5_sample --scripted examples/v5_sample/scenes/tests/gate_guard.toml
+```
+
+A game with a save is played against the Anthropic API, which costs money. The app does not ask for the key: it
+uses the one in `ANTHROPIC_API_KEY`, in the shell that starts it. `mythosline-app --help` lists its options. To
+start it from PowerShell on Windows, put Qt's directory on the path first:
+`$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path`.
+
+[app/APP_CHECK.md](app/APP_CHECK.md) is the check to make by hand, on a real screen: what the app should show,
+step by step, how it looks, and how it works without a mouse and with a screen reader. All but its last part is
+free.
+
 ## Building an experience with several agents
 
 Several AI agents can build one experience at once, each owning entries at its top level
