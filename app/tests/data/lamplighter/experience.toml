@@ -1,0 +1,31 @@
+# A small game for the app's tests, in a made-up system with six- and twenty-sided dice, so that
+# nothing the app does can lean on one ruleset. Its opening rolls a die, so that a test can put an
+# opening back and see the same die fall again.
+name = "The Lamplighter"
+start = "scene.tower"
+players = ["character.keeper"]
+storyteller = "You are the game master of a short story about a lighthouse keeper."
+
+[session]
+opening = "action.dusk"
+closing = "action.dawn"
+record = "log_page"
+
+[[status]]
+label = "Oil"
+of = "player"
+value = "oil"
+
+[[status]]
+label = "Lamp lit"
+of = "scene.tower"
+value = "lit"
+
+[budget]
+session_tokens = 50000
+
+[owners]
+"experience.toml" = "app"
+rules = "app"
+scenes = "app"
+characters = "app"

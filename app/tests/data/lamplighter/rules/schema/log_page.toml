@@ -1,0 +1,7 @@
+# The record of a session. The Storyteller makes one in each closing turn.
+creatable = true
+index = "text"
+audience = "storyteller"
+
+[values]
+text = { kind = "text", max_length = 200 }

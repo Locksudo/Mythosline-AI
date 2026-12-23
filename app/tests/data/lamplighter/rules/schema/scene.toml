@@ -1,0 +1,3 @@
+[values]
+title = { kind = "text" }
+lit = { kind = "boolean", default = false }

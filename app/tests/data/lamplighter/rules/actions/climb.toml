@@ -1,0 +1,5 @@
+description = "Climb the stair in the dark: roll a d20 and compare it with the difficulty."
+script = "climb.lua"
+
+[params]
+difficulty = { kind = "integer", min = 1, max = 30 }

@@ -1,0 +1,24 @@
+# An opening, two turns and a closing, with nothing put back. The dice: 4 for the oil, 17 for the climb.
+dice = [4, 17]
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The keeper carries the oil up." } },
+]
+narrator = "Dusk comes in grey. You carry the oil up the stair."
+
+[[turn]]
+player = "I climb to the lamp in the dark."
+model = [
+  { call = "action.climb", args = { difficulty = 12 } },
+  { call = "engine.narrate", args = { beat = "The keeper reaches the lamp and lights it." } },
+]
+narrator = "You find each step by hand.\n\nThe wick takes, and the light goes out over the water."
+
+[[turn]]
+close = true
+model = [
+  { call = "engine.create", args = { kind = "log_page", name = "night_1", values = { text = "The keeper lit the lamp in the dark." } } },
+  { call = "engine.narrate", args = { beat = "Dawn. The lamp goes out." } },
+]
+narrator = "Morning. You put out the lamp."
