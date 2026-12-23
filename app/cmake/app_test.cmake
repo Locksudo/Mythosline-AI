@@ -10,6 +10,9 @@
 # The test runs with these variables in its environment:
 #
 #   QT_QPA_PLATFORM   offscreen: Qt's display that draws into memory
+#   QT_FORCE_STDERR_LOGGING
+#                     1: without it a test prints nothing on Windows when it is run with no console,
+#                     as on GitHub, and a failure would not say what failed
 #   APP_ENGINE        the path of the program mythosline
 #   APP_EXAMPLES      the directory examples
 #   APP_TEST_DATA     the directory app/tests/data
@@ -20,7 +23,8 @@
 #
 #   set_property(TEST <name> APPEND PROPERTY ENVIRONMENT "APP_FAKE=$<TARGET_FILE:app_fake>")
 #
-# These two paths are the only things outside app/ that anything here may name (independent.cmake).
+# The program mythosline and the directory examples are the only things outside app/ that anything
+# here may name, and only this file may name them (independent.cmake).
 set(app_test_examples "${PROJECT_SOURCE_DIR}/examples")
 set(app_test_data "${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 set(app_test_runner "${CMAKE_CURRENT_LIST_DIR}/run_test.cmake")
@@ -41,6 +45,7 @@ function(app_add_test name)
                      -P ${app_test_runner})
     set(environment
         "QT_QPA_PLATFORM=offscreen"
+        "QT_FORCE_STDERR_LOGGING=1"
         "APP_ENGINE=$<TARGET_FILE:mythosline>"
         "APP_EXAMPLES=${app_test_examples}"
         "APP_TEST_DATA=${app_test_data}"

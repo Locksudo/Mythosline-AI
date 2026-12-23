@@ -11,6 +11,7 @@ class WindowOpensTest : public QObject {
     Q_OBJECT
 private Q_SLOTS:
     void opens_with_its_title_and_closes() {
+        QCOMPARE(QGuiApplication::platformName(), u"offscreen"_s);
         app::MainWindow window{app::Launch{}};
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
