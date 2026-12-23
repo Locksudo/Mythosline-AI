@@ -105,6 +105,7 @@ relay=$!
 exec 3> host
 waited=0
 until grep -q '^character\.player http' out; do
+    kill -0 "$relay" 2> /dev/null || fail "the relay stopped before it printed a link"
     [ "$waited" -lt 30 ] || fail "the relay printed no link in 30 seconds"
     waited=$((waited + 1))
     sleep 1
