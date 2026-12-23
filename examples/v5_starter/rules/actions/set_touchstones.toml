@@ -1,0 +1,24 @@
+# The character's Touchstones and Convictions: the Storyteller writes them at session zero, before the
+# character is made, and again whenever play changes them. It is an action because engine.set_value
+# writes no lists. Only the character's own player sees it, as only they see the two values
+# (rules/schema/character.toml).
+description = """
+Write a character's Touchstones and Convictions, at session zero and whenever play changes them. \
+touchstones lists the living people who keep the character human, each already made as a person, such \
+as person.ada_quinn; convictions lists the principles the character holds to, each a sentence of at \
+most 120 characters. Each list has at most three and replaces the one before, so give what still \
+stands as well. No die is rolled. Returns both lists. Only the character's own player sees this call."""
+script = "set_touchstones.lua"
+audience = "owner"
+owner = "character"
+
+[params.character]
+kind = "reference"   # the character, such as character.player
+
+[params.touchstones]
+kind = "list"        # the living people who keep them human, each a person; may be empty
+items = "reference"
+
+[params.convictions]
+kind = "list"        # the principles they hold to; may be empty
+items = "text"

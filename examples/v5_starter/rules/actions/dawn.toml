@@ -1,8 +1,10 @@
-# Dawn: experience.toml's [session] runs it, with no model call, as each session closes. The night
-# is over: the chronicle counts one more night, and its clock stands at dawn. Every player sees it.
+# Dawn: experience.toml's [session] runs it, with no model call, as each session closes, and the
+# Storyteller calls it when the player plays on past dawn. The night is over: the chronicle counts one
+# more night, and its clock stands at dawn. Every player sees it.
 description = """
-End the night at dawn: the chronicle's night moves on by 1 and its time becomes its dawn. No die is \
-rolled. The engine runs this itself as each session closes. Returns night, the new night, and time, \
-the time now. Every player sees this call."""
+End the night in the story, not the session: the chronicle's count of nights moves on by 1 and its \
+time becomes its dawn. The engine runs this itself as each session closes; call it only when the \
+player would rather play on past dawn, and then call action.wake. No die is rolled. Returns night, \
+the new count, and time, the time now. Every player sees this call."""
 script = "dawn.lua"
 audience = "everyone"

@@ -81,9 +81,9 @@ void the_starter() {
                    R"(kept: character.player.name: "Edda Marsh" from play; the files now start it at "")"));
     CHECK_EQ(carried.values_changed, 26);
     CHECK_EQ(carried.entities_made, 7);
-    // The starter declares applies_to as texts, and so it stays a list of texts.
+    // The ruling made in play had texts in applies_to; the starter declares it a list of references now.
     CHECK(carried.snapshot.entities.at("ruling.quay_truce").values.at("applies_to") ==
-          (Value{List{Value{std::string("action.feed")}, Value{std::string("action.check")}}}));
+          (Value{List{Value{Ref{"action.feed"}}, Value{Ref{"action.check"}}}}));
 
     write_carried(tmp / "new", carried);
     Scripted model;
@@ -101,7 +101,9 @@ void the_starter() {
     check_played(turn);
     // The Storyteller still reads the ruling, the second session's turns, and what was corrected and flagged.
     const Request& request = model.requests().front();
-    CHECK(contains(request.system, "Nobody feeds on the quays between the bridges"));
+    // The ruling stands with what was made since the session began, and not in the index, until a session
+    // next opens: the log's own line that made it, which the index is worked out from, still holds texts.
+    CHECK(contains(fresh_of(request), "- ruling.quay_truce: Nobody feeds on the quays between the bridges"));
     CHECK(contains(render_turns(request), "Chain lines, a mill mark"));
     CHECK(!contains(render_turns(request), "Small feet are already running"));  // that playing was replaced
     CHECK(contains(fresh_of(request), "Dilys told me in the pilot house, not in the loft."));

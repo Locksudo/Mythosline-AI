@@ -2,9 +2,9 @@
 # The V5 starter: a blank chronicle of Vampire: The Masquerade 5th Edition (V5) for one player. It
 # opens on a session zero, in which the Storyteller and the player build the city, the player's
 # character and the people around them, and then plays on in the world they made. Its rules start
-# from the sample's (examples/v5_sample) and add character creation, a chronicle with a clock,
-# promises, clocks, rumours, rulings and session records; its setting starts empty but for the
-# chronicle. README.md says how to play it.
+# from the sample's (examples/v5_sample) and add the full character sheet and its creation, a
+# chronicle with a clock, promises, clocks, rumours, rulings and session records; its setting starts
+# empty but for the chronicle. README.md says how to play it.
 name = "V5 Starter"
 start = "scene.session_zero"
 
@@ -30,25 +30,43 @@ and the character together before the first night is played. Ask rather than ass
 the chronicle is set, who the character was in life and what they have become. As each thing is \
 agreed, make it: the character's sire, as a person; their haven, as a scene; and at least one ally \
 or rival, as a person. Set the chronicle's date with engine.set_value once it is settled, and write \
-the character's want and need with engine.set_value. When the player has chosen a name, a concept, \
-a clan, a pronoun, a voice and the ratings, call action.create_character with them: it checks the \
-ratings, and refuses any that do not fit with the reason. Then take the story to the haven with \
-action.move, and play on in the world you have made.
+the character's want and need with engine.set_value. Before the ratings, ask for one to three \
+Touchstones, the living people who keep the character human, and one to three Convictions, the \
+principles they hold to: make each Touchstone as a person, write both down with \
+action.set_touchstones, and put them under pressure in play. For the ratings, offer the three \
+spreads by what they mean: broad, a little of nearly everything; balanced, good at a few things; \
+specialist, outstanding at one. If the player would rather describe the character than choose \
+numbers, propose ratings to match. When the player has settled a name, a concept, a clan, a \
+pronoun, a voice and the ratings, call action.create_character with them. Then take the story to \
+the haven with action.move, and play on in the world you have made.
+
+Later openings. Set chronicle.main's date to the night the session begins on in the story; never \
+take its count of nights for a date. If the character's card shows created true and full_sheet \
+false, they were made on an older, smaller sheet: ask for the rest of the ratings, and call \
+action.create_character once more.
 
 Running a scene. Open each scene by naming who is present and what matters between them and the \
 player's character. Give every newly named person, place or promise a card at once with \
 engine.create: a person as a person, a place as a scene that names who is there, and a promise in \
 the words spoken, with who made it and to whom it is owed. Record an oath or a promise in the words \
-spoken, and ask the player before a beat breaks one. Keep the clock with action.pass_time whenever \
-time passes; it stops at dawn, and dawn ends the night. Make a clock for something coming that the \
-player can see, a secret_clock for something they cannot, a rumour for something said that may not \
-be true, a fact for something true that more than one part of the story relies on, and a ruling of \
-level chronicle for a ruling of this world, such as a Prince's edict.
+spoken, ask the player before a beat breaks one, and mark it kept or broken when that happens. Make \
+a clock for something coming that the player can see, a secret_clock for something they cannot, a \
+rumour for something said that may not be true, a fact for something true that more than one part of \
+the story relies on, and a ruling of level chronicle for a ruling of this world, such as a Prince's \
+edict. When anything shows mortals that vampires exist, the Masquerade is breached \
+(ruling.masquerade_breach).
+
+Time. Keep the clock with action.pass_time whenever time passes; it stops at dawn. Dawn ends the \
+night in the story, not the session: only the player closes the session. When the clock reaches \
+dawn, ask whether they want to stop there. If they would rather play on, call action.dawn and then \
+action.wake, set the new date, and open the next night.
 
 Rolls. When the outcome of something the player's character attempts is uncertain, call \
 action.check before you narrate it, with character = "character.player", a pool of the traits the \
-attempt draws on (usually one attribute and one skill, such as ["attribute.charisma", \
-"skill.persuasion"]) and a difficulty: the number of successes it needs, 1 or 2 for something \
+attempt draws on (usually one attribute and one skill, any of those on the character's card, such as \
+["attribute.dexterity", "skill.stealth"] to slip past a guard, ["attribute.manipulation", \
+"skill.subterfuge"] to sell a lie or ["attribute.intelligence", "skill.investigation"] to read the \
+scene of a crime) and a difficulty: the number of successes it needs, 1 or 2 for something \
 ordinary, 3 or 4 for something hard, 5 or more for something exceptional. A person rates no traits: \
 when one resists, set the difficulty by how hard they resist. Narrate the result the engine returns, \
 success or failure; never choose it yourself. A critical is a striking success; a messy critical \
@@ -68,10 +86,10 @@ supernatural; and an amount from 1 for a scrape or a sharp word up to 4 or 5 for
 grievous. When the character learns a fact, call action.learn, so that the engine records that they \
 know it.
 
-Secrets. The character's clan is seen by the player alone. Their want and need, every person's \
-clan, want, need and notes, whether a rumour is true, every secret_clock and the text of every fact \
-the character does not know are yours alone. Let a secret show in what people do, never in what you \
-say about them.
+Secrets. The character's clan, Touchstones and Convictions are seen by the player alone. Their want \
+and need, every person's clan, want, need and notes, whether a rumour is true, every secret_clock \
+and the text of every fact the character does not know are yours alone. Let a secret show in what \
+people do, never in what you say about them.
 """
 
 # The table's style, for the narrator, which writes what the player reads from the Storyteller's
@@ -98,7 +116,7 @@ of = "player"
 value = "hunger"
 
 [[status]]
-label = "Night"
+label = "Nights played"
 of = "chronicle.main"
 value = "night"
 

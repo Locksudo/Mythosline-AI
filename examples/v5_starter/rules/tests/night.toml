@@ -1,16 +1,17 @@
 # The night's clock and the scene, each action on its own: action.pass_time, action.dawn and
 # action.wake on the chronicle's time (dusk 19:00, dawn 06:30), and action.move on its scene. The
 # engine runs action.wake and action.dawn itself as each session opens and closes; here the
-# Storyteller calls them, so that their scripts are tested alone. Turn 1 is the session's opening,
+# Storyteller calls them, in the middle of the session, for a player who plays on past dawn. Turn 1 is the session's opening,
 # whose Rouse Check rolls nothing, since the character is not yet made; turn 2 makes them, at
 # Hunger 1.
 #
 #   turn 3  90 minutes pass                     20:30
 #   turn 4  720 minutes, but 600 reach dawn     06:30, at dawn
 #   turn 5  30 minutes at dawn                  nothing passes; still at dawn
-#   turn 6  dawn                                night 2, and the time stays at 06:30
-#   turn 7  waking                              19:00, and the Rouse Check's 3 raises Hunger to 2
-#   turn 8  a scene made, and moved to; then a move to something that is no scene, refused
+#   turn 6  dawn                                a second night, and the time stays at 06:30
+#           waking                              19:00, and the Rouse Check's 3 raises Hunger to 2
+#           the new date
+#   turn 7  a scene made, and moved to; then a move to something that is no scene, refused
 dice = [3]
 
 [opening]
@@ -20,9 +21,9 @@ model = [
 narrator = "Dusk. You wake in the dark."
 
 [[turn]]
-player = "I am Wren Castell, a Toreador courier: Charisma 3, Wits 2, Resolve 1, Persuasion 2, Intimidation 1."
+player = "I am Wren Castell, a Toreador courier: quick on her feet, good company, no patience, and a little good at a lot of things."
 model = [
-  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", charisma = 3, wits = 2, resolve = 1, awareness = 0, intimidation = 1, persuasion = 2 } },
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
   { call = "engine.narrate", args = { beat = "Wren is made." } },
 ]
 narrator = "You are Wren Castell, and the night is yours."
@@ -42,9 +43,9 @@ results = [
 player = "I search the old docks until I find what I came for."
 model = [
   { call = "action.pass_time", args = { minutes = 720 } },
-  { call = "engine.narrate", args = { beat = "The search takes all night, and the sky greys." } },
+  { call = "engine.narrate", args = { beat = "The search takes all night, and the sky greys. Ask whether to stop there." } },
 ]
-narrator = "The search takes all night, and the sky greys."
+narrator = "The search takes all night, and the sky greys. Shall we stop there, or play on?"
 results = [
   { ok = true, result = { time = "06:30", passed = 600, at_dawn = true } },
 ]
@@ -53,33 +54,26 @@ results = [
 player = "Just half an hour more."
 model = [
   { call = "action.pass_time", args = { minutes = 30 } },
-  { call = "engine.narrate", args = { beat = "There is no more night to spend." } },
+  { call = "engine.narrate", args = { beat = "There is no more night to spend. Ask again: stop there, or the next night?" } },
 ]
-narrator = "There is no more night to spend."
+narrator = "There is no more night to spend. Shall we stop there, or open the next?"
 results = [
   { ok = true, result = { time = "06:30", passed = 0, at_dawn = true } },
 ]
 
 [[turn]]
-player = "I find shelter from the sun."
+player = "Let's play on. I find shelter from the sun, and sleep."
 model = [
   { call = "action.dawn", args = {} },
-  { call = "engine.narrate", args = { beat = "Wren sleeps through the day." } },
+  { call = "action.wake", args = {} },
+  { call = "engine.set_value", args = { entity = "chronicle.main", value = "date", to = "Saturday 4 March 2028" } },
+  { call = "engine.narrate", args = { beat = "Wren sleeps through the day, and wakes at dusk on Saturday, thirsty." } },
 ]
-narrator = "You sleep through the day."
+narrator = "You sleep through the day, and wake at dusk on Saturday, thirsty."
 results = [
   { ok = true, result = { night = 2, time = "06:30" }, rolls = [] },
-]
-
-[[turn]]
-player = "I wake."
-model = [
-  { call = "action.wake", args = {} },
-  { call = "engine.narrate", args = { beat = "Wren wakes at dusk, thirsty." } },
-]
-narrator = "You wake at dusk, thirsty."
-results = [
   { ok = true, result = { time = "19:00", rolled = true, die = 3, hunger = 2, rose = true }, rolls = [ { sides = 10, tag = "rouse", dice = [3] } ] },
+  { ok = true },
 ]
 
 [[turn]]
@@ -99,6 +93,7 @@ results = [
 
 [expect]
 "chronicle.main.night" = 2
+"chronicle.main.date" = "Saturday 4 March 2028"
 "chronicle.main.time" = "19:00"
 "chronicle.main.scene" = "scene.wren_haven"
 "character.player.hunger" = 2
