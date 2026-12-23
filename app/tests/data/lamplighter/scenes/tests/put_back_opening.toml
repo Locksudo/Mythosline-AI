@@ -1,0 +1,15 @@
+# The model fails in the opening, after dusk has rolled the oil. Nothing else can be played until
+# the opening has been: it is tried again, with the same die.
+dice = [4]
+
+[opening]
+model = [
+  { fail = "timed out" },
+]
+
+[[turn]]
+retry = true
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The keeper carries the oil up." } },
+]
+narrator = "Dusk comes in grey. You carry the oil up the stair."

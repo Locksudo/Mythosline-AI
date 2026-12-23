@@ -1,0 +1,22 @@
+# The model fails in the closing. The session stays open, and the closing is tried again.
+dice = [4]
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The keeper carries the oil up." } },
+]
+narrator = "Dusk comes in grey. You carry the oil up the stair."
+
+[[turn]]
+close = true
+model = [
+  { fail = "timed out" },
+]
+
+[[turn]]
+retry = true
+model = [
+  { call = "engine.create", args = { kind = "log_page", name = "night_1", values = { text = "A quiet night." } } },
+  { call = "engine.narrate", args = { beat = "Dawn. The lamp goes out." } },
+]
+narrator = "Morning. You put out the lamp."

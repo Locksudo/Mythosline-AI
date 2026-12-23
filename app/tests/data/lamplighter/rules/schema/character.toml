@@ -1,0 +1,4 @@
+[values]
+name = { kind = "text" }
+oil = { kind = "integer", min = 0, max = 6, default = 3 }
+fear = { kind = "integer", min = 0, max = 10, default = 0, audience = "storyteller" }

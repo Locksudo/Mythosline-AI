@@ -1,0 +1,41 @@
+# The model fails in the middle of a turn, after the climb is rolled. The turn is put back, and
+# played again with the same die. Then the narrator fails in the next turn, and that is played
+# again too.
+dice = [4, 17, 3]
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The keeper carries the oil up." } },
+]
+narrator = "Dusk comes in grey. You carry the oil up the stair."
+
+[[turn]]
+player = "I climb to the lamp in the dark."
+model = [
+  { call = "action.climb", args = { difficulty = 12 } },
+  { fail = "timed out" },
+]
+
+[[turn]]
+retry = true
+model = [
+  { call = "action.climb", args = { difficulty = 12 } },
+  { call = "engine.narrate", args = { beat = "The keeper reaches the lamp and lights it." } },
+]
+narrator = "You find each step by hand, and the light goes out over the water."
+
+[[turn]]
+player = "I go down again."
+model = [
+  { call = "action.climb", args = { difficulty = 10 } },
+  { call = "engine.narrate", args = { beat = "The keeper stumbles." } },
+]
+narrator = { fail = "the connection was closed" }
+
+[[turn]]
+retry = true
+model = [
+  { call = "action.climb", args = { difficulty = 10 } },
+  { call = "engine.narrate", args = { beat = "The keeper stumbles." } },
+]
+narrator = "Your foot misses the last step."
