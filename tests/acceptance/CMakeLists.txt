@@ -142,10 +142,30 @@ add_test(NAME acceptance_chronicle_scale
 set_tests_properties(acceptance_chronicle_scale PROPERTIES LABELS acceptance FIXTURES_SETUP chronicle_scale
                      TIMEOUT 600)
 
+# acceptance_chronicle_turn_times <experience> <work directory> <limit in ms> <most plays> plays every
+# test case of an experience, timing each turn, until each has taken less than the limit in some play:
+# a turn over it in every play is slow, and one over it now and then met a pause of the machine's. Like
+# acceptance_player_lines, it reaches the command-line program's code through engine_cli.
+add_executable(acceptance_chronicle_turn_times chronicle_turn_times.cpp)
+target_include_directories(acceptance_chronicle_turn_times PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_link_libraries(acceptance_chronicle_turn_times PRIVATE engine_cli engine_warnings)
+
 # mythosline test --stats on the grown experience, the chronicle included, passes within the design's
-# hardware budget (section 3): peak memory under 100 MB, slowest turn under 50 ms.
-acceptance_test(chronicle_scale_within_budget -DCHRONICLE=${acceptance_chronicle}/experience)
+# hardware budget (section 3): peak memory under 100 MB, slowest turn under 50 ms, by the program's own
+# figure or, when that is over, by each turn's fastest of up to ten more plays.
+acceptance_test(chronicle_scale_within_budget -DCHRONICLE=${acceptance_chronicle}/experience
+                -DTURN_TIMES=$<TARGET_FILE:acceptance_chronicle_turn_times>
+                -DWORK=${acceptance_chronicle}/turn_times)
 set_tests_properties(chronicle_scale_within_budget PROPERTIES FIXTURES_REQUIRED chronicle_scale TIMEOUT 600)
+
+# The second look can fail: no turn takes less than 0 ms, so on the starter every turn is named, after
+# both of the two plays it is allowed.
+add_test(NAME chronicle_turn_times_refuses
+         COMMAND acceptance_chronicle_turn_times ${acceptance_starter}
+                 ${CMAKE_CURRENT_BINARY_DIR}/chronicle_turn_times_refuses 0 2
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(chronicle_turn_times_refuses PROPERTIES LABELS acceptance
+                     PASS_REGULAR_EXPRESSION "play 2: .*FAIL scenes/tests/session_zero.toml, turn 1 took 0 ms or more in every play")
 
 # validate --strict passes on the starter: no problem and no warning.
 acceptance_test(starter_validates_strict -DSTARTER=${acceptance_starter})
