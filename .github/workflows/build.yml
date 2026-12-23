@@ -80,6 +80,13 @@ jobs:
           cmake --build build --target mythosline mythosline-client mythosline-relay
       - name: Make the archive
         run: cmake -DBUILD=build -DOUT=archives -P packaging/make_archive.cmake
+      - name: Show what it holds, which must not name the directory it was built in
+        run: |
+          built_in=$PWD
+          mkdir /tmp/contents && cd /tmp/contents
+          tar -xvzf "$built_in"/archives/*.tar.gz
+          ls -l ./*/bin
+          if grep -rlF "$built_in" .; then exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: linux-archive
@@ -109,6 +116,14 @@ jobs:
           cmake --build build --target mythosline mythosline-client mythosline-relay
       - name: Make the archive
         run: cmake -DBUILD=build -DOUT=archives -P packaging/make_archive.cmake
+      - name: Show what it holds, which must not name the directory it was built in
+        run: |
+          built_in=$PWD
+          mkdir /tmp/contents && cd /tmp/contents
+          cmake -E tar xvf "$built_in"/archives/*.zip
+          ls -l ./*/bin
+          cat ./*/share/mythosline/licences/PACKAGES.txt
+          if grep -rlF -e "$(cygpath -m "$built_in")" -e "$(cygpath -w "$built_in")" .; then exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: windows-archive
