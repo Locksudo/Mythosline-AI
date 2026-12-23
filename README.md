@@ -73,17 +73,27 @@ ctest --test-dir build --output-on-failure
 On **Windows**, in the "MSYS2 UCRT64" shell (not the plain MSYS shell):
 
 ```
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+`curl-winssl` is the libcurl that uses Windows' own security library and certificates, as a release does.
+It takes the place of `mingw-w64-ucrt-x86_64-curl`: if you have that one, say yes when `pacman` asks whether
+to remove it. The build works with either, but a release's archive, and so the test `packaging_archive`,
+needs this one.
+
 To build without libcurl (tests never need it), add `-DENGINE_ANTHROPIC=OFF` to the first `cmake`
 line. To run only one part's tests, add `-L <label>` to `ctest` (for example `-L skeleton`). Each
 engine part's tests carry the part's name; the client's carry `client`, the relay's `relay`, the
-tests that run the built programs on the examples `acceptance`, and the tests of names outside the
-machine's code page, built on Windows only, `windows`.
+tests that run the built programs on the examples `acceptance`, the test that makes and proves a
+release's archive `packaging`, and the tests of names outside the machine's code page, built on Windows
+only, `windows`. On Linux the `packaging` test needs `curl` or `wget`, to fetch the relay's page.
+
+`cmake --install build --prefix <directory>` puts the three programs in `<directory>/bin`, with the relay's
+page, the examples and the licences in `<directory>/share/mythosline`. `--version` prints each program's
+version, which is `dev` in any build but a release.
 
 The only third-party code is toml++, Lua 5.5, nlohmann/json and cpp-httplib (used by the relay
 alone), vendored in [third_party/](third_party/) (versions and hashes in
@@ -352,6 +362,45 @@ require = ["knows"]
 max_length = { concept = 100 }
 message = "Every character says which facts it knows, and its concept is one line."
 ```
+
+## Making a release
+
+A release is made by pushing a **version tag**, `v` and a version number. Its run on GitHub makes the same
+checks as every change does, and if every one passes, it publishes two archives as a release of this
+repository: a Windows zip that is complete in itself, and a Linux tar.gz. A tag that goes on after the number,
+such as `v0.7.0-rc1`, makes a *release candidate*, which GitHub shows as a pre-release. The text of each release
+is [packaging/RELEASE_NOTES.md](packaging/RELEASE_NOTES.md), and the archives' own README is
+[packaging/README.txt](packaging/README.txt).
+
+Two scripts do the work, and anyone can run them on a build. On Linux:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_VERSION=0.7.0-try
+cmake --build build
+cmake -DBUILD=build -DOUT=build/archives -P packaging/make_archive.cmake
+sh packaging/prove_archive.sh build/archives/mythosline-0.7.0-try-linux-x86_64.tar.gz
+```
+
+On Windows, the first three in the "MSYS2 UCRT64" shell, and the last in PowerShell:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging\prove_archive.ps1 -Archive build\archives\mythosline-0.7.0-try-windows-x86_64.zip
+```
+
+The proof unpacks the archive into a clean directory, and there asks each program its version, checks and tests
+the three examples, plays a scene through the client, fetches the relay's page, and asks Anthropic about a key
+that is wrong on purpose, which costs nothing and shows that HTTPS works. `--offline` (`-Offline`) leaves out
+that last step. Every pull request makes and proves both archives too, and its run keeps them for download.
+
+The order of a release:
+
+1. Merge everything that goes into it, and see that the run on `main` is green.
+2. Put a candidate's tag on that commit and push it:
+   `git tag v0.7.0-rc1 <commit>`, then `git push origin v0.7.0-rc1`.
+3. Make the checks by hand (below) on the candidate's own archives. If one fails, mend it, tag a new candidate,
+   and make that check again, with any other that the fix could have changed.
+4. Once they have all passed, put the final tag, such as `v0.7.0`, on the same commit as the last candidate,
+   and push it.
 
 ## Checks by hand
 

@@ -2,6 +2,7 @@
 // the player's lines and shows the session as it happens.
 //
 //   mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]
+//   mythosline-client --version
 //   mythosline-client --help
 //
 // <engine> is run with `serve <experience> [<serve argument>...]`. The client's own options come
@@ -10,6 +11,7 @@
 //
 // A separate program: it includes no engine header and links nothing of the engine's, only the
 // vendored nlohmann/json, so it knows the engine by its messages alone.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -88,12 +90,17 @@ private:
 };
 
 int run(const std::vector<std::string>& args) {
+    if (std::find(args.begin(), args.end(), "--version") != args.end()) {
+        if (args.size() > 1) return usage_error("'--version' cannot be given with anything else");
+        platform::write_output("mythosline-client " ENGINE_VERSION "\n");
+        return 0;
+    }
     std::optional<std::string> log_path;
     std::size_t i = 0;
     for (; i < args.size() && args[i].rfind("--", 0) == 0; ++i) {
         const std::string& a = args[i];
         if (a == "--help") {
-            platform::write_output(std::string(kUsage) + "\nmythosline-client --help\n" + kCommands);
+            platform::write_output(std::string(kUsage) + "\nmythosline-client --version\nmythosline-client --help\n" + kCommands);
             return 0;
         }
         if (a != "--log") return usage_error("unknown option '" + a + "'");

@@ -19,9 +19,11 @@ bool random_bytes(unsigned char* bytes, std::size_t size, std::string& reason);
 // cannot be read, with the operating system's reason.
 bool read_file(const std::string& path, std::string& bytes, std::string& reason);
 
-// Reads page.html from the directory of the relay program itself, where the build puts it. `shown`
-// is set to the path read, for a message, as UTF-8. False if it cannot be read, with the reason.
-bool read_page_beside_program(std::string& bytes, std::string& shown, std::string& reason);
+// Reads the relay's own page, page.html, wherever the relay is started from: beside the relay program
+// itself, where the build puts it, or, if it cannot be read there, in share/mythosline/ beside the
+// program's own directory, where an install and a release's archive put it (BRIEF-S7-16). False if
+// neither can be read, with both paths, as UTF-8, each with its reason.
+bool read_own_page(std::string& bytes, std::string& reason);
 
 // Calls `on_interrupt` on a thread of its own each time the relay is interrupted: SIGINT or SIGTERM
 // on POSIX; Ctrl+C, Ctrl+Break or the console closing on Windows. Called once, before any other

@@ -112,9 +112,10 @@ std::string format_warning(const Warning& warning);
 std::string count_line(std::size_t problems, std::size_t notes, std::size_t warnings = 0);
 
 // The whole program but for its streams (main.cpp gives it standard output and standard error):
-// `args` are the program's arguments without its own name. Prints --help, or a usage error as one
-// line on `err` ("mythosline: <reason>; usage: <usage>", exit code 2, nothing on `out`), or runs one
-// subcommand (play and serve reading standard input). Returns the exit code.
+// `args` are the program's arguments without its own name. Prints --help, or --version ("mythosline
+// <version> (protocol <n>, save format <n>)", BRIEF-S7-16), or a usage error as one line on `err`
+// ("mythosline: <reason>; usage: <usage>", exit code 2, nothing on `out`), or runs one subcommand (play
+// and serve reading standard input). Returns the exit code.
 int run_command_line(const std::vector<std::string>& args, Output& out, Output& err);
 
 // The subcommands. Each returns the program's exit code. validate's is 1 if it printed a problem,

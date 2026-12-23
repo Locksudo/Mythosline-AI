@@ -1,10 +1,13 @@
 name: build
 
 # Once for each change: on every pull request, and on every push to main. A push to any other branch
-# runs nothing by itself; workflow_dispatch lets a person start a run by hand.
+# runs nothing by itself; workflow_dispatch lets a person start a run by hand. The archives of a release
+# are made and proven on every change too, so that a version tag, such as v0.7.0 or v0.7.0-rc1, is never the
+# first time: a tag's run does the same, then publishes them (BRIEF-S7-16, design section 20).
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -13,6 +16,14 @@ on:
 concurrency:
   group: build-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
+
+# No job may write to the repository but publish.
+permissions:
+  contents: read
+
+# What the archives' programs call themselves: the tag, without its v, or dev when there is none.
+env:
+  VERSION_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'vdev' }}
 
 jobs:
   linux:
@@ -35,6 +46,8 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v7
+      # curl-winssl, the libcurl that uses Windows' own security library, takes the place of curl, which
+      # cmake would bring if it were not in the same transaction.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -43,10 +56,118 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-curl-winssl
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # The archives, once every test has passed on both platforms. The Linux one is built in Ubuntu 22.04, so
+  # that it runs there, on Debian 12 and on later ones.
+  linux-archive:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - name: Install build tools
+        run: apt-get update && apt-get install -y g++ cmake ninja-build libcurl4-openssl-dev
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_VERSION="${VERSION_TAG#v}"
+          cmake --build build --target mythosline mythosline-client mythosline-relay
+      - name: Make the archive
+        run: cmake -DBUILD=build -DOUT=archives -P packaging/make_archive.cmake
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-archive
+          path: archives/*
+          if-no-files-found: error
+
+  windows-archive:
+    needs: [linux, windows]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-curl-winssl
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_VERSION="${VERSION_TAG#v}"
+          cmake --build build --target mythosline mythosline-client mythosline-relay
+      - name: Make the archive
+        run: cmake -DBUILD=build -DOUT=archives -P packaging/make_archive.cmake
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-archive
+          path: archives/*
+          if-no-files-found: error
+
+  # Each archive proven where nothing was built: the Linux one with the packages its README.txt names, and
+  # wget to fetch the relay's page; the Windows one in the PowerShell that Windows carries.
+  linux-proof:
+    needs: linux-archive
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12']
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install what a player needs, and wget
+        run: apt-get update && apt-get install -y libcurl4 ca-certificates wget
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-archive
+          path: archives
+      - name: Prove the archive
+        run: sh packaging/prove_archive.sh archives/*.tar.gz
+
+  windows-proof:
+    needs: windows-archive
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-archive
+          path: archives
+      - name: Prove the archive
+        run: .\packaging\prove_archive.ps1 -Archive (Get-Item archives\*.zip).FullName
+
+  # Only for a version tag, and only once everything above has passed. A tag with a '-' in it, such as
+  # v0.7.0-rc1, is a release candidate, which GitHub shows as a pre-release.
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, linux-archive, windows-archive, linux-proof, windows-proof]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: archives
+          pattern: '*-archive'
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh packaging/publish.sh "$GITHUB_REF_NAME" archives

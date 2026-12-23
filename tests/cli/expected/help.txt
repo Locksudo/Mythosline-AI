@@ -10,6 +10,7 @@ usage: mythosline validate <experience> [--only <directory>] [--strict]
        mythosline chronicle <experience> <save> [--as <player> | --storyteller]
        mythosline describe <experience>
        mythosline check-key [--model [<role>=]<name>]...
+       mythosline --version
        mythosline --help
 
 validate  check an experience without running it; each problem is printed as
@@ -46,6 +47,8 @@ check-key ask the provider whether it accepts the API key in ANTHROPIC_API_KEY, 
           key may use the roles' models, and print accepted, refused or unreachable, and why.
           It sends no prompt
 
+--version             print this program's version, and the versions of the front-end API and the save
+                      format it writes, on one line; nothing else may be given with it
 --only <directory>    validate: report only the problems in files under this directory
                       of the experience; test: run only the test cases under it
 --strict              validate: fail on any warning printed, as on a problem

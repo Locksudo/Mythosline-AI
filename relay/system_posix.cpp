@@ -65,18 +65,22 @@ bool read_file(const std::string& path, std::string& bytes, std::string& reason)
     return true;
 }
 
-bool read_page_beside_program(std::string& bytes, std::string& shown, std::string& reason) {
+bool read_own_page(std::string& bytes, std::string& reason) {
     // Linux names the running program in /proc/self/exe.
     std::string program(4096, '\0');
     const ssize_t n = ::readlink("/proc/self/exe", program.data(), program.size());
     if (n <= 0 || static_cast<std::size_t>(n) >= program.size()) {
-        shown = "page.html";
         reason = "the relay program's own directory cannot be found";
         return false;
     }
     program.resize(static_cast<std::size_t>(n));
-    shown = program.substr(0, program.rfind('/') + 1) + "page.html";
-    return read_file(shown, bytes, reason);
+    const std::string directory = program.substr(0, program.rfind('/'));
+    const std::string beside = directory + "/page.html";
+    const std::string installed = directory.substr(0, directory.rfind('/')) + "/share/mythosline/page.html";
+    std::string beside_reason;
+    if (read_file(beside, bytes, beside_reason) || read_file(installed, bytes, reason)) return true;
+    reason = "neither '" + beside + "' (" + beside_reason + ") nor '" + installed + "' (" + reason + ")";
+    return false;
 }
 
 void watch_interrupts(std::function<void()> on_interrupt) {

@@ -18,6 +18,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 add_executable(mythosline-client main.cpp protocol.cpp)
+# For --version (BRIEF-S7-16).
+set_source_files_properties(main.cpp PROPERTIES COMPILE_DEFINITIONS "ENGINE_VERSION=\"${ENGINE_VERSION}\"")
 target_link_libraries(mythosline-client PRIVATE client_platform nlohmann_json)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(mythosline-client PRIVATE -Wall -Wextra)

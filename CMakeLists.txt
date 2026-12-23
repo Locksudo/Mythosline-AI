@@ -12,6 +12,14 @@ if(WIN32)
 endif()
 include(cmake/utf8_manifest.cmake)
 
+# What each program prints with --version (BRIEF-S7-16): a release's version, which its job takes from
+# the tag, and "dev" in any other build. It is also part of an archive's name, so only characters that
+# are safe in one are allowed.
+set(ENGINE_VERSION "dev" CACHE STRING "The version the programs print with --version")
+if(NOT ENGINE_VERSION MATCHES "^[0-9A-Za-z][0-9A-Za-z._+-]*$")
+    message(FATAL_ERROR "ENGINE_VERSION is '${ENGINE_VERSION}': letters, digits, '.', '_', '+' and '-' only")
+endif()
+
 # Whether the Anthropic backend is built with libcurl (BRIEF-S1-04). Tests never need it.
 option(ENGINE_ANTHROPIC "Build the Anthropic backend with libcurl" ON)
 
@@ -61,3 +69,8 @@ endif()
 if(WIN32)
     add_subdirectory(tests/windows)
 endif()
+
+# Once every program has its target: the tests of --version and of the release's archive
+# (BRIEF-S7-16), then what is installed.
+add_subdirectory(tests/packaging)
+include(cmake/install.cmake)
