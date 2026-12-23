@@ -1,0 +1,59 @@
+# Every type a value may have, each limit alone and together, defaults of every type and none, and the
+# three audiences. The file's own audience is everyone's; the values below are not in the order of their
+# names, and the description keeps the order here.
+pronoun = "pronoun"
+voice = "voice"
+
+[values.name]
+kind = "text"
+
+[values.pronoun]
+kind = "text"
+default = ""
+
+[values.voice]
+kind = "text"
+default = "dry, \"quoted\", naïve"
+max_length = 40
+audience = "owner"
+
+[values.luck]
+kind = "integer"
+min = -3
+max = 3
+default = 0
+storyteller = true
+audience = "storyteller"
+
+[values.debt]
+kind = "integer"
+min = 0
+
+[values.age]
+kind = "integer"
+max = 900
+
+[values.awake]
+kind = "boolean"
+default = true
+storyteller = true
+
+[values.home]
+kind = "reference"
+default = "scene.hall"
+
+[values.friends]
+kind = "list"
+items = "reference"
+default = ["character.odo"]
+max_items = 4
+audience = "owner"
+
+[values.lucky_numbers]
+kind = "list"
+items = "integer"
+
+[values.sayings]
+kind = "list"
+items = "text"
+default = []

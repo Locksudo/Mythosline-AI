@@ -450,3 +450,18 @@ foreach(name serve_put_back serve_waiting serve_reasons serve_usage play_rolls p
     target_include_directories(cli_${name} PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
     target_compile_definitions(cli_${name} PRIVATE CLI_TEST_TMP="${cli_tmp}/cli_${name}")
 endforeach()
+
+# A saved chronicle read back, an experience's values described, and the API key checked (BRIEF-S7-12),
+# through the command line, with the helpers in command.hpp. The chronicle is the story of
+# tests/session/chronicle.hpp, over tests/game/fixtures/sessions; expected/chronicle_*.jsonl hold it whole for
+# each viewer. The carried one also reads tests/carry's Salt Road. fixtures/described has schemas with every
+# key a value may have, and expected/describe_*.json hold whole descriptions, but none of examples/v5_starter,
+# whose sheet changes. check-key asks a stand-in.
+foreach(name chronicle_views chronicle_refused chronicle_carried describe check_key)
+    engine_add_test(cli_${name} cli ${name}_tests.cpp LIBS engine_cli nlohmann_json)
+    target_include_directories(cli_${name} PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+endforeach()
+foreach(name chronicle_views chronicle_refused chronicle_carried)
+    target_include_directories(cli_${name} PRIVATE ${PROJECT_SOURCE_DIR}/tests/session)
+    target_compile_definitions(cli_${name} PRIVATE SESSION_TEST_TMP="${cli_tmp}/cli_${name}")
+endforeach()

@@ -4,6 +4,7 @@ add_library(engine_session STATIC
     narrate.cpp
     narration_check.cpp
     prompt.cpp
+    read_save.cpp
     session.cpp
     tool_calls.cpp
     utf8.cpp

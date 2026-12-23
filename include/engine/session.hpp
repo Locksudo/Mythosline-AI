@@ -402,4 +402,53 @@ private:
     bool closed_ = false;                   // close() has ended the session in this run
 };
 
+// One thing that happened in a turn: an applied action, or a whisper.
+struct ChronicleEvent {
+    std::optional<AppliedAction> action;                          // one of the two
+    std::optional<std::pair<std::string, std::string>> whisper;   // (player, text)
+};
+
+// A correction a player made (design section 16).
+struct ChronicleCorrection {
+    int turn = 0;          // the turn corrected
+    std::string by;        // the player character who made it
+    std::string note;
+    bool rewrote = false;  // it rewrote the turn
+};
+
+// One turn of a saved chronicle, as it now stands.
+struct ChronicleTurn {
+    WaitingTurn::Kind kind = WaitingTurn::Kind::Player;
+    int turn = 0;
+    std::string player{};      // empty for an opening or a closing
+    std::string line{};        // the line, as played; empty for an opening or a closing
+    std::string narration{};   // empty when it was cut off or the Storyteller said nothing
+    std::vector<ChronicleEvent> events{};             // in the order they happened
+    std::vector<NarrationFlag> flags{};
+    std::vector<ChronicleCorrection> corrections{};   // made while it was the latest turn, of any turn
+};
+
+// A saved chronicle, read and not played (design section 15, D-113). A turn that was put back is not in
+// it, and neither is what a rewrite replaced.
+struct Chronicle {
+    Store store;                      // and the rest, as they stood when the save's last line was written
+    std::string scene{};
+    int latest_turn = 0;
+    bool session_open = false;
+    std::optional<WaitingTurn> waiting{};
+    std::int64_t tokens_used = 0;     // as Session's
+    std::int64_t tokens_total = 0;
+    // The whole save's calls, those of a turn that was put back or replaced included, one entry for each
+    // role and model in the order of their first calls. Calls whose kinds are not known, saved before
+    // format 4, are not in it but in `older`, by role: `fresh` holds their whole input.
+    std::vector<RoleUsage> usage{};
+    std::vector<RoleUsage> older{};
+    std::vector<ChronicleTurn> turns{};
+};
+
+// Reads the save in `save_dir` for whoever only shows it, from the code Session::resume continues it
+// with. Throws SaveError for the reasons, and with the words, that Session::resume does, but for a save
+// that is open: it takes no lock and writes nothing, so a save can be read while it is played.
+Chronicle read_chronicle(const Game& game, const std::filesystem::path& save_dir);
+
 }  // namespace engine

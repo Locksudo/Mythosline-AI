@@ -135,3 +135,9 @@ foreach(test session_put_back session_retry session_put_back_resume)
     target_compile_definitions(${test} PRIVATE
         SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/${test}")
 endforeach()
+
+# Stage seven (BRIEF-S7-12): a save read and not played, over tests/game/fixtures/sessions (read where it
+# is) and tests/session/fixtures/gate. The story it reads is chronicle.hpp's, which tests/cli uses too.
+engine_add_test(session_read_chronicle session read_chronicle_tests.cpp LIBS engine_session engine_loader)
+target_compile_definitions(session_read_chronicle PRIVATE
+    SESSION_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp/session_read_chronicle")

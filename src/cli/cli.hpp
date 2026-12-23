@@ -1,8 +1,8 @@
 // Private to the command-line program (BRIEF-S1-09): what main.cpp calls, and what the tests reach.
 //
 // Everything the program prints goes to standard output, except a usage error, which goes to
-// standard error, and what serve writes for people (BRIEF-S3-05), since its standard output
-// carries messages only. Text is UTF-8 and every line ends in '\n'.
+// standard error, and what serve, chronicle and describe write for people (BRIEF-S3-05, BRIEF-S7-12),
+// since their standard output is for a program to read. Text is UTF-8 and every line ends in '\n'.
 #pragma once
 #include <chrono>
 #include <cstddef>
@@ -163,6 +163,40 @@ struct CarryOptions {
 inline constexpr const char* kCarryUsage = "mythosline carry <experience> --from <save> [--to <new save>]";
 int run_carry(const CarryOptions& opts, Output& out);
 
+struct ChronicleOptions {
+    std::filesystem::path experience;
+    std::filesystem::path save;
+    std::optional<std::string> as;  // --as: the player character whose player's view it is
+    bool storyteller = false;       // --storyteller: the Storyteller's view; never with `as`
+};
+
+// mythosline chronicle (design sections 13, 15 and 17, D-113; BRIEF-S7-12): reads the save, without
+// playing it, and writes on `out`, in messages of the front-end API, what one viewer may see of it: one
+// `chronicle`, one `state`, then each turn as it now stands. It takes no lock and writes nothing into the
+// save. Whatever stops it is said as serve says why a session cannot start: one error of kind failed, with
+// a reason, on `out`, and text for people on `err`; `as` naming no player character, or left out where
+// there are two or more, is one such failure. Never throws. Returns 0, or 1 on a failure.
+inline constexpr const char* kChronicleUsage =
+    "mythosline chronicle <experience> <save> [--as <player> | --storyteller]";
+int run_chronicle(const ChronicleOptions& opts, Output& out, Output& err);
+
+// mythosline describe (design sections 13 and 15, D-113; BRIEF-S7-12, choice 10): writes on `out`, as one
+// line of JSON, what values each kind of the experience's entities has. An experience that is not there
+// or has problems writes nothing on `out`, and what is wrong on `err`, as validate words it. Returns 0,
+// or 1 on a failure.
+inline constexpr const char* kDescribeUsage = "mythosline describe <experience>";
+int run_describe(const std::filesystem::path& experience, Output& out, Output& err);
+
+// Asks the provider whether it accepts a key for some models: anthropic_check_key, or a test's own.
+using AskAboutKey = std::function<KeyCheck(const AnthropicConfig& config, const std::vector<std::string>& models)>;
+
+// mythosline check-key (design section 13, D-113; BRIEF-S7-12, choice 11): asks with `ask` about the key in
+// ANTHROPIC_API_KEY and each different model of `roles`, and prints one line on `out`: "accepted",
+// "refused: <reason>" or "unreachable: <reason>". With no key set it asks nothing and is refused. Returns
+// 0 when the key is accepted, else 1.
+inline constexpr const char* kCheckKeyUsage = "mythosline check-key [--model [<role>=]<name>]...";
+int run_check_key(const ChosenRoles& roles, const AskAboutKey& ask, Output& out);
+
 struct OwnsOptions {
     std::filesystem::path experience;
     std::string owner;                            // --as, as the owners table names it
@@ -268,9 +302,9 @@ const char* reason_word(StartReason reason);  // such as "experience_changed"
 // The reason a save that cannot be used gives, from SaveError::why.
 StartReason reason_of(SaveProblem problem);
 
-// A serve session that cannot start for `reason`, found before run_serve is called (main.cpp's
-// paths from the command line): `text` on `err` and one error of kind failed on `out`, as run_serve
-// answers a start failure of its own. Never throws. Returns 1.
+// A serve session, or a chronicle, that cannot start for `reason`, found before run_serve or run_chronicle
+// is called (the paths from the command line): `text` on `err` and one error of kind failed on `out`, as
+// both answer a start failure of their own. Never throws. Returns 1.
 int serve_not_started(Output& out, Output& err, StartReason reason, const std::string& text) noexcept;
 
 // The message loop once the session is made, at protocol 3: sends ready and state; plays a new

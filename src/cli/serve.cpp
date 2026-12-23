@@ -23,7 +23,6 @@
 // how many flags follow, and a session that cannot start gives a fixed word for why. It starts no
 // thread: it handles one message at a time, so a line sent while a turn is played waits in the pipe
 // until the turn ends, and nothing cancels a turn.
-#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -39,8 +38,6 @@
 #include <variant>
 #include <vector>
 
-#include <json.hpp>
-
 #include "cli.hpp"
 #include "engine/anthropic_backend.hpp"
 #include "engine/dice.hpp"
@@ -50,45 +47,18 @@
 #include "engine/scripted_backend.hpp"
 #include "engine/session.hpp"
 #include "engine/store.hpp"
+#include "messages.hpp"
 #include "test_case.hpp"
 
 namespace engine::cli {
 
 namespace {
 
-using ojson = nlohmann::ordered_json;  // fields in the order they are set
 using Clock = std::chrono::steady_clock;
 
-// The version of the message set: it goes up when a change could break a front-end. It was 1 in
-// stage three, 2 from stage four, which addresses every message, names the player of every turn and
-// filters the state feed, and is 3 from stage six, which numbers turns, sends entities made in play
-// and widens the state feed through a list (design section 15).
-constexpr int kProtocol = 3;
-
-const char* const kUnexpected = "the session stopped on an unexpected error";
-
 // ---- Messages ----
-
-// One message on one line: compact, with non-ASCII text written as UTF-8 and any ill-formed UTF-8
-// replaced, so that nothing can stop a message; then a line feed, all in one write, flushed at
-// once. A JSON string escapes a line feed, so a message never spans two lines.
-void send(Output& out, const ojson& message) {
-    out.write(message.dump(-1, ' ', false, ojson::error_handler_t::replace) + "\n");
-    out.flush();
-}
-
-ojson message(const char* type) {
-    ojson m = ojson::object();
-    m["type"] = type;
-    return m;
-}
-
-// A message for players: its type, then its viewer, which send_to sets for each copy.
-ojson addressed(const char* type) {
-    ojson m = message(type);
-    m["viewer"] = nullptr;
-    return m;
-}
+//
+// Those that mythosline chronicle writes too are built in messages.cpp.
 
 // One copy of the addressed message `m` to each of `viewers`, one straight after another in their
 // order, identical but for "viewer". A message for no player is not sent.
@@ -102,27 +72,6 @@ void send_to(Output& out, ojson& m, const std::vector<std::string>& viewers) {
 // Who may see a value (design section 17) is decided everywhere by viewers_of_value: the players
 // its audience gives, widened from stage six through its kind's seen_through list as the store
 // holds it (D-080), in the order of game.players.
-
-bool among(const std::vector<std::string>& viewers, const std::string& viewer) {
-    return std::find(viewers.begin(), viewers.end(), viewer) != viewers.end();
-}
-
-// kind is "bad_message" (one line refused; the session carries on) or "failed" (the session ends).
-ojson error_message(const char* kind, const std::string& text) {
-    ojson m = message("error");
-    m["kind"] = kind;
-    m["text"] = text;
-    return m;
-}
-
-// Calls `f`, and swallows anything it throws: for what is written once writing has already failed.
-template <typename F>
-void quietly(F f) noexcept {
-    try {
-        f();
-    } catch (...) {  // nothing more can be said
-    }
-}
 
 // The notice kinds as the API names them (design section 15).
 const char* notice_kind(NoticeKind kind) {
@@ -149,109 +98,19 @@ const char* notice_kind(NoticeKind kind) {
     return "unknown";  // not reached: every kind is named above, and -Wswitch reports one that is not
 }
 
-// A value as plain JSON: an integer as a number, a boolean as true or false, text as a string, a
-// reference as a string holding its ID, and a list as an array of its elements written the same way.
-ojson value_json(const Value& v) {
-    if (const auto* i = std::get_if<std::int64_t>(&v.data)) return *i;
-    if (const auto* b = std::get_if<bool>(&v.data)) return *b;
-    if (const auto* s = std::get_if<std::string>(&v.data)) return *s;
-    if (const auto* r = std::get_if<Ref>(&v.data)) return r->id;
-    ojson list = ojson::array();
-    if (const auto* elements = std::get_if<List>(&v.data)) {
-        for (const Value& element : *elements) list.push_back(value_json(element));
-    }
-    return list;
-}
-
-// JSON text the session holds (a call's arguments as the model gave them, a script's result as
-// the engine wrote it), sent as JSON with its keys in the order written. Text that is not JSON,
-// which the session never holds, is sent as a string.
-ojson parsed(const std::string& text) {
-    ojson j = ojson::parse(text, nullptr, false);
-    if (j.is_discarded()) return text;
-    return j;
-}
-
-// {"used":…,"ceiling":…,"spent":…,"total":…}: what the ceiling counts (Session::tokens_used), one
-// session's tokens, every call counted and across resumes, or the whole save's in an experience with no
-// [session]; the ceiling in force, or null; whether the ceiling is reached; and the whole save's tokens.
-ojson budget_json(const Session& session) {
-    const std::int64_t used = session.tokens_used();
-    const std::optional<std::int64_t> ceiling = session.ceiling();
-    ojson b = ojson::object();
-    b["used"] = used;
-    b["ceiling"] = ceiling ? ojson(*ceiling) : ojson(nullptr);
-    b["spent"] = ceiling.has_value() && used >= *ceiling;
-    b["total"] = session.tokens_total();
-    return b;
-}
-
-// What a turn's calls used (design section 15, D-113), as TurnResult::usage lists it: one object for each
-// role and model that answered, and an empty list for a turn that called none.
-ojson usage_json(const std::vector<RoleUsage>& usage) {
-    ojson list = ojson::array();
-    for (const RoleUsage& entry : usage) {
-        ojson u = ojson::object();
-        u["role"] = entry.role;
-        u["model"] = entry.model;
-        u["calls"] = entry.calls;
-        u["fresh"] = entry.fresh;
-        u["cached"] = entry.cached;
-        u["written"] = entry.written;
-        u["output"] = entry.output;
-        list.push_back(std::move(u));
-    }
-    return list;
-}
-
-// The turn that was put back and waits for a retry (BRIEF-S7-10, choice 3), or null. While an opening is
-// due nothing waits here: the engine plays it by itself, whether or not it was put back before, and
-// ready's "opening" says so.
-ojson waiting_json(const Session& session) {
-    const std::optional<WaitingTurn>& waiting = session.waiting();
-    if (!waiting || session.needs_opening()) return nullptr;
-    ojson w = ojson::object();
-    if (waiting->kind == WaitingTurn::Kind::Closing) {
-        w["kind"] = "closing";
-    } else {
-        w["kind"] = "turn";
-        w["player"] = waiting->player;
-        w["text"] = waiting->line;
-    }
-    return w;
-}
-
-// `viewer`'s own status lines (design section 15, D-085): [{"label":…,"text":…}, …] from
-// visible_status, in experience.toml's order; an empty list when there are none.
-ojson status_json(const Game& game, const Session& session, const std::string& viewer) {
-    ojson lines = ojson::array();
-    for (const StatusLine& line : visible_status(game, session.store(), viewer, session.scene())) {
-        ojson l = ojson::object();
-        l["label"] = line.label;
-        l["text"] = line.text;
-        lines.push_back(std::move(l));
-    }
-    return lines;
-}
-
 // One copy of `m` to each player, in the order of game.players, each holding that player's own
 // status lines as its last field (BRIEF-S6-12, choice 8): as send_to, but for "viewer" and "status".
 void send_with_status(Output& out, ojson& m, const Game& game, const Session& session) {
     for (const std::string& viewer : game.players) {
         m["viewer"] = viewer;
-        m["status"] = status_json(game, session, viewer);
+        m["status"] = status_json(game, session.store(), viewer, session.scene());
         send(out, m);
     }
 }
 
-// A narration flag (design section 15, D-082): for whoever runs the session, so like an error it
-// names no viewer and is sent once.
-ojson flag_message(int turn, const NarrationFlag& flag) {
-    ojson m = message("flag");
-    m["turn"] = turn;
-    m["kind"] = flag.kind;
-    m["words"] = flag.words;
-    return m;
+// What the session has used, and what its ceiling counts, as it stands.
+ojson budget_of(const Session& session) {
+    return budget_json(session.tokens_used(), session.ceiling(), session.tokens_total());
 }
 
 ojson ready_message(const Game& game, const Session& session, bool continued) {
@@ -261,49 +120,18 @@ ojson ready_message(const Game& game, const Session& session, bool continued) {
     m["scene"] = session.scene();
     m["continued"] = continued;
     m["players"] = game.players;
-    m["budget"] = budget_json(session);
+    m["budget"] = budget_of(session);
     m["digest"] = session.store().digest();
     m["turn"] = session.latest_turn();  // from protocol 3: the latest turn's number, 0 if none
     m["opening"] = session.needs_opening();  // whether the opening turn follows, before any line is read
-    m["waiting"] = waiting_json(session);
-    return m;
-}
-
-// The state feed for `viewer`, filtered by audience and widened through a list (design section
-// 17): every value that player may see, by entity ID in the store's order and by value name in the
-// entity's order, leaving out any entity with none.
-ojson state_message(const Game& game, const Store& store, const std::string& viewer) {
-    ojson entities = ojson::object();
-    for (const std::string& id : store.ids()) {
-        const Entity* entity = store.find(id);
-        if (entity == nullptr) continue;
-        ojson values = ojson::object();
-        for (const auto& [name, value] : entity->values) {
-            if (among(viewers_of_value(game, store, *entity, name), viewer)) values[name] = value_json(value);
-        }
-        if (!values.empty()) entities[id] = std::move(values);
-    }
-    ojson m = message("state");
-    m["viewer"] = viewer;
-    m["entities"] = std::move(entities);
-    return m;
-}
-
-// From protocol 3 turn_start and turn_end carry the turn's number, straight after the viewer.
-ojson turn_start_message(int turn, const std::string& player, const std::string& text) {
-    ojson m = addressed("turn_start");
-    m["turn"] = turn;
-    m["player"] = player;
-    m["text"] = text;
+    m["waiting"] = waiting_json(session.waiting(), session.needs_opening());
     return m;
 }
 
 // `turn` as it ended: played, stopped, played again in a rewrite or put back.
-ojson turn_end_message(const TurnResult& turn, const Session& session) {
-    ojson m = addressed("turn_end");
-    m["turn"] = turn.turn;
-    m["narration"] = turn.narration;
-    m["budget"] = budget_json(session);
+ojson turn_end_of(const TurnResult& turn, const Session& session) {
+    ojson m = turn_end_message(turn.turn, turn.narration);
+    m["budget"] = budget_of(session);
     m["digest"] = session.store().digest();
     m["put_back"] = turn.put_back;
     m["usage"] = usage_json(turn.usage);
@@ -386,23 +214,9 @@ TurnListener message_listener(const Game& game, const Session& session, Output& 
         // The action's own audience, whatever the changes it caused, which go by their values'.
         // An action seen by its owner whose owner parameter names no player character goes to no
         // one. Every applied action is declared; one that were not would go to no one.
-        const auto decl = game.actions.find(action.name);
-        if (decl == game.actions.end()) return;
-        const std::vector<std::string> viewers = viewers_of(game, decl->second.audience, action.owner);
+        const std::vector<std::string> viewers = viewers_of_action(game, action);
         if (viewers.empty()) return;
-        ojson rolls = ojson::array();
-        for (const RollRecord& roll : action.rolls) {
-            ojson r = ojson::object();
-            r["sides"] = roll.sides;
-            r["tag"] = roll.tag;
-            r["dice"] = roll.dice;
-            rolls.push_back(std::move(r));
-        }
-        ojson m = addressed("action");
-        m["name"] = action.name;
-        m["args"] = parsed(action.args_json);
-        m["result"] = parsed(action.result_json);  // "null" is null
-        m["rolls"] = std::move(rolls);
+        ojson m = action_message(action);
         send_to(out, m, viewers);
     };
     listener.on_operation = [&game, &session, &out](const Op& op, const Value& now) {
@@ -445,28 +259,22 @@ TurnListener message_listener(const Game& game, const Session& session, Output& 
         send_to(out, m, game.players);
     };
     listener.on_whisper = [&out](const std::string& player, const std::string& text) {
-        ojson m = addressed("whisper");
-        m["text"] = text;
+        ojson m = whisper_message(text);
         send_to(out, m, {player});
     };
     // A session's opening and closing (BRIEF-S6-13, choice 8): every player's, each before anything
     // else of its turn. A close with no [session] has no turn, and its closing says so with null.
     listener.on_opening = [&game, &out](int turn) {
-        ojson m = addressed("opening");
-        m["turn"] = turn;
+        ojson m = opening_message(turn);
         send_to(out, m, game.players);
     };
     listener.on_closing = [&game, &out](std::optional<int> turn) {
-        ojson m = addressed("closing");
-        m["turn"] = turn ? ojson(*turn) : ojson(nullptr);
+        ojson m = closing_message(turn);
         send_to(out, m, game.players);
     };
     // Corrections (BRIEF-S6-14, choice 8): every player's, one recorded only, or a rewrite beginning.
     listener.on_correction = [&game, &out](int turn, const std::string& by, const std::string& note) {
-        ojson m = addressed("correction");
-        m["turn"] = turn;
-        m["by"] = by;
-        m["note"] = note;
+        ojson m = correction_message(turn, by, note);
         send_to(out, m, game.players);
     };
     listener.on_turn_replaced = [&game, &out](int turn, const std::string& by, const std::string& note,
@@ -590,23 +398,6 @@ std::string read_message(const std::string& line, const std::vector<std::string>
 
 // ---- Starting ----
 
-// A session that cannot start: the problems, if any, each as format_problem prints it, then `text`, on
-// `err`; one failed error holding `text`, and `reason`'s word, on `out`; and no ready. Returns 1.
-int not_started(Output& out, Output& err, StartReason reason, const std::vector<Problem>& problems,
-                const std::string& text) noexcept {
-    quietly([&] {
-        for (const Problem& p : problems) err.line(format_problem(p));
-        err.line(text);
-        err.flush();
-    });
-    quietly([&] {
-        ojson m = error_message("failed", text);
-        m["reason"] = reason_word(reason);
-        send(out, m);
-    });
-    return 1;
-}
-
 // The test case `path` names: one of the experience's documents whose role is TestCase, at `path`
 // made relative to the experience's directory and written with '/'. Null if there is none.
 const Document* find_test_case(const CheckedExperience& checked, const std::filesystem::path& experience,
@@ -680,7 +471,7 @@ int serve_session(const Game& game, Session& session, bool continued, Input& in,
     // A turn's end, once it has been played: every player's turn_end, each with that player's status
     // lines, then any narration flag; and after a turn that was put back (BRIEF-S7-09), a fresh state.
     const auto end_turn = [&](const TurnResult& turn) {
-        ojson turn_end = turn_end_message(turn, session);
+        ojson turn_end = turn_end_of(turn, session);
         send_with_status(out, turn_end, game, session);
         for (const NarrationFlag& flag : turn.flags) send(out, flag_message(turn.turn, flag));
         if (turn.put_back) send_states();
@@ -797,14 +588,8 @@ int run_serve(const ServeOptions& opts, Input& in, Output& out, Output& err) {
     std::optional<Session> session;
     bool continued = false;
     try {
-        try {
-            checked.emplace(check_experience(opts.play.experience));
-        } catch (const std::runtime_error& e) {  // it is not a readable directory
-            return not_started(out, err, StartReason::Experience, {}, e.what());
-        }
-        if (!checked->runnable) {
-            return not_started(out, err, StartReason::Experience, checked->problems, "the experience has problems");
-        }
+        checked = runnable_experience(opts.play.experience, out, err);
+        if (!checked) return 1;
         const Game& game = checked->game;
 
         if (!opts.scripted.empty()) {
