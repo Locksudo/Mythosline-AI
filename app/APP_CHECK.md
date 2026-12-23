@@ -138,11 +138,12 @@ then `examples`, and choose `v5_coterie`. Its path should now be in the box.
 
 **Seen:**
 
-**7. A start that is refused.** In *Save folder* type a folder that does not exist yet, such as `C:\Temp\no-such-game`
-(on Linux, `/tmp/no-such-game`). The app should say "A new game will start in this folder." Press *Start*. It
-should say "This game is for 2 players. This version of the app can only play games for one.", and stay where it
-is. No console window opens for the moment in which the app asks the engine about the game, and the folder has not
-been made. Close the window.
+**7. A start that is refused.** (If you left step 6 out, type `examples/v5_coterie` in *Game folder* first.) In *Save
+folder*, in place of what the app suggests, type a folder that does not exist yet, such as `C:\Temp\no-such-game` (on
+Linux, `/tmp/no-such-game`). The app should say "A new game will start in this folder." Press *Start*. It should say
+"This game is for 2 players. This version of the app can only play games for one.", and stay where it is. No console
+window opens for the moment in which the app asks the engine about the game, and the folder has not been made. Close the
+window.
 
 **Seen:**
 
