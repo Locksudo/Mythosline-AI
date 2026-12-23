@@ -63,22 +63,16 @@ The last line prints the commit, for the table above. Run every later command fr
 
 **Seen:**
 
-**2. What to install, and the build.** On Windows:
+**2. What to install, and the build.** Install what the build needs. (These two lines are for Windows. Ubuntu's are
+in step 21.)
 
 ```
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl mingw-w64-ucrt-x86_64-qt6-base
 pacman -Q mingw-w64-ucrt-x86_64-qt6-base
 ```
 
-`curl-winssl` takes the place of MSYS2's `curl` package: say yes if `pacman` asks whether to remove the other. On
-Ubuntu 24.04 or Debian 12:
-
-```
-sudo apt install g++ cmake ninja-build libcurl4-openssl-dev qt6-base-dev
-dpkg -s qt6-base-dev | grep Version
-```
-
-The second command prints Qt's version, for the table. Then, on both:
+`curl-winssl` takes the place of MSYS2's `curl` package: say yes if `pacman` asks whether to remove `curl` or
+`libssh2`. The second line prints Qt's version, for the table. Then build the app, and run its tests:
 
 ```
 cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
@@ -306,8 +300,16 @@ reached.
 
 **21. Ubuntu 24.04's dark setting.** This has to be known before the app's next stage. It needs Ubuntu's own desktop:
 a virtual machine will do, or "Try Ubuntu" from its installation medium. (WSL will not do, since it has no desktop
-settings.) Do steps 1 to 3 there, and check with `dpkg -s qt6-gtk-platformtheme | grep Status` that this package is
-installed, as it is beside Qt by default: the line should end `installed`. Then:
+settings.) In a terminal there, do step 1. Then install what the build needs, in place of the two lines of step 2:
+
+```
+sudo apt install g++ cmake ninja-build libcurl4-openssl-dev qt6-base-dev
+dpkg -s qt6-base-dev | grep Version
+dpkg -s qt6-gtk-platformtheme | grep Status
+```
+
+The second line prints Qt's version. The third should end `installed`: that package passes the desktop's colours on, and
+comes with Qt by default. Build the app and run its tests as step 2 says, and do step 3. Then:
 
 1. In Ubuntu's *Settings*, *Appearance*, choose the style *Default*. Start the scene of step 12: it is light.
 2. With the app's window open, choose *Dark*. Does the app turn dark?
