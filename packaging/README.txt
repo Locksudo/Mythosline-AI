@@ -50,17 +50,20 @@ Playing with the AI
 
 This needs your own Anthropic API key, and Anthropic charges you for what you use. The programs read the key
 from the environment variable ANTHROPIC_API_KEY. Set it for one terminal, and ask whether it is accepted, which
-costs nothing. Put a directory of your own after --save: the whole story is kept there.
+costs nothing. Don't type the key as part of a command, which the terminal would keep in its history: the first
+line below waits for you to paste it and press Enter. Put a directory of your own after --save: the whole story
+is kept there.
 
 On Linux:
 
-  export ANTHROPIC_API_KEY=<your key>
+  read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
   bin/mythosline check-key
   bin/mythosline play share/mythosline/examples/v5_starter --save my-chronicle
 
 On Windows, in PowerShell:
 
-  $env:ANTHROPIC_API_KEY = "<your key>"
+  $env:ANTHROPIC_API_KEY = Read-Host "Your key"
+  Clear-Host
   bin\mythosline check-key
   bin\mythosline play share\mythosline\examples\v5_starter --save my-chronicle
 
