@@ -15,9 +15,10 @@
 | [v5_sample](v5_sample/) | One scene for one player, at the gate of Elysium |
 | [v5_coterie](v5_coterie/) | The same scene for two players |
 | [v5_starter](v5_starter/) | A blank chronicle for one player |
-| [tests/](../tests/) | Copies of their material that the engine's tests use |
+| [tests/](https://github.com/Locksudo/Mythosline-AI/tree/main/tests) | Copies of their material that the engine's tests use |
 
-The engine and its own files are under the [MIT licence](../LICENSE), which does not cover this
+The engine and its own files are under the
+[MIT licence](https://github.com/Locksudo/Mythosline-AI/blob/main/LICENSE), which does not cover this
 material.
 
 ## Using it
