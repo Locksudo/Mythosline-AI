@@ -9,14 +9,190 @@ scripts, so the engine itself knows no ruleset, and several AI agents can build 
 its own part. You play at a terminal or in a web browser, and the three examples are for Vampire:
 The Masquerade 5th Edition (V5), the reference system.
 
-- **This is version 0**, so anything about it may still change. There is no release yet: you build
-  it from its source. One person runs the project, and promises no support.
+- **This is version 0**, so anything about it may still change. One person runs the project, and
+  promises no support.
+- **To play, install a release:** [Installing a release](#installing-a-release) needs no programming.
+  Until the [releases page](https://github.com/Locksudo/Mythosline-AI/releases) has its first, you
+  [build it from its source](#building-and-testing).
 - **Playing needs your own Anthropic API key, and costs you money:** Anthropic charges you for what
   you use. The tests and the scripted examples need no key and cost nothing.
 
+## Installing a release
+
+A release is one archive for your system. You unpack it, and it runs from where it is: nothing is
+installed elsewhere, and deleting its directory removes it. You type commands in a terminal, a window
+in which one line at a time tells the computer what to do; copy each from this page. `0.7.0` stands for
+the version you download: put yours in its place.
+
+To play with the AI you also need:
+
+- **An Anthropic API key**, made in the [Claude Console](https://platform.claude.com/). It is a
+  password that spends your money: show it to no one, and don't save it in a file.
+- **Credit on that account**, bought in the Console. A subscription to the Claude app does not pay for
+  it. As a guide and not a promise, a turn costs about 8 US cents, and so **a night of thirty turns about
+  2.40 dollars**, on the default model, Claude Opus 5.6.
+- **An account that lets Anthropic keep requests for 30 days**, which Claude Opus 5.6 asks for. An
+  ordinary account does; [Anthropic's page](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)
+  says more.
+
+### On Windows
+
+You need Windows 10 version 1903 or later, on an ordinary (x64) computer.
+
+1. **Download.** On the [releases page](https://github.com/Locksudo/Mythosline-AI/releases), under the
+   newest release's "Assets", choose `mythosline-0.7.0-windows-x86_64.zip`, and then `SHA256SUMS`.
+
+2. **Open PowerShell**: press the Windows key, type `PowerShell`, and press Enter. Go to where the
+   browser put the files:
+
+   ```
+   cd $HOME\Downloads
+   ```
+
+3. **Check the download** against its sum, a long number worked out from the whole file:
+
+   ```
+   (Get-Content SHA256SUMS) -match (Get-FileHash mythosline-0.7.0-windows-x86_64.zip).Hash
+   ```
+
+   It prints one line, which ends with the archive's name. If it prints nothing, the archive is damaged
+   or is not the one that was published: delete it, and download it again.
+
+4. **Unpack it**, and go into its directory:
+
+   ```
+   Unblock-File mythosline-0.7.0-windows-x86_64.zip
+   Expand-Archive mythosline-0.7.0-windows-x86_64.zip -DestinationPath $HOME\Mythosline
+   cd $HOME\Mythosline\mythosline-0.7.0-windows-x86_64
+   ```
+
+   The first line tells Windows that you trust the file you have just checked.
+
+5. **Try it, with no key and at no cost.** The second command plays one turn of a scene whose dice and
+   replies were written in advance:
+
+   ```
+   bin\mythosline --version
+   bin\mythosline-client bin\mythosline share\mythosline\examples\v5_sample --scripted share\mythosline\examples\v5_sample\scenes\tests\gate_guard.toml
+   ```
+
+   At the `>`, type anything and press Enter: the dice and the story show. Then type `/quit`.
+
+   **Windows may warn you.** The programs are not signed, so Windows does not know who made them. If it says
+   that it protected your PC, choose "More info", then "Run anyway". Smart App Control, which some copies of
+   Windows 11 have turned on, may block them instead, and has no way past it for one program:
+   [Microsoft's page](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003)
+   says how to see whether yours is on, and what turning it off means.
+
+6. **Give it your key**, for this window alone:
+
+   ```
+   $env:ANTHROPIC_API_KEY = Read-Host "Your key"
+   Clear-Host
+   bin\mythosline check-key
+   ```
+
+   The first line waits for you to paste the key and press Enter, and the second clears it from the
+   window. The third asks Anthropic whether it accepts the key, which costs nothing: it prints `accepted`,
+   or `refused:` and why.
+
+7. **Play.** The story is kept in the directory after `--save`:
+
+   ```
+   bin\mythosline play share\mythosline\examples\v5_starter --save $HOME\Mythosline\my-chronicle
+   ```
+
+   [Your first session](#your-first-session), below, says what happens next.
+
+8. **When you stop**, close the window, or take the key out of it:
+   `Remove-Item Env:ANTHROPIC_API_KEY`.
+
+Another day, open PowerShell, and do step 4's `cd`, step 6 and step 7 again: the story goes on.
+
+### On Linux
+
+You need an x86-64 computer with version 2.35 or later of the GNU C library: Ubuntu 22.04, Debian 12, or
+later. In a terminal:
+
+1. **Download** `mythosline-0.7.0-linux-x86_64.tar.gz` and `SHA256SUMS` from the
+   [releases page](https://github.com/Locksudo/Mythosline-AI/releases), and check the archive against its
+   sum:
+
+   ```
+   cd ~/Downloads
+   sha256sum --check --ignore-missing SHA256SUMS
+   ```
+
+   It prints the archive's name and `OK`. If it prints anything else, delete the archive and download it
+   again.
+
+2. **Unpack it**, and go into its directory:
+
+   ```
+   tar -xzf mythosline-0.7.0-linux-x86_64.tar.gz -C ~
+   cd ~/mythosline-0.7.0-linux-x86_64
+   ```
+
+3. **Install libcurl**, the library it speaks to Anthropic with. On Debian and Ubuntu:
+
+   ```
+   sudo apt install libcurl4 ca-certificates
+   ```
+
+4. **Try it, with no key and at no cost.** The second command plays one turn of a scene whose dice and
+   replies were written in advance. At the `>`, type anything and press Enter, then `/quit`:
+
+   ```
+   bin/mythosline --version
+   bin/mythosline-client bin/mythosline share/mythosline/examples/v5_sample --scripted share/mythosline/examples/v5_sample/scenes/tests/gate_guard.toml
+   ```
+
+5. **Give it your key**, for this terminal alone. The first line waits for you to paste the key and press
+   Enter, and shows nothing. The second asks Anthropic whether it accepts the key, which costs nothing: it
+   prints `accepted`, or `refused:` and why.
+
+   ```
+   read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+   bin/mythosline check-key
+   ```
+
+6. **Play.** The story is kept in the directory after `--save`:
+
+   ```
+   bin/mythosline play share/mythosline/examples/v5_starter --save ~/my-chronicle
+   ```
+
+7. **When you stop**, close the terminal, or take the key out of it: `unset ANTHROPIC_API_KEY`.
+
+### Your first session
+
+The starter is a blank chronicle of Vampire: The Masquerade for one player. Its first session is a
+*session zero*: the Storyteller asks where and when the story is set and who your character is, and you
+build both together. It then moves to your character's haven, and the story begins.
+
+- Type what your character says or does, or what you want to know, and press Enter. A reply takes about
+  half a minute.
+- `/quit` stops playing. The same command goes on where you stopped.
+- `/close` ends the session, as dawn does a night. The same command then opens the next one.
+- `/correct` and a note tell the Storyteller what it got wrong, and play the last turn again with the same
+  dice: `/correct The guard was asleep.`
+- `/retry` plays again a turn that Anthropic did not answer, such as when the internet or your credit ran
+  out.
+
+Each time you stop, the program prints how many tokens it used (a token is a piece of a word, and what
+Anthropic charges by); the Console shows what they cost.
+
+Playing with others, in web browsers, is under [the relay](#playing-in-a-browser-the-relay). The commands in
+the rest of this page are for a build: with a release, write `bin/mythosline` (`bin\mythosline` on Windows)
+for `./build/mythosline`, and `share/mythosline/examples` for `examples`.
+
+A newer version may not open an older version's save. It then says so, and points to `mythosline carry`,
+which makes a new save from the old one and only reads the old.
+
 ## Trying it without a key
 
-At the top of a clone of this repository, on Debian or Ubuntu (for Windows, see
+A release needs no compiler: step 5 above on Windows, or step 4 on Linux. To try it from the source, at the
+top of a clone of this repository, on Debian or Ubuntu (for Windows, see
 [Building and testing](#building-and-testing)):
 
 ```
@@ -107,10 +283,11 @@ Windows 10 or later in any case.
 
 ## Playing at the terminal
 
-The engine is one program, `mythosline`, with seven subcommands: `validate` and `test` check an
-experience, `play` and `serve` run a session, `snapshot` and `owns` keep agents to their own parts,
-and `corrections` lists what a save records of corrections; `mythosline --help` describes each. There
-are three examples: [examples/v5_sample](examples/v5_sample/), one player at the gate of Elysium;
+The engine is one program, `mythosline`, with eleven subcommands: `validate` and `test` check an
+experience, and `describe` writes what values its entities have; `play` and `serve` run a session;
+`corrections` lists what a save records of corrections, `chronicle` writes out its story, and `carry`
+makes a new save from an old one; `check-key` asks whether an API key is accepted; and `snapshot` and
+`owns` keep agents to their own parts. `mythosline --help` describes each. There are three examples: [examples/v5_sample](examples/v5_sample/), one player at the gate of Elysium;
 [examples/v5_coterie](examples/v5_coterie/), two players at the same gate; and
 [examples/v5_starter](examples/v5_starter/), a blank V5 chronicle for one player that opens on a
 session zero. `mythosline play` plays an experience with one player character at this console, against
@@ -130,8 +307,10 @@ how deeply it reasons and its longest reply for every role, or, written `<role>=
 5.6 for every role, effort medium for the thinker and the summary and low for the narrator.
 
 At the prompt, `/quit` (or the end of input) stops playing and leaves the session open: the next
-run carries on where it stopped. `/close` closes the session with its closing turn, and
-`/correct [turn] <note>` corrects a turn, the latest if no number is given.
+run carries on where it stopped. `/close` closes the session with its closing turn,
+`/correct [turn] <note>` corrects a turn, the latest if no number is given, and `/retry` plays again a
+turn the model never answered: such a turn is put back, with everything it had done undone, and waits in
+the save, so that a later run can still play it.
 
 **Sessions.** An experience with a `[session]` table in `experience.toml` plays in sessions
 (DESIGN.md section 16). Each opens with an opening turn, in which the engine runs the table's
@@ -161,6 +340,15 @@ is a closing turn, and one with `open = true` the opening of the next session (a
 with `resume = true`, on the save continued); and a turn with `correct = { turn = 3, note = "…" }`
 is a correction, with the replay's replies when it corrects the latest turn.
 
+**Saves and changed files.** A save belongs to the files it was played on, and to its save format: once a
+file of the experience changes, or the format does, `play` and `serve` refuse it. `mythosline carry` makes a
+new save from it: what play changed is kept, the rest comes from the files as they now stand, and the old
+save is only read. Without `--to` it only prints what it would keep, leave out or miss:
+
+```
+./build/mythosline carry examples/v5_starter --from /tmp/v5_starter --to /tmp/v5_starter_new
+```
+
 ## Playing through the API
 
 `mythosline serve` runs one session for a front-end, which starts it as a child process and sends and
@@ -189,7 +377,7 @@ mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]
 It runs `<engine> serve <experience> <serve argument>...`, sends each line you type as a turn
 (`/quit`, or the end of input, stops playing and leaves the session open; `/close` closes it, with
 its closing turn; `/correct [turn] <note>` corrects a turn, and `/correct <name>: [turn] <note>` in
-a group), shows the narration as it arrives, with the engine's notices and each action's dice, and
+a group; `/retry` plays again a turn the model never answered), shows the narration as it arrives, with the engine's notices and each action's dice, and
 ends on the state digest; `--log` writes every line it sends and receives to a file. It is a
 separate program, in [client/](client/), that includes no engine header and links no engine library,
 and it is built with everything else, at `build/mythosline-client`:
@@ -256,8 +444,11 @@ are new each time the relay starts, so continuing a saved session means handing 
 player's page shows the narration as it arrives, the rolls, notices and whispers their character
 may see, and a sheet of their character's visible values, and sends each line they type as their
 character's turn. A player who closes the page or loses the connection comes back with the same
-link and carries on where they stopped; no player can stop the session. The host ends it by typing
-`/quit` at the relay, or ending its input; the engine then plays and saves any turns already sent.
+link and carries on where they stopped; no player can stop the session. When the model could not be
+reached, the turn is put back on every page, with a button, **Play it again**, that any player may press;
+the host can type `/retry` at the relay. The host types `/close` to close the session with its closing
+turn, or `/quit`, or ends the relay's input, to stop and leave it open; the engine then plays and saves any
+turns already sent.
 With `--scripted` instead of `--save`, the relay plays a test case with no network and no key.
 
 The relay listens on this machine only (`127.0.0.1`) unless `--listen` names another address, and
@@ -397,17 +588,23 @@ The order of a release:
 1. Merge everything that goes into it, and see that the run on `main` is green.
 2. Put a candidate's tag on that commit and push it:
    `git tag v0.7.0-rc1 <commit>`, then `git push origin v0.7.0-rc1`.
-3. Make the checks by hand (below) on the candidate's own archives. If one fails, mend it, tag a new candidate,
-   and make that check again, with any other that the fix could have changed.
+3. Make the checks of [tests/acceptance/RELEASE_CHECK.md](tests/acceptance/RELEASE_CHECK.md), in its order, on
+   the candidate's own archives. If one fails, mend it, tag a new candidate, and make that check again, with any
+   other that the fix could have changed.
 4. Once they have all passed, put the final tag, such as `v0.7.0`, on the same commit as the last candidate,
    and push it.
 
 ## Checks by hand
 
-Two checks are made by a person rather than by `ctest`, both described step by step beside the
-acceptance tests. [tests/acceptance/RELAY_CHECK.md](tests/acceptance/RELAY_CHECK.md) plays the
-two-player example through the relay in two browsers, on a scripted test case, with no API key.
-[tests/acceptance/LIVE_CHECK.md](tests/acceptance/LIVE_CHECK.md) plays against the Anthropic API,
-with a key: part 1 to part 4 are stages one to four's, part 5 plays a two-player session through
-the relay in two browsers, then saves, stops and continues it, and part 6 plays the starter's
-session zero, a second session, a corrected turn and a closing.
+Some checks are made by a person rather than by `ctest`, on a release candidate's archives. Four pages in
+[tests/acceptance/](tests/acceptance/) describe them step by step:
+
+- [RELEASE_CHECK.md](tests/acceptance/RELEASE_CHECK.md) is the list: every check a release needs, in the order
+  to make them, with the time and the money each takes.
+- [RELAY_CHECK.md](tests/acceptance/RELAY_CHECK.md) plays the two-player example through the relay in two
+  browsers, on scripted test cases, with no API key.
+- [LIVE_CHECK.md](tests/acceptance/LIVE_CHECK.md) plays the examples with a real model, with a key and at a
+  cost: the one-player sample (parts 1 to 3), the two-player example (parts 4 and 5), and the starter, from a
+  session zero (part 6) and on a chronicle carried over from an earlier version (part 7).
+- [SMALL_SERVER_CHECK.md](tests/acceptance/SMALL_SERVER_CHECK.md) measures the engine and the relay on a rented
+  server with one virtual processor and 512 MB of memory, with no key.
