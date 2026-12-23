@@ -99,8 +99,8 @@ class WindowTest : public QObject {
 
     // Fills both boxes and presses Start; the check has ended when this returns.
     void start(const QString& game, const QString& save) {
-        type("start_experience", game);
-        type("start_save", save);
+        type("start_experience", QDir::toNativeSeparators(game));
+        type("start_save", QDir::toNativeSeparators(save));
         press("start_begin");
         QVERIFY(checking());
         QTRY_VERIFY(!checking());
