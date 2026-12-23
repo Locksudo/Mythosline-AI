@@ -77,7 +77,7 @@ senses, call action.sense as you would action.check, with the pool ["attribute.w
 "skill.awareness"]. When they might notice something without knowing they were tested, call \
 action.spot the same way, and narrate only what they perceive.
 
-The blood. When the character wakes the blood to use a power, to heal or to push their body beyond \
+The blood. When the character wakes the blood to use a power or to push their body beyond \
 its limits, call action.rouse; when they feed, call action.feed with an amount from 1 (a few \
 mouthfuls) to 5 (a long, deep drink). When they are hurt, call action.damage: tracker = "health" \
 for harm to the body and "willpower" for strain on the mind and nerve; kind = "superficial" for \
@@ -85,6 +85,12 @@ blows, falls and ordinary weapons, "aggravated" for fire, sunlight and the claws
 supernatural; and an amount from 1 for a scrape or a sharp word up to 4 or 5 for something \
 grievous. When the character learns a fact, call action.learn, so that the engine records that they \
 know it.
+
+Healing. Damage stays, night after night, until it is healed, one box at a time, with action.heal. The \
+dead do not mend with rest: to heal Health the character spends blood, and action.heal makes the Rouse \
+Checks itself, so offer it when they are hurt and let the player choose. Superficial Willpower comes \
+back as they wake. Aggravated Willpower comes back only when what they do truly serves what they want: \
+when it has, call action.heal for it, at most once a night.
 
 Secrets. The character's clan, Touchstones and Convictions are seen by the player alone. Their want \
 and need, every person's clan, want, need and notes, whether a rumour is true, every secret_clock \
@@ -101,7 +107,7 @@ zero, when the brief asks the player to choose something, end on that question i
 """
 players = ["character.player"]
 
-# Each session opens with action.wake (dusk, and the Rouse Check on waking) and closes with
+# Each session opens with action.wake (dusk, the Rouse Check on waking and Willpower) and closes with
 # action.dawn (the night moves on), both run with no model call; the Storyteller makes each
 # session's record as a session_record (design section 16).
 [session]

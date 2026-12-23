@@ -3,7 +3,8 @@
 # player sees it.
 description = """
 Roll the six-sided die of this table's house rule after a messy critical by the player's character: \
-on a 1, 2 or 3 their clan's Compulsion takes hold of them until the scene ends; on a 4, 5 or 6 the \
-Beast's mark is the messy success alone. Returns die and takes_hold. Every player sees this call."""
+on house_rule.compulsion_die's takes_hold_at or less, their clan's Compulsion takes hold of them until \
+the scene ends; on more, the Beast's mark is the messy success alone. Returns die and takes_hold. \
+Every player sees this call."""
 script = "compulsion.lua"
 audience = "everyone"
