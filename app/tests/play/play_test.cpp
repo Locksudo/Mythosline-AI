@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QFontMetrics>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1024,10 +1025,16 @@ private Q_SLOTS:
         screen_->setFont(large);
         start({ready({{u"status"_s, oil(3)}}), "wait"});
         QCOMPARE(watch_->reach(State::WaitingForLine), QString());
-        for (const QSize size : {QSize(900, 730), QSize(900, 1000), QSize(1900, 1000)}) {
+        // Counted in letters, as the screen itself does: how wide one is differs between systems.
+        const QFontMetrics letters = screen_->fontMetrics();
+        const int narrow = 50 * letters.averageCharWidth();
+        const int wide = 90 * letters.averageCharWidth();
+        const int low = 20 * letters.lineSpacing();
+        const int high = 30 * letters.lineSpacing();
+        for (const QSize size : {QSize(narrow, low), QSize(narrow, high), QSize(wide, high)}) {
             screen_->resize(size);
             // The last thing on the screen is at its foot, and the first one at its head.
-            const QWidget* last = find(size.width() > 1000 ? "line" : "leave");
+            const QWidget* last = find(size.width() == wide ? "line" : "leave");
             QTRY_COMPARE_GE(last->mapTo(screen_.get(), last->rect().bottomLeft()).y(),
                             size.height() - 2);
             QCOMPARE_LE(last->mapTo(screen_.get(), last->rect().bottomLeft()).y(), size.height());
