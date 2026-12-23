@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-AP1-05: Playing whole scenes, and the check by hand
 
@@ -12,7 +12,7 @@ Phase 4 of app stage 1, alone and last. It starts once AP1-04 is merged. When it
 
 ## Background you need
 
-This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`; do not start until they are. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
+This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
 
 - **Engine:** the C++ program `mythosline`. It holds everything that must be exact: game state, rules and dice, saving and loading, and the calls to the AI model. It draws nothing on screen ("headless").
 - **Storyteller:** the AI model acting as game master. It narrates, and asks the engine to run the ruleset's **actions** (small scripts that roll dice and change values).
@@ -90,7 +90,7 @@ Each file belongs to one brief at a time, and you may create or change only the 
 
 Each brief is one branch and one pull request; the project's owner merges it.
 
-**If `main` differs from this brief.** These briefs were written on 22 December 2026, from the engine's approved design for stage seven, before that stage was built. What `main` does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
+**If `main` differs from this brief.** This brief was written on 22 December 2026, from the engine's approved design for stage seven, and compared on 23 December with the engine as that stage built it and with what AP1-01, AP1-02 and AP1-03 left on `main`. If `main` has changed since, what it does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
 
 ### Rules for all code
 
@@ -119,19 +119,21 @@ ctest --test-dir build-app --output-on-failure -L app
 On **Windows**, in the "MSYS2 UCRT64" shell (not the plain MSYS shell):
 
 ```
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-qt6-base
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl mingw-w64-ucrt-x86_64-qt6-base
 cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
 cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
-Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+`curl-winssl` takes the place of MSYS2's `curl` package, and the two cannot be installed together: say yes when `pacman` asks whether to remove the other.
 
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
 
-If GitHub's checks run on your pull request, both of the app's jobs must pass. If they do not run (GitHub has refused to run this repository's checks since 15 December 2026), run everything on Linux, say in the pull request that Windows was not run, and list anything in your change that may behave differently there.
+GitHub runs the checks on your pull request, on Linux and on Windows. The app's two jobs and the engine's own must all pass. Say in the pull request what you ran yourself, and on which platform.
+
+The repository is public. Put nothing private in a commit, a pull request or a picture: no one's email address or full name, no path from a person's own computer, and nothing from a person's own save.
 
 Make slow work finish sooner by building with as many jobs as the machine has cores and running tests with `ctest -j`, but run every check this brief names.
 
@@ -183,6 +185,11 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
 ## What is there now
 
 - The whole app of this stage is built: the session without a window (`app_table`, `app_session`, `app_session_engine`), the window (`app_window` and four others) and the Play screen (`app_story`, `app_play`).
+- Two stand-ins for the engine: `app_fake_engine` (`app/tests/session/`) plays a session from a script but does not answer `--version` or `describe`, which the window asks before every start; `app_fake_program` (`app/tests/window/`) answers those two but plays no turn. The comment at the top of each says how it is used. A turn of a scripted scene on the engine itself is over in milliseconds, too soon to shut the window in the middle of it.
+- `app/tests/window/window_test.cpp` shows how a test finds controls, types and presses, and how it writes in the session's own table and sends its signals (`table_of`), which is a simple way to give the Play screen a long story for `app_memory`.
+- `app/cmake/app_test.cmake` says how a test is added, and `app/cmake/independent.cmake` what the test `app_independent` refuses.
+- `app_window_opens` (`app/tests/build/window_opens_test.cpp`) gives the window no settings file, so it reads the one of whoever runs it.
+- On GitHub's Windows machine the window took about 5 seconds to open for the first time, probably while Qt read the machine's fonts. Nobody has seen the app on a real screen yet, on either system.
 - `app/tests/data/lamplighter/` is the app's own small experience, with the cases `night.toml`, `put_back_turn.toml`, `put_back_opening.toml` and `put_back_closing.toml`.
 - `tests/acceptance/LIVE_CHECK.md` and `RELAY_CHECK.md` are the engine's checks by hand. Follow their form.
 - On 22 December 2026, before any of this was built, Qt 6.4.2 on a virtual screen took dark colours from a dark GTK theme, through the package `qt6-gtk-platformtheme`, which Ubuntu installs beside Qt by default. A real desktop has not been tried.
@@ -224,32 +231,17 @@ std::variant<Launch, NoWindow> read_launch(const QStringList& arguments);
 }  // namespace app
 ```
 
-`app/screens/main_window.hpp`, as AP1-01 made it:
+The public part of `app/screens/main_window.hpp`:
 
 ```cpp
 // The app's one window (app/DESIGN.md, section 8).
-#pragma once
-#include <QMainWindow>
-
-#include "core/launch.hpp"
-#include "core/session.hpp"
-
-namespace app {
-
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(const Launch& launch, QWidget* parent = nullptr);
     Session& session();
-
-protected:
-    void closeEvent(QCloseEvent* event) override;
-
-private:
-    Session session_;
+    ~MainWindow() override;
 };
-
-}  // namespace app
 ```
 
 **Names of controls.** Tests find a control by its `objectName`, and a screen reader speaks its accessible name. Both are fixed here, so that briefs built apart can test each other.
@@ -273,24 +265,25 @@ private:
 
 ## What to build
 
-1. **`app/tests/acceptance/`**: the two test programs, `app_acceptance` and `app_memory`.
+1. **`app/tests/acceptance/`**: the two test programs, `app_acceptance` and `app_memory`, and a small stand-in for the engine, `app_held_engine`, that uses no Qt. It answers `--version` and `describe` as an engine that fits the app would, and as `serve` it begins a turn when it is sent a line and ends it only once its input has ended, as the engine does when the app leaves in the middle of a turn.
 2. **`app/APP_CHECK.md`**, in these parts:
 
    | Part | What it covers |
    |---|---|
    | 1. Before you begin | What to install, how to build, and that parts 1 to 5 use no key and cost nothing |
-   | 2. It starts | The app is started from the UCRT64 shell on Windows, and from a terminal on Linux. One window opens. On Windows no console window opens, neither then nor when a session starts. The system's folder picker works |
+   | 2. It starts | The app is started from the UCRT64 shell on Windows, and from a terminal on Linux. One window opens. On Windows no console window opens, neither then nor when a session starts. How long the first start took, and the second. The system's folder picker works, which no test opens |
    | 3. A scripted scene | The commands that start `gate_guard.toml` and the fixture's `put_back_turn.toml` and `put_back_opening.toml`, with the lines to type, and what the story shows. A dice line opened and closed. *Leave*, and back to the start panel |
-   | 4. How it looks | Light and dark, switched while the app runs; text at 8, 16 and 24 points; the window made small; a screen at 150% on Windows. On Ubuntu 24.04, with Qt 6.4: whether the app follows the desktop's dark setting, which has to be known before the next stage. If it does not, it goes back to the owner as a decision |
+   | 4. How it looks | Light and dark, switched while the app runs; text at 8, 16 and 24 points; the window made small; a screen at 150% on Windows. On Ubuntu 24.04, with Qt 6.4: whether the app follows the desktop's dark setting, which has to be known before the next stage. If it does not, it goes back to the owner as a decision. The look is plain for now, and a visual design is a later decision, so this part asks whether everything can be read and reached, and leaves room for remarks about the look |
    | 5. Without a mouse, and by ear | Every control reached with Tab, and a scene played from the keyboard. Then with a screen reader, Narrator on Windows or Orca on Linux: each control says its name, and the story can be read |
-   | 6. A real session, which costs money | For the owner alone, with their own key: a new game of `examples/v5_starter` in a new folder, two or three turns, *Leave* in the middle of a turn, *Stop at once* in another, and the same save continued. Say that the live test of December 2026 cost about 8 US cents a turn, and that the owner should look at the price of the model they use. The save of that live test is never used |
+   | 6. A real session, which costs money | For the owner alone, with their own key: a new game of `examples/v5_starter` in a new folder, two or three turns, *Leave* in the middle of a turn, *Stop at once* in another, and the same save continued. Say that a turn cost about 8 US cents in the live test of December 2026, that the end of `tests/acceptance/LIVE_CHECK.md` works out what one should cost on the engine's present default model, and that the price of the model in use is on Anthropic's page. The save of that live test is never used |
 
    Each step has a place to write down what was seen, and the date and version.
-3. **`README.md`**: one section, "The desktop app", after the text client and the relay: what it is, that it is in its first stage and what it cannot do yet (close a session, correct a turn, show the sheet, keep a key, read back an old story, host a group), how to build it on each platform, and how to start it. Change nothing else in the file.
+3. **`README.md`**: one section, "The desktop app", straight after "Playing in a browser: the relay": what it is, that it is in its first stage and what it cannot do yet (close a session, correct a turn, show the sheet, keep a key, read back an old story, host a group), that no release's archive holds it, how to build it on each platform, how to start it, and a link to `app/APP_CHECK.md`. Change nothing else in the file.
+4. **`app/tests/build/window_opens_test.cpp`**: one line, so that the window is given a settings file in `APP_TEST_WORK`.
 
 ## Tests
 
-Both carry the label `app`, and run on the offscreen display.
+Both carry the label `app`, and run on the offscreen display. Each `Launch` in them names a settings file in `APP_TEST_WORK`, so that no test reads or writes the settings of the person who runs it, and names its engine: `APP_ENGINE`, or a stand-in.
 
 **`app_acceptance`**, one function for each:
 
@@ -300,7 +293,7 @@ Both carry the label `app`, and run on the offscreen display.
 - The same two scenes with the keyboard alone, from the first Tab to the last Enter.
 - A put-back turn, and then another line sent with the second, deliberate press: the first entry stays, marked as not played.
 - A game with a mistake in it, one for two players (`examples/v5_coterie`), and an engine that is not there: the start panel says each, with the problems, and nothing starts.
-- The window shut during a turn: it stays until the turn has ended, then shuts, and the engine is gone.
+- The window shut during a turn, with `app_held_engine`: it stays until the turn has ended, then shuts, and the engine is gone. Shut again meanwhile, it still stays.
 - With `ANTHROPIC_API_KEY` set to a known false key and the log on: after a scene, the key is in no file in `APP_TEST_WORK`, and nowhere on screen.
 - Every control that can be reached has a name that a screen reader can speak, read through `QAccessible`, also with the whole window at each stage of a session.
 
@@ -308,7 +301,7 @@ Both carry the label `app`, and run on the offscreen display.
 
 ## Files you may create or change
 
-`app/tests/acceptance/**`, `app/APP_CHECK.md`, `README.md` (one new section); and, only as choice 6 allows, any file under `app/` but `DESIGN.md` and `DECISIONS.md`.
+`app/tests/acceptance/**`, `app/APP_CHECK.md`, `README.md` (one new section), `app/tests/build/window_opens_test.cpp` (one line); and, only as choice 6 allows, any file under `app/` but `DESIGN.md` and `DECISIONS.md`.
 
 ## Commands that prove the work is done
 

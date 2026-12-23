@@ -1,4 +1,4 @@
-Revision: 2
+Revision: 3
 
 # BRIEF-AP1-04: The Play screen
 
@@ -8,11 +8,11 @@ Build the Play screen: the story as it streams, the dice, the notices, the statu
 
 ## Where this brief sits
 
-Phase 3 of app stage 1, alone. It starts once AP1-02 (the session) and AP1-03 (the window) are both merged. AP1-05 then plays whole scenes through the finished window.
+Phase 3 of app stage 1, alone. AP1-02 (the session) and AP1-03 (the window), which it rests on, are merged. AP1-05 then plays whole scenes through the finished window.
 
 ## Background you need
 
-This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`; do not start until they are. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
+This repository holds Mythosline-AI: a small, headless C++ engine for tabletop role-playing games run by an AI, with a text client and a relay for browsers. Stages one to seven of the engine's build are finished and merged on `main`. You are building the first stage of something new beside it: a **desktop app**, a window in which a person plays. The app is a separate part of the project, kept in `app/`, with its own design (`app/DESIGN.md`) and decision log (`app/DECISIONS.md`). You have not seen the design conversations; everything you need is in this brief. Terms:
 
 - **Engine:** the C++ program `mythosline`. It holds everything that must be exact: game state, rules and dice, saving and loading, and the calls to the AI model. It draws nothing on screen ("headless").
 - **Storyteller:** the AI model acting as game master. It narrates, and asks the engine to run the ruleset's **actions** (small scripts that roll dice and change values).
@@ -90,7 +90,7 @@ Each file belongs to one brief at a time, and you may create or change only the 
 
 Each brief is one branch and one pull request; the project's owner merges it.
 
-**If `main` differs from this brief.** These briefs were written on 22 December 2026, from the engine's approved design for stage seven, before that stage was built. What `main` does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
+**If `main` differs from this brief.** This brief was written on 22 December 2026, from the engine's approved design for stage seven, and compared on 23 December with the engine as that stage built it and with what AP1-01, AP1-02 and AP1-03 left on `main`. If `main` has changed since, what it does wins over what is quoted here, for a message's fields, a command's output or a file's name. Follow `main`, and say so in your report. If the difference would change what the user sees or what the design promises, stop and ask.
 
 ### Rules for all code
 
@@ -119,19 +119,21 @@ ctest --test-dir build-app --output-on-failure -L app
 On **Windows**, in the "MSYS2 UCRT64" shell (not the plain MSYS shell):
 
 ```
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-qt6-base
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl-winssl mingw-w64-ucrt-x86_64-qt6-base
 cmake -S . -B build-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_APP=ON
 cmake --build build-app
 ctest --test-dir build-app --output-on-failure -L app
 ```
 
-Stage seven tries MSYS2's `curl-winssl` package in place of `curl`, and the two cannot be installed together. If the README on `main` names `mingw-w64-ucrt-x86_64-curl-winssl`, install that one, here and in the app's workflow.
+`curl-winssl` takes the place of MSYS2's `curl` package, and the two cannot be installed together: say yes when `pacman` asks whether to remove the other.
 
 `-L app` runs the app's tests alone; without it, the engine's run too. A passing run prints a line that starts `100% tests passed`. `build-app` keeps this build apart from the engine's own in `build`.
 
 Tests of screens run on Qt's "offscreen" display, which draws into memory and needs no monitor. They wait for a condition with `QTRY_COMPARE` or `QSignalSpy::wait`, never for a fixed time.
 
-If GitHub's checks run on your pull request, both of the app's jobs must pass. If they do not run (GitHub has refused to run this repository's checks since 15 December 2026), run everything on Linux, say in the pull request that Windows was not run, and list anything in your change that may behave differently there.
+GitHub runs the checks on your pull request, on Linux and on Windows. The app's two jobs and the engine's own must all pass. Say in the pull request what you ran yourself, and on which platform.
+
+The repository is public. Put nothing private in a commit, a pull request or a picture: no one's email address or full name, no path from a person's own computer, and nothing from a person's own save.
 
 Make slow work finish sooner by building with as many jobs as the machine has cores and running tests with `ctest -j`, but run every check this brief names.
 
@@ -231,7 +233,7 @@ The sheet, *Correct* and *Close* come with the app's second stage. So in this st
 >
 > If the engine stops unexpectedly during play, the app says so, keeps the story on screen, and offers to open the save again.
 
-### Notices (the engine's `DESIGN.md` revision 34, section 15, quoted)
+### Notices (the engine's `DESIGN.md` revision 35, section 15, quoted)
 
 > **Notice kinds.** A front-end decides what to do by `kind`; the `text` is for showing and may be reworded. Kinds may be added later, and a front-end shows the text of a kind it does not know.
 >
@@ -298,14 +300,17 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
    | a turn waits | (the notice that says why, if there is one) This turn was not played, and nothing in it counts. Try it again with the same dice, or send a new line, which drops this turn for good. | `retry` |
    | an opening waits | (the notice) The session's opening was not played. Nothing else can be played before it. | `retry` |
    | a closing waits | (the notice) The session's closing was not played, and the session is still open. Try it again, or send a new line, which drops the closing. | `retry` |
-   | the ceiling is reached | This session has reached its limit of (n) tokens. | `carry_on` |
-   | finishing | Finishing the turn before leaving, which can take a minute. You can stop at once instead: the save still opens, but keeps whatever this turn has already changed, with no story for it. | `stop` ("Stop at once") |
+   | the ceiling is reached, also when a turn or an opening waits | This session has reached its limit of (n) tokens. | `carry_on` |
+   | finishing, while a turn is still being played | Finishing the turn before leaving, which can take a minute. You can stop at once instead: the save still opens, but keeps whatever this turn has already changed, with no story for it. | `stop` ("Stop at once") |
+   | finishing, with no turn being played | (Empty: the engine ends in a moment.) | |
    | a line was refused | The engine did not take that line: (its sentence) | |
 
    A turn or a closing that was put back in an earlier run has no notice, since the engine keeps the reason in the save. The message then begins with its second sentence.
 
-7. **The line box** takes several lines of text and wraps. Enter sends, and Shift and Enter begins a new line. The user can type while a turn is played, and sends when it has ended. A line that was sent is cleared from the box; one that is refused comes back, above anything typed since.
-8. **Sending while a turn waits.** *Send* then reads "Send, and drop the waiting turn", and Enter does not send: it moves to that button, so that a second, deliberate press is needed. This is the warning the design asks for, with no window in the way.
+   A turn that is put back still counts the tokens it used, so it can wait and the ceiling be reached at the same time. `retry` is not shown then, although `allowed()` permits it: the engine would end the turn at once, with no narration, and the turn would no longer wait. After `carry_on` it waits as before and can be tried again, or, if it is the opening, is played by itself. A closing may pass the ceiling, so one that waits keeps its own row and its `retry`.
+
+7. **The line box** takes several lines of text and wraps. Enter sends, and Shift and Enter begins a new line. The user can type in it from the moment a run starts until it ends, also while a turn is played, but not while an opening waits; `send` is on when `allowed().say` is true and there is something to send. A line that was sent is cleared from the box; one that is refused comes back, above anything typed since.
+8. **Sending while a turn waits.** *Send* then reads "Send, and drop the waiting turn", and Enter does not send: it moves to that button, so that a second, deliberate press is needed. Enter then presses the button (outside a dialog box Qt does that only for a button with `setAutoDefault(true)`), but a key that is held down repeats by itself, and a repeat (`QKeyEvent::isAutoRepeat`) is not a second press. This is the warning the design asks for, with no window in the way.
 9. **The ceiling.** `carry_on` reads "Carry on, up to (m) tokens", where m is twice the present ceiling, and calls `Session::reopen(m)`. For a scripted session, which has no save, the button is not shown. Closing the session instead is the design's other way on, and arrives with *Close* in the app's second stage.
 10. **When the run is over** the story stays, the line box is off, `message` says how it ended, and `back_to_start` shows. `open_again`, which calls `Session::reopen()`, shows too for `Failed`, `Stopped` and `Died`, and for `NotStarted` when the story is not empty, if there is a save.
 
@@ -316,18 +321,29 @@ These are decided, and approved with the brief. Do not reopen them; if one turns
     | `Stopped` | The engine was stopped. |
     | `Failed` | The engine could not go on: (its sentence) |
     | `Died` | The engine stopped unexpectedly. (What it wrote on standard error, if anything.) |
-    | `NotStarted` | (Its sentence.) (`advice()`, if any.) |
+    | `NotStarted` | (Its sentence.) (`advice()`, if any.) (The problems the engine printed, if any, without a last line that repeats its sentence: AP1-03, choice 5.) |
 
 11. **The status lines** are shown as the engine sends them, one to a line, label then text. **The tokens** read "Tokens this session: 41,250 of 2,000,000", or without the second number when there is no ceiling, and below it "Whole save: (n)" when the engine gives a total. Numbers have commas between thousands, whatever the computer's own language.
 12. ***Leave*** calls `Session::leave()`. Its tooltip says that the session stays open and that no closing turn is played.
-13. **Where the keyboard is.** When a turn ends and the line box had the keyboard when the line was sent, it has it again. Tab goes from the story to the line box, *Send*, the message's buttons, then the right-hand side.
+13. **Where the keyboard is.** `MainWindow` gives the Play screen the keyboard when a session starts, and the Play screen passes it to the line box (`setFocusProxy`). When a turn ends and the line box had the keyboard when the line was sent, it has it again. Tab goes from the story to the line box, *Send*, the message's buttons, then the right-hand side.
 14. **The digest is not shown.** It is for tests, which read it from the session's table or the log.
-15. **A game that is continued** shows no earlier story yet, since reading it back comes in the app's third stage. While `continued` is true, a line above the story says so: "The story so far is in the save. This version of the app shows it from here on." After a `reopen` the story is already there, so the line is not shown.
+15. **A game that is continued** shows no earlier story yet, since reading it back comes in the app's third stage. While `continued` is true, a line above the story says so: "The story so far is in the save. This version of the app shows it from here on." After a `reopen` the story is already there, so the line is not shown. `Session` has no signal that tells the two apart: what does is whether the story was empty when the run began (`State::Starting`). By the time `ready` has been read it may hold a waiting turn.
 
 ## What is there now
 
-- `app/screens/play_screen.cpp` and `story_view.*` are empty shells made by AP1-01. `MainWindow` already holds a `PlayScreen` and shows it once a session starts, applies the size of text, and handles `back_to_start`.
-- `Session`, `Table`, `allowed` and `apply` are built and tested (AP1-02). `app_fake_engine` (`app/tests/session/fake_engine.cpp`) plays the engine's part from a script. The comment at its top says how.
+- `app/screens/play_screen.cpp` and `story_view.*` are empty shells made by AP1-01. `MainWindow` already holds a `PlayScreen` and shows it once a session starts, applies the size of text, and handles `back_to_start`. It calls no function of yours but the constructor and `setFocus`.
+- When a run ends as `NotStarted` or `Stopped` with nothing in the story, `MainWindow` goes back to the start panel and says why there. Your slots have run before it does.
+- The window can be made as small as 700 by 450. The start panel and Settings are in areas that scroll when their text is too large for that, and the Play screen is not. Every control must stay in reach at that size, also with text at 24 points, so let the right-hand side scroll if it has to.
+- The bar's buttons answer to Alt+P and Alt+S (*Play* and *Settings*). Choose other letters for yours.
+- `Session`, `Table`, `allowed` and `apply` are built and tested (AP1-02). Four things about them that a screen meets:
+  - `start` sends a `Change` whose `story_from` is 0 while the story is empty, when an earlier story has just been cleared.
+  - From `reopen` until `ready`, the table holds the story and nothing else: no status lines, and a budget of nothing. Do not show that as "0 tokens".
+  - `State::Finishing` also covers the moment after *Leave* when no turn was being played, the one after a closing, and the one after `stop()`. The story's last entry is still `Playing` only when a turn is.
+  - After a refusal, `changed` comes first, with the state as it was before, and then `refused`.
+- An action whose script returns nothing arrives with an empty list as its result, as the fixture's `action.dawn` does.
+- `app_fake_engine` (`app/tests/session/fake_engine.cpp`) plays the engine's part from a script. The comment at its top says how, `app/tests/session/CMakeLists.txt` shows how a test is given it, and `app/tests/session/watch.hpp` waits for a state or for the end of a run.
+- `app/cmake/app_test.cmake` says how a test is added, and `app/cmake/independent.cmake` what the test `app_independent` refuses: above all a variable in a line that links something, and a name that begins with `engine_` in a `CMakeLists.txt`.
+- What the builders of AP1-02 and AP1-03 met in their tests. The message of `QVERIFY2` is worked out also when it passes, so never wait inside it. Qt 6.4's `moc` can lose a class after some raw strings. A button's letter presses it after about a tenth of a second, so wait with `QTRY_COMPARE`. A box speaks as it loses the keyboard only if it had it, so give it the keyboard before typing.
 - `app/tests/data/lamplighter/` is a small experience for tests, with scripted cases in which a turn, an opening and a closing are put back.
 - `client/protocol.cpp` holds the text client's form of a dice line (`action_line`). Write your own.
 - On 22 December 2026 a throwaway `StoryView` of this shape was tried on Ubuntu 24.04 with Qt 6.4.2: text such as `<b>hello</b> & <img src=x>` stayed as it was written, Tab and Enter opened a dice line, and the view followed the newest text only when it stood at its end. It was not kept.
@@ -597,7 +613,8 @@ Two test programs on the offscreen display, both with the label `app`.
 - A refused line comes back, also when something has been typed since.
 - While a turn waits, Enter does not send. The button does, and the put-back entry stays, marked.
 - A put-back opening: the line box is off, and *Try again* plays it.
-- The ceiling: *Carry on* starts the engine again with twice the number, and the story is still there.
+- The ceiling: *Carry on* starts the engine again with twice the number, and the story is still there. With a turn waiting too, `retry` shows only after that.
+- Enter held down while a turn waits sends nothing.
 - The status lines change with each turn. The tokens are written as choice 11 says, also when the test sets a German locale.
 - Every control in the table has its accessible name, and Tab reaches each that is enabled, in the order of choice 13.
 
@@ -621,6 +638,7 @@ Then look at the screen once yourself, without a monitor: take pictures with `QW
 
 - The sheet, correcting a turn, closing a session, narration flags: the app's second stage. `StoryView` need not foresee them.
 - Reading a save's earlier turns: a continued game shows the story from this run only, until the third stage.
+- How the app should look. Its look is plain for now, and a visual design is a decision of its own, for a later stage. Use Qt's own widgets, the palette and ordinary spacing, and no style sheet.
 - Any change to `Session`, the window or the start panel. If one of them is wrong, report it.
 
 ## What to report back

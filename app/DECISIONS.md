@@ -1,8 +1,8 @@
-Revision: 11
+Revision: 12
 
 # Decision log: the desktop app for the tabletop RPG engine
 
-The engine in this repository is a program with no display of its own that runs tabletop role-playing games with an AI model as game master, called the Storyteller. The desktop app is a graphical front-end for it: a window in which a person plays, looks back over a long game, and writes games of their own. It is a separate part of the project, kept in `app/`, with its own decisions in this log and its own design document beside it (`app/DESIGN.md`). Nothing of the app is built yet.
+The engine in this repository is a program with no display of its own that runs tabletop role-playing games with an AI model as game master, called the Storyteller. The desktop app is a graphical front-end for it: a window in which a person plays, looks back over a long game, and writes games of their own. It is a separate part of the project, kept in `app/`, with its own decisions in this log and its own design document beside it (`app/DESIGN.md`). Its first stage, AP1, is being built (A-032).
 
 This log records every design decision for the app, in the order the decisions will be worked. "The next open entry" means the first entry below whose status is open. IDs are assigned once and never reused.
 
@@ -97,7 +97,7 @@ Words used below:
 - **Options rejected:** A, Windows only; C, adding macOS, which the engine does not promise. Closes off nothing: Qt also runs on macOS, should the engine ever be promised there.
 - **Depends on:** A-004, A-005, D-022
 - **To verify:** one thing, which AP1's first brief proves by building and running a window: that Qt works from the packages of MSYS2 (the Windows build tools the project uses) in its UCRT64 environment. That the packages exist was checked on the web and confirmed by the user on 2026-12-22: MSYS2 lists [`qt6-base`](https://packages.msys2.org/base/mingw-w64-qt6-base) 6.12.1-3 for UCRT64. Qt itself [tests on Windows](https://doc.qt.io/qt-6/supported-platforms.html) with Mingw-w64 15.1, while MSYS2's compiler was already GCC 16.2 on 2026-12-14 (D-066), so this pairing rests on MSYS2's work rather than Qt's.
-- **Notes:** Settled on 2026-12-22.
+- **Notes:** Settled on 2026-12-22. AP1-01 to AP1-03 showed the fact above on 2026-12-23, on GitHub's Windows machine (Windows Server 2025): the app was built with MSYS2's Qt 6.12.1 and GCC 16.2.0, all 13 of its tests passed on Qt's offscreen display, and a program it started opened no console window. The user has still to see it on a real Windows screen, which AP1-05's list of checks by hand asks for.
 
 ## A-008: What does authoring in the app mean?
 
@@ -328,7 +328,15 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   4. The small game for the app's tests was run on the engine, all four of its cases passed, and the brief gives their digests. The test of a save that is already open is now spelled out, and needs no network and no real key.
   5. Facts about the build: MSYS2's `curl-winssl` package, GitHub's checks, which run again, and the repository, which is public.
 
-  AP1-01 was already being built, from revision 2. AP1-04 and AP1-05 stay at revision 2, and are compared in the same way before they start. `app/DESIGN.md` still says that it follows the engine's design at revision 34, not yet built; its next revision puts that right. The briefs are `Briefs/BRIEF-AP1-01-build-and-empty-window.md`, `-02-session-without-a-window.md`, `-03-window-start-and-settings.md`, `-04-play-screen.md` and `-05-acceptance-and-check.md`. They run in the order 01; then 02 and 03 side by side, which touch no file in common; then 04; then 05. Nothing is built before the engine's stage 7 is (A-010).
+  **AP1-01, AP1-02 and AP1-03 were merged on 2026-12-23** (pull requests 16, 18 and 17 of Mythosline-AI), AP1-01 from revision 2 of its brief. AP1-04 and AP1-05 were then compared with the engine and with what those three left, and reissued at revision 3. No choice was reopened. What changed in them, beside the facts about the build in item 5 above:
+  1. The token ceiling can be reached while a turn waits, since a turn that is put back still counts its tokens. Only *Carry on* is offered then, because the engine would end the retried turn at once, with no story for it (AP1-04, choice 6).
+  2. While a turn waits, holding Enter down does not count as the second, deliberate press that sends a new line and drops the turn (AP1-04, choice 8).
+  3. A session that cannot be started again shows the engine's list of problems on the Play screen too, as the start panel does (AP1-04, choice 10).
+  4. Every control on the Play screen stays in reach in the window's smallest size, and with the largest text.
+  5. Neither stand-in for the engine can play a turn behind the real window, so AP1-05 makes a small one of its own to test the window being shut during a turn. It also mends one test that read the settings of whoever ran it.
+  6. The section in `README.md` says that no release holds the app, and the list of checks by hand asks how long the first start takes.
+
+  `app/DESIGN.md` still says that it follows the engine's design at revision 34, not yet built; its next revision puts that right. The briefs are `Briefs/BRIEF-AP1-01-build-and-empty-window.md`, `-02-session-without-a-window.md`, `-03-window-start-and-settings.md`, `-04-play-screen.md` and `-05-acceptance-and-check.md`. They run in the order 01; then 02 and 03 side by side, which touch no file in common; then 04; then 05. Nothing is built before the engine's stage 7 is (A-010).
 
   **Three changes to `app/DESIGN.md`**, found while writing them, and made in its revision 5. As they were put to the user:
   1. Section 5, "One player character", now says that `ready` shows how many there are. By then the save has been made and the opening turn is already calling the model. It would read: "Solo play is for an experience with one player character. Before it starts a session the app asks `mythosline describe <experience>`, which names the player characters and makes no save and no model call. For one with more, the app says that it is played by hosting (section 6), and until AP4 it says that the app cannot play it yet."
@@ -345,6 +353,11 @@ Agreed by the user on 2026-12-22. The order is most foundational first, with one
   7. The app's tests have a small game of their own, in a made-up system, so that nothing in the app can lean on V5 (AP1-02).
 
   **Tried in advance**, on Ubuntu 24.04 with Qt 6.4.2, in a throwaway build that was not kept: the sample's scene played to the engine's digest; an opening put back and tried again, against a stand-in for the engine; a story of 200 turns redrawn in 8 milliseconds a piece, in 33 MB; and dark colours taken from a dark GTK theme on a virtual screen. Nothing has been tried on Windows. Qt 6.4.2's source says that no console window opens for the engine there, and AP1-01 has to prove it.
+
+## A-033: What does the app look like?
+
+- **Status:** deferred until AP2
+- **Notes:** Raised on 2026-12-23, when the user saw the window that AP1-03 built and accepted its plain look for now, as something to stand in until later. None of the stages in A-011 names a visual design. Until this is settled the app uses Qt's own widgets, the system's colours and the Fusion style (A-029), with no style sheet, so that nothing has to be undone. AP2 is proposed because it finishes the Play screen; the user can bring it forward. To be weighed then: how far the look goes (colours, type and spacing, or drawn parts too), whether an experience may bring its own, and what has to hold whatever is chosen: light and dark, text at any size, and a screen reader (A-021).
 
 ## A-028: May an experience supply a layout for the character sheet?
 
