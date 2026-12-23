@@ -2,7 +2,10 @@
 # Compulsion follows it. action.compulsion rolls the die. The ruling on the rules as written is
 # rules/rulings/messy_critical.toml.
 words = """
-After a messy critical by the player's character, roll one six-sided die. On a 1, 2 or 3 their \
-clan's Compulsion takes hold of them until the scene ends; on a 4, 5 or 6 the Beast's mark is the \
+After a messy critical by the player's character, roll one six-sided die. On takes_hold_at or less \
+their clan's Compulsion takes hold of them until the scene ends; on more, the Beast's mark is the \
 messy success alone."""
+# The highest face on which the Compulsion takes hold. action.compulsion reads it from here, so this is
+# the one place to change it (rules/tests/secrets.toml rolls the faces on either side of it).
+takes_hold_at = 2
 applies_to = ["action.check", "action.sense", "action.spot", "action.compulsion"]

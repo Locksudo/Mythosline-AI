@@ -1,0 +1,197 @@
+# Healing, over three nights of one session: action.heal, and the Willpower that action.wake gives back. Turn 1 is the
+# session's opening, which rolls nothing, since the character is not yet made; turn 2 makes them, with
+# five boxes of Health, Composure 3 and Resolve 1, so four of Willpower, and Hunger 1. Damage is
+# written superficial, aggravated.
+#
+#   turn 3   hurt                                 Health 2, 2; Willpower 4, 0
+#   turn 4   superficial Health, a 6              Health 1, 2; Hunger stays at 1
+#            superficial Health, a 5              Health 0, 2; Hunger 2
+#            superficial Health, none left        refused
+#   turn 5   aggravated Health, 3, 8 and 4        Health 0, 1; Hunger 4
+#            aggravated Health, the same night    refused
+#   turn 6   an unknown tracker, an unknown kind
+#            and superficial Willpower            each refused
+#   turn 7   the second night, waking on a 1      Willpower 1, 0: Composure 3 gives back three; Hunger 5
+#   turn 8   aggravated Health at Hunger 5        refused
+#            aggravated Willpower, none to heal   refused
+#   turn 9   fed by 1, then aggravated Health,    Health 0, 0; Hunger 4, then 5 and no higher
+#            5, 1 and 2
+#   turn 10  Willpower hurt again                 Willpower 1, 2
+#            aggravated Willpower, no die         Willpower 1, 1
+#            aggravated Willpower, the same night refused
+#   turn 11  the third night, waking on a 9       Willpower 0, 1: all that was superficial
+#            aggravated Willpower                 Willpower 0, 0
+#
+# Nothing refused draws a die: the dice list would run short if anything did. What a new session gives
+# back is in healing_next_session.toml.
+dice = [
+  6,        # turn 4
+  5,
+  3, 8, 4,  # turn 5
+  1,        # turn 7: the Rouse Check on waking
+  5, 1, 2,  # turn 9
+  9,        # turn 11: the Rouse Check on waking
+]
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+[[turn]]
+player = "I am Wren Castell, a Toreador courier: quick on her feet, good company, no patience, and a little good at a lot of things."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+results = [
+  { ok = true, result = { name = "Wren Castell", health = 5, willpower = 4 } },
+]
+
+[[turn]]
+player = "I go back into the burning van for the parcel."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 2 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 2 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "willpower", kind = "superficial", amount = 4 } },
+  { call = "engine.narrate", args = { beat = "Wren has the parcel, burns to the elbow, and nothing left to be brave with." } },
+]
+narrator = "You have the parcel, burns to the elbow, and nothing left to be brave with."
+results = [
+  { ok = true, result = { superficial = 0, aggravated = 2, max = 5 } },
+  { ok = true, result = { superficial = 2, aggravated = 2, max = 5, impaired = false } },
+  { ok = true, result = { superficial = 4, aggravated = 0, max = 4, impaired = true } },
+]
+
+# One Rouse Check and one box to a call, and the box heals whether or not Hunger rises.
+[[turn]]
+player = "Under the bridge I let the blood close the cuts."
+model = [
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "superficial" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "superficial" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "superficial" } },
+  { call = "engine.narrate", args = { beat = "The cuts close. The burns do not." } },
+]
+narrator = "The cuts close. The burns do not."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 1, aggravated = 2, max = 5, dice = [6], hunger = 1, rose_by = 0 }, rolls = [ { sides = 10, tag = "rouse", dice = [6] } ] },
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 2, max = 5, dice = [5], hunger = 2, rose_by = 1 }, rolls = [ { sides = 10, tag = "rouse", dice = [5] } ] },
+  { ok = false, error = "rules/actions/heal.lua:45: character.player has no superficial health damage to heal", rolls = [] },
+]
+
+# Three Rouse Checks for one aggravated box, and one box a night.
+[[turn]]
+player = "I grit my teeth and work on the burns."
+model = [
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "aggravated" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "aggravated" } },
+  { call = "engine.narrate", args = { beat = "One arm is whole again. The other will have to wait, and Wren is very thirsty." } },
+]
+narrator = "One arm is whole again. The other will have to wait, and you are very thirsty."
+results = [
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 1, max = 5, dice = [3, 8, 4], hunger = 4, rose_by = 2 }, rolls = [ { sides = 10, tag = "rouse", dice = [3, 8, 4] } ] },
+  { ok = false, error = "rules/actions/heal.lua:50: character.player has already healed aggravated health damage tonight: once a night at most", rolls = [] },
+]
+
+# What the script does not know or does not do is a failed call with its message, which names the line
+# of heal.lua that refused it; moving that line means updating the message here.
+[[turn]]
+player = "I try to pull myself together."
+model = [
+  { call = "action.heal", args = { character = "character.player", tracker = "blood", kind = "superficial" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "lethal" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "willpower", kind = "superficial" } },
+  { call = "engine.narrate", args = { beat = "It will take a day's sleep. The sky is already grey." } },
+]
+narrator = "It will take a day's sleep. The sky is already grey."
+results = [
+  { ok = false, error = "rules/actions/heal.lua:34: unknown tracker 'blood': expected 'health' or 'willpower'", rolls = [] },
+  { ok = false, error = "rules/actions/heal.lua:37: unknown kind 'lethal': expected 'superficial' or 'aggravated'", rolls = [] },
+  { ok = false, error = "rules/actions/heal.lua:40: superficial willpower damage is not healed by a call: it comes back on waking, in action.wake", rolls = [] },
+]
+
+# The day's rest gives back as much superficial Willpower as the higher of Composure and Resolve, and
+# nothing of Health.
+[[turn]]
+player = "Let's play on. I sleep."
+model = [
+  { call = "action.dawn", args = {} },
+  { call = "action.wake", args = {} },
+  { call = "engine.narrate", args = { beat = "Dusk. Wren's nerve is back, the burn is not gone, and she is starving." } },
+]
+narrator = "Dusk. Your nerve is back, the burn is not gone, and you are starving."
+results = [
+  { ok = true, result = { night = 2 } },
+  { ok = true, result = { rolled = true, die = 1, hunger = 5, rose = true, willpower_healed = 3 }, rolls = [ { sides = 10, tag = "rouse", dice = [1] } ] },
+]
+
+[[turn]]
+player = "First the arm."
+model = [
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "aggravated" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "willpower", kind = "aggravated" } },
+  { call = "engine.narrate", args = { beat = "There is nothing left to heal with. Wren must feed." } },
+]
+narrator = "There is nothing left to heal with. You must feed."
+results = [
+  { ok = false, error = "rules/actions/heal.lua:57: character.player is at Hunger 5 and has no blood to heal with until they feed", rolls = [] },
+  { ok = false, error = "rules/actions/heal.lua:45: character.player has no aggravated willpower damage to heal", rolls = [] },
+]
+
+# A new night, so the second aggravated box may heal. Three failed Rouse Checks at Hunger 4 raise it by 1,
+# to 5, and no further.
+[[turn]]
+player = "A mouthful from the sleeper on the night bus, and then the arm."
+model = [
+  { call = "action.feed", args = { character = "character.player", amount = 1 } },
+  { call = "action.heal", args = { character = "character.player", tracker = "health", kind = "aggravated" } },
+  { call = "engine.narrate", args = { beat = "The arm is whole, and all of it was spent on that." } },
+]
+narrator = "Your arm is whole, and every drop went into it."
+results = [
+  { ok = true, result = { hunger = 4, fell_by = 1 } },
+  { ok = true, result = { tracker = "health", superficial = 0, aggravated = 0, max = 5, dice = [5, 1, 2], hunger = 5, rose_by = 1 }, rolls = [ { sides = 10, tag = "rouse", dice = [5, 1, 2] } ] },
+]
+
+# Aggravated Willpower rolls no die and costs no blood, so Hunger 5 does not stop it; it is held to once
+# a night on its own count, whatever Health has healed.
+[[turn]]
+player = "I hand the parcel over and tell her I am done running for the man who made me."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "willpower", kind = "aggravated", amount = 2 } },
+  { call = "action.heal", args = { character = "character.player", tracker = "willpower", kind = "aggravated" } },
+  { call = "action.heal", args = { character = "character.player", tracker = "willpower", kind = "aggravated" } },
+  { call = "engine.narrate", args = { beat = "It costs Wren to say it, and it is what she has wanted to say for a year." } },
+]
+narrator = "It costs you to say it, and it is what you have wanted to say for a year."
+results = [
+  { ok = true, result = { tracker = "willpower", superficial = 1, aggravated = 2, max = 4 } },
+  { ok = true, result = { tracker = "willpower", superficial = 1, aggravated = 1, max = 4 }, rolls = [] },
+  { ok = false, error = "rules/actions/heal.lua:50: character.player has already healed aggravated willpower damage tonight: once a night at most", rolls = [] },
+]
+
+[[turn]]
+player = "I sleep, and at dusk I ring my sister, as I have meant to since I died."
+model = [
+  { call = "action.dawn", args = {} },
+  { call = "action.wake", args = {} },
+  { call = "action.heal", args = { character = "character.player", tracker = "willpower", kind = "aggravated" } },
+  { call = "engine.narrate", args = { beat = "She picks up on the second ring." } },
+]
+narrator = "She picks up on the second ring."
+results = [
+  { ok = true, result = { night = 3 } },
+  { ok = true, result = { rolled = true, die = 9, hunger = 5, rose = false, willpower_healed = 1 } },
+  { ok = true, result = { tracker = "willpower", superficial = 0, aggravated = 0, max = 4 }, rolls = [] },
+]
+
+[expect]
+"character.player.hunger" = 5
+"character.player.health_superficial" = 0
+"character.player.health_aggravated" = 0
+"character.player.health_healed_on" = 2
+"character.player.willpower_superficial" = 0
+"character.player.willpower_aggravated" = 0
+"character.player.willpower_healed_on" = 3

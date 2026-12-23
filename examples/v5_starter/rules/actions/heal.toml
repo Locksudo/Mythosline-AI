@@ -1,0 +1,22 @@
+# Healing a V5 tracker, one box to a call: the Storyteller names who heals, which tracker and which kind
+# of damage; heal.lua makes the Rouse Checks that Health costs and holds aggravated damage to one box a
+# night. Superficial Willpower damage is not healed here: action.wake gives it back.
+description = """
+Heal one box of damage on a character's Health or Willpower tracker: tracker is "health" or \
+"willpower", kind is "superficial" or "aggravated". Health is mended by the blood, and this makes the \
+Rouse Checks itself, one for a superficial box and three for an aggravated one, each raising Hunger by \
+1 on a 5 or less; do not call action.rouse as well. Aggravated Willpower rolls nothing: call it when \
+what the character has done truly served what they want. Aggravated damage heals at most one box of \
+each tracker a night. Superficial Willpower comes back by itself on waking, and is refused here. \
+Refused too, with nothing changed, when there is no such damage, or for Health at Hunger 5, until they \
+feed. Returns the tracker's boxes after healing and, for Health, dice, hunger and rose_by."""
+script = "heal.lua"
+
+[params.character]
+kind = "reference"   # the character who heals, such as character.player
+
+[params.tracker]
+kind = "text"        # "health" or "willpower"; heal.lua refuses anything else
+
+[params.kind]
+kind = "text"        # "superficial" or "aggravated"; heal.lua refuses anything else

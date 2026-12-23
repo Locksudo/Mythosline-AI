@@ -11,9 +11,9 @@ save.
 Its rules start as a copy of the sample's (`examples/v5_sample/rules/`): checks with Hunger dice,
 Rouse Checks, feeding, damage to Health and Willpower, a power of heightened senses, a check rolled in
 secret and learning a fact. To those it adds the full character sheet (nine attributes, twenty-seven
-skills, Touchstones and Convictions) and its creation, a chronicle with a count of nights and a clock,
-and the kinds of thing a long chronicle needs to keep: the people the story meets, places, promises in
-the words spoken, clocks (secret ones too), rumours, rulings and a record of each session.
+skills, Touchstones and Convictions) and its creation, healing, a chronicle with a count of nights and
+a clock, and the kinds of thing a long chronicle needs to keep: the people the story meets, places,
+promises in the words spoken, clocks (secret ones too), rumours, rulings and a record of each session.
 
 It is the full sheet, not the full rules. Skill specialities, Disciplines (but for the heightened
 senses above), Predator Types, Humanity, Blood Potency, advantages and flaws are left out.
@@ -130,20 +130,43 @@ Everything here is data and Lua scripts; the engine knows nothing of V5.
   be made in play.
 - **Actions** (`rules/actions/`): from the sample, `action.check`, `action.sense`, `action.spot`,
   `action.damage`, `action.rouse`, `action.feed` and `action.learn`; new, `action.create_character` and
-  `action.set_touchstones`; `action.wake` and `action.dawn`, which the engine runs as each session opens
-  and closes, and the Storyteller calls when the player plays on past dawn; `action.pass_time`, which
-  moves the clock on and stops it at dawn; `action.move`, which changes the scene; and
-  `action.compulsion`, the die of the table's house rule.
+  `action.set_touchstones`; `action.heal`, which heals what `action.damage` marks (see Healing, below);
+  `action.wake` and `action.dawn`, which the engine runs as each session opens and closes, and the
+  Storyteller calls when the player plays on past dawn; `action.pass_time`, which moves the clock on and
+  stops it at dawn; `action.move`, which changes the scene; and `action.compulsion`, the die of the
+  table's house rule.
 - **Not copied:** the sample's `action.contest`. Social conflict needs a second character with
   ratings, and the starter's only character is the player's: the people the story meets are persons,
   who rate no traits, so a check against one is the player's check against a difficulty the
   Storyteller sets from how hard they resist. A pack that adds rated characters can copy it back.
 - **Sessions** (`experience.toml`'s `[session]`): each opens with `action.wake` (the time is set to
   dusk, and the player's character, once made, makes a Rouse Check: on a 5 or less Hunger rises by
-  1) and closes with `action.dawn` (the count of nights moves on by 1, and the time is set to dawn).
+  1; their superficial Willpower damage also comes back) and closes with `action.dawn` (the count of
+  nights moves on by 1, and the time is set to dawn).
   The Storyteller makes each session's record as a `session_record`.
 - **Status lines**: Hunger, the nights played, the time and the place, sent to the player with every
   turn. The nights played are a count, not a date: the date in the story is the chronicle's `date`.
+
+### Healing
+
+Damage stays on Health and Willpower, from night to night and from session to session, until it is
+healed:
+
+| Tracker | Superficial damage | Aggravated damage |
+|---|---|---|
+| **Health** | one box for each Rouse Check, as often as the player likes | one box for three Rouse Checks, once a night |
+| **Willpower** | on waking, as many boxes as the higher of Composure and Resolve | one box when what the character does truly serves what they want, once a night |
+
+`action.heal` heals one box to a call, and `action.wake` gives back the superficial Willpower. The dead
+do not mend with rest, so Health is always paid for in blood: `action.heal` makes the Rouse Checks
+itself, each a ten-sided die that raises Hunger by 1 on a 5 or less, and the box heals whatever they
+show. At Hunger 5 Health does not heal until the character has fed. Whether a deed served what the
+character wants is the Storyteller's to judge, since only they see the character's `want`. "Once a
+night" goes by the chronicle's count of nights, and each tracker has its own.
+
+The numbers are at the top of `rules/actions/heal.lua`. Blood Potency, which the starter leaves out,
+would let an older vampire's blood mend more at once. What becomes of a character with every box of
+Health aggravated is the Storyteller's to narrate: no action marks torpor.
 
 ### Rulings and house rules
 
@@ -156,8 +179,9 @@ all:
   about: who now knows, a clock for how far it spreads, the work of covering it up, and a city that
   holds whoever caused it to account;
 - `table/house_rules/compulsion_die.toml`, kind `house_rule`: this table's house rule, a six-sided
-  die after a messy critical, on 1 to 3 the clan's Compulsion takes hold until the scene ends.
-  `action.compulsion` rolls it.
+  die after a messy critical, on which a low face means the clan's Compulsion takes hold until the scene
+  ends. `takes_hold_at` in that file is the highest such face, and the one place to change it;
+  `action.compulsion` reads it and rolls the die.
 
 House rules are a kind of their own, in the table's own directory, because the engine keeps each
 kind of entity in one directory. A ruling made in play, such as a Prince's edict, is made as a
@@ -171,6 +195,9 @@ kind of entity in one directory. A ruling made in play, such as a Prince's edict
   same names, played on a character made in their second turn;
 - `rules/tests/creation.toml`: `action.create_character`'s refusals, then the character made on the
   broad spread, made again on the balanced one at the player's correction, and refused a second making;
+- `rules/tests/healing.toml`: `action.heal` on each tracker and each kind of damage, its refusals, and
+  the Willpower that `action.wake` gives back, over three nights;
+- `rules/tests/healing_next_session.toml`: what a new session gives back of the damage the last one left;
 - `rules/tests/touchstones.toml`: `action.set_touchstones`, its refusals, and both lists written again;
 - `rules/tests/night.toml`: `action.pass_time` to dawn, `action.dawn` and `action.wake` for a player who
   plays on, and `action.move`;

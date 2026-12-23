@@ -1,0 +1,66 @@
+# Damage from one session to the next. The engine runs action.dawn as the session closes and action.wake
+# as the next one opens, with no call from the Storyteller, so this is what waking gives back in play.
+# Seeded, so that the save can be continued: a save keeps only seeded dice.
+#
+#   turn 1  the opening, which rolls nothing, since the character is not yet made
+#   turn 2  the character is made: five boxes of Health, and four of Willpower from Composure 3 and
+#           Resolve 1
+#   turn 3  hurt: Health 1 superficial and 1 aggravated, Willpower 2 superficial and 1 aggravated
+#   turn 4  the closing
+#   turn 5  the save is continued, and the next session opens: the two superficial boxes of Willpower
+#           come back, and the rest stays
+seed = 2028
+
+[opening]
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk. The character wakes in the dark." } },
+]
+narrator = "Dusk. You wake in the dark."
+
+[[turn]]
+player = "I am Wren Castell, a Toreador courier: quick on her feet, good company, no patience, and a little good at a lot of things."
+model = [
+  { call = "action.create_character", args = { name = "Wren Castell", concept = "A neonate courier who carries what others dare not", clan = "Toreador", pronoun = "she", voice = "quick, polite, a little breathless", attribute_4 = "attribute.dexterity", attributes_3 = ["attribute.charisma", "attribute.manipulation", "attribute.composure"], attribute_1 = "attribute.resolve", skills_4 = [], skills_3 = ["skill.drive", "skill.athletics", "skill.streetwise"], skills_2 = ["skill.persuasion", "skill.stealth", "skill.larceny", "skill.etiquette", "skill.subterfuge"], skills_1 = ["skill.intimidation", "skill.brawl", "skill.survival", "skill.insight", "skill.firearms", "skill.performance", "skill.technology"] } },
+  { call = "engine.narrate", args = { beat = "Wren is made." } },
+]
+narrator = "You are Wren Castell, and the night is yours."
+
+[[turn]]
+player = "I go back into the burning van for the parcel."
+model = [
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "superficial", amount = 1 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "health", kind = "aggravated", amount = 1 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "willpower", kind = "superficial", amount = 2 } },
+  { call = "action.damage", args = { character = "character.player", tracker = "willpower", kind = "aggravated", amount = 1 } },
+  { call = "engine.narrate", args = { beat = "Wren has the parcel, and a burn, and shaking hands." } },
+]
+narrator = "You have the parcel, and a burn, and shaking hands."
+results = [
+  { ok = true },
+  { ok = true, result = { superficial = 1, aggravated = 1, max = 5 } },
+  { ok = true },
+  { ok = true, result = { superficial = 2, aggravated = 1, max = 4 } },
+]
+
+[[turn]]
+close = true
+model = [
+  { call = "engine.create", args = { kind = "session_record", name = "the_parcel", values = { title = "The parcel, and what it cost" } } },
+  { call = "engine.narrate", args = { beat = "Dawn. Wren sleeps." } },
+]
+narrator = "Dawn. You sleep."
+
+[[turn]]
+open = true
+resume = true
+model = [
+  { call = "engine.narrate", args = { beat = "Dusk on the second night. Wren's hands are steady. The burn is still there." } },
+]
+narrator = "Dusk on the second night. Your hands are steady. The burn is still there."
+
+[expect]
+"chronicle.main.night" = 2
+"character.player.health_superficial" = 1
+"character.player.health_aggravated" = 1
+"character.player.willpower_superficial" = 0
+"character.player.willpower_aggravated" = 1
