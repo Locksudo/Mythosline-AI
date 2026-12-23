@@ -28,6 +28,8 @@ target_link_libraries(engine_cli
 if(WIN32)
     target_link_libraries(engine_cli PRIVATE psapi)
 endif()
+# For --version (BRIEF-S7-16). One file's alone, so that a new version compiles nothing else again.
+set_source_files_properties(command_line.cpp PROPERTIES COMPILE_DEFINITIONS "ENGINE_VERSION=\"${ENGINE_VERSION}\"")
 
 # build/mythosline (mythosline.exe on Windows), at the top of the build tree. The generator expression
 # stops a multi-configuration generator from adding a per-configuration directory.

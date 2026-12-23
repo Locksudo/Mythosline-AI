@@ -61,6 +61,22 @@ bool read_open_file(std::FILE* file, std::string& bytes, std::string& reason) {
     return true;
 }
 
+// Reads the whole of the file at a path in UTF-16.
+bool read_wide(const std::wstring& path, std::string& bytes, std::string& reason) {
+    std::FILE* file = _wfopen(path.c_str(), L"rb");
+    if (file == nullptr) {
+        reason = std::strerror(errno);
+        return false;
+    }
+    return read_open_file(file, bytes, reason);
+}
+
+// The directory a full path is in, without the separator after it.
+std::wstring parent(const std::wstring& path) {
+    const std::size_t slash = path.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
+}
+
 BOOL WINAPI on_console_event(DWORD event) {
     switch (event) {
     case CTRL_C_EVENT:
@@ -101,25 +117,23 @@ bool read_file(const std::string& path, std::string& bytes, std::string& reason)
     return read_open_file(file, bytes, reason);
 }
 
-bool read_page_beside_program(std::string& bytes, std::string& shown, std::string& reason) {
+bool read_own_page(std::string& bytes, std::string& reason) {
     // The program's own path in UTF-16, so that a directory named outside the code page is read too.
     std::wstring program(32768, L'\0');
     const DWORD n = GetModuleFileNameW(nullptr, program.data(), static_cast<DWORD>(program.size()));
     if (n == 0 || n >= program.size()) {
-        shown = "page.html";
         reason = "the relay program's own directory cannot be found";
         return false;
     }
     program.resize(n);
-    const std::size_t slash = program.find_last_of(L"\\/");
-    const std::wstring page = (slash == std::wstring::npos ? std::wstring() : program.substr(0, slash + 1)) + L"page.html";
-    shown = narrow(page.data(), page.size());
-    std::FILE* file = _wfopen(page.c_str(), L"rb");
-    if (file == nullptr) {
-        reason = std::strerror(errno);
-        return false;
-    }
-    return read_open_file(file, bytes, reason);
+    const std::wstring directory = parent(program);
+    const std::wstring beside = directory + L"\\page.html";
+    const std::wstring installed = parent(directory) + L"\\share\\mythosline\\page.html";
+    std::string beside_reason;
+    if (read_wide(beside, bytes, beside_reason) || read_wide(installed, bytes, reason)) return true;
+    reason = "neither '" + narrow(beside.data(), beside.size()) + "' (" + beside_reason + ") nor '" +
+             narrow(installed.data(), installed.size()) + "' (" + reason + ")";
+    return false;
 }
 
 void watch_interrupts(std::function<void()> on_interrupt) {

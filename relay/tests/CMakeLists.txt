@@ -16,16 +16,17 @@ add_test(NAME relay_stream_proof COMMAND relay_stream_proof)
 # Every check has a timeout of its own; this is the limit for the whole run.
 set_tests_properties(relay_stream_proof PROPERTIES LABELS relay TIMEOUT 60)
 
-# The relay itself (BRIEF-S5-06, two more from BRIEF-S6-16 and two from BRIEF-S7-14). relay_independent checks that
+# The relay itself (BRIEF-S5-06, two more from BRIEF-S6-16, two from BRIEF-S7-14 and one
+# from BRIEF-S7-16). relay_independent checks that
 # relay/ stands alone. The others are C++ programs that start mythosline-relay as a child process through
 # client_platform and speak HTTP to it with cpp-httplib's own client; they share support.cpp. As a
 # front-end's test runs the real engine, as the acceptance tests do, relay_plays_coterie is given the
 # engine, the acceptance helper acceptance_player_lines and the two-player example from the source
 # tree, relay_plays_corrections the engine and the example, and relay_plays_put_back the engine and the
 # relay's own experience experiences/night_ferry; relay_endings, relay_within_budget,
-# relay_close_and_flags and relay_retry_refusals the client's stand-in engine, which plays the scripts
-# under scripts/ or one the test writes. Each waits with limits of its own; 120 seconds is the limit
-# for the whole run.
+# relay_close_and_flags, relay_retry_refusals and relay_installed_page the client's stand-in engine,
+# which plays the scripts under scripts/ or one the test writes. Each waits with limits of its own;
+# 120 seconds is the limit for the whole run.
 function(relay_test_program name source)
     add_executable(${name} ${source} support.cpp)
     target_link_libraries(${name} PRIVATE client_platform nlohmann_json httplib)
@@ -87,7 +88,14 @@ add_test(NAME relay_retry_refusals
          COMMAND relay_retry_refusals $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/retry_refusals)
 
+# 9. From BRIEF-S7-16: the relay in a bin/ finds its page in the share/mythosline/ beside it, started from
+#    another directory, against the stand-in engine.
+relay_test_program(relay_installed_page installed_page.cpp)
+add_test(NAME relay_installed_page
+         COMMAND relay_installed_page $<TARGET_FILE:mythosline-relay> $<TARGET_FILE:client_fake_engine>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts ${CMAKE_CURRENT_BINARY_DIR}/installed_page)
+
 set_tests_properties(relay_independent relay_plays_coterie relay_endings relay_within_budget
                      relay_plays_corrections relay_close_and_flags relay_plays_put_back
-                     relay_retry_refusals
+                     relay_retry_refusals relay_installed_page
                      PROPERTIES LABELS relay TIMEOUT 120)

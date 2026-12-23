@@ -12,6 +12,8 @@ else()
 endif()
 
 add_executable(mythosline-relay main.cpp relay.cpp ${relay_system})
+# For --version (BRIEF-S7-16).
+set_source_files_properties(main.cpp PROPERTIES COMPILE_DEFINITIONS "ENGINE_VERSION=\"${ENGINE_VERSION}\"")
 target_link_libraries(mythosline-relay PRIVATE client_platform nlohmann_json httplib)
 if(WIN32)
     target_link_libraries(mythosline-relay PRIVATE bcrypt)
@@ -25,7 +27,8 @@ endif()
 set_target_properties(mythosline-relay PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}$<0:>")
 
 # The page, copied beside the relay as page.html whenever it changes: the relay reads it from there
-# when --page is not given.
+# when --page is not given. An install puts it in share/mythosline/, where the relay looks next
+# (BRIEF-S7-16).
 set(relay_page_built ${CMAKE_BINARY_DIR}/page.html)
 add_custom_command(OUTPUT ${relay_page_built}
                    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/page.html ${relay_page_built}

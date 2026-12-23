@@ -1,4 +1,5 @@
 mythosline-client [--log <file>] <engine> <experience> [<serve argument>...]
+mythosline-client --version
 mythosline-client --help
 
 At the prompt:

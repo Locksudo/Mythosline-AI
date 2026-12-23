@@ -15,6 +15,7 @@
 //   mythosline chronicle <experience> <save> [--as <player> | --storyteller]
 //   mythosline describe <experience>
 //   mythosline check-key [--model [<role>=]<name>]...
+//   mythosline --version
 //   mythosline --help
 //
 // Exit codes: 0 no problems, 1 problems (or a failed test or session, for validate --strict a
@@ -28,6 +29,7 @@
 //
 // --model, --effort and --reply-tokens may each be given more than once: once for every role and
 // once for each role named before an equals sign (BRIEF-S6-11, roles.hpp).
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +45,8 @@
 #include "cli.hpp"
 #include "engine/anthropic_backend.hpp"
 #include "engine/game.hpp"
+#include "engine/save.hpp"
+#include "messages.hpp"
 #include "platform.hpp"
 #include "roles.hpp"
 
@@ -59,6 +63,7 @@ const char* const kServeLiveUsage =
     "mythosline serve <experience> --save <directory> [--seed <n>] [--model <id>] [--effort <level>] "
     "[--reply-tokens <n>] [--context-tokens <n>] [--session-tokens <n>] [--stats]";
 const char* const kServeScriptedUsage = "mythosline serve <experience> --scripted <test case> [--stats]";
+const char* const kVersionUsage = "mythosline --version";
 const char* const kAnyUsage =
     "mythosline validate|test|play|serve|snapshot|owns|carry|chronicle|describe <experience> [options], or "
     "mythosline --help";
@@ -97,6 +102,7 @@ void print_help(Output& out) {
     out.line(std::string("       ") + kChronicleUsage);
     out.line(std::string("       ") + kDescribeUsage);
     out.line(std::string("       ") + kCheckKeyUsage);
+    out.line("       mythosline --version");
     out.line("       mythosline --help");
     out.line("");
     out.line("validate  check an experience without running it; each problem is printed as");
@@ -133,6 +139,8 @@ void print_help(Output& out) {
     out.line("          key may use the roles' models, and print accepted, refused or unreachable, and why.");
     out.line("          It sends no prompt");
     out.line("");
+    out.line("--version             print this program's version, and the versions of the front-end API and the save");
+    out.line("                      format it writes, on one line; nothing else may be given with it");
     out.line("--only <directory>    validate: report only the problems in files under this directory");
     out.line("                      of the experience; test: run only the test cases under it");
     out.line("--strict              validate: fail on any warning printed, as on a problem");
@@ -516,6 +524,13 @@ int run(const Arguments& args, Output& out, Output& err) {
 }  // namespace
 
 int run_command_line(const std::vector<std::string>& argv_list, Output& out, Output& err) {
+    if (std::find(argv_list.begin(), argv_list.end(), "--version") != argv_list.end()) {
+        if (argv_list.size() > 1) return usage_error(err, "'--version' cannot be given with anything else", kVersionUsage);
+        out.line("mythosline " ENGINE_VERSION " (protocol " + std::to_string(kProtocol) + ", save format " +
+                 std::to_string(kSaveFormat) + ")");
+        out.flush();
+        return 0;
+    }
     for (const std::string& a : argv_list) {
         if (a == "--help") {
             print_help(out);

@@ -4,6 +4,7 @@
 //
 //   mythosline-relay [--listen <address>] [--port <port>] [--url <base>] [--page <file>] [--log <file>]
 //                [--stats] <engine> <experience> [<serve argument>...]
+//   mythosline-relay --version
 //   mythosline-relay --help
 //
 // <engine> is run with `serve <experience> [<serve argument>...]`. The relay's own options come
@@ -14,6 +15,7 @@
 // A separate program outside the engine: it includes no engine header and links nothing of the
 // engine's, only client_platform (to start the engine), nlohmann/json and cpp-httplib, so it knows
 // the engine by its messages alone.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -39,7 +41,7 @@ const char* const kHelp =
     "  --listen <address>  listen on this address (default 127.0.0.1, this machine only; 0.0.0.0 for every network)\n"
     "  --port <port>       listen on this port, 0 to 65535 (default 8080; 0 picks a free port)\n"
     "  --url <base>        begin the printed links with this public address, such as an HTTPS reverse proxy's\n"
-    "  --page <file>       serve this page (default page.html beside mythosline-relay)\n"
+    "  --page <file>       serve this page (default page.html, beside mythosline-relay or in an install's share/mythosline/)\n"
     "  --log <file>        record every line read from and written to the engine in this file\n"
     "  --stats             when the session ends, print the relay's peak memory on standard error\n";
 
@@ -88,12 +90,17 @@ struct Options {
 };
 
 int run(const std::vector<std::string>& args) {
+    if (std::find(args.begin(), args.end(), "--version") != args.end()) {
+        if (args.size() > 1) return usage_error("'--version' cannot be given with anything else");
+        platform::write_output("mythosline-relay " ENGINE_VERSION "\n");
+        return 0;
+    }
     Options options;
     std::size_t i = 0;
     for (; i < args.size() && args[i].rfind("--", 0) == 0; ++i) {
         const std::string& a = args[i];
         if (a == "--help") {
-            platform::write_output(std::string(kUsage) + "\nmythosline-relay --help\n" + kHelp);
+            platform::write_output(std::string(kUsage) + "\nmythosline-relay --version\nmythosline-relay --help\n" + kHelp);
             return 0;
         }
         if (a == "--stats") {
@@ -129,12 +136,14 @@ int run(const std::vector<std::string>& args) {
 
     // Before the engine starts, in this order: the page, the address, the warning.
     std::string page;
-    std::string shown;
     std::string reason;
-    const bool page_read = options.page ? relay::system::read_file(*options.page, page, reason)
-                                        : relay::system::read_page_beside_program(page, shown, reason);
-    if (options.page) shown = *options.page;
-    if (!page_read) return fail("cannot read the page '" + shown + "': " + reason);
+    if (options.page) {
+        if (!relay::system::read_file(*options.page, page, reason)) {
+            return fail("cannot read the page '" + *options.page + "': " + reason);
+        }
+    } else if (!relay::system::read_own_page(page, reason)) {
+        return fail("cannot read the relay's page: " + reason);
+    }
 
     relay::Relay relay(page);
     int bound = 0;

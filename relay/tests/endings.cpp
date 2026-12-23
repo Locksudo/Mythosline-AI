@@ -270,11 +270,12 @@ void check_command_line() {
     const std::int64_t code = help.finish(30s, what + ", --help");
     require(code == 0, what + ": --help exited with " + std::to_string(code));
     const auto lines = help.lines();
-    require(lines.size() == 8 && lines[0] == kUsage && lines[1] == "mythosline-relay --help",
-            what + ": --help did not print the two usage lines and six options");
+    require(lines.size() == 9 && lines[0] == kUsage && lines[1] == "mythosline-relay --version" &&
+                lines[2] == "mythosline-relay --help",
+            what + ": --help did not print the three usage lines and six options");
     for (const char* option : {"--listen", "--port", "--url", "--page", "--log", "--stats"}) {
         bool found = false;
-        for (std::size_t i = 2; i < lines.size(); ++i) found = found || lines[i].rfind(std::string("  ") + option, 0) == 0;
+        for (std::size_t i = 3; i < lines.size(); ++i) found = found || lines[i].rfind(std::string("  ") + option, 0) == 0;
         require(found, what + ": --help has no line for " + option);
     }
     note("check 5 passed: four usage errors (2), a missing page, a port in use and a missing engine (1), and --help (0)");
